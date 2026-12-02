@@ -29,6 +29,12 @@ namespace NoMapOverhaul.Runways;
 /// </summary>
 internal sealed class ApproachLineGraphic
 {
+    /// <summary>
+    /// These lines get twice the shared outline width: thinner than a runway strip and laid over the map's busiest
+    /// linework, they need the wider rim to stand out.
+    /// </summary>
+    private const float RimScale = 2f;
+
     /// <summary>How far a mark reaches each side of the line, past the line's own half width, in map icon units.</summary>
     private const float MarkReach = 4f;
 
@@ -109,7 +115,7 @@ internal sealed class ApproachLineGraphic
         var (patternOffset, turnRadius, beside) = ApproachPattern.Size(carrier, vtol, settings.ApproachPatternOffsetNm.Value * NavFormat.MetersPerNauticalMile);
         var upwind = settings.ApproachPatternUpwindNm.Value * NavFormat.MetersPerNauticalMile;
         var lineColor = settings.ApproachLineColor.Value;
-        var rim = settings.OutlineWidth.Value * inverseScale;
+        var rim = settings.OutlineWidth.Value * RimScale * inverseScale;
         var rimColor = settings.OutlineColor.Value;
         Rebuild(((threshold, farEnd, factor, inverseScale, width, lineColor, rim, rimColor), (line, length, unit, marks),
             (patternLeft is not null && settings.ApproachPattern.Value, patternLeft ?? true, patternOffset, upwind, beside, turnRadius, carrier, vtol)));
@@ -181,7 +187,7 @@ internal sealed class ApproachLineGraphic
             color.a = 1f;
             key = (MapPoint(usage.GetStart(), factor), MapPoint(usage.GetEnd(), factor), inverseScale,
                 Mathf.Max(usage.Runway.GetWidth() * factor, settings.RunwayMinWidth.Value * inverseScale),
-                settings.ApproachLineWidth.Value * 2f * inverseScale, color, settings.OutlineWidth.Value * inverseScale, settings.OutlineColor.Value);
+                settings.ApproachLineWidth.Value * 2f * inverseScale, color, settings.OutlineWidth.Value * RimScale * inverseScale, settings.OutlineColor.Value);
         }
 
         if (key == _hoverFor)
@@ -445,6 +451,7 @@ internal sealed class ApproachLineGraphic
         var batch = new GameObject(name, typeof(RectTransform)).AddComponent<FeatheredRectBatch>();
         batch.rectTransform.SetParent(layer, false);
         batch.raycastTarget = false;
+        batch.RimsUnder = true;
         return batch;
     }
 

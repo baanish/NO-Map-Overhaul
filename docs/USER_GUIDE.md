@@ -111,7 +111,7 @@ The table lists the sections in the order F1 shows them.
 | Map / Approach Line | Show approach line | ShowLine | `true` | Draw the dashed straight-in line, off the nearest runway or the targeted end. Off leaves the targeted end's traffic pattern and way in, which have their own switches. |
 | Map / Approach Line | Show within (km) | TriggerRangeKm | `5` | How close to a runway the approach line and the HUD callout appear. A targeted end shows at any distance. |
 | Map / Approach Line | Line length (km) | LineLengthKm | `5` | Approach line length. |
-| Map / Approach Line | Line colour | LineColor | `00D90066` | Approach line colour. The distance numbers use it at full strength. |
+| Map / Approach Line | Line colour | LineColor | `00D900B3` | Approach line colour. The distance numbers use it at full strength. |
 | Map / Approach Line | Distance marks | DistanceMarks | `true` | Mark the line at every whole distance unit from the threshold and number the marks when zoomed in. |
 | Map / Approach Line | Carrier approach | Carriers | `true` | Let the line and the pattern come off a friendly carrier's deck. |
 | Map / Approach Line | Line width, *advanced* | LineWidth | `1.5` | Width of the approach line, the traffic pattern, the carrier orbit and the way in. |
@@ -127,7 +127,7 @@ The table lists the sections in the order F1 shows them.
 | Map / Airbase Boundary | Edge opacity, *advanced* | EdgeOpacity | `0.1` | Opacity of the edge line, from 0 to 1. `0` hides it. |
 | Map / Outline | Outline colour, *advanced* | OutlineColor | `000000FF` | Rim around strips, approach dashes, and map text. |
 | Map / Outline | Text outline width, *advanced* | TextOutlineWidth | `2` | Rim width around runway numbers and airbase names, in the outline colour, from `0` (none) to `3`. |
-| Map / Outline | Outline width, *advanced* | OutlineWidth | `1` | Rim width around strips and dashes. `0` turns it off. |
+| Map / Outline | Outline width, *advanced* | OutlineWidth | `1` | Rim width around strips and dashes. The approach line, traffic pattern, carrier orbit and way in get twice it. `0` turns it off. |
 | HUD / Runway Callout | Show runway callout | ShowRunwayCallout | `true` | Show the `RWY 27` label. |
 | HUD / Runway Callout | Only with gear down | OnlyWithGearDown | `false` | Show the label only while the landing gear is down. |
 | HUD / Runway Callout | Include airbase name | IncludeAirbaseName | `true` | Prefix the label with the abbreviated airbase name. |

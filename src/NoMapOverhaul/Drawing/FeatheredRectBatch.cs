@@ -25,6 +25,13 @@ internal sealed class FeatheredRectBatch : ModGraphic
     private Vector2 _max;
     private bool _wasEmpty = true;
 
+    /// <summary>
+    /// Draws every rim first and every fill over them, so rims that touch, as on the chords of a curve, join under the
+    /// fills instead of cutting across them. A fill over an opaque rim is drawn opaque, already blended with the rim, so
+    /// it doesn't build up where two fills meet.
+    /// </summary>
+    public bool RimsUnder { get; set; }
+
     public void Clear() => _items.Clear();
 
     /// <param name="across">A unit vector along the rectangle's width.</param>
@@ -92,15 +99,33 @@ internal sealed class FeatheredRectBatch : ModGraphic
         VertexColors.Clear();
         Indices.Clear();
         var origin = (Vector2)rectTransform.localPosition;
+        if (RimsUnder)
+        {
+            foreach (var item in _items)
+            {
+                if (item.RimWidth > 0f && item.Rim.a > 0)
+                {
+                    Add(item.Center - origin, item.Across, item.Half + Vector2.one * item.RimWidth, item.Rim, 0f, item.Feather);
+                }
+            }
+        }
+
         foreach (var item in _items)
         {
-            var rings = EdgeProfile.Write(_profile, item.Fill, item.RimWidth, item.Rim, item.Feather);
-            if (Vertices.Count + rings * 4 > MaxVertices)
+            if (!RimsUnder)
             {
-                break;
+                Add(item.Center - origin, item.Across, item.Half, item.Fill, item.RimWidth, item.Feather, item.Rim);
+                continue;
             }
 
-            FeatheredRect.AddTo(Vertices, VertexColors, Indices, item.Center - origin, item.Across, item.Half, _profile, rings);
+            var fill = item.Fill;
+            if (item.RimWidth > 0f && item.Rim.a == 255)
+            {
+                fill = Color32.Lerp(item.Rim, item.Fill, item.Fill.a / 255f);
+                fill.a = 255;
+            }
+
+            Add(item.Center - origin, item.Across, item.Half, fill, 0f, item.Feather);
         }
 
         if (_sharedMesh == null)
@@ -115,6 +140,16 @@ internal sealed class FeatheredRectBatch : ModGraphic
         _sharedMesh.SetTriangles(Indices, 0, false);
         canvasRenderer.SetMesh(_sharedMesh);
         ModTimings.Stop(ModSection.MeshRebuilds, start);
+    }
+
+    /// <summary>Writes one rectangle into the mesh lists, unless it would pass <see cref="MaxVertices"/>.</summary>
+    private void Add(Vector2 center, Vector2 across, Vector2 half, Color32 fill, float rimWidth, float feather, Color32 rim = default)
+    {
+        var rings = EdgeProfile.Write(_profile, fill, rimWidth, rim, feather);
+        if (Vertices.Count + rings * 4 <= MaxVertices)
+        {
+            FeatheredRect.AddTo(Vertices, VertexColors, Indices, center, across, half, _profile, rings);
+        }
     }
 
     /// <summary>Unused: <see cref="UpdateGeometry"/> builds the mesh without a <see cref="VertexHelper"/>.</summary>
