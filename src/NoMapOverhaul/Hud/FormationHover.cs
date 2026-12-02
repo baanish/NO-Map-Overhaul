@@ -66,7 +66,7 @@ internal sealed class FormationHover
         _shownAlly = ally;
         var hud = SceneSingleton<CombatHUD>.i;
         var own = hud != null ? hud.aircraft : null;
-        if (own == null || ally.disabled || ally.NetworkHQ == null || ally.NetworkHQ != own.NetworkHQ)
+        if (hud == null || own == null || ally.disabled || ally.NetworkHQ == null || ally.NetworkHQ != own.NetworkHQ || hud.jamAccumulation != 0f || hud.GetTargetList().Contains(ally))
         {
             SetShown(false);
             return;
@@ -124,7 +124,7 @@ internal sealed class FormationHover
         }
     }
 
-    /// <summary>The HUD, and the <see cref="AllyInfo"/> on it, is rebuilt on each spawn, taking the readout with it, so a lost one is looked for again at most once a second.</summary>
+    /// <summary>A new mission destroys the HUD, and the <see cref="AllyInfo"/> on it, taking the readout with it, so a lost one is looked for again at most once a second.</summary>
     private bool EnsureReadout()
     {
         if (_allyInfo != null && _label != null && _left != null && _right != null)
