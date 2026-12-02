@@ -17,7 +17,7 @@ public enum JoinKind
     /// <summary>On the other side: cross over the runway's middle and turn onto downwind there.</summary>
     MidfieldCrosswind,
 
-    /// <summary>Away from a carrier: join its orbit (<see cref="CarrierOrbit"/>), flying it counter-clockwise.</summary>
+    /// <summary>Away from a carrier: join its orbit (<see cref="CarrierOrbit"/>), flying it the way the circuit turns.</summary>
     Orbit,
 }
 
@@ -62,8 +62,8 @@ public static class ApproachGuidance
 
     /// <param name="offset">How far downwind runs off the centre line, which also sizes the entries.</param>
     /// <param name="upwind">How far upwind runs past the far end.</param>
-    /// <param name="carrier">True for a carrier's deck, whose way in away from final is its orbit.</param>
-    public static JoinRoute Choose(Vector2 aircraft, Vector2 threshold, Vector2 farEnd, bool left, float offset, float upwind, bool carrier = false)
+    /// <param name="orbit">A carrier deck's orbit, the way in away from final; null on land.</param>
+    public static JoinRoute Choose(Vector2 aircraft, Vector2 threshold, Vector2 farEnd, bool left, float offset, float upwind, CarrierOrbit? orbit = null)
     {
         var landing = Vector2.Normalize(farEnd - threshold);
         var side = ApproachPattern.Side(threshold, farEnd, left);
@@ -86,10 +86,9 @@ public static class ApproachGuidance
             return new JoinRoute(JoinKind.StraightIn, lineUp, lineUp, landing);
         }
 
-        if (carrier)
+        if (orbit is { } ship)
         {
-            var orbit = CarrierOrbit.Of(threshold, farEnd);
-            return orbit.Entry(aircraft) is { } entry ? new JoinRoute(JoinKind.Orbit, entry, entry, orbit.Heading(entry)) : default;
+            return ship.Entry(aircraft) is { } entry ? new JoinRoute(JoinKind.Orbit, entry, entry, ship.Heading(entry)) : default;
         }
 
         var midfield = (threshold + farEnd) * 0.5f;

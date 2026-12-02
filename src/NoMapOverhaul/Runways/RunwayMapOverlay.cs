@@ -47,9 +47,10 @@ internal sealed class RunwayMapOverlay
 
     /// <param name="patternLeft">For an end the player targeted, the side of its traffic pattern; null for the nearest runway's line.</param>
     /// <param name="carrier">True when the targeted end is a carrier's deck, which adds its orbit.</param>
+    /// <param name="vtol">True when the player's aircraft can hover, which flies a carrier's smaller circuit and orbit.</param>
     /// <param name="aircraft">The flying aircraft, in meters, for a targeted end's way in; null while not flying.</param>
     public void Render(DynamicMap map, IReadOnlyList<Airbase.Runway> runways, Airbase.Runway.RunwayUsage? approach, bool? patternLeft, bool carrier,
-        System.Numerics.Vector2? aircraft, TextMeshProUGUI? hudStyle)
+        bool vtol, System.Numerics.Vector2? aircraft, TextMeshProUGUI? hudStyle)
     {
         var layer = EnsureLayer(map);
         var factor = map.mapDisplayFactor;
@@ -91,7 +92,7 @@ internal sealed class RunwayMapOverlay
         }
 
         _approachLine ??= new ApproachLineGraphic(layer);
-        _approachLine.Update(approach, patternLeft, carrier, aircraft, _settings, factor, inverseScale, hudStyle);
+        _approachLine.Update(approach, patternLeft, carrier, vtol, aircraft, _settings, factor, inverseScale, hudStyle);
     }
 
     /// <summary>Per frame, so the mark keeps up with the cursor: marks the end the Runway tool would target, or none.</summary>

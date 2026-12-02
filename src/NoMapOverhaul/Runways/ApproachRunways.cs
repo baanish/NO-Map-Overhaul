@@ -9,8 +9,8 @@ namespace NoMapOverhaul.Runways;
 /// decks included, and the end the player targeted with the Runway tool. The target holds the game's runway rather
 /// than a place in the list, so it outlives the list being rebuilt. It goes for good once its runway is missing from a
 /// refresh, which is when its airbase is lost or the mission ends, so recapturing the airbase doesn't bring it back.
-/// Its pattern side starts at <see cref="ApproachPattern.DefaultLeft"/> each time an end is targeted, and the tool
-/// can flip it.
+/// Its pattern side is <see cref="ApproachPattern.DefaultLeft"/> for the end and the player's aircraft, unless the tool
+/// flipped it; targeting an end clears the flip.
 /// <para>
 /// With Show map tools off, the target and the hover mark are held back rather than dropped: the nearest runway shows
 /// as if nothing were targeted, since the tool that clears the target is hidden, and the target comes back with it.
@@ -24,6 +24,8 @@ internal sealed class ApproachRunways : IRunwayTarget
     private bool _targetedReverse;
     private ApproachChoice? _hovered;
     private bool _targetedOnShip;
+    private string _targetedParallelSide = string.Empty;
+    private bool _flipped;
 
     public IReadOnlyList<Airbase.Runway> Runways => _runways;
 
@@ -41,7 +43,14 @@ internal sealed class ApproachRunways : IRunwayTarget
         }
     }
 
-    public bool PatternLeft { get; set; } = true;
+    /// <summary>True while the player's aircraft can hover, set on each map refresh.</summary>
+    public bool Vtol { get; set; }
+
+    public bool PatternLeft
+    {
+        get => ApproachPattern.DefaultLeft(_targetedOnShip, Vtol, _targetedParallelSide) != _flipped;
+        set => _flipped = value != ApproachPattern.DefaultLeft(_targetedOnShip, Vtol, _targetedParallelSide);
+    }
 
     /// <summary>True when the targeted end is a carrier's deck.</summary>
     public bool TargetedOnShip => _targetedOnShip && Targeted is not null;
@@ -59,7 +68,8 @@ internal sealed class ApproachRunways : IRunwayTarget
             var ship = _targeted.airbase != null && _targeted.airbase.TryGetAttachedUnit(out var unit) && unit != null ? unit.definition?.jsonKey : null;
             _targetedOnShip = ship != null;
             var side = ship == null ? RunwayMapOverlay.ParallelSide(_targeted) : string.Empty;
-            PatternLeft = ApproachPattern.DefaultLeft(ship, _targetedReverse ? RunwayNames.Mirrored(side) : side);
+            _targetedParallelSide = _targetedReverse ? RunwayNames.Mirrored(side) : side;
+            _flipped = false;
         }
     }
 

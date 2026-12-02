@@ -42,7 +42,7 @@ internal static class ApproachLineTests
         ("a right-hand pattern mirrors it across the centre line", RightPatternTo09),
         ("the pattern to 27 turns the other way round", LeftPatternTo27),
         ("base turns with the threshold 45 degrees behind, so final is as long as downwind is wide", BaseTurnsAt45Degrees),
-        ("a pattern starts on the left, and on the right only on an Annex deck", PatternSideOnLandAndDecks),
+        ("on land a pattern starts on the left; on a carrier, left for an aeroplane and right for an aircraft that can hover", PatternSideOnLandAndDecks),
         ("parallel runways' patterns start on the sides away from each other", ParallelPatternsTurnApart),
         ("in front of the runway the way in is a straight-in lined up 3 nm out", GuidanceStraightIn),
         ("abeam on the pattern side the way in is a 45 degree entry to midfield downwind", GuidanceDownwind45),
@@ -51,13 +51,16 @@ internal static class ApproachLineTests
         ("on final inside the line-up point with a narrow pattern there's no way in drawn", GuidanceNoneOnFinalNarrowPattern),
         ("a waypoint the aircraft is already past, flying the entry, is skipped", GuidanceSkipsPassedWaypoint),
         ("the way in names the heading of the leg it joins", GuidanceOnwardHeading),
-        ("away from a carrier the way in joins its orbit going counter-clockwise", GuidanceJoinsCarrierOrbit),
+        ("away from a carrier an aeroplane's way in joins its orbit going counter-clockwise", GuidanceJoinsCarrierOrbit),
+        ("away from a carrier the way in for an aircraft that can hover joins its 1 nm orbit going clockwise", GuidanceJoinsVtolOrbit),
         ("the turn radius is 180 kt at 45 degrees of bank", TurnRadiusPolicy),
+        ("on a carrier an aircraft that can hover flies a 1 nm circuit at 120 kt; everything else the setting with jet turns", CircuitSizeByAircraft),
         ("a quarter turn starts and ends a turn radius from the corner, on a circle of that radius", QuarterTurnOnCircle),
         ("a turn on a short leg tightens to fit, sharing a leg between two turns", ShortLegsTightenTurns),
         ("a rounded route starts and ends where the corners do and turns the way the corner does", RoundedRouteEnds),
         ("the pattern's turns are a jet turn, and upwind's fits its leg", PatternTurns),
-        ("a carrier's turn in leaves the orbit astern on the left and rolls out on final about 2 nm out", CarrierTurnIn),
+        ("an aeroplane's carrier turn in leaves the orbit astern on the left and rolls out about 2 nm out", CarrierTurnIn),
+        ("a carrier turn in for an aircraft that can hover leaves astern on the right and rolls out about 0.76 nm out", VtolCarrierTurnIn),
     };
 
     private static void OneWayRunwayShowsLandingEnd()
@@ -264,12 +267,13 @@ internal static class ApproachLineTests
 
     private static void PatternSideOnLandAndDecks()
     {
-        Expect(ApproachPattern.DefaultLeft(null, ""), "expected a lone runway on the left");
-        Expect(ApproachPattern.DefaultLeft(null, "C"), "expected a centre runway on the left");
-        Expect(!ApproachPattern.DefaultLeft("AssaultCarrier1", ""), "expected the Annex on the right");
-        Expect(ApproachPattern.DefaultLeft("FleetCarrier1", ""), "expected the Hyperion on the left");
-        Expect(!ApproachPattern.DefaultLeft("AssaultCarrier1", "L"), "expected the ship, not its lanes, to pick the side");
-        Expect(ApproachPattern.DefaultLeft("FleetCarrier1", "R"), "expected the ship, not its lanes, to pick the side");
+        Expect(ApproachPattern.DefaultLeft(onShip: false, vtol: false, ""), "expected a lone runway on the left");
+        Expect(ApproachPattern.DefaultLeft(onShip: false, vtol: false, "C"), "expected a centre runway on the left");
+        Expect(ApproachPattern.DefaultLeft(onShip: false, vtol: true, ""), "expected a lone runway on the left for an aircraft that can hover too");
+        Expect(ApproachPattern.DefaultLeft(onShip: true, vtol: false, ""), "expected an aeroplane on the left on a carrier");
+        Expect(!ApproachPattern.DefaultLeft(onShip: true, vtol: true, ""), "expected an aircraft that can hover on the right on a carrier");
+        Expect(ApproachPattern.DefaultLeft(onShip: true, vtol: false, "R"), "expected the aircraft, not the deck's lanes, to pick the side");
+        Expect(!ApproachPattern.DefaultLeft(onShip: true, vtol: true, "L"), "expected the aircraft, not the deck's lanes, to pick the side");
     }
 
     /// <summary>06L and 06R a kilometre apart, landing east, then the same runways from the west as 24R and 24L.</summary>
@@ -279,10 +283,10 @@ internal static class ApproachLineTests
         var north = RunwayNames.ParallelSide(lines, 0);
         var south = RunwayNames.ParallelSide(lines, 1);
         Expect(north == "L" && south == "R", $"expected L and R, got {north} and {south}");
-        Expect(ApproachPattern.DefaultLeft(null, north), "expected the north runway's circuit north, on its left landing east");
-        Expect(!ApproachPattern.DefaultLeft(null, south), "expected the south runway's circuit south, on its right landing east");
-        Expect(!ApproachPattern.DefaultLeft(null, RunwayNames.Mirrored(north)), "expected the north runway's circuit north, on its right landing west");
-        Expect(ApproachPattern.DefaultLeft(null, RunwayNames.Mirrored(south)), "expected the south runway's circuit south, on its left landing west");
+        Expect(ApproachPattern.DefaultLeft(onShip: false, vtol: false, north), "expected the north runway's circuit north, on its left landing east");
+        Expect(!ApproachPattern.DefaultLeft(onShip: false, vtol: false, south), "expected the south runway's circuit south, on its right landing east");
+        Expect(!ApproachPattern.DefaultLeft(onShip: false, vtol: false, RunwayNames.Mirrored(north)), "expected the north runway's circuit north, on its right landing west");
+        Expect(ApproachPattern.DefaultLeft(onShip: false, vtol: false, RunwayNames.Mirrored(south)), "expected the south runway's circuit south, on its left landing west");
     }
 
     private static void GuidanceStraightIn()
@@ -354,18 +358,37 @@ internal static class ApproachLineTests
     {
         var deck = (Threshold: new Vector2(0, 0), FarEnd: new Vector2(200, 0));
         var ship = new Vector2(100, 0);
-        var route = ApproachGuidance.Choose(new Vector2(100, 20000), deck.Threshold, deck.FarEnd, left: true, Offset, 926f, carrier: true);
+        var orbit = CarrierOrbit.Of(deck.Threshold, deck.FarEnd, left: true, vtol: false);
+        var route = ApproachGuidance.Choose(new Vector2(100, 20000), deck.Threshold, deck.FarEnd, left: true, Offset, 926f, orbit);
         Expect(route.Kind == JoinKind.Orbit, $"expected an orbit join from north of the ship, got {route.Kind}");
-        ExpectNear(Vector2.Distance(route.Join, ship), CarrierOrbit.RadiusMeters);
+        ExpectNear(Vector2.Distance(route.Join, ship), CarrierOrbit.PlaneRadiusMeters);
         var toJoin = Vector2.Normalize(route.Join - new Vector2(100, 20000));
         ExpectNear(Vector2.Dot(toJoin, route.Onward), 1f);
         Expect(route.Onward.X * (route.Join.Y - ship.Y) - route.Onward.Y * (route.Join.X - ship.X) < 0f || Vector2.Dot(route.Join - ship, route.Onward) < 1e-3f,
             "expected the join tangent to the orbit");
         var radial = route.Join - ship;
         Expect(radial.X * route.Onward.Y - radial.Y * route.Onward.X > 0f, "expected the orbit flown counter-clockwise");
-        Expect(ApproachGuidance.Choose(new Vector2(-20000, 2000), deck.Threshold, deck.FarEnd, left: true, Offset, 926f, carrier: true).Kind == JoinKind.StraightIn,
+        Expect(ApproachGuidance.Choose(new Vector2(-20000, 2000), deck.Threshold, deck.FarEnd, left: true, Offset, 926f, orbit).Kind == JoinKind.StraightIn,
             "expected a straight-in from astern, in the cone");
-        Expect(ApproachGuidance.Choose(new Vector2(100, 5500), deck.Threshold, deck.FarEnd, left: true, Offset, 926f, carrier: true).Kind == JoinKind.None,
+        Expect(ApproachGuidance.Choose(new Vector2(100, 5500), deck.Threshold, deck.FarEnd, left: true, Offset, 926f, orbit).Kind == JoinKind.None,
+            "expected none within a turn of the orbit");
+    }
+
+    /// <summary>The same deck with a right-hand 1 nm circuit, which the aircraft can come much closer to before joining.</summary>
+    private static void GuidanceJoinsVtolOrbit()
+    {
+        var deck = (Threshold: new Vector2(0, 0), FarEnd: new Vector2(200, 0));
+        var ship = new Vector2(100, 0);
+        var orbit = CarrierOrbit.Of(deck.Threshold, deck.FarEnd, left: false, vtol: true);
+        var (offset, _) = ApproachPattern.Size(onShip: true, vtol: true, Offset);
+        var aircraft = new Vector2(100, 2500);
+        var route = ApproachGuidance.Choose(aircraft, deck.Threshold, deck.FarEnd, left: false, offset, 926f, orbit);
+        Expect(route.Kind == JoinKind.Orbit, $"expected an orbit join 2.5 km north of the ship, got {route.Kind}");
+        ExpectNear(Vector2.Distance(route.Join, ship), CarrierOrbit.VtolRadiusMeters);
+        ExpectNear(Vector2.Dot(Vector2.Normalize(route.Join - aircraft), route.Onward), 1f);
+        var radial = route.Join - ship;
+        Expect(radial.X * route.Onward.Y - radial.Y * route.Onward.X < 0f, "expected the orbit flown clockwise");
+        Expect(ApproachGuidance.Choose(new Vector2(100, 2100), deck.Threshold, deck.FarEnd, left: false, offset, 926f, orbit).Kind == JoinKind.None,
             "expected none within a turn of the orbit");
     }
 
@@ -374,6 +397,16 @@ internal static class ApproachLineTests
         var speed = 180f * 1852f / 3600f;
         ExpectNear(TurnPath.RadiusMeters, speed * speed / 9.80665f);
         Expect(MathF.Abs(TurnPath.RadiusMeters - 874f) < 1f, $"expected about 874 m, got {TurnPath.RadiusMeters}");
+    }
+
+    private static void CircuitSizeByAircraft()
+    {
+        var (offset, turn) = ApproachPattern.Size(onShip: true, vtol: true, Offset);
+        ExpectNear(offset, 1852f);
+        ExpectNear(turn, TurnPath.Radius(120f));
+        Expect(MathF.Abs(turn - 389f) < 1f, $"expected about 389 m, got {turn}");
+        Expect(ApproachPattern.Size(onShip: true, vtol: false, Offset) == (Offset, TurnPath.RadiusMeters), "expected an aeroplane to keep the setting on a carrier");
+        Expect(ApproachPattern.Size(onShip: false, vtol: true, Offset) == (Offset, TurnPath.RadiusMeters), "expected every aircraft to keep the setting on land");
     }
 
     private static void QuarterTurnOnCircle()
@@ -442,14 +475,36 @@ internal static class ApproachLineTests
     /// <summary>A 200 m deck landing east from the origin: the turn in leaves on the north, turns left, and rolls out on the centre line.</summary>
     private static void CarrierTurnIn()
     {
-        var orbit = CarrierOrbit.Of(new Vector2(0, 0), new Vector2(200, 0));
-        ExpectPoint(orbit.Ship, new Vector2(100, 0));
-        ExpectNear(Vector2.Distance(orbit.Leave, orbit.Ship), CarrierOrbit.RadiusMeters);
+        var orbit = CarrierOrbit.Of(new Vector2(0, 0), new Vector2(200, 0), left: true, vtol: false);
+        ExpectNear(orbit.Radius, CarrierOrbit.PlaneRadiusMeters);
+        ExpectNear(orbit.TurnRadius, TurnPath.RadiusMeters);
         Expect(orbit.Leave.X < 0f && orbit.Leave.Y > 0f, $"expected the turn in to leave astern on the left, got {orbit.Leave}");
-        ExpectNear(orbit.RollOut.Y, 0f);
-        ExpectNear(orbit.Ship.X - orbit.RollOut.X, CarrierOrbit.RollOutMeters);
-        Expect(CarrierOrbit.RollOutMeters > 1.8f * 1852f && CarrierOrbit.RollOutMeters < 2.2f * 1852f, $"expected about 2 nm, got {CarrierOrbit.RollOutMeters}");
         Expect(orbit.Sweep > 0f, "expected a left turn in");
+        ExpectTurnIn(orbit, 3652f);
+    }
+
+    /// <summary>The same deck with a right-hand circuit: the turn in leaves on the south, turns right, and rolls out closer in.</summary>
+    private static void VtolCarrierTurnIn()
+    {
+        var orbit = CarrierOrbit.Of(new Vector2(0, 0), new Vector2(200, 0), left: false, vtol: true);
+        ExpectNear(orbit.Radius, CarrierOrbit.VtolRadiusMeters);
+        ExpectNear(orbit.TurnRadius, TurnPath.Radius(ApproachPattern.VtolKnots));
+        Expect(orbit.Leave.X < 0f && orbit.Leave.Y < 0f, $"expected the turn in to leave astern on the right, got {orbit.Leave}");
+        Expect(orbit.Sweep < 0f, "expected a right turn in");
+        var radial = orbit.Leave - orbit.Ship;
+        var heading = orbit.Heading(orbit.Leave);
+        Expect(radial.X * heading.Y - radial.Y * heading.X < 0f, "expected the orbit flown clockwise");
+        ExpectTurnIn(orbit, 1411f);
+    }
+
+    /// <summary>The turn in off <paramref name="orbit"/>, on a deck landing east, rolls out <paramref name="rollOut"/> meters astern heading east.</summary>
+    private static void ExpectTurnIn(CarrierOrbit orbit, float rollOut)
+    {
+        ExpectPoint(orbit.Ship, new Vector2(100, 0));
+        ExpectNear(Vector2.Distance(orbit.Leave, orbit.Ship), orbit.Radius);
+        ExpectNear(orbit.RollOut.Y, 0f);
+        ExpectNear(orbit.Ship.X - orbit.RollOut.X, CarrierOrbit.RollOutDistance(orbit.Radius, orbit.TurnRadius));
+        Expect(MathF.Abs(orbit.Ship.X - orbit.RollOut.X - rollOut) < 1f, $"expected about {rollOut} m astern, got {orbit.Ship.X - orbit.RollOut.X}");
         var arc = new Vector2[TurnPath.MaxPoints(360f)];
         var count = TurnPath.Around(orbit.TurnCenter, orbit.Leave, orbit.Sweep, arc);
         Expect(Vector2.Distance(arc[count - 1], orbit.RollOut) < 1f, $"expected the turn in to end at the roll out, got {arc[count - 1]}");

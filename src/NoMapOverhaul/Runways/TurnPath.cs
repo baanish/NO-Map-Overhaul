@@ -6,7 +6,8 @@ namespace NoMapOverhaul.Runways;
 /// <summary>
 /// The turns an aircraft flies through the corners of a route, so the pattern and the way in read as flown paths
 /// rather than a box. The radius policy is one jet turn: <see cref="PatternKnots"/>, the pattern speed, at
-/// <see cref="BankDegrees"/> of bank, which is <c>v² / (g tan bank)</c>, about 874 m or 0.47 nm. A turn is that
+/// <see cref="BankDegrees"/> of bank, which is <c>v² / (g tan bank)</c>, about 874 m or 0.47 nm. An aircraft that can
+/// hover flies a carrier's circuit slower, at <see cref="ApproachPattern.VtolKnots"/>, so its turns are tighter. A turn is that
 /// radius unless its legs are too short for it: a leg shared by two turns gives each half its length, and the first
 /// and last legs give their one turn all of theirs. A shorter turn is tighter, down to a sharp corner on a leg of no
 /// length. Points are in meters, X east and Y north, so a positive turn is to the left.
@@ -20,7 +21,10 @@ public static class TurnPath
     public const float BankDegrees = 45f;
 
     /// <summary>The turn radius at <see cref="PatternKnots"/> and <see cref="BankDegrees"/>.</summary>
-    public static readonly float RadiusMeters = Square(PatternKnots * 1852f / 3600f) / (9.80665f * MathF.Tan(BankDegrees * MathF.PI / 180f));
+    public static readonly float RadiusMeters = Radius(PatternKnots);
+
+    /// <summary>The turn radius at <paramref name="knots"/> and <see cref="BankDegrees"/>.</summary>
+    public static float Radius(float knots) => Square(knots * 1852f / 3600f) / (9.80665f * MathF.Tan(BankDegrees * MathF.PI / 180f));
 
     /// <summary>The most a chord of a drawn turn turns through, so a quarter turn is 12 chords.</summary>
     public const float ChordDegrees = 7.5f;
