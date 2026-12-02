@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.0 - Unreleased
+
+### Added
+
+- A Runway tool, the rail's eighth, on key `9`. Click a runway or carrier deck end to target it: its approach line and traffic pattern show at any range, with the turns drawn as flown and dashes from your aircraft to the way in. A carrier deck also gets its orbit and the turn in from astern. **Flip** moves the pattern to the other side, and **Clear** goes back to the nearest runway. **Map / Approach Pattern** sets its size.
+
+### Changed
+
+- The approach line has a mark at every kilometre or mile from the threshold, numbered when zoomed in, and comes off friendly carrier decks too.
+
 ## 0.6.1 - 2026-11-12
 
 ### Added
