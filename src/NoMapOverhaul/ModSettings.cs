@@ -83,8 +83,8 @@ internal sealed class ModSettings
         MapToolWaypointReachKm = Bind(SettingSections.MapToolsWaypoints, "WaypointReachKm", 2.5f, "Reached within (km)", "A waypoint counts as reached once you fly within this distance of it, and the route moves on to the next. NOAutopilot's default.", new AcceptableValueRange<float>(0.1f, 20f), advanced: true);
         MapToolWaypointPassedKm = Bind(SettingSections.MapToolsWaypoints, "WaypointPassedKm", 10f, "Passed within (km)", "A waypoint behind you also counts as reached while it's within this distance, so a wide miss still moves the route on. NOAutopilot's default. 0 turns it off.", new AcceptableValueRange<float>(0f, 50f), advanced: true);
 
-        MapToolTracksOnMinimap = Bind(SettingSections.MapToolsTracks, "ShowOnMinimap", true, "Tracks on minimap", "Show the Track tool's tracks on the minimap as well as the full map. Off keeps the minimap clear of them. Show on minimap, under General, hides them too.");
-        MapToolMaxTracks = Bind(SettingSections.MapToolsTracks, "MaxTracks", 10, "Most tracks", "Most aircraft the Track tool tracks at once. Click a tracked aircraft to drop its track and make room.", new AcceptableValueRange<int>(1, 20), advanced: true);
+        MapToolTracksInHud = Bind(SettingSections.MapToolsTracks, "ShowInHud", true, "Tracks in HUD", "Show each track's data block in the 3D view too, under the aircraft. Off keeps tracks to the maps.");
+        MapToolMaxTracks = Bind(SettingSections.MapToolsTracks, "MaxTracks", 32, "Most tracks", "Most aircraft you track at once. Click a tracked aircraft to drop its track and make room. Teammates' tracks don't count.", new AcceptableValueRange<int>(1, 64), advanced: true);
 
         MapToolsKey = Bind(SettingSections.MapToolsKeysAndLimits, "ToolsKey", new KeyboardShortcut(KeyCode.H), "Tools key", "Open or close the tools rail while the full map is open, like clicking Tools. H isn't bound in the game's default controls.");
         MapToolUndoKey = Bind(SettingSections.MapToolsKeysAndLimits, "UndoKey", new KeyboardShortcut(KeyCode.Z), "Undo key", "Undo the last drawing change while the full map is open. Z isn't bound in the game's default controls.");
@@ -236,7 +236,7 @@ internal sealed class ModSettings
     public ConfigEntry<float> MapToolWaypointReachKm { get; }
     public ConfigEntry<float> MapToolWaypointPassedKm { get; }
 
-    public ConfigEntry<bool> MapToolTracksOnMinimap { get; }
+    public ConfigEntry<bool> MapToolTracksInHud { get; }
     public ConfigEntry<int> MapToolMaxTracks { get; }
 
     /// <summary>

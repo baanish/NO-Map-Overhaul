@@ -59,6 +59,12 @@ public interface IWorldLabels
     void Add(Vector3 position, string text, ShapeColor color);
 
     /// <summary>
+    /// <see cref="Add"/>, but with the text's top a line below the point rather than centred on it, so it clears the
+    /// game's own HUD marker on a unit.
+    /// </summary>
+    void AddBelow(Vector3 position, string text, ShapeColor color);
+
+    /// <summary>
     /// Draws a level ring around a point in the 3D view as a thin line, radius in meters, with the centre in the same
     /// global meters as <see cref="Add"/>. Hidden with the HUD, and where it passes behind the camera.
     /// </summary>
@@ -143,11 +149,6 @@ public abstract class MapTool
 
     /// <summary>A new mission: the store is already empty and unit ids mean new units. Forget any per-mission state.</summary>
     public virtual void OnMissionStart()
-    {
-    }
-
-    /// <summary>The player's side changed mid-mission: units that were friendly may not be. Forget anything that relied on that.</summary>
-    public virtual void OnTeamChange()
     {
     }
 

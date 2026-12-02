@@ -16,20 +16,24 @@ public enum TrackTrend
 /// <summary>What the game knows about a tracked aircraft, read the way its own map tooltip reads it.</summary>
 public readonly struct AircraftReading
 {
-    public AircraftReading(string unitName, string typeName, Vector3 position, float speed, float heading)
+    public AircraftReading(string typeName, string? callsign, string? name, Vector3 position, float speed, float heading)
     {
-        UnitName = unitName;
         TypeName = typeName;
+        Callsign = callsign;
+        Name = name;
         Position = position;
         Speed = speed;
         Heading = heading;
     }
 
-    /// <summary>The unit's name: "Player [Type]" for a player's aircraft, the type alone for the AI's.</summary>
-    public string UnitName { get; }
-
     /// <summary>The aircraft type's name.</summary>
     public string TypeName { get; }
+
+    /// <summary>The pilot's callsign, such as "Viper 1-1", or null when none is known or the pilot is the AI.</summary>
+    public string? Callsign { get; }
+
+    /// <summary>The player's name without the callsign, or null for the AI.</summary>
+    public string? Name { get; }
 
     /// <summary>Global meters: X east, Y up from sea level, Z north.</summary>
     public Vector3 Position { get; }
@@ -59,13 +63,13 @@ public readonly struct AirbaseFix
 /// <summary>
 /// A track's data block, laid out like a radar controller's:
 /// <code>
-/// Baanish FA-26
+/// FA-26 Viper 1-1 Baanish
 /// 12.4k ft ^ 420kt 270°
 /// NBSCLI 045° 18nm
 /// </code>
-/// The callsign (a player's name; an AI aircraft has none) and type, then altitude above sea level with the climb or
-/// descent trend, speed and heading, then the nearest friendly airbase with the bearing from it to the aircraft and the
-/// range. Units follow the map tools' distance setting. Culture-invariant.
+/// The type, callsign and player's name (an AI aircraft shows its type alone), then altitude above sea level with the
+/// climb or descent trend, speed and heading, then a reference line such as <see cref="AirbaseLine"/>. Units follow the
+/// map tools' distance setting. Headings and bearings read 360 for north, never 000. Culture-invariant.
 /// </summary>
 public static class TrackBlock
 {
@@ -75,8 +79,8 @@ public static class TrackBlock
     /// <summary>The shortest gap between two altitudes the trend is judged over, so one jittery frame can't flip it.</summary>
     public const float MinTrendSeconds = 0.5f;
 
-    /// <summary>Longest callsign shown; a longer player name is cut short.</summary>
-    public const int MaxCallsignLength = 16;
+    /// <summary>Longest callsign or name shown; a longer one is cut short.</summary>
+    public const int MaxNameLength = 16;
 
     /// <summary>The map's HUD font holds ASCII alone, so an arrow glyph such as U+2191 would show as "?".</summary>
     public const string ClimbMark = " ^";
@@ -89,19 +93,49 @@ public static class TrackBlock
         : TrackTrend.Level;
 
     /// <summary>
-    /// The player's name in "Player [Type]", the name the game gives a player's aircraft, or null for any other name,
-    /// such as an AI aircraft's, which is its type.
+    /// A player's name split into the name and the callsign after its last "|", the form "name | Viper 1-1", each
+    /// trimmed. No "|", or nothing on one side of it, leaves the whole name and no callsign.
     /// </summary>
-    public static string? Callsign(string unitName, string typeName)
+    public static void SplitPlayerName(string playerName, out string name, out string? callsign)
     {
-        var suffix = " [" + typeName + "]";
-        if (!unitName.EndsWith(suffix, StringComparison.Ordinal) || unitName.Length == suffix.Length)
+        var bar = playerName.LastIndexOf('|');
+        name = playerName.Trim();
+        callsign = null;
+        if (bar < 0)
+        {
+            return;
+        }
+
+        var before = playerName.Substring(0, bar).Trim();
+        var after = playerName.Substring(bar + 1).Trim();
+        if (before.Length > 0 && after.Length > 0)
+        {
+            name = before;
+            callsign = after;
+        }
+    }
+
+    /// <summary>"270°", with north as "360°" the way controllers say it.</summary>
+    public static string Heading(float degrees)
+    {
+        var text = NavFormat.Bearing(degrees);
+        return text == "000°" ? "360°" : text;
+    }
+
+    /// <summary>
+    /// The nearest airbase's short name, with the bearing from it to the aircraft and the range, or null with no
+    /// airbase. The block's third line until a runway reference replaces it.
+    /// </summary>
+    public static string? AirbaseLine(IReadOnlyList<AirbaseFix> airbases, Vector3 position, DistanceUnit unit)
+    {
+        var flat = new Vector2(position.X, position.Z);
+        if (!TryNearest(airbases, flat, out var airbase))
         {
             return null;
         }
 
-        var name = unitName.Substring(0, unitName.Length - suffix.Length).Trim();
-        return name.Length == 0 ? null : name.Length > MaxCallsignLength ? name.Substring(0, MaxCallsignLength) : name;
+        return airbase.Name + " " + Heading(NavFormat.BearingDegrees(airbase.Position, flat)) + " " +
+            NavFormat.Distance(Vector2.Distance(airbase.Position, flat), unit);
     }
 
     /// <summary>"12.4k ft" to the nearest 100 ft at any height, or "3780 m" to the nearest 10 m. Below sea level shows as 0.</summary>
@@ -141,27 +175,31 @@ public static class TrackBlock
         return !float.IsPositiveInfinity(best);
     }
 
-    public static string Format(in AircraftReading reading, TrackTrend trend, IReadOnlyList<AirbaseFix> airbases, DistanceUnit unit)
+    /// <param name="reference">The third line, or null for none.</param>
+    public static string Format(in AircraftReading reading, TrackTrend trend, string? reference, DistanceUnit unit)
     {
         var text = new StringBuilder(64);
-        var callsign = Callsign(reading.UnitName, reading.TypeName);
-        if (callsign != null)
+        text.Append(reading.TypeName);
+        if (reading.Callsign != null)
         {
-            text.Append(callsign).Append(' ');
+            text.Append(' ').Append(Cut(reading.Callsign));
         }
 
-        text.Append(reading.TypeName).Append('\n');
-        text.Append(Altitude(reading.Position.Y, unit));
-        text.Append(trend == TrackTrend.Climbing ? ClimbMark : trend == TrackTrend.Descending ? DescentMark : string.Empty);
-        text.Append(' ').Append(NavFormat.Speed(reading.Speed, unit)).Append(' ').Append(NavFormat.Bearing(reading.Heading));
-        var flat = new Vector2(reading.Position.X, reading.Position.Z);
-        if (TryNearest(airbases, flat, out var airbase))
+        if (reading.Name != null)
         {
-            text.Append('\n').Append(airbase.Name).Append(' ')
-                .Append(NavFormat.Bearing(NavFormat.BearingDegrees(airbase.Position, flat))).Append(' ')
-                .Append(NavFormat.Distance(Vector2.Distance(airbase.Position, flat), unit));
+            text.Append(' ').Append(Cut(reading.Name));
+        }
+
+        text.Append('\n').Append(Altitude(reading.Position.Y, unit));
+        text.Append(trend == TrackTrend.Climbing ? ClimbMark : trend == TrackTrend.Descending ? DescentMark : string.Empty);
+        text.Append(' ').Append(NavFormat.Speed(reading.Speed, unit)).Append(' ').Append(Heading(reading.Heading));
+        if (reference != null)
+        {
+            text.Append('\n').Append(reference);
         }
 
         return text.ToString();
     }
+
+    private static string Cut(string text) => text.Length > MaxNameLength ? text.Substring(0, MaxNameLength) : text;
 }

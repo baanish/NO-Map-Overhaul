@@ -5,6 +5,7 @@ using NoMapOverhaul.MapTools.BearingRange;
 using NoMapOverhaul.MapTools.Circle;
 using NoMapOverhaul.MapTools.Pen;
 using NoMapOverhaul.MapTools.Text;
+using NoMapOverhaul.MapTools.Track;
 using NoMapOverhaul.MapTools.Waypoint;
 
 namespace NoMapOverhaul.Sharing;
@@ -181,6 +182,8 @@ public sealed class ReceivedDrawings
                 for (var i = 0; i < a.Count; i++)
                     if (!SamePoint(a[i].Point, b[i].Point) || a[i].Elevation != b[i].Elevation) return false;
                 return true;
+            case TrackMark a when right is TrackMark b:
+                return SamePoint(a.At, b.At);
             default:
                 return false;
         }
@@ -230,7 +233,7 @@ public static class SharedShapeVisibility
     /// zero position and elevation, and each recipient places it from its own tracks.
     /// </summary>
     public static bool CanShare(MapShape shape) =>
-        shape is BearingRangeShape or CircleShape or PenStroke or TextNote or WaypointRoute;
+        shape is BearingRangeShape or CircleShape or PenStroke or TextNote or WaypointRoute or TrackMark;
 
     /// <summary>Every anchor must pass the recipient's visibility check; sender fallback data cannot establish visibility.</summary>
     public static bool HasKnownAnchors(MapShape shape, Func<uint, bool> known)
@@ -250,6 +253,8 @@ public static class SharedShapeVisibility
                 for (var i = 0; i < route.Count; i++)
                     if (!Visible(route[i].Point)) return false;
                 return true;
+            case TrackMark track:
+                return Visible(track.At);
             default:
                 return false;
         }

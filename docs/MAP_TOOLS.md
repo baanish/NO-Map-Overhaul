@@ -126,21 +126,21 @@ Pick a swatch, then Recolour. Point at one of your drawings and it shows in that
 
 ## Track
 
-Track is for a player working as air traffic control. Click a friendly aircraft's icon to track it. A ring goes round the icon, and a data block hangs beside it on a short line:
+Track is for a player working as air traffic control. Click an aircraft's icon to track it: any aircraft on your side, or an enemy while your side has an accurate fix on it, the same rule the game's map tooltip uses before it shows an enemy's speed, altitude, and heading. A ring goes round the icon, and a data block hangs beside it on a short line:
 
 ```text
-Maverick KR-67 Ifrit
+KR-67 Ifrit Viper 1-1 Maverick
 12.4k ft ^ 420kt 270°
 SNDRFT 045° 18nm
 ```
 
-The first line is the player's name and the aircraft type. An AI aircraft shows its type alone. The second line is the altitude above sea level, a `^` while it climbs or a `v` while it descends faster than about 300 ft a minute, the speed, and the heading. The third line is the nearest airbase of your side, carriers included, with the bearing from that airbase to the aircraft and its range. Altitude reads to the nearest 100 ft, or 10 m in kilometres. Speed reads in knots beside nautical miles, km/h beside kilometres, and mph beside statute miles.
+The first line is the aircraft type, the pilot's callsign, and the player's name. An AI aircraft shows its type alone. The callsign comes from the player's name when it has the form `name | Viper 1-1`. With the [Client-Side Renamer](https://github.com/baanish/NO-Client-Side-Renamer) installed, a player whose name carries no callsign gets the one their row in its alias list gives, and a callsign read from a name goes into that list as a new row, switched off, so it renames nobody. The second line is the altitude above sea level, a `^` while it climbs or a `v` while it descends faster than about 300 ft a minute, the speed, and the heading. The third line is the nearest airbase of your side, carriers included, with the bearing from that airbase to the aircraft and its range. Altitude reads to the nearest 100 ft, or 10 m in kilometres. Speed reads in knots beside nautical miles, km/h beside kilometres, and mph beside statute miles. North reads 360, never 000.
 
-The track follows the aircraft, and its data block updates once a second. Click the aircraft again to drop its track. You can track up to 10 aircraft at once, set by **Most tracks**. The strip shows how many you're tracking.
+The track follows the aircraft, and its data block updates once a second. The block also shows in the 3D view, under the aircraft, unless you turn off **Tracks in HUD**. Click the aircraft again to drop its track. You can track up to 32 aircraft at once, set by **Most tracks**. The strip shows how many you're tracking. Teammates' tracks don't count.
 
 On the full map the data block takes the upper right of its ring when that's clear, then the upper left, lower right, and lower left, then the same corners further out. It keeps clear of unit icons, airbase names, and other labels, as the other tools' labels do.
 
-Tracks are yours alone. They aren't shared, the Eraser and Undo don't touch them, and **Clear** leaves them. A track goes when its aircraft is destroyed or lands and leaves the game, and every track goes when you change team or leave the mission. Only aircraft on your side can be tracked, or any aircraft while you're spectating with no side. Tracks show on the minimap too, unless you turn off **Tracks on minimap**.
+A track is a drawing. Undo, the Eraser, right click, and **Clear** remove it, and it goes to your Broadcast channel like any other drawing. A teammate receives which aircraft you track and nothing else: their own game builds the block from what it shows them. Each aircraft shows one block, your own track first. A track goes when its aircraft is destroyed, lands and leaves the game, or leaves your side, and an enemy's track goes when your side loses its accurate fix.
 
 ## Planning ideas
 

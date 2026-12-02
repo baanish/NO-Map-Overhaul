@@ -44,7 +44,7 @@ By default the labels are pale green with a black outline. They don't show on th
 
 ### Map tools
 
-On the full map, the **Tools** button just outside the map's top-left corner, or the `H` key, opens a rail of planning tools beside the map. Keys `1` to `8` pick bearing and range measurements, range circles, text notes that can tag a contact, a pen, a waypoint route with markers in the 3D view, an eraser, a recolour tool, and an ATC track tool that puts a data block on a friendly aircraft. `Z` and `Y` undo and redo. Drawings start local and clear when you leave the mission. The [map tools guide](MAP_TOOLS.md) covers every tool, the mouse and keys, and planning ideas.
+On the full map, the **Tools** button just outside the map's top-left corner, or the `H` key, opens a rail of planning tools beside the map. Keys `1` to `8` pick bearing and range measurements, range circles, text notes that can tag a contact, a pen, a waypoint route with markers in the 3D view, an eraser, a recolour tool, and an ATC track tool that puts a data block on an aircraft. `Z` and `Y` undo and redo. Drawings start local and clear when you leave the mission. The [map tools guide](MAP_TOOLS.md) covers every tool, the mouse and keys, and planning ideas.
 
 ## How the runway end is chosen
 
@@ -110,8 +110,8 @@ The table lists the sections in the order F1 shows them.
 | Map Tools / Drawing | Text size, *advanced* | TextSize | `10` | Size of text the tools draw on the map. |
 | Map Tools / Waypoints | Reached within (km), *advanced* | WaypointReachKm | `2.5` | How close to a waypoint counts as reaching it. |
 | Map Tools / Waypoints | Passed within (km), *advanced* | WaypointPassedKm | `10` | How far behind you a waypoint still counts as reached. `0` turns it off. |
-| Map Tools / Tracks | Tracks on minimap | ShowOnMinimap | `true` | Show the Track tool's tracks on the minimap as well as the full map. Off keeps them to the full map. **Show on minimap** under Map Tools / General hides them too. |
-| Map Tools / Tracks | Most tracks, *advanced* | MaxTracks | `10` | Most aircraft the Track tool tracks at once, from `1` to `20`. |
+| Map Tools / Tracks | Tracks in HUD | ShowInHud | `true` | Show each track's data block in the 3D view too, under the aircraft. Off keeps tracks to the maps. |
+| Map Tools / Tracks | Most tracks, *advanced* | MaxTracks | `32` | Most aircraft you track at once, from `1` to `64`. Teammates' tracks don't count. |
 | Map Tools / Keys and Limits | Tools key | ToolsKey | `H` | Open or close the tools rail while the full map is open, like clicking Tools. |
 | Map Tools / Keys and Limits | Undo key | UndoKey | `Z` | Undo while the full map is open. |
 | Map Tools / Keys and Limits | Redo key | RedoKey | `Y` | Redo while the full map is open. |

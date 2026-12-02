@@ -45,6 +45,7 @@ internal static class Program
         tests.AddRange(ReceivedDrawingsTests.All);
         tests.AddRange(WaypointTests.All);
         tests.AddRange(TrackToolTests.All);
+        tests.AddRange(RenamerAliasesTests.All);
         tests.AddRange(PenTextTests.All);
         tests.AddRange(CollaborativeEraseTests.All);
         tests.AddRange(DrawingAuthorTests.All);

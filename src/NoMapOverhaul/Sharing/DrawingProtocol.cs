@@ -9,6 +9,7 @@ using NoMapOverhaul.MapTools.BearingRange;
 using NoMapOverhaul.MapTools.Circle;
 using NoMapOverhaul.MapTools.Pen;
 using NoMapOverhaul.MapTools.Text;
+using NoMapOverhaul.MapTools.Track;
 using NoMapOverhaul.MapTools.Waypoint;
 
 namespace NoMapOverhaul.Sharing;
@@ -57,7 +58,7 @@ public sealed class DrawingPacket
 public static class DrawingProtocol
 {
     public const uint Magic = 0x444F4D4E;
-    public const byte Version = 6;
+    public const byte Version = 7;
     public const int MaxPacketBytes = 65536;
     /// <summary>Per owner snapshot. The local drawing and pen-point settings top out at 100 and 2,500, so they fit.</summary>
     public const int MaxShapes = 100;
@@ -353,7 +354,7 @@ public static class DrawingProtocol
         Require(CanonicalChannel(shape.Channel));
         byte kind = shape switch
         {
-            BearingRangeShape => 1, CircleShape => 2, PenStroke => 3, TextNote => 4, WaypointRoute => 5,
+            BearingRangeShape => 1, CircleShape => 2, PenStroke => 3, TextNote => 4, WaypointRoute => 5, TrackMark => 6,
             _ => throw new InvalidDataException()
         };
         writer.Write(kind); writer.Write(shape.Id); WriteText(writer, shape.Channel, DrawingChannels.MaxNameLength);
@@ -387,6 +388,9 @@ public static class DrawingProtocol
                 {
                     WritePoint(writer, route[i].Point, ref points); WriteElevation(writer, route[i].Point, route[i].Elevation);
                 }
+                break;
+            case TrackMark track:
+                Require(track.At.IsAnchored); WritePoint(writer, track.At, ref points);
                 break;
         }
     }
@@ -422,7 +426,7 @@ public static class DrawingProtocol
     private static MapShape ReadShape(BinaryReader reader, ref int points)
     {
         var kind = reader.ReadByte();
-        Require(kind >= 1 && kind <= 5);
+        Require(kind >= 1 && kind <= 6);
         var id = reader.ReadInt32(); Require(id > 0);
         var channel = ReadText(reader, DrawingChannels.MaxNameLength); Require(CanonicalChannel(channel));
         var color = new ShapeColor(reader.ReadByte(), reader.ReadByte(), reader.ReadByte(), reader.ReadByte());
@@ -463,6 +467,10 @@ public static class DrawingProtocol
                 }
                 shape = WaypointRoute.Of(color, waypoints);
                 break;
+            case 6:
+                var aircraft = ReadPoint(reader, ref points); Require(aircraft.IsAnchored);
+                shape = new TrackMark(aircraft, color);
+                break;
             default: throw new InvalidDataException();
         }
         shape.Id = id; shape.Channel = channel;
@@ -477,6 +485,7 @@ public static class DrawingProtocol
         PenStroke pen => pen.Points.Count,
         TextNote => 1,
         WaypointRoute route => route.Count,
+        TrackMark => 1,
         _ => throw new ArgumentException("Unknown drawing shape.", nameof(shape))
     };
 

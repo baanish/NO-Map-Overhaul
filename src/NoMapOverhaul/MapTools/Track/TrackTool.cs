@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Globalization;
+using System.Numerics;
 
 namespace NoMapOverhaul.MapTools.Track;
 
@@ -12,40 +13,48 @@ public interface ITrackSource
     /// <summary>The most tracks at once: the MaxTracks setting.</summary>
     int MaxTracks { get; }
 
-    /// <summary>Whether tracks show on the map being shown: always on the full map, on the minimap per its setting.</summary>
-    bool Shown { get; }
+    /// <summary>Whether data blocks also show in the 3D view: the ShowInHud setting.</summary>
+    bool ShowInHud { get; }
 
     /// <summary>
-    /// The aircraft while it may be tracked: in the game, an aircraft, and on the player's side, or any aircraft while
-    /// the player has no side, as the game's map shows every unit then. False for anything else.
+    /// The aircraft while it may be tracked: an aircraft whose speed, altitude and heading the game's own map tooltip
+    /// shows, so one on the player's side, an enemy while the side's fix on it is accurate, or any aircraft while the
+    /// player has no side. False for anything else, an enemy whose fix is lost included.
     /// </summary>
     bool TryRead(uint unitId, out AircraftReading reading);
 
-    /// <summary>The player's side's airbases that tracks give their range from. Rebuilt on each call.</summary>
-    IReadOnlyList<AirbaseFix> Airbases();
+    /// <summary>The block's third line for an aircraft at this global position, or null for none.</summary>
+    string? ReferenceLine(Vector3 position, DistanceUnit units);
+
+    /// <summary>Writes a line to the mod's log: each track placed, dropped, lost, or received, for checking sharing.</summary>
+    void Log(string message);
 }
 
 /// <summary>
-/// Air traffic control tracks: click a friendly aircraft to put a track on it, a ring round its icon and a data block
-/// beside it on a leader, and click it again to drop the track. The block follows the aircraft and refreshes once a
-/// second, like a radar sweep (see <see cref="TrackBlock"/>). A track goes when its aircraft dies, lands and despawns,
-/// or leaves the player's side, and every track goes on a new mission or a change of team. Tracks are the player's
-/// own: not shared, erased, or undone, and drawn in the colour picked when they were placed.
+/// Air traffic control tracks: click an aircraft to put a <see cref="TrackMark"/> on it, a ring round its icon and a
+/// data block beside it on a leader, and click it again to drop the track. The block follows the aircraft and
+/// refreshes once a second, like a radar sweep (see <see cref="TrackBlock"/>). A track is a drawing, so it shares,
+/// erases, and undoes like one; a teammate's track gets its block from this player's own game through
+/// <see cref="FollowReceived"/>. Each aircraft shows one block: the player's own track first, then the first
+/// teammate's. A track goes when its aircraft dies, lands and despawns, leaves the player's side, or, for an enemy,
+/// when the side's accurate fix on it is lost.
 /// </summary>
 public sealed class TrackTool : MapTool
 {
     /// <summary>How often a data block is rebuilt, in seconds.</summary>
     public const float RefreshSeconds = 1f;
 
-    private const string IdleStatus = "Click a friendly aircraft to track it. Click it again to drop it.";
-    private const string NotAircraftStatus = "Only friendly aircraft can be tracked.";
+    private const string IdleStatus = "Click an aircraft to track it. Click it again to drop it.";
+    private const string NotTrackableStatus = "Only friendly aircraft, or enemies with an accurate fix, can be tracked.";
     private const string FullStatus = "Track limit reached. Click a tracked aircraft to drop it.";
 
     private readonly ITrackSource _source;
-    private readonly TrackStore _tracks = new();
+
+    /// <summary>The aircraft given a block this frame, so a second track on one aircraft stays hidden.</summary>
+    private readonly HashSet<uint> _shown = new();
+
     private string _status = IdleStatus;
     private bool _warning;
-    private bool _shown = true;
     private string _counter = string.Empty;
     private (int Count, int Max) _counterKey = (-1, -1);
 
@@ -61,29 +70,23 @@ public sealed class TrackTool : MapTool
 
     public override bool Warning => _warning;
 
-    /// <summary>"3/10": aircraft tracked out of the most allowed.</summary>
+    /// <summary>"3/32": this player's tracks out of the most allowed. Teammates' tracks don't count.</summary>
     public override string Counter
     {
         get
         {
-            var key = (_tracks.Count, _source.MaxTracks);
+            var key = (Count: Count(), Max: _source.MaxTracks);
             if (key != _counterKey)
             {
                 _counterKey = key;
-                _counter = key.Count.ToString(CultureInfo.InvariantCulture) + "/" + key.MaxTracks.ToString(CultureInfo.InvariantCulture);
+                _counter = key.Count.ToString(CultureInfo.InvariantCulture) + "/" + key.Max.ToString(CultureInfo.InvariantCulture);
             }
 
             return _counter;
         }
     }
 
-    public TrackStore Tracks => _tracks;
-
     public override void OnActivate() => SetStatus(IdleStatus, warning: false);
-
-    public override void OnMissionStart() => ClearTracks();
-
-    public override void OnTeamChange() => ClearTracks();
 
     public override void OnClick(MapPointer pointer)
     {
@@ -93,94 +96,132 @@ public sealed class TrackTool : MapTool
             return;
         }
 
-        if (_tracks.Remove(unit.UnitId))
+        if (Find(unit.UnitId) is { } tracked)
         {
+            Context.Shapes.Remove(tracked);
+            _source.Log($"Track dropped on unit {unit.UnitId}.");
             SetStatus(IdleStatus, warning: false);
-            InvalidateOverlay();
             return;
         }
 
         if (!_source.TryRead(unit.UnitId, out var reading))
         {
-            SetStatus(NotAircraftStatus, warning: true);
+            SetStatus(NotTrackableStatus, warning: true);
             return;
         }
 
-        var entry = new TrackEntry(unit.UnitId, Context.Color, unit.Position);
-        if (!_tracks.TryAdd(entry, _source.MaxTracks))
+        var mark = new TrackMark(unit, Context.Color);
+        Refresh(mark, reading);
+        if (Count() >= _source.MaxTracks || !Context.Shapes.Add(mark))
         {
             SetStatus(FullStatus, warning: true);
             return;
         }
 
-        entry.Refresh(reading, _source.Time, Context.Units, _source.Airbases());
+        _source.Log($"Track placed on unit {unit.UnitId} ({reading.TypeName}) on channel '{mark.Channel}'.");
         SetStatus(IdleStatus, warning: false);
-        InvalidateOverlay();
     }
 
     /// <summary>
-    /// Every frame, map open or not: drops tracks whose aircraft can no longer be tracked, and rebuilds each data block
-    /// once <see cref="RefreshSeconds"/> have passed or the units changed. No allocations unless a block is rebuilt.
+    /// Every frame, map open or not, before teammates' tracks: forgets this player's tracks whose aircraft can no
+    /// longer be tracked, and rebuilds each data block once <see cref="RefreshSeconds"/> have passed or the units
+    /// changed. No allocations unless a block is rebuilt.
     /// </summary>
     public override void OnFrame(IWorldLabels labels)
     {
-        var shown = _source.Shown;
-        if (shown != _shown)
+        _shown.Clear();
+        var shapes = Context.Shapes.Shapes; // Forget replaces the store's lists and leaves this one as it was
+        for (var i = 0; i < shapes.Count; i++)
         {
-            _shown = shown;
-            InvalidateOverlay();
+            if (shapes[i] is not TrackMark mark)
+            {
+                continue;
+            }
+
+            if (!_source.TryRead(mark.At.UnitId, out var reading))
+            {
+                Context.Shapes.Forget(mark);
+                _source.Log($"Track on unit {mark.At.UnitId} lost: the aircraft is gone, off your side, or its fix is lost.");
+                continue;
+            }
+
+            Follow(mark, reading, labels);
+        }
+    }
+
+    /// <summary>
+    /// A teammate's track, after <see cref="OnFrame"/>: its block is rebuilt from this player's own game. It hides
+    /// while the aircraft can't be read here, or while another track already shows a block on the aircraft; the
+    /// owner's game forgets it once the aircraft is gone.
+    /// </summary>
+    public void FollowReceived(TrackMark mark, IWorldLabels labels)
+    {
+        var shown = mark.Text.Length > 0;
+        if (_shown.Contains(mark.At.UnitId) || !_source.TryRead(mark.At.UnitId, out var reading))
+        {
+            mark.Lose();
+            if (shown)
+            {
+                _source.Log($"Teammate's track on unit {mark.At.UnitId} hidden.");
+            }
+
+            return;
         }
 
-        if (_tracks.Count == 0)
+        Follow(mark, reading, labels);
+        if (!shown)
         {
+            _source.Log($"Teammate's track on unit {mark.At.UnitId} shown on channel '{mark.Channel}'.");
+        }
+    }
+
+    private void Follow(TrackMark mark, in AircraftReading reading, IWorldLabels labels)
+    {
+        if (!_shown.Add(mark.At.UnitId))
+        {
+            mark.Lose();
             return;
         }
 
         var now = _source.Time;
-        var units = Context.Units;
-        IReadOnlyList<AirbaseFix>? airbases = null;
-        for (var i = _tracks.Count - 1; i >= 0; i--)
+        if (now - mark.RefreshedAt >= RefreshSeconds || now < mark.RefreshedAt || Context.Units != mark.Units)
         {
-            var entry = _tracks.Entries[i];
-            if (!_source.TryRead(entry.UnitId, out var reading))
-            {
-                _tracks.RemoveAt(i);
-                InvalidateOverlay();
-                continue;
-            }
+            Refresh(mark, reading);
+        }
 
-            if (now - entry.RefreshedAt >= RefreshSeconds || now < entry.RefreshedAt || units != entry.Units)
-            {
-                entry.Refresh(reading, now, units, airbases ??= _source.Airbases());
-                InvalidateOverlay();
-            }
+        if (_source.ShowInHud)
+        {
+            mark.AddWorldLabel(Context, labels);
         }
     }
 
-    /// <summary>Each track's ring and data block. The block sits beside the ring on a leader (<see cref="LabelKind.Track"/>).</summary>
-    public override void DrawOverlay(IMapCanvas canvas)
+    private void Refresh(TrackMark mark, in AircraftReading reading) =>
+        mark.Refresh(reading, _source.Time, Context.Units, _source.ReferenceLine(reading.Position, Context.Units));
+
+    private TrackMark? Find(uint unitId)
     {
-        if (!_shown)
+        var shapes = Context.Shapes.Shapes;
+        for (var i = 0; i < shapes.Count; i++)
         {
-            return;
+            if (shapes[i] is TrackMark mark && mark.At.UnitId == unitId)
+            {
+                return mark;
+            }
         }
 
-        var radius = MapCanvasMetrics.TrackRingRadius * canvas.MetersPerIconUnit;
-        var entries = _tracks.Entries;
-        for (var i = 0; i < entries.Count; i++)
-        {
-            var entry = entries[i];
-            canvas.TryResolve(new MapPoint(entry.Position, entry.UnitId), out var at);
-            canvas.Circle(at, radius, entry.Color);
-            canvas.Label(LabelAnchor.Track(at), entry.Text, entry.Color);
-        }
+        return null;
     }
 
-    private void ClearTracks()
+    private int Count()
     {
-        _tracks.Clear();
-        SetStatus(IdleStatus, warning: false);
-        InvalidateOverlay();
+        var shapes = Context.Shapes.Shapes;
+        var count = 0;
+        for (var i = 0; i < shapes.Count; i++)
+        {
+            count += shapes[i] is TrackMark ? 1 : 0;
+        }
+
+        return count;
     }
 
     private void SetStatus(string status, bool warning)

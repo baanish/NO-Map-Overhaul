@@ -19,7 +19,7 @@ Your settings are saved, so next time you only need to join the same side.
 
 ## What gets shared
 
-Pen lines, circles, text notes, waypoint routes, and Bearing/range arrows all share. They show on your teammates' full map and minimap. Arrows, notes, and circles also show in their 3D view, the same as yours do.
+Pen lines, circles, text notes, waypoint routes, Bearing/range arrows, and tracks all share. They show on your teammates' full map and minimap. Arrows, notes, circles, and track data blocks also show in their 3D view, the same as yours do. A shared track carries only which aircraft it's on, and each teammate's game fills in the data block from what it shows them.
 
 A drawing on a unit, such as a note on a contact or an arrow to a bandit, sends only which unit it's on. Each teammate's game places it using what their own side knows. When their side loses the unit, the drawing stops where it was last seen and reads `lost`, as yours does. If their side has never seen the unit at all, the drawing stays hidden until it does.
 

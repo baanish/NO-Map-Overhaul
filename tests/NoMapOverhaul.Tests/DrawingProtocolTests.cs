@@ -174,7 +174,7 @@ internal static class DrawingProtocolTests
             {
                 Marshal.WriteByte(prefix, 5, (byte)kind);
                 Expect(DrawingProtocol.TryReadHeader(prefix, DrawingProtocol.MaxPacketBytes, out var version, out var readKind) &&
-                    version == 6 && readKind == kind, "a declared full frame needs only six native bytes for version and kind");
+                    version == DrawingProtocol.Version && readKind == kind, "a declared full frame needs only six native bytes for version and kind");
                 Marshal.WriteByte(prefix, 4, 5);
                 Expect(DrawingProtocol.TryReadHeader(prefix, DrawingProtocol.MaxPacketBytes, out version, out readKind) &&
                     version == 5 && readKind == kind, "another version is recognized before allocating or copying a payload");
@@ -364,17 +364,18 @@ internal static class DrawingProtocolTests
         foreach (var packet in packets)
         {
             var bytes = Encode(packet);
-            Expect(bytes[4] == 6, "unit-linked circles, notes and routes need protocol version six");
+            Expect(bytes[4] == 7, "shared tracks need protocol version seven");
             Expect(BitConverter.ToUInt32(bytes, DrawingProtocol.SequenceOffset) == packet.Sequence,
                 "the receiver reads a snapshot's sequence before decoding it");
             Decode(bytes);
+            Reject(Replace(bytes, 4, new byte[] { 6 }));
             Reject(Replace(bytes, 4, new byte[] { 5 }));
             Reject(Replace(bytes, 4, new byte[] { 4 }));
             Reject(Replace(bytes, 4, new byte[] { 3 }));
             Reject(Replace(bytes, 4, new byte[] { 2 }));
             Expect(!DrawingProtocol.IsOtherVersion(bytes) && DrawingProtocol.IsOtherVersion(Replace(bytes, 4, new byte[] { 3 })) &&
-                DrawingProtocol.IsOtherVersion(Replace(bytes, 4, new byte[] { 5 })) &&
-                DrawingProtocol.IsOtherVersion(Replace(bytes, 4, new byte[] { 7 })), "another release's frames are told apart from malformed data");
+                DrawingProtocol.IsOtherVersion(Replace(bytes, 4, new byte[] { 6 })) &&
+                DrawingProtocol.IsOtherVersion(Replace(bytes, 4, new byte[] { 8 })), "another release's frames are told apart from malformed data");
             Expect(!DrawingProtocol.IsOtherVersion(Replace(bytes, 0, new byte[] { 0 })), "a frame without the magic is malformed, not another version");
         }
     }
