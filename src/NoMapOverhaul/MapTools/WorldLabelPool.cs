@@ -108,7 +108,7 @@ internal sealed class WorldLabelPool : IWorldLabels
             if ((_points[i] - point).sqrMagnitude < SamePointPixels * SamePointPixels)
             {
                 stack = _stacks[i];
-                centerY = _stackBottoms[stack] - 0.5f * height;
+                centerY = Mathf.Min(_stackBottoms[stack] - 0.5f * height, centerY);
                 break;
             }
         }
