@@ -54,11 +54,11 @@ internal static class ApproachLineTests
         ("away from a carrier an aeroplane's way in joins its orbit going counter-clockwise", GuidanceJoinsCarrierOrbit),
         ("away from a carrier the way in for an aircraft that can hover joins its 1 nm orbit going clockwise", GuidanceJoinsVtolOrbit),
         ("the turn radius is 180 kt at 45 degrees of bank", TurnRadiusPolicy),
-        ("on a carrier an aircraft that can hover flies a 1 nm circuit at 120 kt; everything else the setting with jet turns", CircuitSizeByAircraft),
+        ("on a carrier an aircraft that can hover flies a 1 nm circuit at 120 kt with upwind 0.1 nm off the deck; everything else the setting with jet turns and upwind 0.25 nm off", CircuitSizeByAircraft),
         ("a quarter turn starts and ends a turn radius from the corner, on a circle of that radius", QuarterTurnOnCircle),
         ("a turn on a short leg tightens to fit, sharing a leg between two turns", ShortLegsTightenTurns),
         ("a rounded route starts and ends where the corners do and turns the way the corner does", RoundedRouteEnds),
-        ("the pattern's turns are a jet turn, and upwind's fits its leg", PatternTurns),
+        ("the pattern's turns are a jet turn, with no upwind past the far end too", PatternTurns),
         ("an aeroplane's carrier turn in leaves the orbit astern on the left and rolls out about 2 nm out", CarrierTurnIn),
         ("a carrier turn in for an aircraft that can hover leaves astern on the right and rolls out about 0.76 nm out", VtolCarrierTurnIn),
     };
@@ -243,19 +243,22 @@ internal static class ApproachLineTests
         Expect(target.Targeted is null, "expected Clear to drop the target");
     }
 
-    /// <summary>Downwind 2.5 nm off, so base turns 2.5 nm out, and upwind 0.5 nm past the far end: the settings' defaults.</summary>
+    /// <summary>
+    /// Downwind 2.5 nm off, so base turns 2.5 nm out, and upwind 0.5 nm past the far end: the settings' defaults. Upwind
+    /// runs 0.25 nm (463 m) beside the runway on the side away from the pattern, from abeam the threshold.
+    /// </summary>
     private static void LeftPatternTo09() =>
         ExpectCorners(Pattern(EastWest.Start, EastWest.End, left: true),
-            new(2000, 0), new(2926, 0), new(2926, 4630), new(-4630, 4630), new(-4630, 0), new(0, 0));
+            new(0, -463), new(2926, -463), new(2926, 4630), new(-4630, 4630), new(-4630, 0), new(0, 0));
 
     private static void RightPatternTo09() =>
         ExpectCorners(Pattern(EastWest.Start, EastWest.End, left: false),
-            new(2000, 0), new(2926, 0), new(2926, -4630), new(-4630, -4630), new(-4630, 0), new(0, 0));
+            new(0, 463), new(2926, 463), new(2926, -4630), new(-4630, -4630), new(-4630, 0), new(0, 0));
 
-    /// <summary>Landing west, left is south.</summary>
+    /// <summary>Landing west, left is south, so upwind runs on the north.</summary>
     private static void LeftPatternTo27() =>
         ExpectCorners(Pattern(EastWest.End, EastWest.Start, left: true),
-            new(0, 0), new(-926, 0), new(-926, -4630), new(6630, -4630), new(6630, 0), new(2000, 0));
+            new(2000, 463), new(-926, 463), new(-926, -4630), new(6630, -4630), new(6630, 0), new(2000, 0));
 
     private static void BaseTurnsAt45Degrees()
     {
@@ -380,7 +383,7 @@ internal static class ApproachLineTests
         var deck = (Threshold: new Vector2(0, 0), FarEnd: new Vector2(200, 0));
         var ship = new Vector2(100, 0);
         var orbit = CarrierOrbit.Of(deck.Threshold, deck.FarEnd, left: false, vtol: true);
-        var (offset, _) = ApproachPattern.Size(onShip: true, vtol: true, Offset);
+        var (offset, _, _) = ApproachPattern.Size(onShip: true, vtol: true, Offset);
         var aircraft = new Vector2(100, 2500);
         var route = ApproachGuidance.Choose(aircraft, deck.Threshold, deck.FarEnd, left: false, offset, 926f, orbit);
         Expect(route.Kind == JoinKind.Orbit, $"expected an orbit join 2.5 km north of the ship, got {route.Kind}");
@@ -401,12 +404,15 @@ internal static class ApproachLineTests
 
     private static void CircuitSizeByAircraft()
     {
-        var (offset, turn) = ApproachPattern.Size(onShip: true, vtol: true, Offset);
+        var (offset, turn, beside) = ApproachPattern.Size(onShip: true, vtol: true, Offset);
         ExpectNear(offset, 1852f);
         ExpectNear(turn, TurnPath.Radius(120f));
         Expect(MathF.Abs(turn - 389f) < 1f, $"expected about 389 m, got {turn}");
-        Expect(ApproachPattern.Size(onShip: true, vtol: false, Offset) == (Offset, TurnPath.RadiusMeters), "expected an aeroplane to keep the setting on a carrier");
-        Expect(ApproachPattern.Size(onShip: false, vtol: true, Offset) == (Offset, TurnPath.RadiusMeters), "expected every aircraft to keep the setting on land");
+        ExpectNear(beside, 185.2f);
+        ExpectNear(ApproachPattern.UpwindBesideMeters, 463f);
+        var plane = (Offset, TurnPath.RadiusMeters, ApproachPattern.UpwindBesideMeters);
+        Expect(ApproachPattern.Size(onShip: true, vtol: false, Offset) == plane, "expected an aeroplane to keep the setting on a carrier");
+        Expect(ApproachPattern.Size(onShip: false, vtol: true, Offset) == plane, "expected every aircraft to keep the setting on land");
     }
 
     private static void QuarterTurnOnCircle()
@@ -456,7 +462,10 @@ internal static class ApproachLineTests
         }
     }
 
-    /// <summary>The defaults: downwind 2.5 nm off, upwind 0.5 nm, so every turn fits a full jet turn.</summary>
+    /// <summary>
+    /// The defaults: downwind 2.5 nm off, upwind 0.5 nm, so every turn fits a full jet turn. Upwind's leg runs the
+    /// runway's length too, so with none past the far end the crosswind turn is still a full one, started beside the runway.
+    /// </summary>
     private static void PatternTurns()
     {
         var corners = Pattern(EastWest.Start, EastWest.End, left: true);
@@ -467,9 +476,10 @@ internal static class ApproachLineTests
             ExpectNear(cuts[corner], TurnPath.RadiusMeters);
         }
 
-        ApproachPattern.Corners(EastWest.Start, EastWest.End, left: true, Offset, 300f, corners);
+        ApproachPattern.Corners(EastWest.Start, EastWest.End, left: true, Offset, 0f, ApproachPattern.UpwindBesideMeters, corners);
         TurnPath.Cuts(corners, ApproachPattern.CornerCount, TurnPath.RadiusMeters, cuts);
-        ExpectNear(cuts[1], 300f);
+        ExpectNear(cuts[1], TurnPath.RadiusMeters);
+        ExpectPoint(corners[1] - new Vector2(cuts[1], 0), new Vector2(2000 - 874.4f, -463));
     }
 
     /// <summary>A 200 m deck landing east from the origin: the turn in leaves on the north, turns left, and rolls out on the centre line.</summary>
@@ -523,7 +533,7 @@ internal static class ApproachLineTests
     private static Vector2[] Pattern(Vector2 threshold, Vector2 farEnd, bool left)
     {
         var corners = new Vector2[ApproachPattern.CornerCount];
-        ApproachPattern.Corners(threshold, farEnd, left, Offset, 0.5f * 1852f, corners);
+        ApproachPattern.Corners(threshold, farEnd, left, Offset, 0.5f * 1852f, ApproachPattern.UpwindBesideMeters, corners);
         return corners;
     }
 

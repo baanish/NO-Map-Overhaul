@@ -68,7 +68,7 @@ internal sealed class ApproachLineGraphic
     private readonly FlatVector[] _routePath = new FlatVector[2 + 2 * TurnPath.MaxPoints(180f)];
     private ((Vector2 Threshold, Vector2 FarEnd, float Factor, float InverseScale, float Width, Color Color, float Rim, Color RimColor) Where,
         (bool Line, float Length, DistanceUnit Unit, int Marks) Line,
-        (bool Shown, bool Left, float Offset, float Upwind, float TurnRadius, bool Carrier, bool Vtol) Pattern) _drawnFor;
+        (bool Shown, bool Left, float Offset, float Upwind, float Beside, float TurnRadius, bool Carrier, bool Vtol) Pattern) _drawnFor;
     private (Vector2 Aircraft, Vector2 Waypoint, Vector2 Join, Vector2 Onward, float Factor, float Radius, float InverseScale, float Width, Color Color, float Rim, Color RimColor)
         _guidanceFor;
     private (Vector2 Threshold, Vector2 FarEnd, float InverseScale, float StripWidth, float Width, Color Color, float Rim, Color RimColor) _hoverFor;
@@ -106,13 +106,13 @@ internal sealed class ApproachLineGraphic
         var threshold = MapPoint(usage.GetStart(), factor);
         var farEnd = MapPoint(usage.GetEnd(), factor);
         var width = settings.ApproachLineWidth.Value * inverseScale;
-        var (patternOffset, turnRadius) = ApproachPattern.Size(carrier, vtol, settings.ApproachPatternOffsetNm.Value * NavFormat.MetersPerNauticalMile);
+        var (patternOffset, turnRadius, beside) = ApproachPattern.Size(carrier, vtol, settings.ApproachPatternOffsetNm.Value * NavFormat.MetersPerNauticalMile);
         var upwind = settings.ApproachPatternUpwindNm.Value * NavFormat.MetersPerNauticalMile;
         var lineColor = settings.ApproachLineColor.Value;
         var rim = settings.OutlineWidth.Value * inverseScale;
         var rimColor = settings.OutlineColor.Value;
         Rebuild(((threshold, farEnd, factor, inverseScale, width, lineColor, rim, rimColor), (line, length, unit, marks),
-            (patternLeft is not null && settings.ApproachPattern.Value, patternLeft ?? true, patternOffset, upwind, turnRadius, carrier, vtol)));
+            (patternLeft is not null && settings.ApproachPattern.Value, patternLeft ?? true, patternOffset, upwind, beside, turnRadius, carrier, vtol)));
 
         var route = patternLeft is { } left && aircraft is { } flying && settings.ApproachJoinGuidance.Value
             ? ApproachGuidance.Choose(flying, Flat(threshold / factor), Flat(farEnd / factor), left, patternOffset, upwind,
@@ -209,7 +209,7 @@ internal sealed class ApproachLineGraphic
 
     private void Rebuild(((Vector2 Threshold, Vector2 FarEnd, float Factor, float InverseScale, float Width, Color Color, float Rim, Color RimColor) Where,
         (bool Line, float Length, DistanceUnit Unit, int Marks) Line,
-        (bool Shown, bool Left, float Offset, float Upwind, float TurnRadius, bool Carrier, bool Vtol) Pattern) key)
+        (bool Shown, bool Left, float Offset, float Upwind, float Beside, float TurnRadius, bool Carrier, bool Vtol) Pattern) key)
     {
         if (key == _drawnFor)
         {
@@ -341,28 +341,22 @@ internal sealed class ApproachLineGraphic
     }
 
     /// <summary>
-    /// The legs from the far end round to the threshold, each with a chevron at the middle of its straight part and
-    /// each corner turned. With the straight-in line drawn, at <paramref name="lineLength"/> above 0, final stops where
+    /// The legs from beside the threshold round to the threshold, each with a chevron at the middle of its straight part
+    /// and each corner turned. With the straight-in line drawn, at <paramref name="lineLength"/> above 0, final stops where
     /// the line starts, and has no chevron.
     /// </summary>
     private void AddPattern((Vector2 Threshold, Vector2 FarEnd, float Factor, float InverseScale, float Width, Color Color, float Rim, Color RimColor) where,
-        (bool Shown, bool Left, float Offset, float Upwind, float TurnRadius, bool Carrier, bool Vtol) pattern, float lineLength)
+        (bool Shown, bool Left, float Offset, float Upwind, float Beside, float TurnRadius, bool Carrier, bool Vtol) pattern, float lineLength)
     {
         ApproachPattern.Corners(Flat(where.Threshold / where.Factor), Flat(where.FarEnd / where.Factor), pattern.Left, pattern.Offset, pattern.Upwind,
-            _corners);
+            pattern.Beside, _corners);
         TurnPath.Cuts(_corners, ApproachPattern.CornerCount, pattern.TurnRadius, _cuts);
         var finalLeg = ApproachPattern.CornerCount - 2;
         for (var leg = 0; leg <= finalLeg; leg++)
         {
             var corner = Map(_corners[leg], where.Factor);
             var next = Map(_corners[leg + 1], where.Factor);
-            var length = Vector2.Distance(corner, next);
-            if (length < 1e-6f)
-            {
-                continue; // a zero upwind leg
-            }
-
-            var along = (next - corner) / length;
+            var along = (next - corner).normalized;
             var from = corner + along * (_cuts[leg] * where.Factor);
             var to = next - along * (_cuts[leg + 1] * where.Factor);
             if (leg == finalLeg && lineLength > 0f)

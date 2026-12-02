@@ -4,7 +4,7 @@
 
 ### Added
 
-- A Runway tool, the rail's eighth, on key `9`. Click a runway or carrier deck end to target it: its approach line and traffic pattern show at any range, with the turns drawn as flown and dashes from your aircraft to the way in. A carrier deck also gets its orbit and the turn in from astern: a left-hand circuit 2.5 nm wide for aeroplanes, and a right-hand one 1 nm wide, orbited clockwise, for VTOL aircraft. **Flip** moves the pattern to the other side, and **Clear** goes back to the nearest runway. **Map / Approach Pattern** sets its size.
+- A Runway tool, the rail's eighth, on key `9`. Click a runway or carrier deck end to target it: its approach line and traffic pattern show at any range, with upwind beside the runway and the turns drawn as flown and dashes from your aircraft to the way in. A carrier deck also gets its orbit and the turn in from astern: a left-hand circuit 2.5 nm wide for aeroplanes, and a right-hand one 1 nm wide, orbited clockwise, for VTOL aircraft. **Flip** moves the pattern to the other side, and **Clear** goes back to the nearest runway. **Map / Approach Pattern** sets its size.
 
 ### Changed
 
