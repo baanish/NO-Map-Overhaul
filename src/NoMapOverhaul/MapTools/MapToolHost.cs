@@ -5,6 +5,7 @@ using NoMapOverhaul.MapTools.Eraser;
 using NoMapOverhaul.MapTools.Pen;
 using NoMapOverhaul.MapTools.Recolor;
 using NoMapOverhaul.MapTools.Text;
+using NoMapOverhaul.MapTools.Track;
 using NoMapOverhaul.MapTools.Waypoint;
 using BepInEx.Configuration;
 using TMPro;
@@ -189,7 +190,7 @@ internal sealed class MapToolHost
         _layer = new MapShapeLayer(settings, _context);
         _eraser = new EraserTool(_context, _layer, () => _visibleReceived, CanEraseReceived,
             shape => RequestSharedErase?.Invoke(shape) ?? false);
-        // Rail order, each with its icon and the key that picks it, 1 to 7 by default. Each tool lives in its own folder under MapTools.
+        // Rail order, each with its icon and the key that picks it, 1 to 8 by default. Each tool lives in its own folder under MapTools.
         var tools = new (MapTool Tool, RailIcon Icon, ConfigEntry<KeyboardShortcut> Key)[]
         {
             (new BearingRangeTool(_context), RailIcon.BearingRange, settings.MapToolBearingRangeKey),
@@ -199,6 +200,7 @@ internal sealed class MapToolHost
             (new WaypointTool(_context, settings), RailIcon.Waypoint, settings.MapToolWaypointKey),
             (_eraser, RailIcon.Eraser, settings.MapToolEraserKey),
             (new RecolorTool(_context, _layer), RailIcon.Recolor, settings.MapToolRecolorKey),
+            (new TrackTool(_context, new GameTrackSource(settings)), RailIcon.Track, settings.MapToolTrackKey),
         };
         _tools = System.Array.ConvertAll(tools, entry => entry.Tool);
         _openingTool = System.Array.FindIndex(_tools, tool => tool is BearingRange.BearingRangeTool);
@@ -607,9 +609,10 @@ internal sealed class MapToolHost
         else _store.KeepLocal();
         Received.Clear();
         _context.ForgetUnits();
-        if (newMission) foreach (var tool in _tools)
+        foreach (var tool in _tools)
         {
-            tool.OnMissionStart();
+            if (newMission) tool.OnMissionStart();
+            else tool.OnTeamChange();
         }
     }
 

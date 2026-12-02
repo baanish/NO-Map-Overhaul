@@ -146,6 +146,11 @@ public abstract class MapTool
     {
     }
 
+    /// <summary>The player's side changed mid-mission: units that were friendly may not be. Forget anything that relied on that.</summary>
+    public virtual void OnTeamChange()
+    {
+    }
+
     /// <summary>The button at this index of <see cref="Options"/> was clicked.</summary>
     public virtual void OnOption(int index)
     {

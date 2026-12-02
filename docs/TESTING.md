@@ -8,7 +8,7 @@ Automated checks come first, then in-game checks. A screenshot from one flight s
 dotnet run --project tests/NoMapOverhaul.Tests -c Release
 ```
 
-364 tests pass. They cover:
+383 tests pass. They cover:
 
 - the approach: nothing beyond range, the closer end from either side and over the runway, a base leg flown side-on, and the nearest of parallel and crossing runways;
 - callout text, painted-number overrides, L, C and R on parallel runways (Feldspar and Harmony Sands from the game data, and three lines), the abbreviation table, and the fallback abbreviation rule;
@@ -16,6 +16,7 @@ dotnet run --project tests/NoMapOverhaul.Tests -c Release
 - channel key modifiers: either Shift key or both matching a Shift binding, missing or extra keys blocking it, combinations requiring every other bound key, and non-Shift modifiers keeping their bound side;
 - bearing, distance, and altitude text in each unit, which unit the game's setting picks, and the straight-line range, so a target overhead reads its height;
 - the eraser and right-click: hit testing lines, rings, and labels where the map placed them, the topmost shape winning, reach, undoing an erase, and when a right-click is the game's, cancels, or deletes;
+- ATC tracks: the speed in each unit, altitude to the nearest 100 ft or 10 m, the callsign from a player's aircraft's name and none for the AI's, the climb and descent threshold, the whole data block pinned in nautical miles and kilometres and without an airbase, the nearest airbase's bearing and range, the store refusing a second track on one unit and past its cap, a click tracking and a second dropping, the ground and other units refused, the cap's warning, a track going with its aircraft, clearing on a new mission or team, refreshing once a second with the trend since the last refresh, a unit change rebuilding at once, the ring and block drawn in each track's colour and hidden on the minimap, and the block's corners and leader;
 - recolouring: a drawing taking the picked colour as one undo step on its own channel, one already that colour left alone, every shape keeping its geometry and text, and the preview redrawing when the colour changes;
 - the eraser with shared drawings: picking the nearest of shared and local shapes and breaking ties, skipping invisible geometry while a shape at alpha 1 stays selectable, refusing a read-only shape under an overlap, permission changing while the cursor stays still, refusing a stale reference, safe callback defaults, and remote requests keeping received drawings and local history;
 - who drew the drawing under the cursor: a teammate's owner by name, no one for your own, `Teammate` when the roster has no name, and one roster lookup per drawing pointed at;
@@ -76,6 +77,16 @@ pwsh ./tools/Test-SteamConnectionOwnership.ps1
 Its seven offline cases cover owned, foreign, invalid, and terminal callbacks. It makes no native Steam calls and applies no Harmony detours, since installing the patches needs the game's Mono runtime.
 
 The suite doesn't start Unity or the game. It doesn't cover drawing, map scale, font borrowing, input handling, 3D label stacking, the perf test switching the mod and map, or game-version compatibility.
+
+## Automated in-game checks for the Track tool
+
+NO-Agentic-Framework ran these on 2026-12-02, game build 26327221, in airborne free flight with friendly AI aircraft spawned nearby. They add evidence, but the owner's own check of how things look still decides.
+
+- **Placing and dropping.** With key 8 picked, clicking two friendly aircraft put a ring on each with a three-line block beside it, and the strip read 2/10. Clicking one again dropped its track and the strip read 1/10.
+- **Refused targets.** Clicking a friendly truck left nothing on the map, and the strip read "Only friendly aircraft can be tracked."
+- **Following.** After six seconds of flight each ring and block had moved with its aircraft, with new speed, heading, and range from the nearest airbase.
+- **Climb mark.** The arrow glyph first used for the climb trend showed as `?` in the map's font, which holds ASCII alone. `^` and `v` replaced it and read in game.
+- **Minimap and loss.** A tracked aircraft showed its ring and block on the minimap. Shooting it down removed its track. The log had no errors from the mod.
 
 ## Automated in-game checks for 0.6.1
 

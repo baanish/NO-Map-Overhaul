@@ -105,7 +105,8 @@ public sealed class PlacedLabel
             LeaderTo = Box.Nearest(Anchor.Point);
             var toward = LeaderTo - Anchor.Point;
             var length = toward.Length();
-            LeaderFrom = length > LabelLayout.LeaderStart ? Anchor.Point + toward * (LabelLayout.LeaderStart / length) : Anchor.Point;
+            var start = Anchor.Kind == LabelKind.Track ? MapCanvasMetrics.TrackRingRadius : LabelLayout.LeaderStart;
+            LeaderFrom = length > start ? Anchor.Point + toward * (start / length) : Anchor.Point;
         }
     }
 
@@ -129,7 +130,9 @@ public sealed class PlacedLabel
 /// first. A bearing tries past its arrowhead, beside the head, then slid back along its shaft, and last the nearest
 /// free slot within <see cref="LeaderReach"/>, joined to the head by a leader. A radius tries its ring at 12, 2, 10, 6,
 /// 4, and 8 o'clock; a waypoint number tries upper right, upper left, lower right, lower left. A note on a unit tries
-/// right, left, above, and below the unit's icon, then the same further out for a bigger icon. Other notes never move.
+/// right, left, above, and below the unit's icon, then the same further out for a bigger icon. A track's data block
+/// tries upper right, upper left, lower right, then lower left of its ring, on a leader, then the same further out.
+/// Other notes never move.
 /// Unity-free and allocation-free once its lists have grown. Sizes are icon units: about a screen pixel at 1080p, three
 /// quarters of one at 1440p, where the design's sizes are measured.
 /// </summary>
@@ -150,11 +153,17 @@ public sealed class LabelLayout
     /// <summary>How far a unit icon's box grows before labels keep clear of it: 6 px at 1440p.</summary>
     public const float IconMargin = 4.5f;
 
+    /// <summary>From a tracked aircraft to the near corner of its data block, the first time out: 32 px at 1440p.</summary>
+    public const float TrackReach = 24f;
+
     private const int SlideSteps = 4;
     private const int LeaderRings = 3;
     private const int LeaderDirections = 16;
     private const int FirstSlide = 3;
     private const int FirstLeader = FirstSlide + 2 * SlideSteps;
+
+    /// <summary>A track's data block's corners of the ring: upper right, upper left, lower right, lower left.</summary>
+    private static readonly Vector2[] TrackSides = { new(1f, 1f), new(-1f, 1f), new(1f, -1f), new(-1f, -1f) };
 
     /// <summary>A note on a unit's sides of the icon: right, left, above, below.</summary>
     private static readonly Vector2[] UnitNoteSides = { Vector2.UnitX, -Vector2.UnitX, Vector2.UnitY, -Vector2.UnitY };
@@ -174,10 +183,12 @@ public sealed class LabelLayout
         LabelKind.Bearing => FirstLeader + LeaderRings * LeaderDirections,
         LabelKind.Radius => RingDegrees.Length,
         LabelKind.UnitNote => 2 * UnitNoteSides.Length,
+        LabelKind.Track => 2 * TrackSides.Length,
         _ => 1,
     };
 
-    public static bool IsLeaderSlot(LabelKind kind, int slot) => kind == LabelKind.Bearing && slot >= FirstLeader;
+    /// <summary>A bearing's last slots hang from a leader; a track's data block always does.</summary>
+    public static bool IsLeaderSlot(LabelKind kind, int slot) => (kind == LabelKind.Bearing && slot >= FirstLeader) || kind == LabelKind.Track;
 
     /// <summary>Typed text, fixed or on a unit, drawn with a dark rim rather than on a plate.</summary>
     public static bool IsNote(LabelKind kind) => kind is LabelKind.Note or LabelKind.UnitNote;
@@ -217,6 +228,12 @@ public sealed class LabelLayout
                 // Clear of an icon the size of the game's waypoint marker, or of one twice that.
                 var clearance = (slot < UnitNoteSides.Length ? 1f : 2f) * MapCanvasMetrics.MarkerRadius + Gap;
                 center = Beside(origin, UnitNoteSides[slot % UnitNoteSides.Length], halfSize, clearance);
+                break;
+            case LabelKind.Track:
+                // The block's near corner on the diagonal, as far out again for the second four.
+                var diagonal = TrackSides[slot % TrackSides.Length];
+                var reach = (slot < TrackSides.Length ? 1f : 2f) * TrackReach * MathF.Sqrt(0.5f);
+                center = origin + diagonal * reach + diagonal * halfSize;
                 break;
             default:
                 center = origin;
@@ -395,7 +412,8 @@ public sealed class LabelLayout
         }
 
         // A leader slot sets its box's side, not its corner, at the ring's distance; a corner past the reach is too far.
-        return !IsLeaderSlot(anchor.Kind, slot) || Vector2.Distance(box.Nearest(anchor.Point), anchor.Point) <= LeaderReach;
+        return anchor.Kind != LabelKind.Bearing || !IsLeaderSlot(anchor.Kind, slot) ||
+               Vector2.Distance(box.Nearest(anchor.Point), anchor.Point) <= LeaderReach;
     }
 
     private static LabelBox SlotBox(PlacedLabel label, int slot)
