@@ -234,10 +234,11 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements
 
             foreach (var graphics in _graphics.Values)
             {
-                // A drawing on units redraws only when one of them moved or its track changed, not on every refresh: a
-                // parked, lost or destroyed unit leaves it as it was, and teammates' drawings on such units pile up.
-                // One out of view redraws only once its units could have brought it near.
-                if (graphics.Undrawn || restyle ||
+                // A drawing on units redraws only when one of them moved, its track changed or the drawing itself changed
+                // (its Revision), not on every refresh: a parked, lost or destroyed unit leaves it as it was, and
+                // teammates' drawings on such units pile up. One out of view redraws only once its units could have
+                // brought it near.
+                if (graphics.Undrawn || restyle || graphics.Shape!.Revision != graphics.DrawnRevision ||
                     (tick && graphics.Live && AnchorsMoved(graphics) && (graphics.InView || AnchorsNearView(graphics))))
                 {
                     var shape = graphics.Shape!;
@@ -885,6 +886,9 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements
 
         public bool Undrawn { get; private set; } = true;
 
+        /// <summary>The shape's <see cref="MapShape.Revision"/> when it was last drawn.</summary>
+        public int DrawnRevision { get; private set; }
+
         /// <summary>The stored shape this draws, or null for a tool's overlay. A different one draws on the next render.</summary>
         public MapShape? Shape
         {
@@ -911,6 +915,7 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements
             Anchors.Clear();
             HasBounds = false;
             Undrawn = false;
+            DrawnRevision = _shape?.Revision ?? 0;
         }
 
         /// <summary>True when this draw used a different number of labels from the last, so the labels need placing again.</summary>

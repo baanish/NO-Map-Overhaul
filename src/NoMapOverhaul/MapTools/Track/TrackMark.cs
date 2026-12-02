@@ -30,6 +30,10 @@ public sealed class TrackMark : MapShape
 
     public TrackTrend Trend { get; private set; }
 
+    private int _revision;
+
+    public override int Revision => _revision;
+
     public override MapShape WithColor(ShapeColor color) => new TrackMark(At, color)
     {
         Text = Text, RefreshedAt = RefreshedAt, Altitude = Altitude, Units = Units, Trend = Trend,
@@ -51,22 +55,32 @@ public sealed class TrackMark : MapShape
         Altitude = reading.Position.Y;
         RefreshedAt = now;
         Units = units;
-        Text = TrackBlock.Format(reading, Trend, reference, units);
+        var text = TrackBlock.Format(reading, Trend, reference, units);
+        if (text != Text)
+        {
+            Text = text;
+            _revision++;
+        }
     }
 
     /// <summary>Hides the block until the aircraft can be read again, which starts its trend afresh.</summary>
     public void Lose()
     {
+        _revision += Text.Length > 0 ? 1 : 0;
         Text = string.Empty;
         RefreshedAt = float.NegativeInfinity;
         Altitude = float.NaN;
         Trend = TrackTrend.Level;
     }
 
-    /// <summary>The ring and the block, or nothing while there's no block or the map can't place the aircraft.</summary>
+    /// <summary>
+    /// The ring and the block, or nothing while there's no block. A block means the aircraft was read this second, so
+    /// the map knows where it is: live, or for an enemy whose fix still holds, where the side last saw it.
+    /// </summary>
     public override void Draw(IMapCanvas canvas)
     {
-        if (!canvas.TryResolve(At, out var at) || Text.Length == 0)
+        canvas.TryResolve(At, out var at);
+        if (Text.Length == 0)
         {
             return;
         }
@@ -78,8 +92,9 @@ public sealed class TrackMark : MapShape
     /// <summary>The block again in the 3D view, under the aircraft's own HUD marker.</summary>
     public void AddWorldLabel(IMapView view, IWorldLabels labels)
     {
-        if (Text.Length > 0 && view.TryResolveWorld(At, out var position))
+        if (Text.Length > 0)
         {
+            view.TryResolveWorld(At, out var position);
             labels.AddBelow(position, Text, Color);
         }
     }

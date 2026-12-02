@@ -42,6 +42,8 @@ internal static class TrackToolTests
         ("a teammate's track gets its block from this player's game, and hides while the aircraft can't be read", ReceivedTrackUsesOwnGame),
         ("a shared track carries the aircraft's id and colour only", SharedTrackCarriesIdOnly),
         ("one block per aircraft: your own track first, then the first teammate's", OneBlockPerAircraft),
+        ("a block filling in or hiding marks the track for a redraw, and an unchanged block doesn't", BlockChangeRedraws),
+        ("a track whose fix holds without a live sighting shows at the last known position", StaleFixStillShows),
         ("placing, dropping, losing, and receiving a track each log a line", TrackEventsLogged),
         ("a data block sits upper right of its ring on a leader from the ring", BlockUpperRightOnLeader),
         ("a blocked data block tries the other corners, then further out", BlockTriesCornersThenFurther),
@@ -313,6 +315,38 @@ internal static class TrackToolTests
         Expect(first.Text.Length > 0, "expected the teammate's track back once yours is dropped");
     }
 
+    private static void BlockChangeRedraws()
+    {
+        var (tool, source, _) = Setup();
+        var labels = new RecordingLabels();
+        var received = new TrackMark(new MapPoint(Vector2.Zero, Viper), Cyan);
+        tool.OnFrame(labels);
+        tool.FollowReceived(received, labels);
+        var shown = received.Revision;
+        Expect(shown != 0, "expected the first block to mark the track for a redraw");
+        source.Time += 1f;
+        tool.OnFrame(labels);
+        tool.FollowReceived(received, labels);
+        Expect(received.Revision == shown, "expected a parked aircraft's unchanged block to leave the drawing alone");
+        source.Aircraft.Remove(Viper);
+        tool.OnFrame(labels);
+        tool.FollowReceived(received, labels);
+        Expect(received.Revision != shown, "expected a hidden block to mark the track for a redraw");
+    }
+
+    private static void StaleFixStillShows()
+    {
+        var (tool, _, context) = Setup();
+        tool.OnClick(OnUnit(Viper));
+        context.Live = false;
+        var labels = new RecordingLabels();
+        tool.OnFrame(labels);
+        var canvas = new RecordingCanvas { Live = false };
+        Marks(context)[0].Draw(canvas);
+        Expect(canvas.Rings.Count == 1 && canvas.Labels.Count == 1 && labels.Below.Count == 1,
+            "expected the ring and block on the map and in the 3D view while the fix holds");
+    }
+
     private static void TrackEventsLogged()
     {
         var (tool, source, _) = Setup();
@@ -437,16 +471,19 @@ internal static class TrackToolTests
         public float TextSize => 10f;
         public MapPoint? OwnAircraft => null;
 
+        /// <summary>Whether anchored points resolve on a live sighting; off, they resolve at their last known position.</summary>
+        public bool Live { get; set; } = true;
+
         public bool TryResolve(MapPoint point, out Vector2 position)
         {
             position = point.Position;
-            return true;
+            return Live;
         }
 
         public bool TryResolveWorld(MapPoint point, out Vector3 position)
         {
             position = new Vector3(point.Position.X, 0f, point.Position.Y);
-            return true;
+            return Live;
         }
 
         public float GroundElevation(Vector2 position) => 0f;
@@ -462,17 +499,18 @@ internal static class TrackToolTests
         public float MetersPerIconUnit => 10f;
         public float TextSize => 10f;
         public MapPoint? OwnAircraft => null;
+        public bool Live { get; set; } = true;
 
         public bool TryResolve(MapPoint point, out Vector2 position)
         {
             position = point.Position;
-            return true;
+            return Live;
         }
 
         public bool TryResolveWorld(MapPoint point, out Vector3 position)
         {
             position = new Vector3(point.Position.X, 0f, point.Position.Y);
-            return true;
+            return Live;
         }
 
         public void Line(Vector2 from, Vector2 to, ShapeColor color)
