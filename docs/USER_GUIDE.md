@@ -114,7 +114,7 @@ The table lists the sections in the order F1 shows them.
 | Map / Approach Line | Line colour | LineColor | `00D90066` | Approach line colour. The distance numbers use it at full strength. |
 | Map / Approach Line | Distance marks | DistanceMarks | `true` | Mark the line at every whole distance unit from the threshold and number the marks when zoomed in. |
 | Map / Approach Line | Carrier approach | Carriers | `true` | Let the line and the pattern come off a friendly carrier's deck. |
-| Map / Approach Line | Line width, *advanced* | LineWidth | `1` | Approach line width. |
+| Map / Approach Line | Line width, *advanced* | LineWidth | `1.5` | Width of the approach line, the traffic pattern, the carrier orbit and the way in. |
 | Map / Approach Pattern | Show traffic pattern | ShowPattern | `true` | Draw the traffic pattern to the targeted runway end, with an arrow on each leg. It starts on the left, on a carrier on the right for a VTOL aircraft, and on parallel runways on the side away from the other runway. **Flip** in the Runway tool moves it. A carrier deck also gets its orbit and the turn in from it. The nearest runway's automatic line never gets one. |
 | Map / Approach Pattern | Downwind offset (nm) | DownwindOffsetNm | `2.5` | How far downwind runs from the centre line, from `0.5` to `5`. Base is turned with the runway end 45 degrees behind, so final is as long. On a carrier, a VTOL aircraft's circuit is 1 nm whatever this is. |
 | Map / Approach Pattern | Upwind (nm) | UpwindNm | `0.5` | How far upwind runs past the far end before the crosswind turn, from `0` to `5`. |
