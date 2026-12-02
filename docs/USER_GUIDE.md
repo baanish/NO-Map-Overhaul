@@ -6,7 +6,7 @@ The [install guide](INSTALL.md) covers installing BepInEx and the mod, checking 
 
 ## What you see
 
-The runways, approach line, callout, boundary, and names show only at friendly airbases, meaning your faction's. When an airbase changes hands, its runways appear or disappear within a tenth of a second. Helicopters get the airbase boundary and names, but no runways, approach line, or callout. The Tarantula tiltrotor lands on runways, so it gets everything a plane does. Carriers get the approach line and, when you target the deck, its traffic pattern and orbit, all moving with the ship. They get no strip, number, or HUD callout, since the ship icon already marks the deck and its lanes have names, not numbers.
+The runways, approach line, callout, boundary, and names show only at friendly airbases, meaning your faction's. When an airbase changes hands, its runways appear or disappear within a tenth of a second. Helicopters get the airbase boundary and names, but no runways, approach line, or callout, unless you target a runway end with the Runway tool, which shows its line, pattern, and callout in a helicopter too. The Tarantula tiltrotor lands on runways, so it gets everything a plane does. Carriers get the approach line and, when you target the deck, its traffic pattern and orbit, all moving with the ship. They get no strip, number, or HUD callout, since the ship icon already marks the deck and its lanes have names, not numbers.
 
 ### On the map
 
@@ -108,7 +108,7 @@ The table lists the sections in the order F1 shows them.
 | Map / Runway Centre Line | Line width | Width | `1` | Centre line width, in map icon units. |
 | Map / Runway Centre Line | Dash length (m) | DashLength | `30` | Length of each dash on the ground, so dashes grow as you zoom in like the paint. Zoomed out, once a dash would be shorter than 2 map icon units, the line isn't drawn. |
 | Map / Runway Centre Line | Gap length (m) | GapLength | `60` | Gap between dashes on the ground. |
-| Map / Approach Line | Show approach line | ShowLine | `true` | Draw the dashed straight-in line, off the nearest runway or the targeted end. Off leaves only the targeted end's traffic pattern. |
+| Map / Approach Line | Show approach line | ShowLine | `true` | Draw the dashed straight-in line, off the nearest runway or the targeted end. Off leaves the targeted end's traffic pattern and way in, which have their own switches. |
 | Map / Approach Line | Show within (km) | TriggerRangeKm | `5` | How close to a runway the approach line and the HUD callout appear. A targeted end shows at any distance. |
 | Map / Approach Line | Line length (km) | LineLengthKm | `5` | Approach line length. |
 | Map / Approach Line | Line colour | LineColor | `00D90066` | Approach line colour. The distance numbers use it at full strength. |
