@@ -487,8 +487,8 @@ public sealed class Plugin : BaseUnityPlugin
     }
 
     /// <summary>
-    /// Where the aircraft is in the air; null on the ground or with no aircraft. A helicopter's picks no runway, but it
-    /// draws a targeted end's way in.
+    /// Where the aircraft is in the air; null on the ground or with no aircraft. A helicopter doesn't pick a runway
+    /// automatically, but it draws a targeted end's way in.
     /// </summary>
     private static FlatVector? FlyingPosition(Aircraft? aircraft)
     {
