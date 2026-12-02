@@ -88,6 +88,8 @@ Up to 0.4.0 this mod was called Baanish UI Improvements. Its saved settings carr
 
 The table lists the sections in the order F1 shows them.
 
+When a release changes a default, its first start moves a setting still at the old default to the new one, once, and keeps any you changed. 0.6.0 did this for the map's look, and 0.7.0 does it for the approach line's colour and width only.
+
 | Section | F1 name | Key | Default | What it does |
 | --- | --- | --- | --- | --- |
 | General | Enabled | Enabled | `true` | Off hides everything the mod draws, as if it were not installed. Use it to check whether a problem comes from the mod or the game. |
@@ -111,7 +113,7 @@ The table lists the sections in the order F1 shows them.
 | Map / Approach Line | Show approach line | ShowLine | `true` | Draw the dashed straight-in line, off the nearest runway or the targeted end. Off leaves the targeted end's traffic pattern and way in, which have their own switches. |
 | Map / Approach Line | Show within (km) | TriggerRangeKm | `5` | How close to a runway the approach line and the HUD callout appear. A targeted end shows at any distance. |
 | Map / Approach Line | Line length (km) | LineLengthKm | `5` | Approach line length. |
-| Map / Approach Line | Line colour | LineColor | `00D900B3` | Approach line colour. The distance numbers use it at full strength. |
+| Map / Approach Line | Line colour | LineColor | `00D900B2` | Approach line colour. The distance numbers use it at full strength. |
 | Map / Approach Line | Distance marks | DistanceMarks | `true` | Mark the line at every whole distance unit from the threshold and number the marks when zoomed in. |
 | Map / Approach Line | Carrier approach | Carriers | `true` | Let the line and the pattern come off a friendly carrier's deck. |
 | Map / Approach Line | Line width, *advanced* | LineWidth | `1.5` | Width of the approach line, the traffic pattern, the carrier orbit and the way in. |

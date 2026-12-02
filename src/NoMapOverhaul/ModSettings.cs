@@ -135,11 +135,11 @@ internal sealed class ModSettings
         var lookFor = Bind(SettingSections.Diagnostics, "LookUpdatedFor", string.Empty, "Look updated for", "The release that last moved the map's look to its new defaults once (LookUpgrade).", display: new ConfigurationManagerAttributes { Browsable = false });
         if (lookFor.Value != LookUpgrade.Release)
         {
-            foreach (var (section, key, _, _) in LookUpgrade.Changes)
+            foreach (var (_, section, key, _, _) in LookUpgrade.Changes)
             {
                 var definition = new ConfigDefinition(section, key);
                 if (_config.ContainsKey(definition) &&
-                    LookUpgrade.Upgrade(section, key, _config[definition].GetSerializedValue()) is { } upgraded)
+                    LookUpgrade.Upgrade(lookFor.Value, section, key, _config[definition].GetSerializedValue()) is { } upgraded)
                 {
                     _config[definition].SetSerializedValue(upgraded);
                 }
