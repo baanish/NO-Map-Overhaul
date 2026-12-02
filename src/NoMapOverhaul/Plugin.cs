@@ -4,6 +4,7 @@ using System.Reflection;
 using NoMapOverhaul.Airbases;
 using NoMapOverhaul.Diagnostics;
 using NoMapOverhaul.Drawing;
+using NoMapOverhaul.Hud;
 using NoMapOverhaul.MapTools;
 using NoMapOverhaul.Runways;
 using NoMapOverhaul.Sharing;
@@ -44,6 +45,7 @@ public sealed class Plugin : BaseUnityPlugin
     private ModSettings _settings = null!;
     private RunwayMapOverlay _mapOverlay = null!;
     private RunwayHudCallout _hudCallout = null!;
+    private FormationHover _formationHover = null!;
     private AirbaseBoundaryOverlay _boundaryOverlay = null!;
     private AirbaseLabelOverlay _labelOverlay = null!;
     private MapToolHost _mapTools = null!;
@@ -64,6 +66,7 @@ public sealed class Plugin : BaseUnityPlugin
         _settings = new ModSettings(Config);
         _mapOverlay = new RunwayMapOverlay(_settings);
         _hudCallout = new RunwayHudCallout(_settings);
+        _formationHover = new FormationHover(_settings);
         _boundaryOverlay = new AirbaseBoundaryOverlay(_settings);
         _labelOverlay = new AirbaseLabelOverlay(_settings);
         _mapTools = new MapToolHost(_settings);
@@ -86,6 +89,11 @@ public sealed class Plugin : BaseUnityPlugin
         if (!RunwayHudCallout.LabelFieldFound)
         {
             Logger.LogWarning("AirbaseOverlay.airbaseLabel is missing in this game version: no HUD runway callout, and map numbers use the default font.");
+        }
+
+        if (!FormationHover.FieldsFound)
+        {
+            Logger.LogWarning("AllyInfo's hover label fields are missing in this game version: no formation info on friendly hover.");
         }
 
         AutopilotRightClickPatch.Apply(_mapTools, Logger);
@@ -166,8 +174,8 @@ public sealed class Plugin : BaseUnityPlugin
     }
 
     /// <summary>
-    /// Per frame: the HUD label follows the camera, the numbers counter-rotate the heading-up minimap,
-    /// and the map tools take input and redraw what changed.
+    /// Per frame: the HUD label follows the camera, the formation readout follows the hovered friendly, the numbers
+    /// counter-rotate the heading-up minimap, and the map tools take input and redraw what changed.
     /// </summary>
     private void LateUpdate()
     {
@@ -199,6 +207,7 @@ public sealed class Plugin : BaseUnityPlugin
                 _hudCallout.Render(_approach);
                 _mapOverlay.KeepLabelsUpright();
                 ModTimings.Stop(ModSection.RunwayOverlays, runways);
+                _formationHover.Update();
                 _mapTools.Update(_hudCallout.HudStyle);
             });
         });
@@ -332,6 +341,7 @@ public sealed class Plugin : BaseUnityPlugin
         ShutdownStep(AutopilotRightClickPatch.Remove);
         ShutdownStep(_mapOverlay.Reset);
         ShutdownStep(_hudCallout.Reset);
+        ShutdownStep(_formationHover.Reset);
         ShutdownStep(_boundaryOverlay.Reset);
         ShutdownStep(_labelOverlay.Reset);
         ShutdownStep(_mapTools.Reset);
@@ -357,6 +367,7 @@ public sealed class Plugin : BaseUnityPlugin
     {
         _mapOverlay.Reset();
         _hudCallout.Reset();
+        _formationHover.Reset();
         _boundaryOverlay.Reset();
         _labelOverlay.Reset();
         _mapTools.Reset();

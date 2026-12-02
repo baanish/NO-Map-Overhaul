@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0 - Unreleased
+
+### Added
+
+- Formation info. When the HUD names a friendly aircraft near your aim, its range and height above you show left of its triangle, and the closure rate and a rough time to reach it show right of it. **HUD / Formation Info → Show formation info** turns it off.
+
 ## 0.6.1 - 2026-11-12
 
 ### Added

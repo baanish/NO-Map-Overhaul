@@ -47,6 +47,10 @@ See the [map tools guide](docs/MAP_TOOLS.md) for every tool, the keys, and plann
 
 Your side's airbases get a name label on the full map, so you can find the one someone just called out. That includes airbases a mission adds and ones your side captures. Enemy and neutral airbases get no name, since the game doesn't mark them.
 
+## Formation info
+
+Look at a friendly aircraft and the HUD names it as usual. The mod adds its range and height above you left of its triangle, and the closure rate and a rough time to reach it right of it. Enemy and neutral aircraft get nothing.
+
 ## Shared drawings
 
 Turn on sharing, name a channel such as `viper`, and everyone in your flight on the same channel sees each other's drawings on the map and minimap, with arrows, notes and circles in the 3D view too. Sharing works on player-hosted games and Steam dedicated servers, needs no server mod, and stays within your side. Point at a teammate's drawing to see who drew it.
