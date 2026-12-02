@@ -284,3 +284,70 @@ Minimap, mod on                          0.120     0.210     0.004     0.140    
 ```
 
 The second table is for finding where a cost comes from. **Canvas ms** is the time Unity spends rebuilding and batching all UI each frame, the game's included, so compare it with the mod-off phase like the fps. **Batches**, **SetPass**, **Draw calls**, and **Vertices** are Unity's render counters for the whole frame, and the two marker columns read n/a unless the game is a development build. **Mod graphics/TMP** counts the mod's graphics at the end of the condition's last slice, and how many of them are TextMeshPro text.
+
+The third table splits the mod's own time per frame:
+
+- **Draw** is drawing shapes into their meshes.
+- **Labels** is placing map labels.
+- **Upright** is turning markers and notes upright on the minimap.
+- **3D text** is the tools' per-frame work and 3D labels.
+- **3D rings** is the circles in the 3D view.
+- **Input** is the tools rail and strip and their input.
+- **Runways** is the HUD callout and runway numbers.
+- **Sharing** is sending and receiving teammates' drawings.
+- **Meshes** is rebuilding the mod's own meshes. Unity does that in its canvas update, so it counts in Canvas ms, not Mod ms.
+- **Other** is whatever Mod ms the named parts don't cover.
+
+The fourth table gives each part's single costliest frame. The 1% low comes from slow frames, which an average hides, so a part that is cheap on average but spikes shows up here. A frame with a garbage collection is left out, since the collection pauses whichever part happens to be running.
+
+To cancel, press the button again. The test also stops on its own if you leave the mission, lose the aircraft, or open or close the map. Your own drawings then come back with their undo history, and the map goes back to how you had it. A route you were flying keeps the waypoint you were on. Leaving the mission is the exception: your drawings clear, as they always do when you leave.
+
+While it runs, the test shows your drawings on the minimap and switches the mod off and on. It does this without changing **Show map tools**, **Show on minimap**, or **Enabled**, so even a crash can't leave them changed.
+
+#### Testing with sharing
+
+**Perf test sharing**, an advanced setting, measures what sharing costs between two PCs. `Send` sends the test's drawings, `Receive` draws none and shows what the other PC sends, and `Bidirectional` does both.
+
+To run it, join a Steam multiplayer mission on the same team on both PCs, then start the test on each within the same half minute. Slices start on the next half-minute mark of the clock, so the two PCs measure the same condition at the same time. A test that sends replaces one note every half second while its drawings show, about as often as a busy teammate changes one.
+
+The test uses a `perf-test` channel of its own and needs no channel set up. With Sharing on, your own drawings and your teammates' keep travelling as before. With Sharing off, only the test's drawings go out.
+
+Every test logs a **Sharing and memory** table. For each condition it gives sharing traffic per second, the time the game spends inside Steam's calls, managed memory allocated per frame (the game's too), garbage collections, and how many teammates' drawings showed.
+
+**Perf test cycles** repeats each condition more times. `4` takes about 85 seconds, and each step up doubles it. A test of more than 4 cycles also logs each cycle's average fps per condition, so a frame rate that falls as the test runs shows up as a trend down the rows.
+
+For unattended runs, start the game with `-nomo-perftest <mode>`, such as `-nomo-perftest bidirectional`. The test starts by itself 15 seconds after you're first in an aircraft. `-nomo-perftest bidirectional@<unix seconds>` names when its first slice measures, to line two PCs up exactly.
+
+## Airbase abbreviations
+
+With **Include airbase name** on, the airbases on the stock maps use these abbreviations:
+
+| Airbase | Callout prefix |
+| --- | --- |
+| North Boscali Airbase | NBSCLI |
+| South Boscali General Aviation | SBGA |
+| Harmony Sands Airstrip | HMNY SNDS |
+| Vigil Cay Naval Airbase | VGL CAY |
+| Broken Atoll Airbase | BRKN ATL |
+| Hogshead Airbase | HGSHD |
+| Agrapol Airbase | AGRPL |
+| Feldspar International Airport | FLDSPR INT |
+| Maris Airport | MARIS |
+| Cliffline Airbase | CLFFLNE |
+| Sandrift Airbase | SNDRFT |
+| Ashwood Airbase | ASHWD AB |
+| Ashwood Auxiliary Airstrip | ASHWD AUX |
+
+The mod shortens any other airbase, including those in custom missions, by the same rules:
+
+- It drops the words Airbase, Airport, Airstrip, Airfield, and Naval.
+- International, Auxiliary, Highway, Heliport, and the compass directions get standard short forms: INT, AUX, HWY, HELI, N, S, E, W.
+- Every other word keeps its first letter and its consonants.
+
+So Dustbowl Highway Strip becomes `DSTBWL HWY STRP`.
+
+## Known limits
+
+- Only runways at your own faction's airbases are shown.
+- The HUD label hides when the runway threshold is behind the camera. It doesn't pin to the screen edge.
+- If you've bound the game's Select control to the left mouse button, a click with a map tool also selects the nearest unit. The default binding is Enter. The drawing tools don't intercept the game's selection binding.
