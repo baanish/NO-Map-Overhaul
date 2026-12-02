@@ -4,6 +4,7 @@ using NoMapOverhaul.MapTools.Circle;
 using NoMapOverhaul.MapTools.Eraser;
 using NoMapOverhaul.MapTools.Pen;
 using NoMapOverhaul.MapTools.Recolor;
+using NoMapOverhaul.MapTools.Runway;
 using NoMapOverhaul.MapTools.Text;
 using NoMapOverhaul.MapTools.Waypoint;
 using BepInEx.Configuration;
@@ -181,7 +182,7 @@ internal sealed class MapToolHost
     /// <summary>A received drawing's owner's name on the game's roster, or null; see <see cref="DrawingAuthor"/>.</summary>
     public System.Func<ulong, string?>? OwnerName { private get; set; }
 
-    public MapToolHost(ModSettings settings)
+    public MapToolHost(ModSettings settings, IRunwayTarget runwayTarget)
     {
         _settings = settings;
         _context = new MapToolContext(settings, _store);
@@ -189,7 +190,7 @@ internal sealed class MapToolHost
         _layer = new MapShapeLayer(settings, _context);
         _eraser = new EraserTool(_context, _layer, () => _visibleReceived, CanEraseReceived,
             shape => RequestSharedErase?.Invoke(shape) ?? false);
-        // Rail order, each with its icon and the key that picks it, 1 to 7 by default. Each tool lives in its own folder under MapTools.
+        // Rail order, each with its icon and the key that picks it, 1 to 7 and 9 by default. Each tool lives in its own folder under MapTools.
         var tools = new (MapTool Tool, RailIcon Icon, ConfigEntry<KeyboardShortcut> Key)[]
         {
             (new BearingRangeTool(_context), RailIcon.BearingRange, settings.MapToolBearingRangeKey),
@@ -199,6 +200,7 @@ internal sealed class MapToolHost
             (new WaypointTool(_context, settings), RailIcon.Waypoint, settings.MapToolWaypointKey),
             (_eraser, RailIcon.Eraser, settings.MapToolEraserKey),
             (new RecolorTool(_context, _layer), RailIcon.Recolor, settings.MapToolRecolorKey),
+            (new RunwayTool(_context, runwayTarget), RailIcon.Runway, settings.MapToolRunwayKey),
         };
         _tools = System.Array.ConvertAll(tools, entry => entry.Tool);
         _openingTool = System.Array.FindIndex(_tools, tool => tool is BearingRange.BearingRangeTool);

@@ -172,6 +172,11 @@ public abstract class MapTool
     {
     }
 
+    /// <summary>The cursor left the map, onto the menu or off the map, or a menu panel opened over it: forget where it was.</summary>
+    public virtual void OnPointerLeave()
+    {
+    }
+
     /// <summary>A typed character while <see cref="CapturesKeyboard"/>: '\b' is Backspace, '\n' Enter, '\u001b' Escape.</summary>
     public virtual void OnTextInput(char character)
     {

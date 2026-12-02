@@ -35,21 +35,20 @@ internal sealed class RunwayMapOverlay
     /// </summary>
     private const float GridSquareMeters = 5120f;
 
-    /// <summary>One dash plus its gap spans 500 m of ground, so the dashes double as distance ticks: two per km.</summary>
-    private const float DashCycleMeters = 500f;
-    private const float DashMeters = 300f;
-
     private readonly ModSettings _settings;
     private readonly Dictionary<Airbase.Runway, RunwayGraphic> _graphics = new();
     private readonly HashSet<Airbase.Runway> _seen = new();
     private readonly List<Airbase.Runway> _stale = new();
     private RectTransform? _layer;
-    private readonly List<FeatheredRect> _approachDashes = new();
+    private ApproachLineGraphic? _approachLine;
     private Quaternion _uprightFor = Quaternion.identity;
 
     public RunwayMapOverlay(ModSettings settings) => _settings = settings;
 
-    public void Render(DynamicMap map, IReadOnlyList<Airbase.Runway> runways, Airbase.Runway.RunwayUsage? approach, TextMeshProUGUI? hudStyle)
+    /// <param name="patternLeft">For an end the player targeted, the side of its traffic pattern; null for the nearest runway's line.</param>
+    /// <param name="aircraft">The flying aircraft, in meters, for a targeted end's way in; null while not flying.</param>
+    public void Render(DynamicMap map, IReadOnlyList<Airbase.Runway> runways, Airbase.Runway.RunwayUsage? approach, bool? patternLeft,
+        System.Numerics.Vector2? aircraft, TextMeshProUGUI? hudStyle)
     {
         var layer = EnsureLayer(map);
         var factor = map.mapDisplayFactor;
@@ -90,7 +89,19 @@ internal sealed class RunwayMapOverlay
             _graphics.Remove(runway);
         }
 
-        UpdateApproachLine(layer, approach, factor, inverseScale);
+        _approachLine ??= new ApproachLineGraphic(layer);
+        _approachLine.Update(approach, patternLeft, aircraft, _settings, factor, inverseScale, hudStyle);
+    }
+
+    /// <summary>Per frame, so the mark keeps up with the cursor: marks the end the Runway tool would target, or none.</summary>
+    public void UpdateHover(DynamicMap? map, Airbase.Runway.RunwayUsage? hovered)
+    {
+        if (_layer == null || map == null)
+        {
+            return;
+        }
+
+        _approachLine?.UpdateHover(hovered, _settings, map.mapDisplayFactor, 1f / map.mapImage.transform.localScale.x);
     }
 
     /// <summary>
@@ -117,6 +128,8 @@ internal sealed class RunwayMapOverlay
         {
             graphic.KeepLabelsUpright();
         }
+
+        _approachLine?.KeepLabelsUpright();
     }
 
     public void Reset()
@@ -127,7 +140,7 @@ internal sealed class RunwayMapOverlay
         }
 
         _layer = null;
-        _approachDashes.Clear();
+        _approachLine = null;
         _graphics.Clear();
         _uprightFor = Quaternion.identity; // how every number is made
     }
@@ -146,42 +159,6 @@ internal sealed class RunwayMapOverlay
         _layer.gameObject.AddComponent<Canvas>();
         _layer.SetAsFirstSibling();
         return _layer;
-    }
-
-    private void UpdateApproachLine(RectTransform layer, Airbase.Runway.RunwayUsage? approach, float factor, float inverseScale)
-    {
-        var lengthMeters = _settings.ApproachLineLengthKm.Value * 1000f;
-        var dashCount = approach is null ? 0 : Mathf.CeilToInt(lengthMeters / DashCycleMeters);
-        while (_approachDashes.Count < dashCount)
-        {
-            _approachDashes.Add(NewFeatheredRect("ApproachDash", layer, new Vector2(0.5f, 0f)));
-        }
-
-        for (var i = 0; i < _approachDashes.Count; i++)
-        {
-            _approachDashes[i].enabled = i < dashCount;
-        }
-
-        if (approach is not { } usage)
-        {
-            return;
-        }
-
-        var threshold = MapPoint(usage.GetStart(), factor);
-        var outward = (threshold - MapPoint(usage.GetEnd(), factor)).normalized;
-        var rotation = MapRotation(outward);
-        var width = _settings.ApproachLineWidth.Value * inverseScale;
-        var color = _settings.ApproachLineColor.Value;
-        for (var i = 0; i < dashCount; i++)
-        {
-            var from = i * DashCycleMeters;
-            var dash = _approachDashes[i];
-            TransformWrites.SetLocalPosition(dash.rectTransform, threshold + outward * (from * factor));
-            TransformWrites.SetLocalRotation(dash.rectTransform, rotation);
-            TransformWrites.SetSizeDelta(dash.rectTransform, new Vector2(width, Mathf.Min(DashMeters, lengthMeters - from) * factor));
-            dash.color = color;
-            ApplyEdges(dash, _settings, inverseScale);
-        }
     }
 
     /// <summary>A dark rim keeps green graphics readable over the map's own bright green linework (Feldspar, cities).</summary>
@@ -203,7 +180,7 @@ internal sealed class RunwayMapOverlay
     }
 
     /// <summary>The side letter for landing at the runway's Start, among every runway at its airbase.</summary>
-    private static string ParallelSide(Airbase.Runway runway)
+    internal static string ParallelSide(Airbase.Runway runway)
     {
         var runways = runway.airbase?.runways;
         if (runways == null)

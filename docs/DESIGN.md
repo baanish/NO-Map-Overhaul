@@ -6,9 +6,9 @@ The plugin draws overlays, switches the player's controls off while a map tool t
 
 ```text
 Plugin.RefreshMap   (on DynamicMap.onMapChanged: 10 Hz, and per frame during pan or zoom)
-  ├─ collect runways    FactionHQ.GetAirbases() of DynamicMap.HQ, carriers skipped
-  ├─ select approach    ApproachSelector.Select (pure logic, unit-tested)
-  ├─ RunwayMapOverlay   strips, numbers, dashed approach line
+  ├─ collect runways    FactionHQ.GetAirbases() of DynamicMap.HQ: strips without carriers, approaches with their landing decks
+  ├─ select approach    ApproachSelector.Select (pure logic, unit-tested), a targeted end first
+  ├─ RunwayMapOverlay   strips, numbers, approach line and traffic pattern (ApproachLineGraphic)
   ├─ AirbaseLabelOverlay      friendly airbases' names, full map only (off by default)
   └─ AirbaseBoundaryOverlay   landing-zone circles (off by default)
 
@@ -100,6 +100,20 @@ The mod never calls `AirbaseOverlay`'s landing methods, because they send networ
 `ApproachSelector` works on flat 2D runway lines (`RunwayLine`, meters, X east, Y north) and knows nothing about Unity, so the tests run without the game. It picks the nearest runway within range, measured to the strip, and the end of it closer to the pilot.
 
 It ignores heading on purpose. The line exists to judge the turn onto final, so it must show while the pilot is still side-on to the runway. Two heading-based rules failed in game (see [testing](TESTING.md)). Pattern-leg inference picked the wrong end while manoeuvring, and final-only hid the line when it was needed.
+
+A pilot who wants another end targets it with the Runway map tool (`MapTools/Runway/RunwayTool`), and `Select` returns that end at any range, with or without an aircraft. The tool picks the end with the same rule, measured from the cursor. `Runways/ApproachRunways` holds the list the selector reads, rebuilt each refresh, and keeps the target as the game's `Airbase.Runway` rather than an index, so it survives the rebuild. A refresh that no longer has that runway drops the target for good: the airbase was lost or the mission ended. A one-way runway (`Reversable` false) only ever gives its `Start`, the end the game lands at.
+
+Carriers count only through their `Landing` lane. Each carrier prefab has exactly one, one-way, from the stern (`Flight Deck` on the Assault and Fleet carriers, `Short Landing` on the small one); its takeoff and ski-jump lanes overlap it and are skipped. A carrier gets no strip, number, or HUD callout, since its lanes are named rather than numbered.
+
+## The approach line and pattern
+
+`ApproachLineGraphic` draws everything into one `FeatheredRectBatch`, so the line, marks, and pattern cost one mesh. `ApproachLineLayout` (pure, unit-tested) places the dashes every half distance unit, the marks every whole one, and the numbers, in the map tools' units; it drops numbers and then marks once their spacing on screen falls under 20 and 8 icon units. `ApproachPattern` (pure, unit-tested) gives the pattern's six corners as a rectangle off the targeted threshold: far end, upwind end, crosswind, base turn, final turn, threshold. It depends only on the runway and the settings, never on the aircraft, because reading the leg from the aircraft's heading and position flip-flopped in game. Downwind's offset also sets the base turn, at the point where the threshold is 45 degrees behind, so final is as long as downwind is wide. Each leg carries a chevron for its direction of flight. Final is left to the approach line unless the line is turned off. Only a targeted end gets a pattern; the automatic line never does.
+
+The pattern's side is per target, not a setting. `ApproachPattern.DefaultLeft` (pure, unit-tested) picks it when an end is targeted: a carrier deck goes by its ship's unit type, right only for the Annex class (`AssaultCarrier1`), since a deck's launch lanes can lie beside its landing lane. A land runway goes left, unless `RunwayNames.ParallelSide` gives its end an R, which puts the circuit on the side away from its parallel. The Runway tool's Left and Right buttons overwrite it, and the next target resets it.
+
+`ApproachGuidance` (pure, unit-tested) is the one thing drawn from the aircraft. It reads only the aircraft's position relative to the targeted runway, never its heading, and has no hysteresis: inside the circuit with half an offset of room, nothing; in front within 30 degrees of the centre line and past 3 nm, a straight-in to the line-up point 3 nm out; otherwise a join onto midfield downwind, by a 45 degree entry from the pattern side or across the runway's middle from the other. It goes in a second `FeatheredRectBatch` of at most 60 dashes a leg, rebuilt on a map refresh only when the aircraft or runway moved on screen, so the line and pattern mesh isn't rebuilt with it.
+
+A third batch marks the end the Runway tool would target: a bar across the threshold and three dashes of centre line, in the line's colour at full strength. The tool reports the end under the cursor to `ApproachRunways`, and the plugin updates the mark every frame, which costs a comparison while the cursor rests. The tool forgets the cursor on `MapTool.OnPointerLeave`, which `MapToolInput` raises when the cursor leaves the map's pointer catcher, a menu panel opens, or the tool changes, so the mark goes after Clear and once another tool is picked.
 
 ## Settings
 

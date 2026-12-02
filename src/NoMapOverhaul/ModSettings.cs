@@ -42,10 +42,18 @@ internal sealed class ModSettings
         CentreLineDash = Bind(SettingSections.MapCentreLine, "DashLength", 30f, "Dash length (m)", "Length of each dash on the ground, in metres, so the dashes grow as you zoom in like the paint. Zoomed out, once a dash would be shorter than 2 map icon units, the line isn't drawn.", new AcceptableValueRange<float>(5f, 500f));
         CentreLineGap = Bind(SettingSections.MapCentreLine, "GapLength", 60f, "Gap length (m)", "Length of the gap between dashes on the ground, in metres.", new AcceptableValueRange<float>(5f, 500f));
 
-        ApproachRangeKm = Bind(SettingSections.MapApproachLine, "TriggerRangeKm", 5f, "Show within (km)", "Show the approach line, and the HUD runway callout, for the nearest runway within this distance.", new AcceptableValueRange<float>(0.5f, 30f));
-        ApproachLineLengthKm = Bind(SettingSections.MapApproachLine, "LineLengthKm", 5f, "Line length (km)", "Length of the dashed centerline drawn off the nearest runway end. Each dash plus gap is 500 m.", new AcceptableValueRange<float>(0.5f, 30f));
-        ApproachLineColor = Bind(SettingSections.MapApproachLine, "LineColor", new Color(0f, 0.85f, 0f, 0.4f), "Line colour", "Colour of the dashed approach line on the map. Keep it fainter than the runway so the two read apart.");
+        ApproachLine = Bind(SettingSections.MapApproachLine, "ShowLine", true, "Show approach line", "Draw a dashed straight-in line off the end you'd land at: the nearest runway's as you fly near it, or the end you target with the map's Runway tool. Off leaves only the targeted end's traffic pattern.");
+        ApproachRangeKm = Bind(SettingSections.MapApproachLine, "TriggerRangeKm", 5f, "Show within (km)", "Show the approach line, and the HUD runway callout, for the nearest runway within this distance. A runway end targeted with the map's Runway tool shows at any distance instead.", new AcceptableValueRange<float>(0.5f, 30f));
+        ApproachLineLengthKm = Bind(SettingSections.MapApproachLine, "LineLengthKm", 5f, "Line length (km)", "Length of the dashed centerline drawn off the runway end. Each dash plus gap is half a distance mark: 500 m in kilometres.", new AcceptableValueRange<float>(0.5f, 30f));
+        ApproachLineColor = Bind(SettingSections.MapApproachLine, "LineColor", new Color(0f, 0.85f, 0f, 0.4f), "Line colour", "Colour of the dashed approach line on the map. Keep it fainter than the runway so the two read apart. The distance numbers use it at full strength.");
+        ApproachDistanceMarks = Bind(SettingSections.MapApproachLine, "DistanceMarks", true, "Distance marks", "Cross the approach line at every whole kilometre or nautical mile from the runway end, in the map tools' Distance units, and number the marks once you're zoomed in far enough to read them.");
+        ApproachCarriers = Bind(SettingSections.MapApproachLine, "Carriers", true, "Carrier approach", "Let the approach line come off a friendly carrier's deck too, chosen like a runway or targeted with the Runway tool, and moving with the ship along with its traffic pattern. The ship's icon marks the deck, so it gets no strip or number.");
         ApproachLineWidth = Bind(SettingSections.MapApproachLine, "LineWidth", 1f, "Line width", "Approach line width, in map icon units.", new AcceptableValueRange<float>(0.5f, 10f), advanced: true);
+
+        ApproachPattern = Bind(SettingSections.MapApproachPattern, "ShowPattern", true, "Show traffic pattern", "For the runway end you target with the map's Runway tool, draw the traffic pattern to it: upwind past the far end, crosswind, downwind, base, and final, with an arrow on each leg for the way it's flown. It's on the left, or on the right on an Annex class carrier, and on parallel runways on the side away from the other runway. Left and Right in the Runway tool's strip flip it. The nearest runway's automatic line never gets one.");
+        ApproachPatternOffsetNm = Bind(SettingSections.MapApproachPattern, "DownwindOffsetNm", 2.5f, "Downwind offset (nm)", "How far the downwind leg runs from the runway centre line. Base is turned once the runway end is 45 degrees behind, so final is this long too.", new AcceptableValueRange<float>(0.5f, 5f));
+        ApproachPatternUpwindNm = Bind(SettingSections.MapApproachPattern, "UpwindNm", 0.5f, "Upwind (nm)", "How far the upwind leg runs past the far end of the runway before the crosswind turn.", new AcceptableValueRange<float>(0f, 5f));
+        ApproachJoinGuidance = Bind(SettingSections.MapApproachPattern, "ShowJoinGuidance", true, "Show the way in", "For the runway end you target, draw dashes from your aircraft to the way into its pattern, chosen by where you are: a straight-in lined up 3 nm out when you're in front of the runway, a 45 degree entry onto midfield downwind from the pattern side, or across the runway's middle onto downwind from the other side. None inside the pattern.");
 
         ShowAirbaseNames = Bind(SettingSections.MapAirbaseNames, "ShowNames", true, "Show airbase names", "Name your faction's airbases just under them on the full map.");
         AirbaseNameColor = Bind(SettingSections.MapAirbaseNames, "Color", new Color(0.75f, 1f, 0.75f, 1f), "Name colour", "Colour of the airbase names, a fainter version of the runway numbers' green by default. Much lower alpha loses the green text over the map's green linework.");
@@ -93,6 +101,7 @@ internal sealed class ModSettings
         MapToolWaypointKey = BindToolKey("WaypointKey", "Waypoint", KeyCode.Alpha5);
         MapToolEraserKey = BindToolKey("EraserKey", "Eraser", KeyCode.Alpha6);
         MapToolRecolorKey = BindToolKey("RecolorKey", "Recolour", KeyCode.Alpha7);
+        MapToolRunwayKey = BindToolKey("RunwayKey", "Runway", KeyCode.Alpha9);
         MapChannelKeys = new ConfigEntry<KeyboardShortcut>[DrawingChannels.MaxChannels];
         for (var index = 0; index < MapChannelKeys.Length; index++)
         {
@@ -189,6 +198,13 @@ internal sealed class ModSettings
     public ConfigEntry<float> ApproachLineLengthKm { get; }
     public ConfigEntry<Color> ApproachLineColor { get; }
     public ConfigEntry<float> ApproachLineWidth { get; }
+    public ConfigEntry<bool> ApproachLine { get; }
+    public ConfigEntry<bool> ApproachDistanceMarks { get; }
+    public ConfigEntry<bool> ApproachPattern { get; }
+    public ConfigEntry<float> ApproachPatternOffsetNm { get; }
+    public ConfigEntry<float> ApproachPatternUpwindNm { get; }
+    public ConfigEntry<bool> ApproachJoinGuidance { get; }
+    public ConfigEntry<bool> ApproachCarriers { get; }
 
     public ConfigEntry<bool> HudCallout { get; }
     public ConfigEntry<bool> HudGearDownOnly { get; }
@@ -226,6 +242,7 @@ internal sealed class ModSettings
     public ConfigEntry<KeyboardShortcut> MapToolCircleKey { get; }
     public ConfigEntry<KeyboardShortcut> MapToolEraserKey { get; }
     public ConfigEntry<KeyboardShortcut> MapToolRecolorKey { get; }
+    public ConfigEntry<KeyboardShortcut> MapToolRunwayKey { get; }
     public ConfigEntry<KeyboardShortcut>[] MapChannelKeys { get; }
 
     public ConfigEntry<float> MapToolWaypointReachKm { get; }

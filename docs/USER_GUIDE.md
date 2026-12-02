@@ -6,7 +6,7 @@ The [install guide](INSTALL.md) covers installing BepInEx and the mod, checking 
 
 ## What you see
 
-The runways, approach line, callout, boundary, and names show only at friendly airbases, meaning your faction's. When an airbase changes hands, its runways appear or disappear within a tenth of a second. Helicopters get the airbase boundary and names, but no runways, approach line, or callout. The Tarantula tiltrotor lands on runways, so it gets everything a plane does. Carriers get nothing, since the ship icon already marks the deck.
+The runways, approach line, callout, boundary, and names show only at friendly airbases, meaning your faction's. When an airbase changes hands, its runways appear or disappear within a tenth of a second. Helicopters get the airbase boundary and names, but no runways, approach line, or callout. The Tarantula tiltrotor lands on runways, so it gets everything a plane does. Carriers get the approach line and, when you target the deck, its traffic pattern, both moving with the ship. They get no strip, number, or HUD callout, since the ship icon already marks the deck and its lanes have names, not numbers.
 
 ### On the map
 
@@ -16,13 +16,32 @@ Each end carries the runway number you'd land on from that end. The mod works ea
 
 ### The approach line
 
-Within 5 km of a runway, a dashed line extends 5 km off the nearest end of the nearest runway. Each dash starts on a 500 m mark, so the tenth dash starts 4.5 km out. The last dash ends 200 m short of the line's full length. The line is fainter than the runway strip so the two don't read as one.
+Within 5 km of a runway, a dashed line extends 5 km off the nearest end of the nearest runway. A mark crosses it at every whole kilometre, nautical mile, or statute mile from the threshold, in the map tools' **Distance units**, and there's a dash between each pair of marks. Zoomed in far enough, the marks carry numbers on your right as you fly in: `1km` at the first, then `2`, `3`, and so on. Zoomed out, the numbers hide first, then the marks. The line is fainter than the runway strip so the two don't read as one.
 
-It's there to judge the turn onto final, so it shows whatever your heading. Over the runway it follows whichever end is closer, and it hides once you're on the ground.
+It's there to judge the turn onto final, so it shows whatever your heading, including side-on to the runway on base. Over the runway it follows whichever end is closer, and it hides once you're on the ground. A one-way runway, such as a carrier deck, only ever shows the end you land from.
+
+### Targeting a runway
+
+The map's **Runway** tool, key `9`, picks the runway end you want instead of the nearest one. Click near an end of a friendly runway or carrier deck to target it. While the cursor is near an end, a bar across its threshold and a short stub of centre line mark the end a click picks. Click the targeted end again, or **Clear**, to go back to the nearest runway.
+
+A targeted end shows at any distance, on the full map and the minimap, and the HUD callout follows it. It also gets its traffic pattern: upwind past the far end, crosswind, downwind, base, and final, with a small arrow on each leg for the way it's flown. Final is the approach line itself, with its distance marks. The pattern is drawn from the runway alone, never from where you are. Downwind runs 2.5 nm off the centre line, and base is turned once the runway end is 45 degrees behind you, so final is 2.5 nm long too. **Map / Approach Pattern** changes the size.
+
+The pattern is on the left, the usual circuit, with two exceptions. An Annex class carrier flies a right-hand pattern. On parallel runways each pattern goes on the side away from the other runway, so the two circuits don't cross: 06L's on the left, 06R's on the right. While an end is targeted, **Left** and **Right** above the map put its pattern on that side. Targeting another end starts it on its usual side again.
+
+While you're flying, dashes also run from your aircraft to the way into the pattern, chosen by where you are and never by your heading:
+
+- In front of the runway, within 30 degrees of its extended centre line and more than 3 nm out, they lead to a straight-in, lined up on the centre line 3 nm out.
+- On the pattern side, they lead to a 45 degree entry that joins downwind abeam the runway's middle.
+- On the other side, they lead to a point abeam the runway's middle, then across the runway onto downwind.
+- Inside the pattern, over the runway, or on final, there are none: the pattern shows the way.
+
+Near a boundary between two of these, the choice can switch as you move.
+
+The target clears when its airbase stops being friendly or you leave the mission.
 
 ### The HUD callout
 
-The same runway end gets a label pinned just below its threshold in the 3D view, such as `RWY 27`. It uses the same font as the game's own "Taxi to Runway" label and hides with the HUD. It also hides when the threshold is behind you.
+The same runway end gets a label pinned just below its threshold in the 3D view, such as `RWY 27`. It uses the same font as the game's own "Taxi to Runway" label and hides with the HUD. It also hides when the threshold is behind you. A carrier deck gets no callout.
 
 With **Include airbase name** on, the label adds the airbase: `NBSCLI RWY 27`.
 
@@ -44,11 +63,11 @@ By default the labels are pale green with a black outline. They don't show on th
 
 ### Map tools
 
-On the full map, the **Tools** button just outside the map's top-left corner, or the `H` key, opens a rail of planning tools beside the map. Keys `1` to `7` pick bearing and range measurements, range circles, text notes that can tag a contact, a pen, a waypoint route with markers in the 3D view, an eraser, and a recolour tool. `Z` and `Y` undo and redo. Drawings start local and clear when you leave the mission. The [map tools guide](MAP_TOOLS.md) covers every tool, the mouse and keys, and planning ideas.
+On the full map, the **Tools** button just outside the map's top-left corner, or the `H` key, opens a rail of planning tools beside the map. Keys `1` to `7` pick bearing and range measurements, range circles, text notes that can tag a contact, a pen, a waypoint route with markers in the 3D view, an eraser, and a recolour tool. Key `9` picks the Runway tool, which targets a runway end (see [Targeting a runway](#targeting-a-runway)). `Z` and `Y` undo and redo. Drawings start local and clear when you leave the mission. The [map tools guide](MAP_TOOLS.md) covers every tool, the mouse and keys, and planning ideas.
 
 ## How the runway end is chosen
 
-Within range, the mod picks the runway nearest to you, measured to the runway strip itself, and then whichever of its two ends is closer. Heading plays no part. The map line and the HUD label always show the same end.
+Within range, the mod picks the runway nearest to you, measured to the runway strip itself, and then whichever of its two ends is closer. Heading plays no part. The map line and the HUD label always show the same end. An end you target with the Runway tool replaces this choice at any distance.
 
 Between two runways or ends at about the same distance, the choice can switch as you move. Guessing the landing end from your heading and traffic-pattern leg picks the wrong end while you manoeuvre near the field, so the mod doesn't guess.
 
@@ -82,10 +101,17 @@ The table lists the sections in the order F1 shows them.
 | Map / Runway Centre Line | Line width | Width | `1` | Centre line width, in map icon units. |
 | Map / Runway Centre Line | Dash length (m) | DashLength | `30` | Length of each dash on the ground, so dashes grow as you zoom in like the paint. Zoomed out, once a dash would be shorter than 2 map icon units, the line isn't drawn. |
 | Map / Runway Centre Line | Gap length (m) | GapLength | `60` | Gap between dashes on the ground. |
-| Map / Approach Line | Show within (km) | TriggerRangeKm | `5` | How close to a runway the approach line and the HUD callout appear. |
+| Map / Approach Line | Show approach line | ShowLine | `true` | Draw the dashed straight-in line, off the nearest runway or the targeted end. Off leaves only the targeted end's traffic pattern. |
+| Map / Approach Line | Show within (km) | TriggerRangeKm | `5` | How close to a runway the approach line and the HUD callout appear. A targeted end shows at any distance. |
 | Map / Approach Line | Line length (km) | LineLengthKm | `5` | Approach line length. |
-| Map / Approach Line | Line colour | LineColor | `00D90066` | Approach line colour. |
+| Map / Approach Line | Line colour | LineColor | `00D90066` | Approach line colour. The distance numbers use it at full strength. |
+| Map / Approach Line | Distance marks | DistanceMarks | `true` | Mark the line at every whole distance unit from the threshold and number the marks when zoomed in. |
+| Map / Approach Line | Carrier approach | Carriers | `true` | Let the line and the pattern come off a friendly carrier's deck. |
 | Map / Approach Line | Line width, *advanced* | LineWidth | `1` | Approach line width. |
+| Map / Approach Pattern | Show traffic pattern | ShowPattern | `true` | Draw the traffic pattern to the targeted runway end, with an arrow on each leg. It starts on the left, on the right on an Annex class carrier, and on parallel runways on the side away from the other runway. **Left** and **Right** in the Runway tool flip it. The nearest runway's automatic line never gets one. |
+| Map / Approach Pattern | Downwind offset (nm) | DownwindOffsetNm | `2.5` | How far downwind runs from the centre line, from `0.5` to `5`. Base is turned with the runway end 45 degrees behind, so final is as long. |
+| Map / Approach Pattern | Upwind (nm) | UpwindNm | `0.5` | How far upwind runs past the far end before the crosswind turn, from `0` to `5`. |
+| Map / Approach Pattern | Show the way in | ShowJoinGuidance | `true` | While you fly, draw dashes from your aircraft to the targeted end's way in: a straight-in 3 nm out from in front, a 45 degree entry to downwind from the pattern side, or across the runway's middle from the other side. |
 | Map / Airbase Names | Show airbase names | ShowNames | `true` | Name your faction's airbases on the full map. |
 | Map / Airbase Names | Name colour | Color | `BFFFBFFF` | Name colour. |
 | Map / Airbase Names | Name size, *advanced* | Size | `14` | Name size. |
@@ -120,6 +146,7 @@ The table lists the sections in the order F1 shows them.
 | Map Tools / Keys and Limits | Waypoint key, *advanced* | WaypointKey | `Alpha5` | Pick Waypoint, the same way. |
 | Map Tools / Keys and Limits | Eraser key, *advanced* | EraserKey | `Alpha6` | Pick Eraser, the same way. |
 | Map Tools / Keys and Limits | Recolour key, *advanced* | RecolorKey | `Alpha7` | Pick Recolour, the same way. |
+| Map Tools / Keys and Limits | Runway key, *advanced* | RunwayKey | `Alpha9` | Pick Runway, the same way. |
 | Map Tools / Keys and Limits | Channel 1 key, *advanced* | ChannelKey1 | `LeftShift + Alpha1` | Pick Broadcast slot 1 for new drawings while the full map is open. Either Shift key works. Clear the binding to disable the shortcut. |
 | Map Tools / Keys and Limits | Channel 2 key, *advanced* | ChannelKey2 | `LeftShift + Alpha2` | Pick Broadcast slot 2 for new drawings while the full map is open. Either Shift key works. Clear the binding to disable the shortcut. |
 | Map Tools / Keys and Limits | Channel 3 key, *advanced* | ChannelKey3 | `LeftShift + Alpha3` | Pick Broadcast slot 3 for new drawings while the full map is open. Either Shift key works. Clear the binding to disable the shortcut. |
@@ -257,70 +284,3 @@ Minimap, mod on                          0.120     0.210     0.004     0.140    
 ```
 
 The second table is for finding where a cost comes from. **Canvas ms** is the time Unity spends rebuilding and batching all UI each frame, the game's included, so compare it with the mod-off phase like the fps. **Batches**, **SetPass**, **Draw calls**, and **Vertices** are Unity's render counters for the whole frame, and the two marker columns read n/a unless the game is a development build. **Mod graphics/TMP** counts the mod's graphics at the end of the condition's last slice, and how many of them are TextMeshPro text.
-
-The third table splits the mod's own time per frame:
-
-- **Draw** is drawing shapes into their meshes.
-- **Labels** is placing map labels.
-- **Upright** is turning markers and notes upright on the minimap.
-- **3D text** is the tools' per-frame work and 3D labels.
-- **3D rings** is the circles in the 3D view.
-- **Input** is the tools rail and strip and their input.
-- **Runways** is the HUD callout and runway numbers.
-- **Sharing** is sending and receiving teammates' drawings.
-- **Meshes** is rebuilding the mod's own meshes. Unity does that in its canvas update, so it counts in Canvas ms, not Mod ms.
-- **Other** is whatever Mod ms the named parts don't cover.
-
-The fourth table gives each part's single costliest frame. The 1% low comes from slow frames, which an average hides, so a part that is cheap on average but spikes shows up here. A frame with a garbage collection is left out, since the collection pauses whichever part happens to be running.
-
-To cancel, press the button again. The test also stops on its own if you leave the mission, lose the aircraft, or open or close the map. Your own drawings then come back with their undo history, and the map goes back to how you had it. A route you were flying keeps the waypoint you were on. Leaving the mission is the exception: your drawings clear, as they always do when you leave.
-
-While it runs, the test shows your drawings on the minimap and switches the mod off and on. It does this without changing **Show map tools**, **Show on minimap**, or **Enabled**, so even a crash can't leave them changed.
-
-#### Testing with sharing
-
-**Perf test sharing**, an advanced setting, measures what sharing costs between two PCs. `Send` sends the test's drawings, `Receive` draws none and shows what the other PC sends, and `Bidirectional` does both.
-
-To run it, join a Steam multiplayer mission on the same team on both PCs, then start the test on each within the same half minute. Slices start on the next half-minute mark of the clock, so the two PCs measure the same condition at the same time. A test that sends replaces one note every half second while its drawings show, about as often as a busy teammate changes one.
-
-The test uses a `perf-test` channel of its own and needs no channel set up. With Sharing on, your own drawings and your teammates' keep travelling as before. With Sharing off, only the test's drawings go out.
-
-Every test logs a **Sharing and memory** table. For each condition it gives sharing traffic per second, the time the game spends inside Steam's calls, managed memory allocated per frame (the game's too), garbage collections, and how many teammates' drawings showed.
-
-**Perf test cycles** repeats each condition more times. `4` takes about 85 seconds, and each step up doubles it. A test of more than 4 cycles also logs each cycle's average fps per condition, so a frame rate that falls as the test runs shows up as a trend down the rows.
-
-For unattended runs, start the game with `-nomo-perftest <mode>`, such as `-nomo-perftest bidirectional`. The test starts by itself 15 seconds after you're first in an aircraft. `-nomo-perftest bidirectional@<unix seconds>` names when its first slice measures, to line two PCs up exactly.
-
-## Airbase abbreviations
-
-With **Include airbase name** on, the airbases on the stock maps use these abbreviations:
-
-| Airbase | Callout prefix |
-| --- | --- |
-| North Boscali Airbase | NBSCLI |
-| South Boscali General Aviation | SBGA |
-| Harmony Sands Airstrip | HMNY SNDS |
-| Vigil Cay Naval Airbase | VGL CAY |
-| Broken Atoll Airbase | BRKN ATL |
-| Hogshead Airbase | HGSHD |
-| Agrapol Airbase | AGRPL |
-| Feldspar International Airport | FLDSPR INT |
-| Maris Airport | MARIS |
-| Cliffline Airbase | CLFFLNE |
-| Sandrift Airbase | SNDRFT |
-| Ashwood Airbase | ASHWD AB |
-| Ashwood Auxiliary Airstrip | ASHWD AUX |
-
-The mod shortens any other airbase, including those in custom missions, by the same rules:
-
-- It drops the words Airbase, Airport, Airstrip, Airfield, and Naval.
-- International, Auxiliary, Highway, Heliport, and the compass directions get standard short forms: INT, AUX, HWY, HELI, N, S, E, W.
-- Every other word keeps its first letter and its consonants.
-
-So Dustbowl Highway Strip becomes `DSTBWL HWY STRP`.
-
-## Known limits
-
-- Only runways at your own faction's airbases are shown.
-- The HUD label hides when the runway threshold is behind the camera. It doesn't pin to the screen edge.
-- If you've bound the game's Select control to the left mouse button, a click with a map tool also selects the nearest unit. The default binding is Enter. The drawing tools don't intercept the game's selection binding.
