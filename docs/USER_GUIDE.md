@@ -6,7 +6,7 @@ The [install guide](INSTALL.md) covers installing BepInEx and the mod, checking 
 
 ## What you see
 
-The runways, approach line, callout, boundary, and names show only at friendly airbases, meaning your faction's. When an airbase changes hands, its runways appear or disappear within a tenth of a second. Helicopters get the airbase boundary and names, but no runways, approach line, or callout, unless you target a runway end with the Runway tool, which shows its line, pattern, and callout in a helicopter too. The Tarantula tiltrotor lands on runways, so it gets everything a plane does. Carriers get the approach line and, when you target the deck, its traffic pattern and orbit, all moving with the ship. They get no strip, number, or HUD callout, since the ship icon already marks the deck and its lanes have names, not numbers.
+The runways, approach line, callout, boundary, and names show only at friendly airbases, meaning your faction's. When an airbase changes hands, its runways appear or disappear within a tenth of a second. Helicopters get the airbase boundary and names, but no runways, approach line, or callout, unless you target a runway end with the Runway tool, which shows its line, pattern, way in, and callout in a helicopter too. The Tarantula tiltrotor lands on runways, so it gets everything a plane does. Carriers get the approach line and, when you target the deck, its traffic pattern and orbit, all moving with the ship. They get no strip, number, or HUD callout, since the ship icon already marks the deck and its lanes have names, not numbers.
 
 ### On the map
 

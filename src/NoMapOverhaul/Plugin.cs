@@ -377,10 +377,10 @@ public sealed class Plugin : BaseUnityPlugin
         var rotary = IsHelicopter(aircraft);
 
         CollectFriendlyAirbases(map.HQ, includeRunways: !rotary);
-        var flying = FlyingPosition(aircraft, rotary);
+        var flying = FlyingPosition(aircraft);
         _approaches.ToolsShown = _settings.ShowMapTools.Value || _settings.PerfTestShowsDrawings;
         _approaches.Vtol = aircraft != null && aircraft.GetControlsFilter() is { } controls && controls.HasAutoHover();
-        _approach = SelectApproach(flying);
+        _approach = SelectApproach(rotary ? null : flying);
         _mapOverlay.Render(map, _runways, _approach, _approaches.Targeted is null ? null : _approaches.PatternLeft, _approaches.TargetedOnShip,
             _approaches.Vtol, flying, _hudCallout.HudStyle);
 
@@ -486,10 +486,13 @@ public sealed class Plugin : BaseUnityPlugin
         return _checkedIsHelicopter;
     }
 
-    /// <summary>Where a plane in the air is; null for a helicopter, on the ground, or with no aircraft.</summary>
-    private static FlatVector? FlyingPosition(Aircraft? aircraft, bool rotary)
+    /// <summary>
+    /// Where the aircraft is in the air; null on the ground or with no aircraft. A helicopter's picks no runway, but it
+    /// draws a targeted end's way in.
+    /// </summary>
+    private static FlatVector? FlyingPosition(Aircraft? aircraft)
     {
-        if (aircraft == null || rotary || aircraft.disabled || aircraft.radarAlt < AirborneRadarAlt)
+        if (aircraft == null || aircraft.disabled || aircraft.radarAlt < AirborneRadarAlt)
         {
             return null;
         }
