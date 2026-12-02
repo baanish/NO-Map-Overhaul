@@ -6,7 +6,7 @@ The [install guide](INSTALL.md) covers installing BepInEx and the mod, checking 
 
 ## What you see
 
-The runways, approach line, callout, boundary, and names show only at friendly airbases, meaning your faction's. When an airbase changes hands, its runways appear or disappear within a tenth of a second. Helicopters get the airbase boundary and names, but no runways, approach line, or callout. The Tarantula tiltrotor lands on runways, so it gets everything a plane does. Carriers get the approach line and, when you target the deck, its traffic pattern, both moving with the ship. They get no strip, number, or HUD callout, since the ship icon already marks the deck and its lanes have names, not numbers.
+The runways, approach line, callout, boundary, and names show only at friendly airbases, meaning your faction's. When an airbase changes hands, its runways appear or disappear within a tenth of a second. Helicopters get the airbase boundary and names, but no runways, approach line, or callout. The Tarantula tiltrotor lands on runways, so it gets everything a plane does. Carriers get the approach line and, when you target the deck, its traffic pattern and orbit, all moving with the ship. They get no strip, number, or HUD callout, since the ship icon already marks the deck and its lanes have names, not numbers.
 
 ### On the map
 
@@ -26,14 +26,21 @@ The map's **Runway** tool, key `9`, picks the runway end you want instead of the
 
 A targeted end shows at any distance, on the full map and the minimap, and the HUD callout follows it. It also gets its traffic pattern: upwind past the far end, crosswind, downwind, base, and final, with a small arrow on each leg for the way it's flown. Final is the approach line itself, with its distance marks. The pattern is drawn from the runway alone, never from where you are. Downwind runs 2.5 nm off the centre line, and base is turned once the runway end is 45 degrees behind you, so final is 2.5 nm long too. **Map / Approach Pattern** changes the size.
 
-The pattern is on the left, the usual circuit, with two exceptions. An Annex class carrier flies a right-hand pattern. On parallel runways each pattern goes on the side away from the other runway, so the two circuits don't cross: 06L's on the left, 06R's on the right. While an end is targeted, **Left** and **Right** above the map put its pattern on that side. Targeting another end starts it on its usual side again.
+The corners are drawn as turns, the way a jet flies them: 180 kt at 45 degrees of bank, a turn radius of about 0.47 nm. Where a leg is too short for that, such as a short upwind, the turn tightens to fit.
+
+A targeted carrier deck also gets the orbit flown before landing: a circle 2.5 nm round the ship, flown counter-clockwise, with an arrow at four points round it. A turn in leaves the orbit astern of the ship, on the left of the deck, and turns left onto final about 2 nm out. With a left-hand pattern, as on the Hyperion class, downwind runs along the orbit abeam the ship, flown the same way. On the Annex class, whose pattern is right-hand, downwind lies on the other side and runs the opposite way to the orbit beside it.
+
+The pattern is on the left, the usual circuit, with two exceptions. An Annex class carrier flies a right-hand pattern. On parallel runways each pattern goes on the side away from the other runway, so the two circuits don't cross: 06L's on the left, 06R's on the right. While an end is targeted, **Flip** above the map moves its pattern to the other side. Targeting another end starts it on its usual side again.
 
 While you're flying, dashes also run from your aircraft to the way into the pattern, chosen by where you are and never by your heading:
 
 - In front of the runway, within 30 degrees of its extended centre line and more than 3 nm out, they lead to a straight-in, lined up on the centre line 3 nm out.
 - On the pattern side, they lead to a 45 degree entry that joins downwind abeam the runway's middle.
 - On the other side, they lead to a point abeam the runway's middle, then across the runway onto downwind.
+- To a carrier, away from its straight-in, they lead to the orbit, meeting it going its way.
 - Inside the pattern, over the runway, or on final, there are none: the pattern shows the way.
+
+The dashes turn onto the leg they join, the same way as the pattern's corners. Once you're flying an entry past its first point, they lead straight on to where it joins.
 
 Near a boundary between two of these, the choice can switch as you move.
 
@@ -108,10 +115,10 @@ The table lists the sections in the order F1 shows them.
 | Map / Approach Line | Distance marks | DistanceMarks | `true` | Mark the line at every whole distance unit from the threshold and number the marks when zoomed in. |
 | Map / Approach Line | Carrier approach | Carriers | `true` | Let the line and the pattern come off a friendly carrier's deck. |
 | Map / Approach Line | Line width, *advanced* | LineWidth | `1` | Approach line width. |
-| Map / Approach Pattern | Show traffic pattern | ShowPattern | `true` | Draw the traffic pattern to the targeted runway end, with an arrow on each leg. It starts on the left, on the right on an Annex class carrier, and on parallel runways on the side away from the other runway. **Left** and **Right** in the Runway tool flip it. The nearest runway's automatic line never gets one. |
+| Map / Approach Pattern | Show traffic pattern | ShowPattern | `true` | Draw the traffic pattern to the targeted runway end, with an arrow on each leg. It starts on the left, on the right on an Annex class carrier, and on parallel runways on the side away from the other runway. **Flip** in the Runway tool moves it. A carrier deck also gets its orbit and the turn in from it. The nearest runway's automatic line never gets one. |
 | Map / Approach Pattern | Downwind offset (nm) | DownwindOffsetNm | `2.5` | How far downwind runs from the centre line, from `0.5` to `5`. Base is turned with the runway end 45 degrees behind, so final is as long. |
 | Map / Approach Pattern | Upwind (nm) | UpwindNm | `0.5` | How far upwind runs past the far end before the crosswind turn, from `0` to `5`. |
-| Map / Approach Pattern | Show the way in | ShowJoinGuidance | `true` | While you fly, draw dashes from your aircraft to the targeted end's way in: a straight-in 3 nm out from in front, a 45 degree entry to downwind from the pattern side, or across the runway's middle from the other side. |
+| Map / Approach Pattern | Show the way in | ShowJoinGuidance | `true` | While you fly, draw dashes from your aircraft to the targeted end's way in: a straight-in 3 nm out from in front, a 45 degree entry to downwind from the pattern side, across the runway's middle from the other side, or onto a carrier's orbit. |
 | Map / Airbase Names | Show airbase names | ShowNames | `true` | Name your faction's airbases on the full map. |
 | Map / Airbase Names | Name colour | Color | `BFFFBFFF` | Name colour. |
 | Map / Airbase Names | Name size, *advanced* | Size | `14` | Name size. |

@@ -11,14 +11,17 @@ namespace NoMapOverhaul.Runways;
 /// The approaches to one runway end on the map. The straight-in line is dashes out from the threshold, crossed by a
 /// mark at every whole distance unit, and the marks numbered beside it (<see cref="ApproachLineLayout"/>). A targeted
 /// end adds its traffic pattern (<see cref="ApproachPattern"/>), a thin solid circuit with a chevron on each leg
-/// pointing the way it's flown. Its final leg is left to the straight-in line unless that's off. All of it is one
+/// pointing the way it's flown, its corners turned as a jet flies them (<see cref="TurnPath"/>). Its final leg is left
+/// to the straight-in line unless that's off, or as far as the line doesn't reach. A carrier's deck also gets its
+/// orbit and the turn in from astern (<see cref="CarrierOrbit"/>), with chevrons the way the orbit is flown. All of it is one
 /// <see cref="FeatheredRectBatch"/>, rebuilt only when the runway moves or a setting changes, which off a carrier is
 /// every refresh. Lengths are in meters, so they grow as you zoom in; widths and chevrons are in map icon units, so
 /// they stay the same size on screen. The numbers sit on the right of a pilot landing there, outside a left-hand
 /// pattern, and stand upright on the turning minimap.
 /// <para>
 /// A targeted end also gets the way in from the aircraft (<see cref="ApproachGuidance"/>): short dashes from the
-/// aircraft to the entry and on to where it joins, ending in a chevron. It moves with the aircraft, so it's a second
+/// aircraft to the entry and on to where it joins, turning there onto the leg it joins and ending in a chevron. It
+/// moves with the aircraft, so it's a second
 /// batch of its own, rebuilt on each refresh while the aircraft or runway moves and leaving the first alone. A third
 /// marks the runway end the Runway tool would target, under the cursor: a bar across the threshold and a short stub of
 /// centre line off it, in the line's colour at full strength.
@@ -41,6 +44,9 @@ internal sealed class ApproachLineGraphic
     private const float GuidanceGap = 5f;
     private const float GuidanceClearance = 14f;
 
+    /// <summary>The orbit's chevrons, between the bow and the turn in, at these angles counter-clockwise from the bow.</summary>
+    private static readonly float[] OrbitChevronDegrees = { 45f, 135f, 225f, 315f };
+
     /// <summary>A guidance leg zoomed far in would need thousands of dashes; past this many they spread out instead.</summary>
     private const int MaxGuidanceDashes = 60;
 
@@ -56,10 +62,15 @@ internal sealed class ApproachLineGraphic
     private readonly FeatheredRectBatch _hover;
     private readonly List<OutlinedText> _numbers = new();
     private readonly FlatVector[] _corners = new FlatVector[ApproachPattern.CornerCount];
+    private readonly float[] _cuts = new float[ApproachPattern.CornerCount];
+    private readonly FlatVector[] _arc = new FlatVector[TurnPath.MaxPoints(360f)];
+    private readonly FlatVector[] _route = new FlatVector[4];
+    private readonly FlatVector[] _routePath = new FlatVector[2 + 2 * TurnPath.MaxPoints(180f)];
     private ((Vector2 Threshold, Vector2 FarEnd, float Factor, float InverseScale, float Width, Color Color, float Rim, Color RimColor) Where,
         (bool Line, float Length, DistanceUnit Unit, int Marks) Line,
-        (bool Shown, bool Left, float Offset, float Upwind) Pattern) _drawnFor;
-    private (Vector2 Aircraft, Vector2 Waypoint, Vector2 Join, float InverseScale, float Width, Color Color, float Rim, Color RimColor) _guidanceFor;
+        (bool Shown, bool Left, float Offset, float Upwind, bool Carrier) Pattern) _drawnFor;
+    private (Vector2 Aircraft, Vector2 Waypoint, Vector2 Join, Vector2 Onward, float Factor, float InverseScale, float Width, Color Color, float Rim, Color RimColor)
+        _guidanceFor;
     private (Vector2 Threshold, Vector2 FarEnd, float InverseScale, float StripWidth, float Width, Color Color, float Rim, Color RimColor) _hoverFor;
 
     public ApproachLineGraphic(RectTransform layer)
@@ -71,8 +82,9 @@ internal sealed class ApproachLineGraphic
     }
 
     /// <param name="patternLeft">For the end the player targeted, the side its traffic pattern is on; null for the nearest runway's line.</param>
+    /// <param name="carrier">True when the targeted end is a carrier's deck, which adds its orbit.</param>
     /// <param name="aircraft">The flying aircraft, in meters, which a targeted end draws the way in from; null while not flying.</param>
-    public void Update(Airbase.Runway.RunwayUsage? approach, bool? patternLeft, FlatVector? aircraft, ModSettings settings, float factor,
+    public void Update(Airbase.Runway.RunwayUsage? approach, bool? patternLeft, bool carrier, FlatVector? aircraft, ModSettings settings, float factor,
         float inverseScale, TextMeshProUGUI? hudStyle)
     {
         if (approach is not { } usage)
@@ -98,14 +110,15 @@ internal sealed class ApproachLineGraphic
         var rim = settings.OutlineWidth.Value * inverseScale;
         var rimColor = settings.OutlineColor.Value;
         Rebuild(((threshold, farEnd, factor, inverseScale, width, lineColor, rim, rimColor), (line, length, unit, marks),
-            (patternLeft is not null && settings.ApproachPattern.Value, patternLeft ?? true, patternOffset, upwind)));
+            (patternLeft is not null && settings.ApproachPattern.Value, patternLeft ?? true, patternOffset, upwind, carrier)));
 
         var route = patternLeft is { } left && aircraft is { } flying && settings.ApproachJoinGuidance.Value
-            ? ApproachGuidance.Choose(flying, Flat(threshold / factor), Flat(farEnd / factor), left, patternOffset, upwind)
+            ? ApproachGuidance.Choose(flying, Flat(threshold / factor), Flat(farEnd / factor), left, patternOffset, upwind, carrier)
             : default;
         RebuildGuidance(route.Kind == JoinKind.None
             ? default
-            : (Map(aircraft!.Value, factor), Map(route.Waypoint, factor), Map(route.Join, factor), inverseScale, width, lineColor, rim, rimColor));
+            : (Map(aircraft!.Value, factor), Map(route.Waypoint, factor), Map(route.Join, factor), new Vector2(route.Onward.X, route.Onward.Y), factor,
+                inverseScale, width, lineColor, rim, rimColor));
 
         var outward = (threshold - farEnd).normalized;
         var right = new Vector2(-outward.y, outward.x);
@@ -193,7 +206,7 @@ internal sealed class ApproachLineGraphic
 
     private void Rebuild(((Vector2 Threshold, Vector2 FarEnd, float Factor, float InverseScale, float Width, Color Color, float Rim, Color RimColor) Where,
         (bool Line, float Length, DistanceUnit Unit, int Marks) Line,
-        (bool Shown, bool Left, float Offset, float Upwind) Pattern) key)
+        (bool Shown, bool Left, float Offset, float Upwind, bool Carrier) Pattern) key)
     {
         if (key == _drawnFor)
         {
@@ -213,15 +226,24 @@ internal sealed class ApproachLineGraphic
 
             if (key.Pattern.Shown)
             {
-                AddPattern(where, key.Pattern, withFinal: !key.Line.Line);
+                AddPattern(where, key.Pattern, key.Line.Line ? key.Line.Length : 0f);
+            }
+
+            if (key.Pattern.Shown && key.Pattern.Carrier)
+            {
+                AddOrbit(where);
             }
         }
 
         _line.Apply();
     }
 
-    /// <summary>Dashes from just clear of the aircraft's icon to the waypoint and on to the join, with a chevron there.</summary>
-    private void RebuildGuidance((Vector2 Aircraft, Vector2 Waypoint, Vector2 Join, float InverseScale, float Width, Color Color, float Rim, Color RimColor) key)
+    /// <summary>
+    /// Dashes from just clear of the aircraft's icon to the waypoint and on to the join, turning there onto the leg
+    /// joined, with a chevron where the turn ends.
+    /// </summary>
+    private void RebuildGuidance(
+        (Vector2 Aircraft, Vector2 Waypoint, Vector2 Join, Vector2 Onward, float Factor, float InverseScale, float Width, Color Color, float Rim, Color RimColor) key)
     {
         if (key == _guidanceFor)
         {
@@ -233,35 +255,67 @@ internal sealed class ApproachLineGraphic
         if (key.InverseScale > 0f)
         {
             var where = (key.Aircraft, key.Join, 1f, key.InverseScale, key.Width, key.Color, key.Rim, key.RimColor);
-            var start = key.Aircraft;
             var clearance = GuidanceClearance * key.InverseScale;
-            if (Vector2.Distance(start, key.Waypoint) > clearance)
+            var count = 0;
+            var first = Vector2.Distance(key.Aircraft, key.Waypoint) > clearance ? key.Waypoint : key.Join;
+            var start = Vector2.Distance(key.Aircraft, first) > clearance ? key.Aircraft + (first - key.Aircraft).normalized * clearance : key.Aircraft;
+            _route[count++] = Flat(start);
+            if (first != key.Join)
             {
-                start += (key.Waypoint - start).normalized * clearance;
-                AddDashes(where, start, key.Waypoint);
+                _route[count++] = Flat(key.Waypoint);
             }
 
-            AddDashes(where, key.Waypoint, key.Join);
-            var along = key.Join != key.Waypoint ? key.Join - key.Waypoint : key.Waypoint - start;
+            var radius = TurnPath.RadiusMeters * key.Factor;
+            _route[count++] = Flat(key.Join);
+            _route[count++] = Flat(key.Join + key.Onward * (radius * 4f));
+            var points = TurnPath.Round(_route, count, radius, _cuts, _routePath) - 1;
+            AddDashes(where, _routePath, points);
+            var end = Map(_routePath[points - 1], 1f);
+            var along = points > 1 ? end - Map(_routePath[points - 2], 1f) : key.Onward;
             if (along.sqrMagnitude > 1e-6f)
             {
-                AddChevron(_guidance, where, key.Join, along.normalized);
+                AddChevron(_guidance, where, end, along.normalized);
             }
         }
 
         _guidance.Apply();
     }
 
+    /// <summary>Dashes along the first <paramref name="count"/> points of <paramref name="path"/>, carried on round its bends.</summary>
     private void AddDashes((Vector2 Threshold, Vector2 FarEnd, float Factor, float InverseScale, float Width, Color Color, float Rim, Color RimColor) where,
-        Vector2 from, Vector2 to)
+        FlatVector[] path, int count)
     {
-        var length = Vector2.Distance(from, to);
+        var length = 0f;
+        for (var i = 1; i < count; i++)
+        {
+            length += FlatVector.Distance(path[i - 1], path[i]);
+        }
+
         var cycle = Mathf.Max((GuidanceDash + GuidanceGap) * where.InverseScale, length / MaxGuidanceDashes);
         var dash = cycle * GuidanceDash / (GuidanceDash + GuidanceGap);
-        var along = length > 1e-6f ? (to - from) / length : Vector2.zero;
-        for (var at = 0f; at < length; at += cycle)
+        var walked = 0f;
+        for (var i = 1; i < count; i++)
         {
-            AddSegment(_guidance, where, from + along * at, from + along * Mathf.Min(at + dash, length));
+            var from = Map(path[i - 1], 1f);
+            var to = Map(path[i], 1f);
+            var chord = Vector2.Distance(from, to);
+            if (chord < 1e-6f)
+            {
+                continue;
+            }
+
+            var along = (to - from) / chord;
+            for (var k = Mathf.Floor(walked / cycle); k * cycle < walked + chord; k++)
+            {
+                var a = Mathf.Max(k * cycle - walked, 0f);
+                var b = Mathf.Min(k * cycle + dash - walked, chord);
+                if (b > a)
+                {
+                    AddSegment(_guidance, where, from + along * a, from + along * b);
+                }
+            }
+
+            walked += chord;
         }
     }
 
@@ -283,27 +337,87 @@ internal sealed class ApproachLineGraphic
         }
     }
 
-    /// <summary>The legs from the far end round to the final turn, or on to the threshold <paramref name="withFinal"/>, each with a chevron at its middle.</summary>
+    /// <summary>
+    /// The legs from the far end round to the threshold, each with a chevron at the middle of its straight part and
+    /// each corner turned. With the straight-in line drawn, at <paramref name="lineLength"/> above 0, final stops where
+    /// the line starts, and has no chevron.
+    /// </summary>
     private void AddPattern((Vector2 Threshold, Vector2 FarEnd, float Factor, float InverseScale, float Width, Color Color, float Rim, Color RimColor) where,
-        (bool Shown, bool Left, float Offset, float Upwind) pattern, bool withFinal)
+        (bool Shown, bool Left, float Offset, float Upwind, bool Carrier) pattern, float lineLength)
     {
         ApproachPattern.Corners(Flat(where.Threshold / where.Factor), Flat(where.FarEnd / where.Factor), pattern.Left, pattern.Offset, pattern.Upwind,
             _corners);
-        var legs = withFinal ? ApproachPattern.CornerCount - 1 : ApproachPattern.CornerCount - 2;
-        for (var leg = 0; leg < legs; leg++)
+        TurnPath.Cuts(_corners, ApproachPattern.CornerCount, TurnPath.RadiusMeters, _cuts);
+        var finalLeg = ApproachPattern.CornerCount - 2;
+        for (var leg = 0; leg <= finalLeg; leg++)
         {
-            var from = Map(_corners[leg], where.Factor);
-            var to = Map(_corners[leg + 1], where.Factor);
-            if ((to - from).sqrMagnitude < 1e-6f)
+            var corner = Map(_corners[leg], where.Factor);
+            var next = Map(_corners[leg + 1], where.Factor);
+            var length = Vector2.Distance(corner, next);
+            if (length < 1e-6f)
             {
                 continue; // a zero upwind leg
             }
 
+            var along = (next - corner) / length;
+            var from = corner + along * (_cuts[leg] * where.Factor);
+            var to = next - along * (_cuts[leg + 1] * where.Factor);
+            if (leg == finalLeg && lineLength > 0f)
+            {
+                var lineEnd = where.Threshold - along * (lineLength * where.Factor);
+                if (Vector2.Dot(lineEnd - from, along) > 0f)
+                {
+                    AddSegment(_line, where, from, lineEnd);
+                }
+
+                break;
+            }
+
             AddSegment(_line, where, from, to);
-            var along = (to - from).normalized;
-            AddChevron(_line, where, (from + to) * 0.5f + along * (ChevronBack * 0.5f * where.InverseScale), along);
+            if ((to - from).sqrMagnitude > Square(ChevronBack * where.InverseScale))
+            {
+                AddChevron(_line, where, (from + to) * 0.5f + along * (ChevronBack * 0.5f * where.InverseScale), along);
+            }
+
+            if (leg < finalLeg)
+            {
+                AddPath(where, TurnPath.Arc(_corners[leg], _corners[leg + 1], _corners[leg + 2], _cuts[leg + 1], _arc));
+            }
         }
     }
+
+    /// <summary>The carrier's orbit, with chevrons the way it's flown, and the turn in from it onto final.</summary>
+    private void AddOrbit((Vector2 Threshold, Vector2 FarEnd, float Factor, float InverseScale, float Width, Color Color, float Rim, Color RimColor) where)
+    {
+        var orbit = CarrierOrbit.Of(Flat(where.Threshold / where.Factor), Flat(where.FarEnd / where.Factor));
+        var bow = FlatVector.Normalize(Flat(where.FarEnd - where.Threshold));
+        AddPath(where, TurnPath.Around(orbit.Ship, orbit.Ship + bow * CarrierOrbit.RadiusMeters, 2f * Mathf.PI, _arc));
+        foreach (var degrees in OrbitChevronDegrees)
+        {
+            var angle = degrees * Mathf.Deg2Rad;
+            var radial = new FlatVector(bow.X * Mathf.Cos(angle) - bow.Y * Mathf.Sin(angle), bow.X * Mathf.Sin(angle) + bow.Y * Mathf.Cos(angle));
+            var point = orbit.Ship + radial * CarrierOrbit.RadiusMeters;
+            var heading = orbit.Heading(point);
+            AddChevron(_line, where, Map(point, where.Factor), new Vector2(heading.X, heading.Y));
+        }
+
+        var turnIn = TurnPath.Around(orbit.TurnCenter, orbit.Leave, orbit.Sweep, _arc);
+        AddPath(where, turnIn);
+        var middle = Map(_arc[turnIn / 2], where.Factor);
+        AddChevron(_line, where, middle, (middle - Map(_arc[turnIn / 2 - 1], where.Factor)).normalized);
+    }
+
+    /// <summary>Joins the first <paramref name="count"/> points of <see cref="_arc"/>, in meters, with solid segments.</summary>
+    private void AddPath((Vector2 Threshold, Vector2 FarEnd, float Factor, float InverseScale, float Width, Color Color, float Rim, Color RimColor) where,
+        int count)
+    {
+        for (var i = 1; i < count; i++)
+        {
+            AddSegment(_line, where, Map(_arc[i - 1], where.Factor), Map(_arc[i], where.Factor));
+        }
+    }
+
+    private static float Square(float value) => value * value;
 
     private static void AddChevron(FeatheredRectBatch batch,
         (Vector2 Threshold, Vector2 FarEnd, float Factor, float InverseScale, float Width, Color Color, float Rim, Color RimColor) where, Vector2 tip,

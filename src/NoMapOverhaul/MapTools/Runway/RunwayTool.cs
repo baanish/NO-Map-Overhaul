@@ -30,7 +30,7 @@ public interface IRunwayTarget
 /// back to the nearest runway's line. A click picks the runway nearest the cursor and the end of it nearer the cursor,
 /// the rule the line uses for the aircraft, so a one-way runway or a carrier deck always targets the end it's landed
 /// on from. The end a click would target is marked on the map while the cursor is over it. While an end is targeted,
-/// Left and Right put its pattern on that side. The target isn't a drawing: undo, Clear in the rail's actions, and
+/// Flip moves its pattern to the other side. The target isn't a drawing: undo, Clear in the rail's actions, and
 /// sharing leave it alone, and a new mission drops it.
 /// </summary>
 public sealed class RunwayTool : MapTool
@@ -39,8 +39,8 @@ public sealed class RunwayTool : MapTool
     public const float Reach = 12f;
 
     private const string IdleStatus = "Click a runway end to target it and show its approaches.";
-    private const string TargetedStatus = "Left or Right sets the pattern side. Click the targeted end again, or Clear, to show the nearest runway.";
-    private static readonly string[] TargetedOptions = { "Left", "Right", "Clear" };
+    private const string TargetedStatus = "Flip moves the pattern to the other side. Click the targeted end again, or Clear, to show the nearest runway.";
+    private static readonly string[] TargetedOptions = { "Flip", "Clear" };
 
     private readonly IRunwayTarget _target;
     private Vector2? _cursor;
@@ -56,17 +56,15 @@ public sealed class RunwayTool : MapTool
 
     public override IReadOnlyList<string> Options => _target.Targeted is null ? Array.Empty<string>() : TargetedOptions;
 
-    public override int PickedOption => _target.Targeted is null ? -1 : _target.PatternLeft ? 0 : 1;
-
     public override void OnOption(int index)
     {
-        if (index == 2)
+        if (index == 1)
         {
             _target.Target(null);
             return;
         }
 
-        _target.PatternLeft = index == 0;
+        _target.PatternLeft = !_target.PatternLeft;
     }
 
     public override void OnClick(MapPointer pointer)

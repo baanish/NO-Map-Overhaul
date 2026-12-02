@@ -37,7 +37,7 @@ internal static class ApproachLineTests
         ("Clear and a new mission drop the target", ClearAndNewMissionDropTarget),
         ("the hover mark follows the end under the cursor", HoverFollowsCursor),
         ("the hover mark goes when the cursor leaves the map or the tool is switched off", HoverGoesOffMap),
-        ("Left and Right set the targeted end's pattern side", OptionsSetPatternSide),
+        ("Flip moves the targeted end's pattern to the other side and back", FlipMovesPatternSide),
         ("a left-hand pattern's corners to 09", LeftPatternTo09),
         ("a right-hand pattern mirrors it across the centre line", RightPatternTo09),
         ("the pattern to 27 turns the other way round", LeftPatternTo27),
@@ -48,6 +48,16 @@ internal static class ApproachLineTests
         ("abeam on the pattern side the way in is a 45 degree entry to midfield downwind", GuidanceDownwind45),
         ("on the other side or behind it the way in crosses midfield onto downwind", GuidanceMidfieldCrosswind),
         ("inside the circuit or on final there's no way in drawn", GuidanceNoneInCircuit),
+        ("on final inside the line-up point with a narrow pattern there's no way in drawn", GuidanceNoneOnFinalNarrowPattern),
+        ("a waypoint the aircraft is already past, flying the entry, is skipped", GuidanceSkipsPassedWaypoint),
+        ("the way in names the heading of the leg it joins", GuidanceOnwardHeading),
+        ("away from a carrier the way in joins its orbit going counter-clockwise", GuidanceJoinsCarrierOrbit),
+        ("the turn radius is 180 kt at 45 degrees of bank", TurnRadiusPolicy),
+        ("a quarter turn starts and ends a turn radius from the corner, on a circle of that radius", QuarterTurnOnCircle),
+        ("a turn on a short leg tightens to fit, sharing a leg between two turns", ShortLegsTightenTurns),
+        ("a rounded route starts and ends where the corners do and turns the way the corner does", RoundedRouteEnds),
+        ("the pattern's turns are a jet turn, and upwind's fits its leg", PatternTurns),
+        ("a carrier's turn in leaves the orbit astern on the left and rolls out on final about 2 nm out", CarrierTurnIn),
     };
 
     private static void OneWayRunwayShowsLandingEnd()
@@ -141,7 +151,7 @@ internal static class ApproachLineTests
         var (tool, target) = NewTool(EastWest);
         tool.OnClick(At(-80, 30));
         Expect(target.Targeted is { RunwayIndex: 0, Reverse: false }, $"expected 09 targeted, got {target.Targeted}");
-        Expect(tool.Options.Count == 3, "expected Left, Right and Clear while targeted");
+        Expect(tool.Options.Count == 2, "expected Flip and Clear while targeted");
         tool.OnClick(At(300, 0));
         Expect(target.Targeted is null, "expected the targeted end clicked again to clear");
         Expect(tool.Options.Count == 0, "expected no buttons with nothing targeted");
@@ -174,7 +184,7 @@ internal static class ApproachLineTests
     {
         var (tool, target) = NewTool(EastWest);
         tool.OnClick(At(0, 0));
-        tool.OnOption(2);
+        tool.OnOption(1);
         Expect(target.Targeted is null, "expected Clear to drop the target");
         tool.OnClick(At(0, 0));
         tool.OnMissionStart();
@@ -214,17 +224,20 @@ internal static class ApproachLineTests
         Expect(target.Hovered is null, "expected no mark once the tool was switched off");
     }
 
-    private static void OptionsSetPatternSide()
+    private static void FlipMovesPatternSide()
     {
         var (tool, target) = NewTool(EastWest);
-        Expect(tool.PickedOption == -1, "expected nothing picked with nothing targeted");
+        Expect(tool.Options.Count == 0, "expected no buttons with nothing targeted");
         tool.OnClick(At(0, 0));
-        Expect(tool.PickedOption == 0, "expected Left picked for a usual end");
-        tool.OnOption(1);
-        Expect(!target.PatternLeft && tool.PickedOption == 1, "expected Right to put the pattern on the right");
+        Expect(tool.Options.Count == 2 && tool.Options[0] == "Flip" && tool.Options[1] == "Clear", "expected Flip and Clear once an end is targeted");
+        Expect(tool.PickedOption == -1, "expected Flip to be a button, not a picked state");
         tool.OnOption(0);
-        Expect(target.PatternLeft && tool.PickedOption == 0, "expected Left to put it back");
-        Expect(target.Targeted is { RunwayIndex: 0, Reverse: false }, "expected the side buttons to keep the target");
+        Expect(!target.PatternLeft, "expected Flip to put the pattern on the right");
+        tool.OnOption(0);
+        Expect(target.PatternLeft, "expected a second Flip to put it back");
+        Expect(target.Targeted is { RunwayIndex: 0, Reverse: false }, "expected Flip to keep the target");
+        tool.OnOption(1);
+        Expect(target.Targeted is null, "expected Clear to drop the target");
     }
 
     /// <summary>Downwind 2.5 nm off, so base turns 2.5 nm out, and upwind 0.5 nm past the far end: the settings' defaults.</summary>
@@ -305,6 +318,142 @@ internal static class ApproachLineTests
         Expect(Guidance(new Vector2(-3000, 100)).Kind == JoinKind.None, "expected none on final");
         Expect(Guidance(new Vector2(2500, 0)).Kind == JoinKind.None, "expected none on upwind");
         Expect(Guidance(new Vector2(1000, 0)).Kind == JoinKind.None, "expected none over the runway");
+    }
+
+    private static void GuidanceNoneOnFinalNarrowPattern()
+    {
+        var narrow = 1852f;
+        var route = ApproachGuidance.Choose(new Vector2(-5000, 0), EastWest.Start, EastWest.End, left: true, narrow, 926f);
+        Expect(route.Kind == JoinKind.None, $"expected none on final 2.7 nm out with a 1 nm pattern, got {route.Kind}");
+        route = ApproachGuidance.Choose(new Vector2(-5000, -3000), EastWest.Start, EastWest.End, left: true, narrow, 926f);
+        Expect(route.Kind == JoinKind.MidfieldCrosswind, $"expected wide of final on the south to still cross midfield, got {route.Kind}");
+    }
+
+    private static void GuidanceSkipsPassedWaypoint()
+    {
+        var route = Guidance(new Vector2(1000, -3000));
+        Expect(route.Kind == JoinKind.MidfieldCrosswind, $"expected a midfield crossing past its waypoint, got {route.Kind}");
+        ExpectPoint(route.Waypoint, new Vector2(1000, 4630));
+        ExpectPoint(route.Join, new Vector2(1000, 4630));
+        route = Guidance(new Vector2(1000, -15000));
+        ExpectPoint(route.Waypoint, new Vector2(1000, -4630));
+        route = Guidance(new Vector2(15000, -2000));
+        Expect(route.Kind == JoinKind.MidfieldCrosswind, $"expected a midfield crossing from behind on the south, got {route.Kind}");
+        ExpectPoint(route.Waypoint, new Vector2(1000, -4630));
+    }
+
+    private static void GuidanceOnwardHeading()
+    {
+        ExpectPoint(Guidance(new Vector2(-20000, 3000)).Onward * 1000f, new Vector2(1000, 0));
+        ExpectPoint(Guidance(new Vector2(1000, 15000)).Onward * 1000f, new Vector2(-1000, 0));
+        ExpectPoint(Guidance(new Vector2(1000, -15000)).Onward * 1000f, new Vector2(-1000, 0));
+    }
+
+    /// <summary>A 200 m deck landing east from the origin, so the ship is at (100, 0).</summary>
+    private static void GuidanceJoinsCarrierOrbit()
+    {
+        var deck = (Threshold: new Vector2(0, 0), FarEnd: new Vector2(200, 0));
+        var ship = new Vector2(100, 0);
+        var route = ApproachGuidance.Choose(new Vector2(100, 20000), deck.Threshold, deck.FarEnd, left: true, Offset, 926f, carrier: true);
+        Expect(route.Kind == JoinKind.Orbit, $"expected an orbit join from north of the ship, got {route.Kind}");
+        ExpectNear(Vector2.Distance(route.Join, ship), CarrierOrbit.RadiusMeters);
+        var toJoin = Vector2.Normalize(route.Join - new Vector2(100, 20000));
+        ExpectNear(Vector2.Dot(toJoin, route.Onward), 1f);
+        Expect(route.Onward.X * (route.Join.Y - ship.Y) - route.Onward.Y * (route.Join.X - ship.X) < 0f || Vector2.Dot(route.Join - ship, route.Onward) < 1e-3f,
+            "expected the join tangent to the orbit");
+        var radial = route.Join - ship;
+        Expect(radial.X * route.Onward.Y - radial.Y * route.Onward.X > 0f, "expected the orbit flown counter-clockwise");
+        Expect(ApproachGuidance.Choose(new Vector2(-20000, 2000), deck.Threshold, deck.FarEnd, left: true, Offset, 926f, carrier: true).Kind == JoinKind.StraightIn,
+            "expected a straight-in from astern, in the cone");
+        Expect(ApproachGuidance.Choose(new Vector2(100, 5500), deck.Threshold, deck.FarEnd, left: true, Offset, 926f, carrier: true).Kind == JoinKind.None,
+            "expected none within a turn of the orbit");
+    }
+
+    private static void TurnRadiusPolicy()
+    {
+        var speed = 180f * 1852f / 3600f;
+        ExpectNear(TurnPath.RadiusMeters, speed * speed / 9.80665f);
+        Expect(MathF.Abs(TurnPath.RadiusMeters - 874f) < 1f, $"expected about 874 m, got {TurnPath.RadiusMeters}");
+    }
+
+    private static void QuarterTurnOnCircle()
+    {
+        var points = new[] { new Vector2(0, 0), new Vector2(5000, 0), new Vector2(5000, 5000) };
+        var cuts = new float[3];
+        TurnPath.Cuts(points, 3, 874f, cuts);
+        ExpectNear(cuts[1], 874f);
+        var arc = new Vector2[TurnPath.MaxPoints(360f)];
+        var count = TurnPath.Arc(points[0], points[1], points[2], cuts[1], arc);
+        Expect(count == 13, $"expected 12 chords in a quarter turn, got {count - 1}");
+        ExpectPoint(arc[0], new Vector2(5000 - 874, 0));
+        ExpectPoint(arc[count - 1], new Vector2(5000, 874));
+        var center = new Vector2(5000 - 874, 874);
+        for (var i = 0; i < count; i++)
+        {
+            Expect(MathF.Abs(Vector2.Distance(arc[i], center) - 874f) < 0.5f, $"expected chord end {i} on the turn's circle, got {arc[i]}");
+        }
+    }
+
+    private static void ShortLegsTightenTurns()
+    {
+        var points = new[] { new Vector2(0, 0), new Vector2(300, 0), new Vector2(300, 1000), new Vector2(-2000, 1000) };
+        var cuts = new float[4];
+        TurnPath.Cuts(points, 4, 874f, cuts);
+        ExpectNear(cuts[0], 0f);
+        ExpectNear(cuts[1], 300f);
+        ExpectNear(cuts[2], 500f);
+        ExpectNear(cuts[3], 0f);
+        var sharp = new[] { new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, 1000) };
+        TurnPath.Cuts(sharp, 3, 874f, cuts);
+        ExpectNear(cuts[1], 0f);
+    }
+
+    private static void RoundedRouteEnds()
+    {
+        var points = new[] { new Vector2(0, 0), new Vector2(5000, 0), new Vector2(5000, 5000), new Vector2(0, 5000) };
+        var path = new Vector2[2 + 2 * TurnPath.MaxPoints(180f)];
+        var count = TurnPath.Round(points, 4, 874f, new float[4], path);
+        ExpectPoint(path[0], points[0]);
+        ExpectPoint(path[count - 1], points[3]);
+        Expect(count == 2 + 2 * 13, $"expected two quarter turns, got {count} points");
+        for (var i = 2; i < count; i++)
+        {
+            var turn = TurnPath.TurnAngle(path[i - 1] - path[i - 2], path[i] - path[i - 1]);
+            Expect(turn > -1e-3f, $"expected only left turns, got {turn} at {i}");
+        }
+    }
+
+    /// <summary>The defaults: downwind 2.5 nm off, upwind 0.5 nm, so every turn fits a full jet turn.</summary>
+    private static void PatternTurns()
+    {
+        var corners = Pattern(EastWest.Start, EastWest.End, left: true);
+        var cuts = new float[ApproachPattern.CornerCount];
+        TurnPath.Cuts(corners, ApproachPattern.CornerCount, TurnPath.RadiusMeters, cuts);
+        for (var corner = 1; corner <= 4; corner++)
+        {
+            ExpectNear(cuts[corner], TurnPath.RadiusMeters);
+        }
+
+        ApproachPattern.Corners(EastWest.Start, EastWest.End, left: true, Offset, 300f, corners);
+        TurnPath.Cuts(corners, ApproachPattern.CornerCount, TurnPath.RadiusMeters, cuts);
+        ExpectNear(cuts[1], 300f);
+    }
+
+    /// <summary>A 200 m deck landing east from the origin: the turn in leaves on the north, turns left, and rolls out on the centre line.</summary>
+    private static void CarrierTurnIn()
+    {
+        var orbit = CarrierOrbit.Of(new Vector2(0, 0), new Vector2(200, 0));
+        ExpectPoint(orbit.Ship, new Vector2(100, 0));
+        ExpectNear(Vector2.Distance(orbit.Leave, orbit.Ship), CarrierOrbit.RadiusMeters);
+        Expect(orbit.Leave.X < 0f && orbit.Leave.Y > 0f, $"expected the turn in to leave astern on the left, got {orbit.Leave}");
+        ExpectNear(orbit.RollOut.Y, 0f);
+        ExpectNear(orbit.Ship.X - orbit.RollOut.X, CarrierOrbit.RollOutMeters);
+        Expect(CarrierOrbit.RollOutMeters > 1.8f * 1852f && CarrierOrbit.RollOutMeters < 2.2f * 1852f, $"expected about 2 nm, got {CarrierOrbit.RollOutMeters}");
+        Expect(orbit.Sweep > 0f, "expected a left turn in");
+        var arc = new Vector2[TurnPath.MaxPoints(360f)];
+        var count = TurnPath.Around(orbit.TurnCenter, orbit.Leave, orbit.Sweep, arc);
+        Expect(Vector2.Distance(arc[count - 1], orbit.RollOut) < 1f, $"expected the turn in to end at the roll out, got {arc[count - 1]}");
+        ExpectNear(Vector2.Dot(Vector2.Normalize(arc[count - 1] - arc[count - 2]), new Vector2(1, 0)), 1f);
     }
 
     private const float Offset = 2.5f * 1852f;

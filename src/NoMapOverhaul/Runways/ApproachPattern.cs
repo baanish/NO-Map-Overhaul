@@ -9,7 +9,8 @@ namespace NoMapOverhaul.Runways;
 /// out to the pattern side, downwind back past the threshold, base in to the extended centre line, and final to the
 /// threshold. Downwind runs <c>offset</c> off the centre line, and upwind runs <c>upwind</c> past the far end. Base is
 /// turned once the threshold is 45 degrees behind, which is <c>offset</c> past it, so final is as long as downwind is
-/// wide. A rectangle on purpose: the map shows where each leg lies, and the pilot flies the turns.
+/// wide. The corners are where the legs would meet; the map turns through them as they're flown, with
+/// <see cref="TurnPath"/>.
 /// </summary>
 public static class ApproachPattern
 {

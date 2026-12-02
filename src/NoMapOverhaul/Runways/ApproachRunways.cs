@@ -11,6 +11,10 @@ namespace NoMapOverhaul.Runways;
 /// refresh, which is when its airbase is lost or the mission ends, so recapturing the airbase doesn't bring it back.
 /// Its pattern side starts at <see cref="ApproachPattern.DefaultLeft"/> each time an end is targeted, and the tool
 /// can flip it.
+/// <para>
+/// With Show map tools off, the target and the hover mark are held back rather than dropped: the nearest runway shows
+/// as if nothing were targeted, since the tool that clears the target is hidden, and the target comes back with it.
+/// </para>
 /// </summary>
 internal sealed class ApproachRunways : IRunwayTarget
 {
@@ -19,25 +23,32 @@ internal sealed class ApproachRunways : IRunwayTarget
     private Airbase.Runway? _targeted;
     private bool _targetedReverse;
     private ApproachChoice? _hovered;
+    private bool _targetedOnShip;
 
     public IReadOnlyList<Airbase.Runway> Runways => _runways;
 
     public IReadOnlyList<RunwayLine> Lines => _lines;
 
+    /// <summary>False while Show map tools is off, which holds the target and the hover mark back.</summary>
+    public bool ToolsShown { get; set; } = true;
+
     public ApproachChoice? Targeted
     {
         get
         {
-            var index = _targeted == null ? -1 : _runways.IndexOf(_targeted);
+            var index = _targeted == null || !ToolsShown ? -1 : _runways.IndexOf(_targeted);
             return index < 0 ? null : new ApproachChoice(index, _targetedReverse);
         }
     }
 
     public bool PatternLeft { get; set; } = true;
 
+    /// <summary>True when the targeted end is a carrier's deck.</summary>
+    public bool TargetedOnShip => _targetedOnShip && Targeted is not null;
+
     /// <summary>The end under the Runway tool's cursor, as of this frame's list.</summary>
     public Airbase.Runway.RunwayUsage? Hovered =>
-        _hovered is { } end && end.RunwayIndex < _runways.Count ? new Airbase.Runway.RunwayUsage(_runways[end.RunwayIndex], end.Reverse) : null;
+        ToolsShown && _hovered is { } end && end.RunwayIndex < _runways.Count ? new Airbase.Runway.RunwayUsage(_runways[end.RunwayIndex], end.Reverse) : null;
 
     public void Target(ApproachChoice? end)
     {
@@ -46,6 +57,7 @@ internal sealed class ApproachRunways : IRunwayTarget
         if (_targeted != null)
         {
             var ship = _targeted.airbase != null && _targeted.airbase.TryGetAttachedUnit(out var unit) && unit != null ? unit.definition?.jsonKey : null;
+            _targetedOnShip = ship != null;
             var side = ship == null ? RunwayMapOverlay.ParallelSide(_targeted) : string.Empty;
             PatternLeft = ApproachPattern.DefaultLeft(ship, _targetedReverse ? RunwayNames.Mirrored(side) : side);
         }

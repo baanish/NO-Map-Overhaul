@@ -127,7 +127,7 @@ Pick a swatch, then Recolour. Point at one of your drawings and it shows in that
 
 ## Runway
 
-The Runway tool targets one end of a friendly runway or carrier deck, so its approach line and traffic pattern show wherever you are. Point near a runway end and a bar across its threshold, with a short stub of centre line, marks the end a click picks. Click to target it. **Left** and **Right** above the map put the targeted end's traffic pattern on that side. Click the targeted end again, or **Clear**, to go back to the nearest runway's line. The target isn't a drawing: undo, the rail's **Clear**, and sharing leave it alone. The [user guide](USER_GUIDE.md#targeting-a-runway) covers what the line and the pattern show.
+The Runway tool targets one end of a friendly runway or carrier deck, so its approach line and traffic pattern show wherever you are. Point near a runway end and a bar across its threshold, with a short stub of centre line, marks the end a click picks. Click to target it. **Flip** above the map moves the targeted end's traffic pattern to the other side. Click the targeted end again, or **Clear**, to go back to the nearest runway's line. The target isn't a drawing: undo, the rail's **Clear**, and sharing leave it alone. The [user guide](USER_GUIDE.md#targeting-a-runway) covers what the line and the pattern show.
 
 ## Planning ideas
 

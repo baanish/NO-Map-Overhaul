@@ -378,8 +378,10 @@ public sealed class Plugin : BaseUnityPlugin
 
         CollectFriendlyAirbases(map.HQ, includeRunways: !rotary);
         var flying = FlyingPosition(aircraft, rotary);
+        _approaches.ToolsShown = _settings.ShowMapTools.Value || _settings.PerfTestShowsDrawings;
         _approach = SelectApproach(flying);
-        _mapOverlay.Render(map, _runways, _approach, _approaches.Targeted is null ? null : _approaches.PatternLeft, flying, _hudCallout.HudStyle);
+        _mapOverlay.Render(map, _runways, _approach, _approaches.Targeted is null ? null : _approaches.PatternLeft, _approaches.TargetedOnShip, flying,
+            _hudCallout.HudStyle);
 
         // The boundary keeps the icon layer's first slot and the names the one after it, so both draw under the runways.
         CollectNamedAirbases();

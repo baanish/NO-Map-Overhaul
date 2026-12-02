@@ -73,6 +73,8 @@
     <Compile Include="..\..\src\NoMapOverhaul\Runways\ApproachLineLayout.cs" Link="Runways\ApproachLineLayout.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\Runways\ApproachPattern.cs" Link="Runways\ApproachPattern.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\Runways\ApproachGuidance.cs" Link="Runways\ApproachGuidance.cs" />
+    <Compile Include="..\..\src\NoMapOverhaul\Runways\TurnPath.cs" Link="Runways\TurnPath.cs" />
+    <Compile Include="..\..\src\NoMapOverhaul\Runways\CarrierOrbit.cs" Link="Runways\CarrierOrbit.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\Runway\RunwayTool.cs" Link="MapTools\Runway\RunwayTool.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\Tracking\KnownPositions.cs" Link="Tracking\KnownPositions.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\SettingSections.cs" Link="SettingSections.cs" />

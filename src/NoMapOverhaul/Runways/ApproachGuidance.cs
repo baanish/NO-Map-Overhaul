@@ -14,32 +14,43 @@ public enum JoinKind
     /// <summary>On the pattern side: a 45 degree entry onto downwind abeam the runway's middle.</summary>
     Downwind45,
 
-    /// <summary>On the other side: cross over the runway's middle and join downwind there.</summary>
+    /// <summary>On the other side: cross over the runway's middle and turn onto downwind there.</summary>
     MidfieldCrosswind,
+
+    /// <summary>Away from a carrier: join its orbit (<see cref="CarrierOrbit"/>), flying it counter-clockwise.</summary>
+    Orbit,
 }
 
-/// <summary>A way into the pattern: fly to <see cref="Waypoint"/>, then on to <see cref="Join"/>. A straight-in has the two the same.</summary>
+/// <summary>
+/// A way into the pattern: fly to <see cref="Waypoint"/>, then on to <see cref="Join"/>, and turn there onto
+/// <see cref="Onward"/>, the heading of the leg joined. A straight-in, an orbit join, and a route whose waypoint is
+/// already behind the aircraft have the two the same.
+/// </summary>
 public readonly struct JoinRoute
 {
-    public JoinRoute(JoinKind kind, Vector2 waypoint, Vector2 join)
+    public JoinRoute(JoinKind kind, Vector2 waypoint, Vector2 join, Vector2 onward)
     {
         Kind = kind;
         Waypoint = waypoint;
         Join = join;
+        Onward = onward;
     }
 
     public JoinKind Kind { get; }
     public Vector2 Waypoint { get; }
     public Vector2 Join { get; }
+    public Vector2 Onward { get; }
 }
 
 /// <summary>
 /// The way from the aircraft into the targeted end's pattern, chosen from where the aircraft is relative to the runway
 /// and never from its heading, since a pilot manoeuvring to join points every which way. Out in front, within
 /// <see cref="StraightInDegrees"/> of the extended centre line and past the line-up point, it's a straight-in. Inside
-/// the circuit, or over the runway or on final, there's none: the pattern shows the way. Anywhere else it's a join onto
-/// midfield downwind, by a 45 degree entry from the pattern side or across the runway's middle from the other side.
-/// There's no hysteresis, so on a boundary it can switch as the aircraft moves.
+/// the circuit, or over the runway or on final, there's none: the pattern shows the way. Anywhere else on land it's a
+/// join onto midfield downwind, by a 45 degree entry from the pattern side or across the runway's middle from the other
+/// side; to a carrier it's a join onto the ship's orbit. A waypoint the aircraft is already past, flying the entry within
+/// half a downwind offset of its line, is skipped. There's no
+/// hysteresis, so on a boundary it can switch as the aircraft moves.
 /// </summary>
 public static class ApproachGuidance
 {
@@ -51,7 +62,8 @@ public static class ApproachGuidance
 
     /// <param name="offset">How far downwind runs off the centre line, which also sizes the entries.</param>
     /// <param name="upwind">How far upwind runs past the far end.</param>
-    public static JoinRoute Choose(Vector2 aircraft, Vector2 threshold, Vector2 farEnd, bool left, float offset, float upwind)
+    /// <param name="carrier">True for a carrier's deck, whose way in away from final is its orbit.</param>
+    public static JoinRoute Choose(Vector2 aircraft, Vector2 threshold, Vector2 farEnd, bool left, float offset, float upwind, bool carrier = false)
     {
         var landing = Vector2.Normalize(farEnd - threshold);
         var side = ApproachPattern.Side(threshold, farEnd, left);
@@ -59,10 +71,11 @@ public static class ApproachGuidance
         var outward = -Vector2.Dot(relative, landing);
         var lateral = Vector2.Dot(relative, side);
 
-        // The circuit with half a downwind offset of room all round.
+        // The circuit with half a downwind offset of room all round, and final out to the line-up point.
         var margin = offset * 0.5f;
         var length = Vector2.Distance(threshold, farEnd);
-        if (outward <= offset + margin && outward >= -(length + upwind + margin) && lateral >= -margin && lateral <= offset + margin)
+        if ((outward <= offset + margin && outward >= -(length + upwind + margin) && lateral >= -margin && lateral <= offset + margin) ||
+            (outward > 0f && outward < LineUpMeters && System.Math.Abs(lateral) <= margin))
         {
             return default;
         }
@@ -70,13 +83,23 @@ public static class ApproachGuidance
         if (outward >= LineUpMeters && System.Math.Abs(lateral) <= outward * System.MathF.Tan(StraightInDegrees * System.MathF.PI / 180f))
         {
             var lineUp = threshold - landing * LineUpMeters;
-            return new JoinRoute(JoinKind.StraightIn, lineUp, lineUp);
+            return new JoinRoute(JoinKind.StraightIn, lineUp, lineUp, landing);
+        }
+
+        if (carrier)
+        {
+            var orbit = CarrierOrbit.Of(threshold, farEnd);
+            return orbit.Entry(aircraft) is { } entry ? new JoinRoute(JoinKind.Orbit, entry, entry, orbit.Heading(entry)) : default;
         }
 
         var midfield = (threshold + farEnd) * 0.5f;
         var downwind = midfield + side * offset;
-        return lateral >= 0f
-            ? new JoinRoute(JoinKind.Downwind45, downwind + Vector2.Normalize(landing + side) * offset, downwind)
-            : new JoinRoute(JoinKind.MidfieldCrosswind, midfield - side * offset, downwind);
+        var route = lateral >= 0f
+            ? new JoinRoute(JoinKind.Downwind45, downwind + Vector2.Normalize(landing + side) * offset, downwind, -landing)
+            : new JoinRoute(JoinKind.MidfieldCrosswind, midfield - side * offset, downwind, -landing);
+        var entryLine = Vector2.Normalize(route.Join - route.Waypoint);
+        var fromWaypoint = aircraft - route.Waypoint;
+        var passed = Vector2.Dot(fromWaypoint, entryLine) > 0f && System.Math.Abs(fromWaypoint.X * entryLine.Y - fromWaypoint.Y * entryLine.X) <= margin;
+        return passed ? new JoinRoute(route.Kind, route.Join, route.Join, route.Onward) : route;
     }
 }
