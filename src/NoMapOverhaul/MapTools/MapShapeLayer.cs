@@ -238,8 +238,9 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements
                 // (its Revision), not on every refresh: a parked, lost or destroyed unit leaves it as it was, and
                 // teammates' drawings on such units pile up. One out of view redraws only once its units could have
                 // brought it near.
-                if (graphics.Undrawn || restyle || graphics.Shape!.Revision != graphics.DrawnRevision ||
-                    (tick && graphics.Live && AnchorsMoved(graphics) && (graphics.InView || AnchorsNearView(graphics))))
+                if (graphics.Undrawn || restyle ||
+                    ((graphics.Shape!.Revision != graphics.DrawnRevision || (tick && graphics.Live && AnchorsMoved(graphics))) &&
+                     (graphics.InView || AnchorsNearView(graphics))))
                 {
                     var shape = graphics.Shape!;
                     Begin(graphics);

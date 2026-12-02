@@ -195,8 +195,15 @@ public sealed class TrackTool : MapTool
         }
     }
 
-    private void Refresh(TrackMark mark, in AircraftReading reading) =>
-        mark.Refresh(reading, _source.Time, Context.Units, _source.ReferenceLine(reading.Position, Context.Units));
+    /// <summary>
+    /// Rebuilds the block. Its airbase line measures from where the map shows the aircraft, so an enemy whose fix holds
+    /// after the side lost sight of it doesn't give away where it is now.
+    /// </summary>
+    private void Refresh(TrackMark mark, in AircraftReading reading)
+    {
+        Context.TryResolveWorld(mark.At, out var shown);
+        mark.Refresh(reading, _source.Time, Context.Units, _source.ReferenceLine(shown, Context.Units));
+    }
 
     private TrackMark? Find(uint unitId)
     {

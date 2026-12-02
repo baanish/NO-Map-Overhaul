@@ -99,8 +99,7 @@ internal sealed class GameTrackSource : ITrackSource
         var aliases = Aliases();
         if (callsign == null && aliases != null && aliases.TryFind(steamId, raw, out var display))
         {
-            TrackBlock.SplitPlayerName(display, out var aliasName, out callsign);
-            name = callsign != null ? aliasName : name;
+            TrackBlock.SplitPlayerName(display, out _, out callsign);
         }
         else if (callsign != null && aliases != null && _offered.Add(steamId))
         {

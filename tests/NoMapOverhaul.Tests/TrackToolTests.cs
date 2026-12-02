@@ -44,6 +44,7 @@ internal static class TrackToolTests
         ("one block per aircraft: your own track first, then the first teammate's", OneBlockPerAircraft),
         ("a block filling in or hiding marks the track for a redraw, and an unchanged block doesn't", BlockChangeRedraws),
         ("a track whose fix holds without a live sighting shows at the last known position", StaleFixStillShows),
+        ("a track whose fix holds without a live sighting measures its airbase line from the last known position", StaleFixMeasuresFromShown),
         ("placing, dropping, losing, and receiving a track each log a line", TrackEventsLogged),
         ("a data block sits upper right of its ring on a leader from the ring", BlockUpperRightOnLeader),
         ("a blocked data block tries the other corners, then further out", BlockTriesCornersThenFurther),
@@ -345,6 +346,18 @@ internal static class TrackToolTests
         Marks(context)[0].Draw(canvas);
         Expect(canvas.Rings.Count == 1 && canvas.Labels.Count == 1 && labels.Below.Count == 1,
             "expected the ring and block on the map and in the 3D view while the fix holds");
+    }
+
+    private static void StaleFixMeasuresFromShown()
+    {
+        var (tool, source, context) = Setup();
+        tool.OnClick(OnUnit(Viper));
+        context.Live = false;
+        source.Aircraft[Viper] = Reading("FA-26", "Viper 1-1", "Baanish", new Vector2(0, 30 * 1852f), 3780f, 420 * Knot, 270f);
+        source.Time += 1f;
+        tool.OnFrame(new RecordingLabels());
+        var text = Marks(context)[0].Text;
+        Expect(text.Contains("18nm") && !text.Contains("30nm"), $"expected the airbase line from where the map shows the aircraft, got {text}");
     }
 
     private static void TrackEventsLogged()
