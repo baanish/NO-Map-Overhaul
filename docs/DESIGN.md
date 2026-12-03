@@ -87,7 +87,7 @@ There's one label per name. An airbase in use claims a shared name before one sw
 
 The text is `SavedAirbase.DisplayName`, the same name the game's map tooltip and spawn menu show. A mission editor airbase's author can clear that name, so an empty one falls back to `SavedAirbase.UniqueName`, which the editor fills the name in from. An airbase with neither gets no label.
 
-The boundary layer keeps the icon layer's first slot and the names layer the slot after it, so the names sit over the boundary and under the runways and unit icons. Each moves only when out of place. If both took the first slot every refresh, they would swap places ten times a second, and each move re-sorts the map's canvas.
+The boundary layer keeps the icon layer's first slot, the approach line's layer the slot after it, and the names layer the slot after both, so the names sit over the boundary and the approach lines and under the runways and unit icons. Each moves only when out of place. If both took the first slot every refresh, they would swap places ten times a second, and each move re-sorts the map's canvas.
 
 ## The HUD callout
 
@@ -227,7 +227,7 @@ An anchored point resolves through the faction's knowledge, as the unit's map ic
 
 ### Drawing on the map
 
-`MapShapeLayer` is one layer under `DynamicMap.iconLayer`, like the runways. The mod's other layers lead the icon layer's children. The runways take the first slot when they're created, then the boundary keeps the first slot and the names the one after it (see Airbase names). The game appends its unit icons, waypoints, and radar pings after them. On each refresh the drawings layer takes the slot just past the last child named `Baanish…`, so drawings cover the runways, names, and boundary but never hide a unit icon. The full map and the minimap are the same `DynamicMap`, so the order holds on both.
+`MapShapeLayer` is one layer under `DynamicMap.iconLayer`, like the runways. The mod's other layers lead the icon layer's children. The runways take the first slot when they're created, then the boundary keeps the first slot, the approach line's layer the next, and the names the one after it (see Airbase names). The approach line, its pattern, the way in, and the hover mark have that layer to themselves so they draw under the runway numbers and the airbase names, which stay readable where a line crosses them; it also puts them under the strips, which they only meet at the threshold, where a line starts at the strip's end. The game appends its unit icons, waypoints, and radar pings after them. On each refresh the drawings layer takes the slot just past the last child named `Baanish…`, so drawings cover the runways, names, and boundary but never hide a unit icon. The full map and the minimap are the same `DynamicMap`, so the order holds on both.
 
 The pointer catcher is a child of the map itself, above the icon layer, so it still takes left clicks. With the ShowOnMinimap setting off, the layer is inactive while the full map is closed and skips every redraw. It redraws everything when the full map opens.
 

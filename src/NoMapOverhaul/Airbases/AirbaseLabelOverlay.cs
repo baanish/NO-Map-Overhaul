@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using NoMapOverhaul.Drawing;
+using NoMapOverhaul.Runways;
 using TMPro;
 using UnityEngine;
 
@@ -99,8 +100,9 @@ internal sealed class AirbaseLabelOverlay
     }
 
     /// <summary>
-    /// Takes the icon layer's second slot, after the boundary layer, which keeps the first: over the boundary, under the
-    /// runways and the game's unit icons. It moves only when out of place, since each move re-sorts the map's canvas.
+    /// Takes the slot after the boundary layer, which keeps the first, and the approach line's layer, which keeps the
+    /// one after it: over the boundary and the lines, under the runways and the game's unit icons. It moves only when
+    /// out of place, since each move re-sorts the map's canvas.
     /// </summary>
     private RectTransform EnsureLayer(DynamicMap map)
     {
@@ -112,8 +114,13 @@ internal sealed class AirbaseLabelOverlay
             _layer.gameObject.AddComponent<Canvas>(); // so the game's icons moving every frame don't re-batch the names
         }
 
-        var first = _layer.parent.GetChild(0);
-        var slot = first != _layer && first.name == AirbaseBoundaryOverlay.LayerName ? 1 : 0;
+        var parent = _layer.parent;
+        var slot = 0;
+        while (slot < parent.childCount && parent.GetChild(slot) is { } child && child != _layer &&
+               (child.name == AirbaseBoundaryOverlay.LayerName || child.name == RunwayMapOverlay.LineLayerName))
+        {
+            slot++;
+        }
         if (_layer.GetSiblingIndex() != slot)
         {
             _layer.SetSiblingIndex(slot);

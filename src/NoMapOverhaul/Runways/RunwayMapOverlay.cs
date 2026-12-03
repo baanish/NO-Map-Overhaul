@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using NoMapOverhaul.Airbases;
 using NoMapOverhaul.Drawing;
 using NoMapOverhaul.MapTools;
 using TMPro;
@@ -9,7 +10,9 @@ namespace NoMapOverhaul.Runways;
 /// <summary>
 /// Draws runway strips, end numbers, and the approach line on the DynamicMap. The game uses one DynamicMap
 /// for both the minimap and the full map, so a layer under its icon layer shows on both and inherits
-/// their pan, zoom, and rotation. Sizes are in map units times the inverse map scale, the same convention
+/// their pan, zoom, and rotation. The approach line, its pattern, the way in and the hover mark have a layer of their
+/// own under the airbase names and the runways, so a runway number or a name is never crossed out by a line. Sizes
+/// are in map units times the inverse map scale, the same convention
 /// the game's own icons use, so they read the same at every zoom.
 /// </summary>
 internal sealed class RunwayMapOverlay
@@ -39,7 +42,11 @@ internal sealed class RunwayMapOverlay
     private readonly Dictionary<Airbase.Runway, RunwayGraphic> _graphics = new();
     private readonly HashSet<Airbase.Runway> _seen = new();
     private readonly List<Airbase.Runway> _stale = new();
+    /// <summary>The approach line's layer name, which the names layer looks for to take the slot after it.</summary>
+    public const string LineLayerName = "BaanishApproachLayer";
+
     private RectTransform? _layer;
+    private RectTransform? _lineLayer;
     private ApproachLineGraphic? _approachLine;
     private Quaternion _uprightFor = Quaternion.identity;
 
@@ -91,7 +98,8 @@ internal sealed class RunwayMapOverlay
             _graphics.Remove(runway);
         }
 
-        _approachLine ??= new ApproachLineGraphic(layer);
+        KeepLineLayerUnderNames();
+        _approachLine ??= new ApproachLineGraphic(_lineLayer!);
         _approachLine.Update(approach, patternLeft, carrier, orbit, slot, vtol, aircraft, _settings, factor, inverseScale, hudStyle);
     }
 
@@ -141,7 +149,13 @@ internal sealed class RunwayMapOverlay
             Object.Destroy(_layer.gameObject);
         }
 
+        if (_lineLayer != null)
+        {
+            Object.Destroy(_lineLayer.gameObject);
+        }
+
         _layer = null;
+        _lineLayer = null;
         _approachLine = null;
         _graphics.Clear();
         _uprightFor = Quaternion.identity; // how every number is made
@@ -160,7 +174,24 @@ internal sealed class RunwayMapOverlay
         // A canvas of its own: Unity re-batches a whole canvas when anything in it moves, and the game's icons move every frame.
         _layer.gameObject.AddComponent<Canvas>();
         _layer.SetAsFirstSibling();
+        _lineLayer = NewRect(LineLayerName, map.iconLayer.transform);
+        _lineLayer.gameObject.AddComponent<Canvas>();
         return _layer;
+    }
+
+    /// <summary>
+    /// Keeps the line layer in the slot after the boundary layer, which keeps the first, so the lines draw over the
+    /// map and the boundary and under the names, the runways, and everything after them. It moves only when out of
+    /// place, since each move re-sorts the map's canvas.
+    /// </summary>
+    private void KeepLineLayerUnderNames()
+    {
+        var first = _lineLayer!.parent.GetChild(0);
+        var slot = first != _lineLayer && first.name == AirbaseBoundaryOverlay.LayerName ? 1 : 0;
+        if (_lineLayer.GetSiblingIndex() != slot)
+        {
+            _lineLayer.SetSiblingIndex(slot);
+        }
     }
 
     /// <summary>A dark rim keeps green graphics readable over the map's own bright green linework (Feldspar, cities).</summary>
