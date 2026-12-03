@@ -9,7 +9,7 @@
 ### Changed
 
 - The approach line has a mark at every kilometre or mile from the threshold, numbered when zoomed in, and comes off friendly carrier decks too.
-- The approach line, traffic pattern and way in are easier to see: 70% opacity instead of 40%, 1.5 units wide instead of 1, and a wider dark rim. The first start moves the line's colour and width to the new defaults once if they're still at the old ones. Anything you changed stays as you set it.
+- The approach line, traffic pattern and way in are easier to see: 70% opacity instead of 40%. **Border width** in **Map / Approach Line** sets their dark border, 1 by default, apart from the runways' outline. The first start moves the line's colour to the new default once if it's still at the old one. Anything you changed stays as you set it.
 
 ## 0.6.1 - 2026-11-12
 

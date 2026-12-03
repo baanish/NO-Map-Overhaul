@@ -3,7 +3,7 @@ namespace NoMapOverhaul;
 /// <summary>
 /// New default looks. 0.6.0: black runways with white numbers and a black outline, airbase names and landing zones
 /// shown, the HUD callout naming the airbase, and runway numbers as ATC calls them. 0.7.0: the approach line, traffic
-/// pattern and way in at 70% instead of 40% and 1.5 units wide instead of 1. A player's settings file holds every
+/// pattern and way in at 70% instead of 40%. A player's settings file holds every
 /// setting, so a new default reaches only new installs. Each release's first start therefore moves each of its
 /// settings still at its old default to the new one, once, and leaves alone any a player changed. A settings file
 /// marked with a release has had that release's changes and every earlier one's, so a value set back to an old default
@@ -31,7 +31,6 @@ internal static class LookUpgrade
         ("0.6.0", SettingSections.MapOutline, "OutlineWidth", new[] { "0.75" }, "1"),
         ("0.6.0", SettingSections.HudRunwayCallout, "IncludeAirbaseName", new[] { "false" }, "true"),
         ("0.7.0", SettingSections.MapApproachLine, "LineColor", new[] { "00D90066" }, "00D900B2"),
-        ("0.7.0", SettingSections.MapApproachLine, "LineWidth", new[] { "1" }, "1.5"),
     };
 
     /// <summary>

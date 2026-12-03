@@ -45,7 +45,7 @@ dotnet run --project tests/NoMapOverhaul.Tests -c Release
 - sharing's security checks: a Steam ID listed twice or on another faction getting no drawings, a flooding teammate or stranger leaving the receive budget to honest teammates, and a snapshot with the wrong session or an old sequence rejected before its drawings are decoded or cached;
 - note text: line and paragraph separators and text-direction controls rejected when typed, sent, and received, and characters the font lacks shown as one question mark each, surrogate pairs included;
 - settings migration from a real 0.4.0 file, a new value winning, and dropping a removed setting;
-- each release's one-time look switch (0.6.0's, and 0.7.0's for the approach line's colour and width): a setting saved at an old default moving to the new one, one a player changed staying, the new defaults pinned, and a file a release already marked keeping that release's and earlier old values, with no other key touched;
+- each release's one-time look switch (0.6.0's, and 0.7.0's for the approach line's colour): a setting saved at an old default moving to the new one, one a player changed staying, the new defaults pinned, and a file a release already marked keeping that release's and earlier old values, with no other key touched;
 - carrying settings over from the Baanish UI Improvements file on the first start, without the missile arrows, and never over settings already saved.
 
 The 0.6.0 sharing tests also cover:

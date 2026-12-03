@@ -30,12 +30,6 @@ namespace NoMapOverhaul.Runways;
 /// </summary>
 internal sealed class ApproachLineGraphic
 {
-    /// <summary>
-    /// These lines get twice the shared outline width: thinner than a runway strip and laid over the map's busiest
-    /// linework, they need the wider rim to stand out.
-    /// </summary>
-    private const float RimScale = 2f;
-
     /// <summary>How far a mark reaches each side of the line, past the line's own half width, in map icon units.</summary>
     private const float MarkReach = 4f;
 
@@ -119,7 +113,7 @@ internal sealed class ApproachLineGraphic
         var (picture, stagger) = ApproachPattern.Drawn(patternLeft is not null && settings.ApproachPattern.Value, orbit, slot);
         var upwind = settings.ApproachPatternUpwindNm.Value * NavFormat.MetersPerNauticalMile;
         var lineColor = settings.ApproachLineColor.Value;
-        var rim = settings.OutlineWidth.Value * RimScale * inverseScale;
+        var rim = settings.ApproachBorderWidth.Value * inverseScale;
         var rimColor = settings.OutlineColor.Value;
         Rebuild(((threshold, farEnd, factor, inverseScale, width, lineColor, rim, rimColor), (line, length, unit, marks),
             (picture, patternLeft ?? true, patternOffset, upwind, beside, stagger, turnRadius, carrier, vtol)));
@@ -191,7 +185,7 @@ internal sealed class ApproachLineGraphic
             color.a = 1f;
             key = (MapPoint(usage.GetStart(), factor), MapPoint(usage.GetEnd(), factor), inverseScale,
                 Mathf.Max(usage.Runway.GetWidth() * factor, settings.RunwayMinWidth.Value * inverseScale),
-                settings.ApproachLineWidth.Value * 2f * inverseScale, color, settings.OutlineWidth.Value * RimScale * inverseScale, settings.OutlineColor.Value);
+                settings.ApproachLineWidth.Value * 2f * inverseScale, color, settings.ApproachBorderWidth.Value * inverseScale, settings.OutlineColor.Value);
         }
 
         if (key == _hoverFor)

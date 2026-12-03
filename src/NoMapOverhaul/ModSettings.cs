@@ -48,7 +48,8 @@ internal sealed class ModSettings
         ApproachLineColor = Bind(SettingSections.MapApproachLine, "LineColor", new Color(0f, 0.85f, 0f, 0.7f), "Line colour", "Colour of the dashed approach line on the map. Keep it fainter than the runway so the two read apart. The distance numbers use it at full strength.");
         ApproachDistanceMarks = Bind(SettingSections.MapApproachLine, "DistanceMarks", true, "Distance marks", "Cross the approach line at every whole kilometre or nautical mile from the runway end, in the map tools' Distance units, and number the marks once you're zoomed in far enough to read them.");
         ApproachCarriers = Bind(SettingSections.MapApproachLine, "Carriers", true, "Carrier approach", "Let the approach line come off a friendly carrier's deck too, chosen like a runway or targeted with the Runway tool, and moving with the ship along with its traffic pattern. The ship's icon marks the deck, so it gets no strip or number.");
-        ApproachLineWidth = Bind(SettingSections.MapApproachLine, "LineWidth", 1.5f, "Line width", "Width of the approach line, the traffic pattern, the carrier orbit and the way in, in map icon units.", new AcceptableValueRange<float>(0.5f, 10f), advanced: true);
+        ApproachLineWidth = Bind(SettingSections.MapApproachLine, "LineWidth", 1f, "Line width", "Width of the approach line, the traffic pattern, the carrier orbit and the way in, in map icon units.", new AcceptableValueRange<float>(0.5f, 10f), advanced: true);
+        ApproachBorderWidth = Bind(SettingSections.MapApproachLine, "BorderWidth", 1f, "Border width", "Width of the dark border around the approach line, the traffic pattern, the carrier orbit and the way in, in map icon units, in Map / Outline's colour. 0 turns it off.", new AcceptableValueRange<float>(0f, 6f), advanced: true);
 
         ApproachPattern = Bind(SettingSections.MapApproachPattern, "ShowPattern", true, "Show traffic pattern", "For the runway end you target with the map's Runway tool, draw the traffic pattern to it: upwind beside the runway and past its far end, crosswind, downwind, base, and final, with an arrow on each leg for the way it's flown. It's on the left, or on a carrier on the right for a VTOL aircraft, and on parallel runways on the side away from the other runway. Flip in the Runway tool's strip moves it. On a carrier deck, Orbit in the Runway tool adds its orbit and the turn in from it. Slot in the Runway tool turns base 10 seconds later per place in line. The nearest runway's automatic line never gets one.");
         ApproachPatternOffsetNm = Bind(SettingSections.MapApproachPattern, "DownwindOffsetNm", 2.5f, "Downwind offset (nm)", "How far the downwind leg runs from the runway centre line. Base is turned once the runway end is 45 degrees behind, so final is this long too, plus about 1 nm for each later Slot in the Runway tool. On a carrier, a VTOL aircraft's circuit is 1 nm whatever this is.", new AcceptableValueRange<float>(0.5f, 5f));
@@ -65,7 +66,7 @@ internal sealed class ModSettings
 
         OutlineColor = Bind(SettingSections.MapOutline, "OutlineColor", Color.black, "Outline colour", "Dark rim around runways, approach dashes, and map text so they stay readable over bright map linework.", advanced: true);
         TextOutlineWidth = Bind(SettingSections.MapOutline, "TextOutlineWidth", 2f, "Text outline width", "Rim width around runway numbers and airbase names, in map icon units, in the outline colour. 0 turns it off.", new AcceptableValueRange<float>(0f, 3f), advanced: true);
-        OutlineWidth = Bind(SettingSections.MapOutline, "OutlineWidth", 1f, "Outline width", "Rim width around runways and approach dashes, in map icon units; the approach line, traffic pattern, orbit and way in get twice it. 0 turns it off. Text outline width sets the rim around map text.", new AcceptableValueRange<float>(0f, 6f), advanced: true);
+        OutlineWidth = Bind(SettingSections.MapOutline, "OutlineWidth", 1f, "Outline width", "Rim width around runways, in map icon units; the approach line, traffic pattern, orbit and way in have their own Border width under Map / Approach Line. 0 turns it off. Text outline width sets the rim around map text.", new AcceptableValueRange<float>(0f, 6f), advanced: true);
 
         HudCallout = Bind(SettingSections.HudRunwayCallout, "ShowRunwayCallout", true, "Show runway callout", "Label the nearest runway end in the 3D view, for ATC calls.");
         HudGearDownOnly = Bind(SettingSections.HudRunwayCallout, "OnlyWithGearDown", false, "Only with gear down", "Show the callout only while the landing gear is down.");
@@ -204,6 +205,7 @@ internal sealed class ModSettings
     public ConfigEntry<float> ApproachLineLengthKm { get; }
     public ConfigEntry<Color> ApproachLineColor { get; }
     public ConfigEntry<float> ApproachLineWidth { get; }
+    public ConfigEntry<float> ApproachBorderWidth { get; }
     public ConfigEntry<bool> ApproachLine { get; }
     public ConfigEntry<bool> ApproachDistanceMarks { get; }
     public ConfigEntry<bool> ApproachPattern { get; }
