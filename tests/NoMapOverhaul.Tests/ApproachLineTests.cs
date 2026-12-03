@@ -602,6 +602,10 @@ internal static class ApproachLineTests
             "expected a straight-in from astern, in the cone");
         Expect(ApproachGuidance.Choose(new Vector2(100, 5500), deck.Threshold, deck.FarEnd, left: true, Offset, 926f, orbit).Kind == JoinKind.None,
             "expected none within a turn of the orbit");
+        Expect(ApproachGuidance.Choose(new Vector2(-6000, 6000), deck.Threshold, deck.FarEnd, left: true, Offset, 926f).Kind == JoinKind.None,
+            "expected none astern on the pattern side inside the circuit");
+        Expect(ApproachGuidance.Choose(new Vector2(-6000, 6000), deck.Threshold, deck.FarEnd, left: true, Offset, 926f, orbit).Kind == JoinKind.Orbit,
+            "expected an orbit join astern on the pattern side, where the hidden circuit would be");
     }
 
     /// <summary>The same deck with no orbit: an entry to downwind from the pattern side, a midfield crossing from the other.</summary>
