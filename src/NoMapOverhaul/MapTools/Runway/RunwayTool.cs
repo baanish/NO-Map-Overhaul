@@ -20,7 +20,7 @@ public interface IRunwayTarget
     /// <summary>True when the targeted end is a carrier's deck.</summary>
     bool TargetedOnShip { get; }
 
-    /// <summary>On a targeted carrier deck, whether its orbit shows and the way in leads onto it. Targeting an end turns it off.</summary>
+    /// <summary>On a targeted carrier deck, whether its orbit and turn in show instead of the circuit, and the way in leads onto the orbit. Targeting an end turns it off.</summary>
     bool Orbit { get; set; }
 
     /// <summary>The pilot's place in the landing queue, 1 to <see cref="ApproachPattern.SlotCount"/>; later places turn base further out. Targeting an end goes back to 1.</summary>
@@ -36,13 +36,14 @@ public interface IRunwayTarget
 /// <summary>
 /// Click near a runway end to target its threshold: the approach line and the traffic pattern then show for that end
 /// alone, at any range, on both maps, and the HUD callout names it. Clicking the targeted end again, or Clear, goes
-/// back to the nearest runway's line. A click picks the runway nearest the cursor and the end of it nearer the cursor,
-/// the rule the line uses for the aircraft, so a one-way runway or a carrier deck always targets the end it's landed
-/// on from. The end a click would target is marked on the map while the cursor is over it. While an end is targeted,
-/// Flip moves its pattern to the other side, and on a carrier's deck Orbit adds the ship's orbit and leads the way in
-/// onto it, with Circuit going back to the circuit alone. Slot steps through the landing queue's places, each turning
-/// base 10 s further out, so a flight lands in line. The target isn't a drawing: undo, Clear in the rail's actions, and
-/// sharing leave it alone, and a new mission drops it.
+/// back to the nearest runway's line, and so does a right click that would pick the targeted end. A click picks the
+/// runway nearest the cursor and the end of it nearer the cursor, the rule the line uses for the aircraft, so a
+/// one-way runway or a carrier deck always targets the end it's landed on from. The end a click would target is marked on the map while the cursor is over it. While an end is targeted,
+/// Flip moves its pattern to the other side, and on a carrier's deck Orbit swaps the circuit for the ship's orbit and
+/// leads the way in onto it, with Circuit swapping back. Slot steps through the landing queue's places, each turning
+/// base 10 s further out, so a flight lands in line. Only the circuit has a base turn to move, so Slot is hidden while
+/// the orbit shows, and the place it held comes back with the circuit. The target isn't a drawing: undo, Clear in the
+/// rail's actions, and sharing leave it alone, and a new mission drops it.
 /// </summary>
 public sealed class RunwayTool : MapTool
 {
@@ -51,11 +52,11 @@ public sealed class RunwayTool : MapTool
 
     private const string IdleStatus = "Click a runway end to target it and show its approaches.";
     private const string TargetedStatus = "Flip: other side. Slot: place in line, base 10 s later each. Clear: nearest runway.";
-    private const string DeckStatus = "Flip: other side. Orbit: ship's orbit. Slot: place in line. Clear: nearest runway.";
-    private const string DeckOrbitStatus = "Flip: other side. Circuit: no orbit. Slot: place in line. Clear: nearest runway.";
+    private const string DeckStatus = "Flip: other side. Orbit: ship's orbit instead. Slot: place in line. Clear: nearest runway.";
+    private const string DeckOrbitStatus = "Flip: other side. Circuit: circuit instead. Clear: nearest runway.";
     private static readonly string[][] TargetedOptions = EachSlot(slot => new[] { "Flip", slot, "Clear" });
     private static readonly string[][] DeckOptions = EachSlot(slot => new[] { "Flip", "Orbit", slot, "Clear" });
-    private static readonly string[][] DeckOrbitOptions = EachSlot(slot => new[] { "Flip", "Circuit", slot, "Clear" });
+    private static readonly string[] DeckOrbitOptions = { "Flip", "Circuit", "Clear" };
 
     private readonly IRunwayTarget _target;
     private Vector2? _cursor;
@@ -77,7 +78,9 @@ public sealed class RunwayTool : MapTool
     /// </summary>
     public override IReadOnlyList<string> Options =>
         _target.Targeted is null ? Array.Empty<string>()
-        : (!_target.TargetedOnShip ? TargetedOptions : _target.Orbit ? DeckOrbitOptions : DeckOptions)[_target.Slot - 1];
+        : !_target.TargetedOnShip ? TargetedOptions[_target.Slot - 1]
+        : _target.Orbit ? DeckOrbitOptions
+        : DeckOptions[_target.Slot - 1];
 
     private static string[][] EachSlot(Func<string, string[]> options)
     {
@@ -119,6 +122,10 @@ public sealed class RunwayTool : MapTool
 
         _target.Target(Nullable.Equals(end, _target.Targeted) ? null : end);
     }
+
+    public override bool HasMarkAt(Vector2 position) => _target.Targeted is { } targeted && Nullable.Equals(EndAt(position), targeted);
+
+    public override void OnRightClick(MapPointer pointer) => _target.Target(null);
 
     public override void OnPointerMove(MapPointer pointer) => _cursor = pointer.Position;
 

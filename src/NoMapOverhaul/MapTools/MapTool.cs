@@ -71,7 +71,8 @@ public interface IWorldLabels
 /// the plugin's guarded drawing, so a throw takes the mod's graphics down and builds them again after a pause, without
 /// touching the game, the drawings or sharing.
 /// While the tool is active, left clicks on the full map come here instead of the game. Right clicks go to the host,
-/// which cancels <see cref="InProgress"/> work or deletes a drawing (see <see cref="RightClickRule"/>).
+/// which cancels <see cref="InProgress"/> work, removes the tool's own mark (<see cref="HasMarkAt"/>), or deletes a
+/// drawing (see <see cref="RightClickRule"/>).
 /// </summary>
 public abstract class MapTool
 {
@@ -95,6 +96,18 @@ public abstract class MapTool
 
     /// <summary>True while something is half-drawn, such as a placed start or a held stroke. A right-click then drops it through <see cref="OnDeactivate"/>.</summary>
     public virtual bool InProgress => false;
+
+    /// <summary>
+    /// True when a right-click at <paramref name="position"/>, in map meters, lands on a mark the tool keeps outside
+    /// the drawings, such as the Runway tool's target. The click then goes to <see cref="OnRightClick"/> instead of
+    /// deleting a drawing under it.
+    /// </summary>
+    public virtual bool HasMarkAt(Vector2 position) => false;
+
+    /// <summary>A right-click on the tool's own mark (<see cref="HasMarkAt"/>): removes it.</summary>
+    public virtual void OnRightClick(MapPointer pointer)
+    {
+    }
 
     /// <summary>The hint in the menu's strip while active, such as the next step or why nothing happened. Return a cached string: the menu reads it every frame.</summary>
     public virtual string Status => string.Empty;

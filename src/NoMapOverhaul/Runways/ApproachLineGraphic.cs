@@ -13,7 +13,8 @@ namespace NoMapOverhaul.Runways;
 /// end adds its traffic pattern (<see cref="ApproachPattern"/>), a thin solid circuit with a chevron on each leg
 /// pointing the way it's flown, its corners turned as a jet flies them (<see cref="TurnPath"/>). Its final leg is left
 /// to the straight-in line unless that's off, or as far as the line doesn't reach. A carrier's deck with Orbit on
-/// also gets its orbit and the turn in from astern (<see cref="CarrierOrbit"/>), with chevrons the way the orbit is flown. All of it is one
+/// draws its orbit and the turn in from astern instead (<see cref="CarrierOrbit"/>), with chevrons the way the orbit is
+/// flown and final left to the line the same way (<see cref="ApproachPattern.Drawn"/>). All of it is one
 /// <see cref="FeatheredRectBatch"/>, rebuilt only when the runway moves or a setting changes, which off a carrier is
 /// every refresh. Lengths are in meters, so they grow as you zoom in; widths and chevrons are in map icon units, so
 /// they stay the same size on screen. The numbers sit on the right of a pilot landing there, outside a left-hand
@@ -74,7 +75,7 @@ internal sealed class ApproachLineGraphic
     private readonly FlatVector[] _routePath = new FlatVector[2 + 2 * TurnPath.MaxPoints(180f)];
     private ((Vector2 Threshold, Vector2 FarEnd, float Factor, float InverseScale, float Width, Color Color, float Rim, Color RimColor) Where,
         (bool Line, float Length, DistanceUnit Unit, int Marks) Line,
-        (bool Shown, bool Left, float Offset, float Upwind, float Beside, float Stagger, float TurnRadius, bool Carrier, bool Orbit, bool Vtol) Pattern) _drawnFor;
+        (PatternPicture Picture, bool Left, float Offset, float Upwind, float Beside, float Stagger, float TurnRadius, bool Carrier, bool Vtol) Pattern) _drawnFor;
     private (Vector2 Aircraft, Vector2 Waypoint, Vector2 Join, Vector2 Onward, float Factor, float Radius, float InverseScale, float Width, Color Color, float Rim, Color RimColor)
         _guidanceFor;
     private (Vector2 Threshold, Vector2 FarEnd, float InverseScale, float StripWidth, float Width, Color Color, float Rim, Color RimColor) _hoverFor;
@@ -89,7 +90,7 @@ internal sealed class ApproachLineGraphic
 
     /// <param name="patternLeft">For the end the player targeted, the side its traffic pattern is on; null for the nearest runway's line.</param>
     /// <param name="carrier">True when the targeted end is a carrier's deck, which sizes its circuit for the aircraft.</param>
-    /// <param name="orbit">True on a targeted carrier deck with Orbit on in the Runway tool: its orbit shows and the way in leads onto it.</param>
+    /// <param name="orbit">True on a targeted carrier deck with Orbit on in the Runway tool: its orbit shows instead of the circuit and the way in leads onto it.</param>
     /// <param name="slot">The pilot's place in the landing queue, 1 to <see cref="ApproachPattern.SlotCount"/>, which turns base later.</param>
     /// <param name="vtol">True when the player's aircraft can hover, which flies a carrier's smaller circuit and orbit.</param>
     /// <param name="aircraft">The flying aircraft, in meters, which a targeted end draws the way in from; null while not flying.</param>
@@ -115,13 +116,13 @@ internal sealed class ApproachLineGraphic
         var farEnd = MapPoint(usage.GetEnd(), factor);
         var width = settings.ApproachLineWidth.Value * inverseScale;
         var (patternOffset, turnRadius, beside) = ApproachPattern.Size(carrier, vtol, settings.ApproachPatternOffsetNm.Value * NavFormat.MetersPerNauticalMile);
-        var stagger = ApproachPattern.Stagger(slot);
+        var (picture, stagger) = ApproachPattern.Drawn(patternLeft is not null && settings.ApproachPattern.Value, orbit, slot);
         var upwind = settings.ApproachPatternUpwindNm.Value * NavFormat.MetersPerNauticalMile;
         var lineColor = settings.ApproachLineColor.Value;
         var rim = settings.OutlineWidth.Value * RimScale * inverseScale;
         var rimColor = settings.OutlineColor.Value;
         Rebuild(((threshold, farEnd, factor, inverseScale, width, lineColor, rim, rimColor), (line, length, unit, marks),
-            (patternLeft is not null && settings.ApproachPattern.Value, patternLeft ?? true, patternOffset, upwind, beside, stagger, turnRadius, carrier, orbit, vtol)));
+            (picture, patternLeft ?? true, patternOffset, upwind, beside, stagger, turnRadius, carrier, vtol)));
 
         var route = patternLeft is { } left && aircraft is { } flying && settings.ApproachJoinGuidance.Value
             ? ApproachGuidance.Choose(flying, Flat(threshold / factor), Flat(farEnd / factor), left, patternOffset, upwind,
@@ -218,7 +219,7 @@ internal sealed class ApproachLineGraphic
 
     private void Rebuild(((Vector2 Threshold, Vector2 FarEnd, float Factor, float InverseScale, float Width, Color Color, float Rim, Color RimColor) Where,
         (bool Line, float Length, DistanceUnit Unit, int Marks) Line,
-        (bool Shown, bool Left, float Offset, float Upwind, float Beside, float Stagger, float TurnRadius, bool Carrier, bool Orbit, bool Vtol) Pattern) key)
+        (PatternPicture Picture, bool Left, float Offset, float Upwind, float Beside, float Stagger, float TurnRadius, bool Carrier, bool Vtol) Pattern) key)
     {
         if (key == _drawnFor)
         {
@@ -236,14 +237,14 @@ internal sealed class ApproachLineGraphic
                 AddLine(where, outward, key.Line.Length, key.Line.Unit, key.Line.Marks);
             }
 
-            if (key.Pattern.Shown)
+            if (key.Pattern.Picture == PatternPicture.Circuit)
             {
                 AddPattern(where, key.Pattern, key.Line.Line ? key.Line.Length : 0f);
             }
 
-            if (key.Pattern.Shown && key.Pattern.Orbit)
+            if (key.Pattern.Picture == PatternPicture.Orbit)
             {
-                AddOrbit(where, key.Pattern.Left, key.Pattern.Vtol);
+                AddOrbit(where, key.Pattern.Left, key.Pattern.Vtol, key.Line.Line ? key.Line.Length : 0f);
             }
         }
 
@@ -355,7 +356,7 @@ internal sealed class ApproachLineGraphic
     /// the line starts, and has no chevron.
     /// </summary>
     private void AddPattern((Vector2 Threshold, Vector2 FarEnd, float Factor, float InverseScale, float Width, Color Color, float Rim, Color RimColor) where,
-        (bool Shown, bool Left, float Offset, float Upwind, float Beside, float Stagger, float TurnRadius, bool Carrier, bool Orbit, bool Vtol) pattern, float lineLength)
+        (PatternPicture Picture, bool Left, float Offset, float Upwind, float Beside, float Stagger, float TurnRadius, bool Carrier, bool Vtol) pattern, float lineLength)
     {
         ApproachPattern.Corners(Flat(where.Threshold / where.Factor), Flat(where.FarEnd / where.Factor), pattern.Left, pattern.Offset, pattern.Upwind,
             pattern.Beside, pattern.Stagger, _corners);
@@ -392,9 +393,12 @@ internal sealed class ApproachLineGraphic
         }
     }
 
-    /// <summary>The carrier's orbit, with chevrons the way it's flown, and the turn in from it onto final.</summary>
+    /// <summary>
+    /// The carrier's orbit, with chevrons the way it's flown, the turn in from it onto final, and final from the roll out
+    /// to the deck, which stops where the straight-in line starts as the circuit's final does.
+    /// </summary>
     private void AddOrbit((Vector2 Threshold, Vector2 FarEnd, float Factor, float InverseScale, float Width, Color Color, float Rim, Color RimColor) where,
-        bool left, bool vtol)
+        bool left, bool vtol, float lineLength)
     {
         var orbit = CarrierOrbit.Of(Flat(where.Threshold / where.Factor), Flat(where.FarEnd / where.Factor), left, vtol);
         var bow = FlatVector.Normalize(Flat(where.FarEnd - where.Threshold));
@@ -412,6 +416,14 @@ internal sealed class ApproachLineGraphic
         AddPath(where, turnIn);
         var middle = Map(_arc[turnIn / 2], where.Factor);
         AddChevron(_line, where, middle, (middle - Map(_arc[turnIn / 2 - 1], where.Factor)).normalized);
+
+        var landing = (where.FarEnd - where.Threshold).normalized;
+        var rollOut = Map(orbit.RollOut, where.Factor);
+        var finalEnd = where.Threshold - landing * (lineLength * where.Factor);
+        if (Vector2.Dot(finalEnd - rollOut, landing) > 0f)
+        {
+            AddSegment(_line, where, rollOut, finalEnd);
+        }
     }
 
     /// <summary>Joins the first <paramref name="count"/> points of <see cref="_arc"/>, in meters, with solid segments.</summary>

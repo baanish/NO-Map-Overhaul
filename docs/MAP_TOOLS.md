@@ -22,6 +22,7 @@ These work on the full map. The mouse works while the rail is open. The keys wor
 | Right click while drawing | Cancel what you're halfway through. |
 | Right click a drawing | Delete your drawing, or request a shared erase on a collaborative channel. Undo restores only your work. |
 | Right click one of your colours | Remove it from the rail. |
+| Right click the targeted runway end | Clear the Runway tool's target, as **Clear** does. |
 | `H` | Open or close the rail, like clicking **Tools**. |
 | `1` to `7` | Pick Bearing/range, Circle, Text, Pen, Waypoint, Eraser, or Recolour, in rail order. With the rail closed, this opens it on that tool. |
 | `9` | Pick Runway, the same way. |
@@ -127,7 +128,7 @@ Pick a swatch, then Recolour. Point at one of your drawings and it shows in that
 
 ## Runway
 
-The Runway tool targets one end of a friendly runway or carrier deck, so its approach line and traffic pattern show wherever you are. Point near a runway end and a bar across its threshold, with a short stub of centre line, marks the end a click picks. Click to target it. **Flip** above the map moves the targeted end's traffic pattern to the other side. Click the targeted end again, or **Clear**, to go back to the nearest runway's line. The target isn't a drawing: undo, the rail's **Clear**, and sharing leave it alone. The [user guide](USER_GUIDE.md#targeting-a-runway) covers what the line and the pattern show.
+The Runway tool targets one end of a friendly runway or carrier deck, so its approach line and traffic pattern show wherever you are. Point near a runway end and a bar across its threshold, with a short stub of centre line, marks the end a click picks. Click to target it. **Flip** above the map moves the targeted end's traffic pattern to the other side. Click the targeted end again, right click it, or click **Clear** to go back to the nearest runway's line. The target isn't a drawing: undo, the rail's **Clear**, and sharing leave it alone. The [user guide](USER_GUIDE.md#targeting-a-runway) covers what the line and the pattern show.
 
 ## Planning ideas
 

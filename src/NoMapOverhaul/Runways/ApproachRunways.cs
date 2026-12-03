@@ -10,7 +10,7 @@ namespace NoMapOverhaul.Runways;
 /// than a place in the list, so it outlives the list being rebuilt. It goes for good once its runway is missing from a
 /// refresh, which is when its airbase is lost or the mission ends, so recapturing the airbase doesn't bring it back.
 /// Its pattern side is <see cref="ApproachPattern.DefaultLeft"/> for the end and the player's aircraft, unless the tool
-/// flipped it. On a carrier's deck, <see cref="Orbit"/> adds the ship's orbit. The pilot's slot in the landing queue turns base later. Targeting an end clears the flip, the orbit and the slot.
+/// flipped it. On a carrier's deck, <see cref="Orbit"/> swaps the circuit for the ship's orbit. The pilot's slot in the landing queue turns base later. Targeting an end clears the flip, the orbit and the slot.
 /// <para>
 /// With Show map tools off, the target and the hover mark are held back rather than dropped: the nearest runway shows
 /// as if nothing were targeted, since the tool that clears the target is hidden, and the target comes back with it.

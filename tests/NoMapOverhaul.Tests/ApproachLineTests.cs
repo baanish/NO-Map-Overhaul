@@ -40,6 +40,8 @@ internal static class ApproachLineTests
         ("Flip moves the targeted end's pattern to the other side and back", FlipMovesPatternSide),
         ("on a carrier deck Orbit shows the orbit and Circuit drops it, held until a new target or Clear", OrbitButtonOnDecks),
         ("Slot names the pilot's place in line and steps 1 to 4 and round, held until a new target or Clear, on land and decks", SlotButtonCycles),
+        ("a right click on the targeted end clears it, and anywhere else leaves it", RightClickClearsTarget),
+        ("a targeted end draws its circuit, or on a deck with Orbit on the orbit instead, and the slot moves only the circuit", PictureFollowsOrbit),
         ("a left-hand pattern's corners to 09", LeftPatternTo09),
         ("a right-hand pattern mirrors it across the centre line", RightPatternTo09),
         ("the pattern to 27 turns the other way round", LeftPatternTo27),
@@ -258,7 +260,7 @@ internal static class ApproachLineTests
         Expect(string.Join(" ", tool.Options) == "Flip Orbit Slot 1 Clear", $"expected Flip, Orbit, Slot 1 and Clear on a deck, got {string.Join(" ", tool.Options)}");
         Expect(!target.Orbit, "expected a deck to start with its circuit alone");
         tool.OnOption(1);
-        Expect(target.Orbit && string.Join(" ", tool.Options) == "Flip Circuit Slot 1 Clear", "expected Orbit to show the orbit and turn into Circuit");
+        Expect(target.Orbit && string.Join(" ", tool.Options) == "Flip Circuit Clear", "expected Orbit to show the orbit and turn into Circuit, with Slot hidden");
         Expect(tool.PickedOption == -1, "expected Orbit to be a button, not a picked state");
         tool.OnOption(0);
         Expect(target.Orbit && !target.PatternLeft, "expected Flip to keep the orbit");
@@ -268,7 +270,7 @@ internal static class ApproachLineTests
         tool.OnClick(At(0, 3000));
         Expect(target.Targeted is { RunwayIndex: 1 } && !target.Orbit, "expected a new target to start without the orbit");
         tool.OnOption(1);
-        tool.OnOption(3);
+        tool.OnOption(2);
         Expect(target.Targeted is null && !target.Orbit, "expected Clear to drop the target and the orbit");
         target.OnShip = false;
         tool.OnClick(At(0, 0));
@@ -303,9 +305,43 @@ internal static class ApproachLineTests
         tool.OnOption(2);
         Expect(tool.Options[2] == "Slot 2", "expected Slot after Orbit on a deck");
         tool.OnOption(1);
-        Expect(target.Orbit && target.Slot == 2 && string.Join(" ", tool.Options) == "Flip Circuit Slot 2 Clear", "expected Orbit to keep the slot");
-        tool.OnOption(2);
-        Expect(target.Orbit && target.Slot == 3, "expected Slot to step with the orbit on");
+        Expect(target.Orbit && target.Slot == 2 && string.Join(" ", tool.Options) == "Flip Circuit Clear", "expected Orbit to hide Slot and hold the place");
+        tool.OnOption(1);
+        Expect(!target.Orbit && string.Join(" ", tool.Options) == "Flip Orbit Slot 2 Clear", "expected Circuit to bring Slot back at the place held");
+    }
+
+    /// <summary>A right click picks the way a left click does, 120 m of the strip here, and only the targeted end clears.</summary>
+    private static void RightClickClearsTarget()
+    {
+        var (tool, target) = NewTool(EastWest, North);
+        Expect(!tool.HasMarkAt(new Vector2(-80, 30)), "expected nothing to take a right click with nothing targeted");
+        tool.OnClick(At(-80, 30));
+        Expect(tool.HasMarkAt(new Vector2(300, 100)), "expected a right click within reach of the targeted end to land on it");
+        Expect(!tool.HasMarkAt(new Vector2(1800, 0)), "expected the runway's other end to leave the target");
+        Expect(!tool.HasMarkAt(new Vector2(0, 3000)), "expected another runway to leave the target");
+        Expect(!tool.HasMarkAt(new Vector2(1000, 1000)), "expected empty map to leave the target");
+        tool.OnRightClick(At(300, 100));
+        Expect(target.Targeted is null, "expected the right click to clear the target as Clear does");
+        Expect(tool.Options.Count == 0, "expected no buttons once cleared");
+
+        target.OnShip = true;
+        tool.OnClick(At(0, 0));
+        tool.OnOption(1);
+        tool.OnOption(0);
+        Expect(tool.HasMarkAt(new Vector2(0, 0)), "expected a deck's landing end to take a right click with Orbit and Flip on");
+        tool.OnRightClick(At(0, 0));
+        Expect(target.Targeted is null && !target.Orbit, "expected the right click to drop the deck's target and its orbit");
+    }
+
+    private static void PictureFollowsOrbit()
+    {
+        Expect(ApproachPattern.Drawn(shown: true, orbit: false, slot: 1) == (PatternPicture.Circuit, 0f), "expected the circuit alone with Orbit off");
+        Expect(ApproachPattern.Drawn(shown: true, orbit: true, slot: 1) == (PatternPicture.Orbit, 0f), "expected the orbit alone with Orbit on");
+        Expect(ApproachPattern.Drawn(shown: true, orbit: false, slot: 3) == (PatternPicture.Circuit, 3600f), "expected slot 3 to turn base two steps out");
+        Expect(ApproachPattern.Drawn(shown: true, orbit: true, slot: 3) == (PatternPicture.Orbit, 0f), "expected a held slot to move nothing while the orbit shows");
+        Expect(ApproachPattern.Drawn(shown: false, orbit: true, slot: 1).Picture == PatternPicture.None, "expected nothing with the pattern off");
+        Expect(ApproachPattern.Drawn(shown: false, orbit: true, slot: 4).Stagger == 0f, "expected the orbit's way in to ignore the slot with the pattern off too");
+        Expect(ApproachPattern.Drawn(shown: false, orbit: false, slot: 1).Picture == PatternPicture.None, "expected nothing with no target");
     }
 
     /// <summary>

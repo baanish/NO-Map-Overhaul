@@ -702,16 +702,20 @@ internal sealed class MapToolHost
     }
 
     /// <summary>
-    /// A right-click on the map with the menu open, from any tool: cancels what's half-drawn, else deletes the drawing
-    /// in the eraser's reach. The game reads the same click for a move order, which wins (see <see cref="RightClickRule"/>).
+    /// A right-click on the map with the menu open, from any tool: cancels what's half-drawn, else removes the tool's
+    /// own mark under it, else deletes the drawing in the eraser's reach. The game reads the same click for a move
+    /// order, which wins (see <see cref="RightClickRule"/>).
     /// </summary>
     private void RightClick(DynamicMap map, MapTool tool, MapPointer pointer)
     {
         var shape = _eraser.FindAt(pointer.Position);
-        switch (RightClickRule.Decide(menuOpen: true, GameOrdersRightClick(map), tool.InProgress, shape != null))
+        switch (RightClickRule.Decide(menuOpen: true, GameOrdersRightClick(map), tool.InProgress, tool.HasMarkAt(pointer.Position), shape != null))
         {
             case RightClickAction.Cancel:
                 Drop(tool);
+                break;
+            case RightClickAction.RemoveMark:
+                tool.OnRightClick(pointer);
                 break;
             case RightClickAction.Delete:
                 _eraser.TryErase(shape!);

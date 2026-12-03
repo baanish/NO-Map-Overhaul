@@ -2,6 +2,19 @@ using System.Numerics;
 
 namespace NoMapOverhaul.Runways;
 
+/// <summary>What a targeted end's pattern draws (<see cref="ApproachPattern.Drawn"/>).</summary>
+public enum PatternPicture
+{
+    /// <summary>No target, or Show traffic pattern off.</summary>
+    None,
+
+    /// <summary>The circuit: upwind, crosswind, downwind, base and final.</summary>
+    Circuit,
+
+    /// <summary>On a carrier deck with Orbit on: the ship's orbit and the turn in onto final.</summary>
+    Orbit,
+}
+
 /// <summary>
 /// The traffic pattern to a targeted runway end, as six corners in meters (X east, Y north): abeam the threshold
 /// beside the runway, the end of the upwind leg, the end of the crosswind leg, the base turn at the end of downwind,
@@ -42,6 +55,17 @@ public static class ApproachPattern
 
     /// <summary>How much further out than slot 1 the base turn of <paramref name="slot"/> is, a step per place.</summary>
     public static float Stagger(int slot) => (slot - 1) * SlotStepMeters;
+
+    /// <summary>
+    /// What a targeted end draws, and how far its slot moves base. A carrier deck with Orbit on draws the ship's orbit
+    /// and the turn in onto final instead of the circuit, never both, since the Runway tool's one button switches
+    /// between the two. Only the circuit has a base turn to move, so with the orbit on the slot moves nothing, its way in
+    /// included, and the place held comes back with the circuit. With the pattern off nothing is drawn.
+    /// </summary>
+    /// <param name="shown">True for a targeted end with Show traffic pattern on.</param>
+    /// <param name="orbit">True on a targeted carrier deck with Orbit on.</param>
+    public static (PatternPicture Picture, float Stagger) Drawn(bool shown, bool orbit, int slot) =>
+        (!shown ? PatternPicture.None : orbit ? PatternPicture.Orbit : PatternPicture.Circuit, orbit ? 0f : Stagger(slot));
 
     /// <param name="threshold">The end the pilot lands at.</param>
     /// <param name="farEnd">The runway's other end, which the landing rolls toward.</param>
