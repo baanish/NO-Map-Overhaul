@@ -6,7 +6,7 @@ The [install guide](INSTALL.md) covers installing BepInEx and the mod, checking 
 
 ## What you see
 
-The runways, approach line, callout, boundary, and names show only at friendly airbases, meaning your faction's. When an airbase changes hands, its runways appear or disappear within a tenth of a second. Helicopters get the airbase boundary and names, but no runways, approach line, or callout. The Tarantula tiltrotor lands on runways, so it gets everything a plane does. Carriers get nothing, since the ship icon already marks the deck.
+The runways, approach line, callout, boundary, and names show only at friendly airbases, meaning your faction's. When an airbase changes hands, its runways appear or disappear within a tenth of a second. Helicopters get the airbase boundary and names, but no runways, approach line, or callout, unless you target a runway end with the Runway tool, which shows its line, pattern, way in, and callout in a helicopter too. The Tarantula tiltrotor lands on runways, so it gets everything a plane does. Carriers get the approach line and, when you target the deck, its traffic pattern and orbit, all moving with the ship. They get no strip, number, or HUD callout, since the ship icon already marks the deck and its lanes have names, not numbers.
 
 ### On the map
 
@@ -16,13 +16,41 @@ Each end carries the runway number you'd land on from that end. The mod works ea
 
 ### The approach line
 
-Within 5 km of a runway, a dashed line extends 5 km off the nearest end of the nearest runway. Each dash starts on a 500 m mark, so the tenth dash starts 4.5 km out. The last dash ends 200 m short of the line's full length. The line is fainter than the runway strip so the two don't read as one.
+Within 5 km of a runway, a dashed line extends 5 km off the nearest end of the nearest runway. A mark crosses it at every whole kilometre, nautical mile, or statute mile from the threshold, in the map tools' **Distance units**, and there's a dash between each pair of marks. Zoomed in far enough, the marks carry numbers on your right as you fly in: `1km` at the first, then `2`, `3`, and so on. Zoomed out, the numbers hide first, then the marks. The line is fainter than the runway strip so the two don't read as one.
 
-It's there to judge the turn onto final, so it shows whatever your heading. Over the runway it follows whichever end is closer, and it hides once you're on the ground.
+It's there to judge the turn onto final, so it shows whatever your heading, including side-on to the runway on base. Over the runway it follows whichever end is closer, and it hides once you're on the ground. A one-way runway, such as a carrier deck, only ever shows the end you land from.
+
+### Targeting a runway
+
+The map's **Runway** tool, key `9`, picks the runway end you want instead of the nearest one. Click near an end of a friendly runway or carrier deck to target it. While the cursor is near an end, a bar across its threshold and a short stub of centre line mark the end a click picks. Click the targeted end again, right click it, or click **Clear** to go back to the nearest runway.
+
+A targeted end shows at any distance, on the full map and the minimap, and the HUD callout follows it. It also gets its traffic pattern: upwind, crosswind, downwind, base, and final, with a small arrow on each leg for the way it's flown. Upwind runs 0.25 nm beside the runway, on the side away from the pattern, from abeam the runway end you land at to past the far end; crosswind then crosses the extended centre line to downwind. On a carrier, a VTOL aircraft's upwind runs 0.1 nm beside the deck. Final is the approach line itself, with its distance marks, and it's the only leg drawn over the runway. The pattern is drawn from the runway alone, never from where you are. Downwind runs 2.5 nm off the centre line, and base is turned once the runway end is 45 degrees behind you, so final is 2.5 nm long too. **Map / Approach Pattern** changes the size.
+
+The corners are drawn as turns, the way a jet flies them: 180 kt at 45 degrees of bank, a turn radius of about 0.47 nm. Where a leg is too short for that, such as crosswind on a narrow pattern, the turn tightens to fit.
+
+On a targeted carrier deck, **Orbit** above the map swaps the circuit for the orbit flown before landing, and **Circuit**, in its place, swaps back. With the orbit on, the map shows the orbit, the turn in onto final, and the approach line; the circuit's legs are hidden. A new target starts with the circuit. The orbit is a circle round the ship as wide as the circuit, flown the way the circuit turns, with an arrow at four points round it. A turn in leaves the orbit astern of the ship, on the circuit's side of the deck, and turns onto final. An aeroplane flies a left-hand circuit 2.5 nm wide, so the orbit runs counter-clockwise and the turn in turns left onto final about 2 nm out. A VTOL aircraft, one with auto hover such as the Vortex, the Vagrant, or the Tarantula, flies a right-hand circuit 1 nm wide with tighter turns, so the orbit runs clockwise and the turn in turns right onto final about 0.76 nm out.
+
+The pattern is on the left, the usual circuit, with two exceptions. On a carrier, a VTOL aircraft flies a right-hand pattern. On parallel runways each pattern goes on the side away from the other runway, so the two circuits don't cross: 06L's on the left, 06R's on the right. While an end is targeted, **Flip** above the map moves its pattern to the other side. Targeting another end starts it on its usual side again.
+
+Landing as a flight, **Slot** above the map sets your place in line, from Slot 1 to Slot 4. Each click moves to the next, and the button names the slot you're in. Slot 1 is the pattern above. Each later slot extends downwind and turns base 1800 m further out, 10 seconds at 350 kt, so final is that much longer too, and each pilot turns base about 10 seconds after the one ahead. On a carrier's 1 nm circuit for VTOL aircraft the step is about 617 m (0.33 nm), 10 seconds at 120 kt. The step is fixed and never follows your speed. The orbit and its turn in have no base turn to move, so **Slot** is hidden while the orbit shows, and your place comes back with the circuit. Slot is yours alone: teammates don't see it. A new target or **Clear** goes back to Slot 1.
+
+While you're flying, dashes also run from your aircraft to the way into the pattern, chosen by where you are and never by your heading:
+
+- In front of the runway, within 30 degrees of its extended centre line and at least as far out as the line-up point, they lead to a straight-in, lined up on the centre line 3 nm out, or at your slot's final turn when that's further out.
+- On the pattern side, they lead to a 45 degree entry that joins downwind abeam the runway's middle.
+- On the other side, they lead to a point abeam the runway's middle, then across the runway onto downwind. They stay until you cross the runway's centre line, so flying in beside the runway or along upwind still shows them.
+- To a carrier with **Orbit** on, away from its straight-in, they lead to the orbit, meeting it going its way. With it off, a carrier is joined like a runway.
+- Inside the pattern on its side of the runway, or on final, there are none: the pattern shows the way.
+
+The dashes turn onto the leg they join, the same way as the pattern's corners. Once you're flying an entry past its first point, they lead straight on to where it joins.
+
+Near a boundary between two of these, the choice can switch as you move.
+
+The target clears when its airbase stops being friendly or you leave the mission.
 
 ### The HUD callout
 
-The same runway end gets a label pinned just below its threshold in the 3D view, such as `RWY 27`. It uses the same font as the game's own "Taxi to Runway" label and hides with the HUD. It also hides when the threshold is behind you.
+The same runway end gets a label pinned just below its threshold in the 3D view, such as `RWY 27`. It uses the same font as the game's own "Taxi to Runway" label and hides with the HUD. It also hides when the threshold is behind you. A carrier deck gets no callout. For an end you target with the Runway tool, the label adds your distance to the threshold, such as `AGRPL RWY 32 4.2nm`, in the map tools' Distance units: tenths under 10 and whole numbers from 10 up.
 
 With **Include airbase name** on, the label adds the airbase: `NBSCLI RWY 27`.
 
@@ -44,11 +72,11 @@ By default the labels are pale green with a black outline. They don't show on th
 
 ### Map tools
 
-On the full map, the **Tools** button just outside the map's top-left corner, or the `H` key, opens a rail of planning tools beside the map. Keys `1` to `8` pick bearing and range measurements, range circles, text notes that can tag a contact, a pen, a waypoint route with markers in the 3D view, an eraser, a recolour tool, and an ATC track tool that puts a data block on an aircraft. `Z` and `Y` undo and redo. Drawings start local and clear when you leave the mission. The [map tools guide](MAP_TOOLS.md) covers every tool, the mouse and keys, and planning ideas.
+On the full map, the **Tools** button just outside the map's top-left corner, or the `H` key, opens a rail of planning tools beside the map. Keys `1` to `9` pick bearing and range measurements, range circles, text notes that can tag a contact, a pen, a waypoint route with markers in the 3D view, an eraser, a recolour tool, an ATC track tool that puts a data block on an aircraft, and the Runway tool, which targets a runway end (see [Targeting a runway](#targeting-a-runway)). `Z` and `Y` undo and redo. Drawings start local and clear when you leave the mission. The [map tools guide](MAP_TOOLS.md) covers every tool, the mouse and keys, and planning ideas.
 
 ## How the runway end is chosen
 
-Within range, the mod picks the runway nearest to you, measured to the runway strip itself, and then whichever of its two ends is closer. Heading plays no part. The map line and the HUD label always show the same end.
+Within range, the mod picks the runway nearest to you, measured to the runway strip itself, and then whichever of its two ends is closer. Heading plays no part. The map line and the HUD label always show the same end. An end you target with the Runway tool replaces this choice at any distance.
 
 Between two runways or ends at about the same distance, the choice can switch as you move. Guessing the landing end from your heading and traffic-pattern leg picks the wrong end while you manoeuvre near the field, so the mod doesn't guess.
 
@@ -61,6 +89,8 @@ Without Configuration Manager, edit `BepInEx/config/com.baanish.nuclearoption.ma
 Up to 0.4.0 this mod was called Baanish UI Improvements. Its saved settings carry over into these sections the first time the game starts with NO Map Overhaul. The missile arrows are the exception: they moved to [NO Missile Indicators](https://github.com/baanish/NO-Missile-Indicators).
 
 The table lists the sections in the order F1 shows them.
+
+When a release changes a default, its first start moves a setting still at the old default to the new one, once, and keeps any you changed. 0.6.0 did this for the map's look, and 0.7.0 does it for the approach line's colour only.
 
 | Section | F1 name | Key | Default | What it does |
 | --- | --- | --- | --- | --- |
@@ -82,10 +112,18 @@ The table lists the sections in the order F1 shows them.
 | Map / Runway Centre Line | Line width | Width | `1` | Centre line width, in map icon units. |
 | Map / Runway Centre Line | Dash length (m) | DashLength | `30` | Length of each dash on the ground, so dashes grow as you zoom in like the paint. Zoomed out, once a dash would be shorter than 2 map icon units, the line isn't drawn. |
 | Map / Runway Centre Line | Gap length (m) | GapLength | `60` | Gap between dashes on the ground. |
-| Map / Approach Line | Show within (km) | TriggerRangeKm | `5` | How close to a runway the approach line and the HUD callout appear. |
+| Map / Approach Line | Show approach line | ShowLine | `true` | Draw the dashed straight-in line, off the nearest runway or the targeted end. Off leaves the targeted end's traffic pattern and way in, which have their own switches. |
+| Map / Approach Line | Show within (km) | TriggerRangeKm | `5` | How close to a runway the approach line and the HUD callout appear. A targeted end shows at any distance. |
 | Map / Approach Line | Line length (km) | LineLengthKm | `5` | Approach line length. |
-| Map / Approach Line | Line colour | LineColor | `00D90066` | Approach line colour. |
-| Map / Approach Line | Line width, *advanced* | LineWidth | `1` | Approach line width. |
+| Map / Approach Line | Line colour | LineColor | `00D900B2` | Approach line colour. The distance numbers use it at full strength. |
+| Map / Approach Line | Distance marks | DistanceMarks | `true` | Mark the line at every whole distance unit from the threshold and number the marks when zoomed in. |
+| Map / Approach Line | Carrier approach | Carriers | `true` | Let the line and the pattern come off a friendly carrier's deck. |
+| Map / Approach Line | Line width, *advanced* | LineWidth | `1` | Width of the approach line, the traffic pattern, the carrier orbit and the way in. |
+| Map / Approach Line | Border width, *advanced* | BorderWidth | `1` | Width of the dark border around the approach line, the traffic pattern, the carrier orbit and the way in, in **Outline colour**. `0` turns it off. |
+| Map / Approach Pattern | Show traffic pattern | ShowPattern | `true` | Draw the traffic pattern to the targeted runway end, with an arrow on each leg. It starts on the left, on a carrier on the right for a VTOL aircraft, and on parallel runways on the side away from the other runway. **Flip** in the Runway tool moves it. On a carrier deck, **Orbit** in the Runway tool shows its orbit and the turn in from it instead. **Slot** in the Runway tool turns base 10 seconds later per place in line. The nearest runway's automatic line never gets one. |
+| Map / Approach Pattern | Downwind offset (nm) | DownwindOffsetNm | `2.5` | How far downwind runs from the centre line, from `0.5` to `5`. Base is turned with the runway end 45 degrees behind, so final is as long, plus 1800 m for each later **Slot** (about 617 m on a carrier's VTOL circuit). On a carrier, a VTOL aircraft's circuit is 1 nm whatever this is. |
+| Map / Approach Pattern | Upwind (nm) | UpwindNm | `0.5` | How far upwind runs past the far end before the crosswind turn, from `0` to `5`. |
+| Map / Approach Pattern | Show the way in | ShowJoinGuidance | `true` | While you fly, draw dashes from your aircraft to the targeted end's way in: a straight-in 3 nm out from in front (further out for a later slot), a 45 degree entry to downwind from the pattern side, across the runway's middle from the other side, or onto a carrier's orbit. |
 | Map / Airbase Names | Show airbase names | ShowNames | `true` | Name your faction's airbases on the full map. |
 | Map / Airbase Names | Name colour | Color | `BFFFBFFF` | Name colour. |
 | Map / Airbase Names | Name size, *advanced* | Size | `14` | Name size. |
@@ -94,7 +132,7 @@ The table lists the sections in the order F1 shows them.
 | Map / Airbase Boundary | Edge opacity, *advanced* | EdgeOpacity | `0.1` | Opacity of the edge line, from 0 to 1. `0` hides it. |
 | Map / Outline | Outline colour, *advanced* | OutlineColor | `000000FF` | Rim around strips, approach dashes, and map text. |
 | Map / Outline | Text outline width, *advanced* | TextOutlineWidth | `2` | Rim width around runway numbers and airbase names, in the outline colour, from `0` (none) to `3`. |
-| Map / Outline | Outline width, *advanced* | OutlineWidth | `1` | Rim width around strips and dashes. `0` turns it off. |
+| Map / Outline | Outline width, *advanced* | OutlineWidth | `1` | Rim width around runway strips. The approach line, traffic pattern, carrier orbit and way in use **Border width** under Map / Approach Line instead. `0` turns it off. |
 | HUD / Runway Callout | Show runway callout | ShowRunwayCallout | `true` | Show the `RWY 27` label. |
 | HUD / Runway Callout | Only with gear down | OnlyWithGearDown | `false` | Show the label only while the landing gear is down. |
 | HUD / Runway Callout | Include airbase name | IncludeAirbaseName | `true` | Prefix the label with the abbreviated airbase name. |
@@ -123,6 +161,7 @@ The table lists the sections in the order F1 shows them.
 | Map Tools / Keys and Limits | Eraser key, *advanced* | EraserKey | `Alpha6` | Pick Eraser, the same way. |
 | Map Tools / Keys and Limits | Recolour key, *advanced* | RecolorKey | `Alpha7` | Pick Recolour, the same way. |
 | Map Tools / Keys and Limits | Track key, *advanced* | TrackKey | `Alpha8` | Pick Track, the same way. |
+| Map Tools / Keys and Limits | Runway key, *advanced* | RunwayKey | `Alpha9` | Pick Runway, the same way. |
 | Map Tools / Keys and Limits | Channel 1 key, *advanced* | ChannelKey1 | `LeftShift + Alpha1` | Pick Broadcast slot 1 for new drawings while the full map is open. Either Shift key works. Clear the binding to disable the shortcut. |
 | Map Tools / Keys and Limits | Channel 2 key, *advanced* | ChannelKey2 | `LeftShift + Alpha2` | Pick Broadcast slot 2 for new drawings while the full map is open. Either Shift key works. Clear the binding to disable the shortcut. |
 | Map Tools / Keys and Limits | Channel 3 key, *advanced* | ChannelKey3 | `LeftShift + Alpha3` | Pick Broadcast slot 3 for new drawings while the full map is open. Either Shift key works. Clear the binding to disable the shortcut. |

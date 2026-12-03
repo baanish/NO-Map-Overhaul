@@ -13,13 +13,14 @@ Drawing sharing, new in 0.6.0 and off by default, shows your map drawings to tea
 ## Runway markers
 
 - **Runways on the map.** Each friendly runway is a black strip with white numbers in a black outline, so it stands out over the map's bright green linework. Its number sits past each end, so the west end of an east-west runway reads 09 and the east end 27, and zoomed in far enough it moves onto the runway, the way it's painted. Parallel runways get L, C or R. The numbers come from the runway heading, the same way the game numbers its landing clearance, and a setting shows the paint instead on the two Ignus runways painted differently. A dashed centre line runs down each runway. Every colour and size is a setting.
-- **Approach line.** Within 5 km, a dashed 5 km centerline extends off the nearest end of the nearest runway, so you can judge the turn onto final. Each dash plus its gap is 500 m, so the dashes double as distance ticks.
+- **Approach line.** Within 5 km, a dashed 5 km centerline extends off the nearest end of the nearest runway, so you can judge the turn onto final. Numbered marks cross it at every kilometre or nautical mile from the threshold.
+- **Targeting a runway.** The map's Runway tool targets the runway end you want, carrier decks included. Its line then shows at any distance, along with its traffic pattern (on the left, apart on parallel runways, and on a carrier a smaller right-hand circuit for VTOL aircraft) and dashes from your aircraft to the way in.
 - **HUD callout.** The same runway end gets a label pinned over its threshold in the 3D view, ready for an ATC call, naming the airbase too (`NBSCLI RWY 27`). Options drop the airbase name and hide the label until your gear is down.
 - **Airbase boundary.** A faint shaded circle in the game's friendly map colour marks each friendly airbase's landing zone. Stop inside it after landing and the sortie ends as returned instead of crashed.
 
 ![Feldspar on the full map with its black runway strips, white numbers, name, and shaded landing zone; the minimap on final for runway 24L with its dashed approach line; and the MARIS RWY 21 callout over the threshold in the 3D view](docs/images/gallery-runways.jpg)
 
-It doesn't guess which way you'll land. It always shows the end you're closest to. Helicopters get the airbase boundary but no runways (the Tarantula tiltrotor lands on runways, so it counts as a plane), and carriers are left out because the ship's own icon already marks the deck.
+It doesn't guess which way you'll land. It always shows the end you're closest to, unless you target one. Helicopters get the airbase boundary but no runways (the Tarantula tiltrotor lands on runways, so it counts as a plane), and a carrier gets its approach line and pattern but no strip or numbers, because the ship's own icon already marks the deck.
 
 ## Map tools
 
@@ -33,6 +34,8 @@ On the full map, click **Tools** or press `H` to open a rail of planning tools b
 6. **Eraser** deletes a drawing.
 7. **Recolour** gives one of your drawings the colour you've picked.
 8. **Track** puts an ATC data block on an aircraft: type, callsign and name, altitude and climb trend, speed, heading, and the map grid square it's in. Tracks share with your teammates and show in the 3D view.
+
+Key `9` picks **Runway**, which targets a runway end for its approach line and traffic pattern.
 
 ![The tool rail left of the map with Bearing/range picked, and the strip above the map naming the tool](docs/images/tool-rail.jpg)
 
