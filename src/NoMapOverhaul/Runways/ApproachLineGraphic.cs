@@ -109,8 +109,8 @@ internal sealed class ApproachLineGraphic
         var threshold = MapPoint(usage.GetStart(), factor);
         var farEnd = MapPoint(usage.GetEnd(), factor);
         var width = settings.ApproachLineWidth.Value * inverseScale;
-        var (patternOffset, turnRadius, beside) = ApproachPattern.Size(carrier, vtol, settings.ApproachPatternOffsetNm.Value * NavFormat.MetersPerNauticalMile);
-        var (picture, stagger) = ApproachPattern.Drawn(patternLeft is not null && settings.ApproachPattern.Value, orbit, slot);
+        var (patternOffset, turnRadius, beside, slotStep) = ApproachPattern.Size(carrier, vtol, settings.ApproachPatternOffsetNm.Value * NavFormat.MetersPerNauticalMile);
+        var (picture, stagger) = ApproachPattern.Drawn(patternLeft is not null && settings.ApproachPattern.Value, orbit, slot, slotStep);
         var upwind = settings.ApproachPatternUpwindNm.Value * NavFormat.MetersPerNauticalMile;
         var lineColor = settings.ApproachLineColor.Value;
         var rim = settings.ApproachBorderWidth.Value * inverseScale;

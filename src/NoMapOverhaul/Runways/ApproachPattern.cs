@@ -24,7 +24,7 @@ public enum PatternPicture
 /// side away from the pattern, so no leg but final is drawn over the runway, and <c>upwind</c> past the far end.
 /// Downwind runs <c>offset</c> off the centre line on the pattern side. Base is
 /// turned once the threshold is 45 degrees behind, which is <c>offset</c> past it, so final is as long as downwind is
-/// wide. A later place in the landing queue (<see cref="SlotStepMeters"/>) turns base <c>stagger</c> further out, and
+/// wide. A later place in the landing queue (<see cref="Stagger"/>) turns base <c>stagger</c> further out, and
 /// final is that much longer. The corners are where the legs would meet; the map turns through them as they're flown, with
 /// <see cref="TurnPath"/>.
 /// </summary>
@@ -50,11 +50,19 @@ public static class ApproachPattern
     /// <summary>
     /// How much further out each later slot turns base: 1800 m, about 10 s at 350 kt, the spacing a flight lands with.
     /// It's a fixed policy, never the aircraft's live speed, so the pattern stays put while the pilot slows down.
+    /// Every circuit uses it but a carrier's for an aircraft that can hover (<see cref="VtolSlotStepMeters"/>).
     /// </summary>
     public const float SlotStepMeters = 1800f;
 
+    /// <summary>
+    /// The slot step on a carrier's circuit for an aircraft that can hover: 10 s at <see cref="VtolKnots"/>, about
+    /// 617 m (0.33 nm), the same 10 s spacing as <see cref="SlotStepMeters"/> at the speed this circuit is flown. A
+    /// step of 1800 m would put slot 4 three times the 1 nm circuit's width further out.
+    /// </summary>
+    public const float VtolSlotStepMeters = 10f * VtolKnots * 1852f / 3600f;
+
     /// <summary>How much further out than slot 1 the base turn of <paramref name="slot"/> is, a step per place.</summary>
-    public static float Stagger(int slot) => (slot - 1) * SlotStepMeters;
+    public static float Stagger(int slot, float step) => (slot - 1) * step;
 
     /// <summary>
     /// What a targeted end draws, and how far its slot moves base. A carrier deck with Orbit on draws the ship's orbit
@@ -64,8 +72,9 @@ public static class ApproachPattern
     /// </summary>
     /// <param name="shown">True for a targeted end with Show traffic pattern on.</param>
     /// <param name="orbit">True on a targeted carrier deck with Orbit on.</param>
-    public static (PatternPicture Picture, float Stagger) Drawn(bool shown, bool orbit, int slot) =>
-        (!shown ? PatternPicture.None : orbit ? PatternPicture.Orbit : PatternPicture.Circuit, orbit ? 0f : Stagger(slot));
+    /// <param name="step">The circuit's slot step, from <see cref="Size"/>.</param>
+    public static (PatternPicture Picture, float Stagger) Drawn(bool shown, bool orbit, int slot, float step) =>
+        (!shown ? PatternPicture.None : orbit ? PatternPicture.Orbit : PatternPicture.Circuit, orbit ? 0f : Stagger(slot, step));
 
     /// <param name="threshold">The end the pilot lands at.</param>
     /// <param name="farEnd">The runway's other end, which the landing rolls toward.</param>
@@ -97,15 +106,17 @@ public static class ApproachPattern
         onShip ? !vtol : parallelSide != "R";
 
     /// <summary>
-    /// How wide the circuit is, the radius of its turns, and how far beside the runway upwind runs. An aircraft that can
-    /// hover flies a carrier's circuit <see cref="VtolOffsetMeters"/> wide at <see cref="VtolKnots"/>, its upwind
-    /// <see cref="VtolUpwindBesideMeters"/> off the deck; everything else is <paramref name="offset"/>, the Downwind
-    /// offset setting, with a jet's turns at <see cref="TurnPath.RadiusMeters"/> and upwind <see cref="UpwindBesideMeters"/> off.
+    /// How wide the circuit is, the radius of its turns, how far beside the runway upwind runs, and its slot step. An
+    /// aircraft that can hover flies a carrier's circuit <see cref="VtolOffsetMeters"/> wide at <see cref="VtolKnots"/>,
+    /// its upwind <see cref="VtolUpwindBesideMeters"/> off the deck, a slot <see cref="VtolSlotStepMeters"/> apart;
+    /// everything else is <paramref name="offset"/>, the Downwind offset setting, with a jet's turns at
+    /// <see cref="TurnPath.RadiusMeters"/>, upwind <see cref="UpwindBesideMeters"/> off, and slots
+    /// <see cref="SlotStepMeters"/> apart.
     /// </summary>
-    public static (float Offset, float TurnRadius, float Beside) Size(bool onShip, bool vtol, float offset) =>
+    public static (float Offset, float TurnRadius, float Beside, float SlotStep) Size(bool onShip, bool vtol, float offset) =>
         onShip && vtol
-            ? (VtolOffsetMeters, TurnPath.Radius(VtolKnots), VtolUpwindBesideMeters)
-            : (offset, TurnPath.RadiusMeters, UpwindBesideMeters);
+            ? (VtolOffsetMeters, TurnPath.Radius(VtolKnots), VtolUpwindBesideMeters, VtolSlotStepMeters)
+            : (offset, TurnPath.RadiusMeters, UpwindBesideMeters, SlotStepMeters);
 
     /// <summary>A unit vector from the centre line out to the pattern side.</summary>
     internal static Vector2 Side(Vector2 threshold, Vector2 farEnd, bool left)
