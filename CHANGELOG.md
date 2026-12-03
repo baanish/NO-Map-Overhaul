@@ -4,7 +4,7 @@
 
 ### Changed
 
-- A destroyed unit takes the bearing and range arrows, circles, and notes on it off your map and your teammates' maps, and Undo can't bring them back. A route keeps its waypoint on the unit, reading `lost`. A unit that only leaves the game, such as an aircraft that lands back or one whose player disconnects, keeps its drawings, reading `lost`, notes included.
+- A destroyed unit takes the bearing and range arrows, circles, and notes on it off your map and your teammates' maps, and Undo can't bring them back. A waypoint on it leaves your route, which joins up and keeps the same waypoint next. A unit that only leaves the game, such as an aircraft that lands back or one whose player disconnects, keeps its drawings, reading `lost`, notes included.
 
 ## 0.6.1 - 2026-11-12
 

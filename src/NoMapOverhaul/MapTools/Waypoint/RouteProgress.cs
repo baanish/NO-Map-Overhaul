@@ -103,6 +103,36 @@ public sealed class RouteProgress
         return true;
     }
 
+    /// <summary>
+    /// The route is about to lose the waypoints <paramref name="dropped"/> picks (<see cref="UnitDeath"/>), so the same
+    /// remaining waypoint stays next: each dropped waypoint before it moves it up a place, and a dropped next waypoint
+    /// passes to the one after it, which hasn't been seen ahead yet. A flown route stays flown.
+    /// </summary>
+    public void DropWaypoints(ShapeStore store, Func<MapPoint, bool> dropped)
+    {
+        Refresh(store);
+        if (Route == null)
+        {
+            return;
+        }
+
+        if (HasNext && dropped(Route[Next].Point))
+        {
+            _seenAhead = false;
+        }
+
+        var next = 0;
+        for (var i = 0; i < Next; i++)
+        {
+            if (!dropped(Route[i].Point))
+            {
+                next++;
+            }
+        }
+
+        Next = next;
+    }
+
     public void Skip()
     {
         if (HasNext)
