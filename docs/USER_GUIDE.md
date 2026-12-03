@@ -36,7 +36,7 @@ Landing as a flight, **Slot** above the map sets your place in line, from Slot 1
 
 While you're flying, dashes also run from your aircraft to the way into the pattern, chosen by where you are and never by your heading:
 
-- In front of the runway, within 30 degrees of its extended centre line and more than 3 nm out, they lead to a straight-in, lined up on the centre line 3 nm out, or at your slot's final turn when that's further out.
+- In front of the runway, within 30 degrees of its extended centre line and at least as far out as the line-up point, they lead to a straight-in, lined up on the centre line 3 nm out, or at your slot's final turn when that's further out.
 - On the pattern side, they lead to a 45 degree entry that joins downwind abeam the runway's middle.
 - On the other side, they lead to a point abeam the runway's middle, then across the runway onto downwind.
 - To a carrier with **Orbit** on, away from its straight-in, they lead to the orbit, meeting it going its way. With it off, a carrier is joined like a runway.
