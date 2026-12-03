@@ -23,8 +23,11 @@ public interface ITrackSource
     /// </summary>
     bool TryRead(uint unitId, out AircraftReading reading);
 
-    /// <summary>The block's third line for an aircraft at this global position, or null for none.</summary>
-    string? ReferenceLine(Vector3 position, DistanceUnit units);
+    /// <summary>
+    /// The block's third line: the map grid square at this global position, named the way the game's own map names
+    /// it, such as "Jh122", or null off the grid.
+    /// </summary>
+    string? GridSquare(Vector3 position);
 
     /// <summary>Writes a line to the mod's log: each track placed, dropped, lost, or received, for checking sharing.</summary>
     void Log(string message);
@@ -196,13 +199,13 @@ public sealed class TrackTool : MapTool
     }
 
     /// <summary>
-    /// Rebuilds the block. Its airbase line measures from where the map shows the aircraft, so an enemy whose fix holds
-    /// after the side lost sight of it doesn't give away where it is now.
+    /// Rebuilds the block. Its grid square is where the map shows the aircraft, so an enemy whose fix holds after the
+    /// side lost sight of it doesn't give away where it is now.
     /// </summary>
     private void Refresh(TrackMark mark, in AircraftReading reading)
     {
         Context.TryResolveWorld(mark.At, out var shown);
-        mark.Refresh(reading, _source.Time, Context.Units, _source.ReferenceLine(shown, Context.Units));
+        mark.Refresh(reading, _source.Time, Context.Units, _source.GridSquare(shown));
     }
 
     private TrackMark? Find(uint unitId)

@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Globalization;
 using System.Numerics;
 using System.Text;
@@ -45,31 +44,16 @@ public readonly struct AircraftReading
     public float Heading { get; }
 }
 
-/// <summary>A friendly airbase a track gives its range and bearing from, by its short name.</summary>
-public readonly struct AirbaseFix
-{
-    public AirbaseFix(string name, Vector2 position)
-    {
-        Name = name;
-        Position = position;
-    }
-
-    public string Name { get; }
-
-    /// <summary>Meters: X east, Y north.</summary>
-    public Vector2 Position { get; }
-}
-
 /// <summary>
 /// A track's data block, laid out like a radar controller's:
 /// <code>
 /// FA-26 Viper 1-1 Baanish
 /// 12.4k ft ^ 420kt 270°
-/// NBSCLI 045° 18nm
+/// Jh122
 /// </code>
 /// The type, callsign and player's name (an AI aircraft shows its type alone), then altitude above sea level with the
-/// climb or descent trend, speed and heading, then a reference line such as <see cref="AirbaseLine"/>. Units follow the
-/// map tools' distance setting. Headings and bearings read 360 for north, never 000. Culture-invariant.
+/// climb or descent trend, speed and heading, then the map grid square the aircraft is in, named as the game's own map
+/// names it. Units follow the map tools' distance setting. Headings and bearings read 360 for north, never 000. Culture-invariant.
 /// </summary>
 public static class TrackBlock
 {
@@ -122,22 +106,6 @@ public static class TrackBlock
         return text == "000°" ? "360°" : text;
     }
 
-    /// <summary>
-    /// The nearest airbase's short name, with the bearing from it to the aircraft and the range, or null with no
-    /// airbase. The block's third line until a runway reference replaces it.
-    /// </summary>
-    public static string? AirbaseLine(IReadOnlyList<AirbaseFix> airbases, Vector3 position, DistanceUnit unit)
-    {
-        var flat = new Vector2(position.X, position.Z);
-        if (!TryNearest(airbases, flat, out var airbase))
-        {
-            return null;
-        }
-
-        return airbase.Name + " " + Heading(NavFormat.BearingDegrees(airbase.Position, flat)) + " " +
-            NavFormat.Distance(Vector2.Distance(airbase.Position, flat), unit);
-    }
-
     /// <summary>"12.4k ft" to the nearest 100 ft at any height, or "3780 m" to the nearest 10 m. Below sea level shows as 0.</summary>
     public static string Altitude(float meters, DistanceUnit unit)
     {
@@ -153,26 +121,6 @@ public static class TrackBlock
 
         var hundreds = (long)Math.Round(meters / NavFormat.MetersPerFoot / 100.0, MidpointRounding.AwayFromZero);
         return (hundreds / 10).ToString(CultureInfo.InvariantCulture) + "." + (hundreds % 10).ToString(CultureInfo.InvariantCulture) + "k ft";
-    }
-
-    /// <summary>
-    /// The nearest airbase to a point, by straight distance over the map, or false with none. Ties go to the first.
-    /// </summary>
-    public static bool TryNearest(IReadOnlyList<AirbaseFix> airbases, Vector2 position, out AirbaseFix nearest)
-    {
-        nearest = default;
-        var best = float.PositiveInfinity;
-        for (var i = 0; i < airbases.Count; i++)
-        {
-            var distance = Vector2.DistanceSquared(airbases[i].Position, position);
-            if (distance < best)
-            {
-                best = distance;
-                nearest = airbases[i];
-            }
-        }
-
-        return !float.IsPositiveInfinity(best);
     }
 
     /// <param name="reference">The third line, or null for none.</param>
