@@ -47,9 +47,9 @@ internal static class ApproachLineTests
         ("a right-hand pattern mirrors it across the centre line", RightPatternTo09),
         ("the pattern to 27 turns the other way round", LeftPatternTo27),
         ("base turns with the threshold 45 degrees behind, so final is as long as downwind is wide", BaseTurnsAt45Degrees),
-        ("each later slot turns base 1800 m, 10 s at 350 kt, further out", SlotStepPolicy),
+        ("each later slot turns base 10 s further out: 1800 m at 350 kt, and 617 m at 120 kt on a carrier's hover circuit", SlotStepPolicy),
         ("slots 2 to 4 move the base and final turns out a step each, both sides and both ways", SlotsMoveBaseTurnOut),
-        ("on a carrier both circuits move their base turn the same step per slot", SlotsOnCarrierCircuits),
+        ("on a carrier slots 2 to 4 step the aeroplane circuit's base turn 1800 m and the hover circuit's 617 m, final lengthened to match", SlotsOnCarrierCircuits),
         ("a later slot's straight-in lines up at its base turn and its long final draws no way in", GuidanceWithLaterSlot),
         ("on land a pattern starts on the left; on a carrier, left for an aeroplane and right for an aircraft that can hover", PatternSideOnLandAndDecks),
         ("parallel runways' patterns start on the sides away from each other", ParallelPatternsTurnApart),
@@ -353,13 +353,14 @@ internal static class ApproachLineTests
 
     private static void PictureFollowsOrbit()
     {
-        Expect(ApproachPattern.Drawn(shown: true, orbit: false, slot: 1) == (PatternPicture.Circuit, 0f), "expected the circuit alone with Orbit off");
-        Expect(ApproachPattern.Drawn(shown: true, orbit: true, slot: 1) == (PatternPicture.Orbit, 0f), "expected the orbit alone with Orbit on");
-        Expect(ApproachPattern.Drawn(shown: true, orbit: false, slot: 3) == (PatternPicture.Circuit, 3600f), "expected slot 3 to turn base two steps out");
-        Expect(ApproachPattern.Drawn(shown: true, orbit: true, slot: 3) == (PatternPicture.Orbit, 0f), "expected a held slot to move nothing while the orbit shows");
-        Expect(ApproachPattern.Drawn(shown: false, orbit: true, slot: 1).Picture == PatternPicture.None, "expected nothing with the pattern off");
-        Expect(ApproachPattern.Drawn(shown: false, orbit: true, slot: 4).Stagger == 0f, "expected the orbit's way in to ignore the slot with the pattern off too");
-        Expect(ApproachPattern.Drawn(shown: false, orbit: false, slot: 1).Picture == PatternPicture.None, "expected nothing with no target");
+        const float step = ApproachPattern.SlotStepMeters;
+        Expect(ApproachPattern.Drawn(shown: true, orbit: false, slot: 1, step) == (PatternPicture.Circuit, 0f), "expected the circuit alone with Orbit off");
+        Expect(ApproachPattern.Drawn(shown: true, orbit: true, slot: 1, step) == (PatternPicture.Orbit, 0f), "expected the orbit alone with Orbit on");
+        Expect(ApproachPattern.Drawn(shown: true, orbit: false, slot: 3, step) == (PatternPicture.Circuit, 3600f), "expected slot 3 to turn base two steps out");
+        Expect(ApproachPattern.Drawn(shown: true, orbit: true, slot: 3, step) == (PatternPicture.Orbit, 0f), "expected a held slot to move nothing while the orbit shows");
+        Expect(ApproachPattern.Drawn(shown: false, orbit: true, slot: 1, step).Picture == PatternPicture.None, "expected nothing with the pattern off");
+        Expect(ApproachPattern.Drawn(shown: false, orbit: true, slot: 4, step).Stagger == 0f, "expected the orbit's way in to ignore the slot with the pattern off too");
+        Expect(ApproachPattern.Drawn(shown: false, orbit: false, slot: 1, step).Picture == PatternPicture.None, "expected nothing with no target");
     }
 
     /// <summary>
@@ -383,10 +384,15 @@ internal static class ApproachLineTests
     {
         ExpectNear(ApproachPattern.SlotStepMeters, 1800f);
         Expect(MathF.Abs(ApproachPattern.SlotStepMeters - 10f * 350f * 1852f / 3600f) < 1f, "expected the step to be 10 s at 350 kt");
+        ExpectNear(ApproachPattern.VtolSlotStepMeters, 617.33f);
+        Expect(MathF.Abs(ApproachPattern.VtolSlotStepMeters - 1852f / 3f) < 1f, "expected the hover circuit's step to be a third of a nm");
         Expect(ApproachPattern.SlotCount == 4, "expected four slots");
-        ExpectNear(ApproachPattern.Stagger(1), 0f);
-        ExpectNear(ApproachPattern.Stagger(2), 1800f);
-        ExpectNear(ApproachPattern.Stagger(4), 5400f);
+        ExpectNear(ApproachPattern.Stagger(1, ApproachPattern.SlotStepMeters), 0f);
+        ExpectNear(ApproachPattern.Stagger(2, ApproachPattern.SlotStepMeters), 1800f);
+        ExpectNear(ApproachPattern.Stagger(4, ApproachPattern.SlotStepMeters), 5400f);
+        ExpectNear(ApproachPattern.Size(onShip: true, vtol: true, Offset).SlotStep, ApproachPattern.VtolSlotStepMeters);
+        ExpectNear(ApproachPattern.Size(onShip: true, vtol: false, Offset).SlotStep, ApproachPattern.SlotStepMeters);
+        ExpectNear(ApproachPattern.Size(onShip: false, vtol: true, Offset).SlotStep, ApproachPattern.SlotStepMeters);
     }
 
     /// <summary>Each later slot moves the base turn and the final turn 1800 m further out; the rest stays put.</summary>
@@ -405,24 +411,30 @@ internal static class ApproachLineTests
     }
 
     /// <summary>
-    /// A 200 m deck landing east: an aeroplane's 2.5 nm circuit and the 1 nm circuit of an aircraft that can hover both
-    /// turn base the same 1800 m further out per slot, with full turns at every corner.
+    /// A 200 m deck landing east: an aeroplane's 2.5 nm circuit turns base 1800 m further out per slot, and the 1 nm
+    /// circuit of an aircraft that can hover 617 m, each final as long as its base turn is out, with full turns at
+    /// every corner.
     /// </summary>
     private static void SlotsOnCarrierCircuits()
     {
         var corners = new Vector2[ApproachPattern.CornerCount];
         var cuts = new float[ApproachPattern.CornerCount];
-        foreach (var vtol in new[] { false, true })
+        foreach (var (vtol, finals) in new[] { (false, new[] { 6430f, 8230f, 10030f }), (true, new[] { 2469.33f, 3086.67f, 3704f }) })
         {
-            var (offset, turn, beside) = ApproachPattern.Size(onShip: true, vtol, Offset);
+            var (offset, turn, beside, step) = ApproachPattern.Size(onShip: true, vtol, Offset);
             var left = ApproachPattern.DefaultLeft(onShip: true, vtol, "");
-            ApproachPattern.Corners(new Vector2(0, 0), new Vector2(200, 0), left, offset, 926f, beside, ApproachPattern.Stagger(4), corners);
             var side = left ? 1f : -1f;
-            ExpectPoint(corners[3], new Vector2(-(offset + 5400f), side * offset));
-            ExpectPoint(corners[4], new Vector2(-(offset + 5400f), 0));
-            TurnPath.Cuts(corners, ApproachPattern.CornerCount, turn, cuts);
-            ExpectNear(cuts[3], turn);
-            ExpectNear(cuts[4], turn);
+            for (var slot = 2; slot <= ApproachPattern.SlotCount; slot++)
+            {
+                var final = finals[slot - 2];
+                ApproachPattern.Corners(new Vector2(0, 0), new Vector2(200, 0), left, offset, 926f, beside, ApproachPattern.Stagger(slot, step), corners);
+                ExpectPoint(corners[3], new Vector2(-final, side * offset));
+                ExpectPoint(corners[4], new Vector2(-final, 0));
+                ExpectNear(Vector2.Distance(corners[4], corners[5]), final);
+                TurnPath.Cuts(corners, ApproachPattern.CornerCount, turn, cuts);
+                ExpectNear(cuts[3], turn);
+                ExpectNear(cuts[4], turn);
+            }
         }
     }
 
@@ -432,7 +444,7 @@ internal static class ApproachLineTests
     /// </summary>
     private static void GuidanceWithLaterSlot()
     {
-        var stagger = ApproachPattern.Stagger(4);
+        var stagger = ApproachPattern.Stagger(4, ApproachPattern.SlotStepMeters);
         JoinRoute Slot4(Vector2 aircraft) => ApproachGuidance.Choose(aircraft, EastWest.Start, EastWest.End, left: true, Offset, 926f, null, stagger);
         var route = Slot4(new Vector2(-20000, 2000));
         Expect(route.Kind == JoinKind.StraightIn, $"expected a straight-in from far out in front, got {route.Kind}");
@@ -447,8 +459,13 @@ internal static class ApproachLineTests
         ExpectPoint(narrowRoute.Join, new Vector2(-(narrow + stagger), 0));
         Expect(ApproachGuidance.Choose(new Vector2(-6000, 0), EastWest.Start, EastWest.End, left: true, narrow, 926f, null, stagger).Kind == JoinKind.None,
             "expected none on a narrow pattern's slot 4 final, past the 3 nm line-up point");
-        Expect(ApproachGuidance.Choose(new Vector2(-5000, 0), EastWest.Start, EastWest.End, left: true, narrow, 926f, null, ApproachPattern.Stagger(2)).Kind == JoinKind.None,
+        Expect(ApproachGuidance.Choose(new Vector2(-5000, 0), EastWest.Start, EastWest.End, left: true, narrow, 926f, null, ApproachPattern.Stagger(2, ApproachPattern.SlotStepMeters)).Kind == JoinKind.None,
             "expected none on a narrow pattern's slot 2 final, inside the 3 nm line-up point");
+
+        var (vtolOffset, _, _, vtolStep) = ApproachPattern.Size(onShip: true, vtol: true, Offset);
+        var vtolRoute = ApproachGuidance.Choose(new Vector2(-20000, 0), EastWest.Start, EastWest.End, left: false, vtolOffset, 926f, null,
+            ApproachPattern.Stagger(4, vtolStep));
+        ExpectPoint(vtolRoute.Join, new Vector2(-ApproachGuidance.LineUpMeters, 0));
     }
 
     private static void BaseTurnsAt45Degrees()
@@ -606,7 +623,7 @@ internal static class ApproachLineTests
         var deck = (Threshold: new Vector2(0, 0), FarEnd: new Vector2(200, 0));
         var ship = new Vector2(100, 0);
         var orbit = CarrierOrbit.Of(deck.Threshold, deck.FarEnd, left: false, vtol: true);
-        var (offset, _, _) = ApproachPattern.Size(onShip: true, vtol: true, Offset);
+        var (offset, _, _, _) = ApproachPattern.Size(onShip: true, vtol: true, Offset);
         var aircraft = new Vector2(100, 2500);
         var route = ApproachGuidance.Choose(aircraft, deck.Threshold, deck.FarEnd, left: false, offset, 926f, orbit);
         Expect(route.Kind == JoinKind.Orbit, $"expected an orbit join 2.5 km north of the ship, got {route.Kind}");
@@ -627,13 +644,13 @@ internal static class ApproachLineTests
 
     private static void CircuitSizeByAircraft()
     {
-        var (offset, turn, beside) = ApproachPattern.Size(onShip: true, vtol: true, Offset);
+        var (offset, turn, beside, _) = ApproachPattern.Size(onShip: true, vtol: true, Offset);
         ExpectNear(offset, 1852f);
         ExpectNear(turn, TurnPath.Radius(120f));
         Expect(MathF.Abs(turn - 389f) < 1f, $"expected about 389 m, got {turn}");
         ExpectNear(beside, 185.2f);
         ExpectNear(ApproachPattern.UpwindBesideMeters, 463f);
-        var plane = (Offset, TurnPath.RadiusMeters, ApproachPattern.UpwindBesideMeters);
+        var plane = (Offset, TurnPath.RadiusMeters, ApproachPattern.UpwindBesideMeters, ApproachPattern.SlotStepMeters);
         Expect(ApproachPattern.Size(onShip: true, vtol: false, Offset) == plane, "expected an aeroplane to keep the setting on a carrier");
         Expect(ApproachPattern.Size(onShip: false, vtol: true, Offset) == plane, "expected every aircraft to keep the setting on land");
     }
@@ -756,7 +773,7 @@ internal static class ApproachLineTests
     private static Vector2[] Pattern(Vector2 threshold, Vector2 farEnd, bool left, int slot = 1)
     {
         var corners = new Vector2[ApproachPattern.CornerCount];
-        ApproachPattern.Corners(threshold, farEnd, left, Offset, 0.5f * 1852f, ApproachPattern.UpwindBesideMeters, ApproachPattern.Stagger(slot), corners);
+        ApproachPattern.Corners(threshold, farEnd, left, Offset, 0.5f * 1852f, ApproachPattern.UpwindBesideMeters, ApproachPattern.Stagger(slot, ApproachPattern.SlotStepMeters), corners);
         return corners;
     }
 
