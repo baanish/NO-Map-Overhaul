@@ -97,6 +97,7 @@ public sealed class Plugin : BaseUnityPlugin
         }
 
         AutopilotRightClickPatch.Apply(_mapTools, Logger);
+        UnitKillPatch.Apply(_mapTools, Logger);
         RingShader.Load(Logger);
 
         Logger.LogInfo($"{PluginName} {PluginVersion} loaded.");
@@ -340,6 +341,7 @@ public sealed class Plugin : BaseUnityPlugin
         ShutdownStep(() => _sharing?.Dispose());
         ShutdownStep(() => DynamicMap.onMapChanged -= OnMapChanged);
         ShutdownStep(AutopilotRightClickPatch.Remove);
+        ShutdownStep(UnitKillPatch.Remove);
         ShutdownStep(_mapOverlay.Reset);
         ShutdownStep(_hudCallout.Reset);
         ShutdownStep(_formationHover.Reset);

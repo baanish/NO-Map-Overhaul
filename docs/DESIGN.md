@@ -234,7 +234,7 @@ A shape draws itself in meters through `IMapCanvas`, which has lines, arrows, po
 
 When a shape reads a unit through `TryResolve`, or reads `OwnAircraft`, the layer marks it live and redraws it on each of the game's 10 Hz map refreshes. Other shapes redraw only when added, when the zoom changes, or when a drawing setting changes. A tool's overlay follows the same rule, and also redraws when the drawings change or the tool calls `InvalidateOverlay`. So the eraser redraws its highlight only when a different shape comes under the cursor. It looks every frame, since a drawing on a unit can move under a still cursor. Panning rebuilds nothing, because the layer moves with the map.
 
-An anchored point resolves through the faction's knowledge, as the unit's map icon does (see What the mod may show). Once the unit is destroyed or its track goes stale, `TryResolve` returns false with the last known position, and the shape says lost.
+An anchored point resolves through the faction's knowledge, as the unit's map icon does (see What the mod may show). Once the unit leaves the game or its track goes stale, `TryResolve` returns false with the last known position, and the shape says lost. A destroyed unit's arrows, circles, and notes go instead (`UnitDeath`, under Patches).
 
 ### Drawing on the map
 
@@ -405,8 +405,8 @@ What the mod reads, and why each is fair:
 | Shows | Reads | Fair because |
 | --- | --- | --- |
 | Drawings on a unit, and their 3D labels and rings | `FactionHQ.TryGetKnownPosition`, live while `IsTargetBeingTracked`; every unit when `DynamicMap.HQ` is null | The same position, altitude included, that the unit's icon and marker use |
-| A drawing on a stale or destroyed unit | `KnownPositions`: the last live position, with `TryResolve` false, so the label says lost | Matches the frozen icon, and nothing moves until the unit is spotted again |
-| A note on a destroyed unit going | `IMapToolContext.IsUnitGone`: `Unit.disabled`, or the unit gone from `UnitRegistry` | Setting `disabled` (synced to every client) or destroying the unit raises `Unit.onDisableUnit`, which removes its map icon (`UnitMapIcon_OnUnitDisabled`) and its track (`FactionHQ.DeregisterTrackedUnit`), so the note goes as the icon does |
+| A drawing on a stale or departed unit, or a route on a destroyed one | `KnownPositions`: the last live position, with `TryResolve` false, so the label says lost | Matches the frozen icon, and nothing moves until the unit is spotted again |
+| A destroyed unit's drawings going | `UnitKillPatch`: the kill feed's message, `MessageManager.RpcKillMessage`, sent once per kill from `Unit.ReportKilled` to every client and run on the host too | It fires for what the game counts as a kill: an aircraft shot down or crashed away from a friendly airbase, a ship, a building, a vehicle whose critical part breaks. A returned sortie, an aircraft despawned after landing at a friendly airbase, and a player who disconnects set `Unit.disabled` with no kill, and `UnitState.Destroyed` is set on every unit the game destroys at the end of a mission, so neither tells a kill apart |
 | The unit a click lands on | Active `UnitMapIcon`s in `DynamicMap.mapIcons`, at their on-screen position | Only units whose icon the player can see |
 | Your aircraft | `CombatHUD.aircraft` | Your own |
 | Range, closure, relative altitude, and ETA of a hovered friendly | Both aircraft's `GlobalPosition` and `rb.velocity`, only for an aircraft of your own faction that the game's `AllyInfo` already names | Your side knows its own aircraft where they are (`FactionHQ.GetKnownPosition`), and the cockpit MFD shows the same relative values for a target (`TargetScreenUI`) |
@@ -435,6 +435,8 @@ The optional NOAutopilot patch holds back its right-click waypoints. NOAutopilot
 NOAutopilot is optional and isn't referenced at build time. The plugin declares it a soft dependency, so when it's installed BepInEx loads it first. `Awake` then finds the handler by name in the assembly of the plugin registered as `com.qwerty1423.NOAutopilot`. Without NOAutopilot, or with a version that lacks the handler, it logs one info line and patches nothing.
 
 The patch comes off when the plugin is destroyed or disables itself after an error. With General.Enabled off the host resets, which closes its menu, so the prefix lets every click through. A throw in the prefix lets the click through too, since it runs inside the game's map update.
+
+`UnitKillPatch` puts a postfix on the handler of `MessageManager.RpcKillMessage`, the call the kill feed is drawn from, found by its name's prefix since the name carries a generated hash. It hands the killed unit's ID to `MapToolHost.OnUnitKilled`, which forgets the unit's arrows, circles, and notes (`UnitDeath`, unit-tested) from the store and every undo and redo step (`ShapeStore.ForgetAll`), so no undo brings one back onto the dead unit. The store's version changes, so sharing sends the next snapshot without them, and every teammate drops them, an older build included. The host keeps the killed IDs for the mission and hides a teammate's drawings on one at once (`RefreshReceived`), which also covers a teammate whose build keeps them as lost. A building the game repairs comes back under the same ID, announced with `MessageManager.RpcRepairMessage`, which the patch also follows, so the ID leaves the killed set and the building's next kill counts. A route isn't on one unit, so it keeps a destroyed unit's waypoint, reading lost. The wire format is unchanged. Without the handlers, in a game version that renames it, the patch logs a warning and a destroyed unit's drawings read lost. A throw in the postfix is logged and the kill feed goes on.
 
 ## The old plugin
 
