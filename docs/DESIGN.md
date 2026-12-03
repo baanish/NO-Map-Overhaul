@@ -91,7 +91,7 @@ The boundary layer keeps the icon layer's first slot, the approach line's layer 
 
 ## The HUD callout
 
-`AirbaseOverlay` is the game's landing guide. Its private `airbaseLabel` field, read by reflection, is the "Taxi to Runway 21" text. The callout clones that label into the same parent, so it inherits the HUD canvas, font, and visibility. It projects the threshold with `CameraStateManager.mainCamera.WorldToScreenPoint`. It looks for the overlay at most once a second, including inactive objects, so the map numbers can get the font before the HUD is visible.
+`AirbaseOverlay` is the game's landing guide. Its private `airbaseLabel` field, read by reflection, is the "Taxi to Runway 21" text. The callout clones that label into the same parent, so it inherits the HUD canvas, font, and visibility. It projects the threshold with `CameraStateManager.mainCamera.WorldToScreenPoint`. For a targeted end it adds the aircraft's horizontal distance to the threshold, in the map tools' unit. `RunwayCalloutText` (pure, unit-tested) builds that text again only when `NavFormat.DistanceKey` or the end changes, so the label's text is set a few times a minute on approach rather than every frame. It looks for the overlay at most once a second, including inactive objects, so the map numbers can get the font before the HUD is visible.
 
 The mod never calls `AirbaseOverlay`'s landing methods, because they send network commands and change runway usage.
 

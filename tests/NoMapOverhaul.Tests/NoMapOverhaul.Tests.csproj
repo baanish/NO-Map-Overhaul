@@ -70,6 +70,7 @@
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\Text\TextTool.cs" Link="MapTools\Text\TextTool.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\Runways\ApproachSelector.cs" Link="Runways\ApproachSelector.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\Runways\RunwayNames.cs" Link="Runways\RunwayNames.cs" />
+    <Compile Include="..\..\src\NoMapOverhaul\Runways\RunwayCalloutText.cs" Link="Runways\RunwayCalloutText.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\Runways\ApproachLineLayout.cs" Link="Runways\ApproachLineLayout.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\Runways\ApproachPattern.cs" Link="Runways\ApproachPattern.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\Runways\ApproachGuidance.cs" Link="Runways\ApproachGuidance.cs" />
