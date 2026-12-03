@@ -103,8 +103,8 @@ internal sealed class GameTrackSource : ITrackSource
     }
 
     /// <summary>
-    /// The targeted end's threshold, named as the HUD callout names it with the airbase's short name, "AGRPL RWY 32". A
-    /// carrier's deck isn't numbered, so it goes by the carrier's short name alone.
+    /// The targeted end's threshold, named by the airbase's short name and the end's number, "FLDSPR 06L". A carrier's
+    /// deck isn't numbered, so it goes by the carrier's short name alone.
     /// </summary>
     public RunwayEnd? TargetedRunway
     {
@@ -140,11 +140,11 @@ internal sealed class GameTrackSource : ITrackSource
         if (airbase != null && airbase.AttachedAirbase)
         {
             var ship = airbase.SavedAirbase?.DisplayName ?? (airbase.TryGetAttachedUnit(out var unit) && unit != null ? unit.unitName : null);
-            return string.IsNullOrWhiteSpace(ship) ? "DECK" : RunwayNames.AbbreviateAirbase(ship!);
+            return string.IsNullOrWhiteSpace(ship) ? "DECK" : RunwayNames.ShortAirbase(ship!);
         }
 
         var (startNumber, endNumber) = RunwayMapOverlay.EndNumbers(runway, painted);
-        return RunwayNames.Callout(reverse ? endNumber : startNumber, airbase?.SavedAirbase?.DisplayName);
+        return RunwayNames.ReferenceName(reverse ? endNumber : startNumber, airbase?.SavedAirbase?.DisplayName);
     }
 
     /// <summary>

@@ -138,11 +138,11 @@ internal static class TrackToolTests
 
     private static void RunwayLinePinned()
     {
-        var end = new RunwayEnd("AGRPL RWY 32", new Vector2(1000, 2000));
+        var end = new RunwayEnd("AGRPL 32", new Vector2(1000, 2000));
         var northEast = new Vector3(1000 + 12 * 1852f * MathF.Sin(MathF.PI / 4), 3780f, 2000 + 12 * 1852f * MathF.Cos(MathF.PI / 4));
-        ExpectText(TrackBlock.RunwayLine(end, northEast, DistanceUnit.NauticalMiles), "AGRPL RWY 32 045° 12nm");
-        ExpectText(TrackBlock.RunwayLine(end, northEast, DistanceUnit.Kilometres), "AGRPL RWY 32 045° 22km");
-        ExpectText(TrackBlock.RunwayLine(end, new Vector3(1000, 0, 2000 + 5000), DistanceUnit.NauticalMiles), "AGRPL RWY 32 360° 2.7nm");
+        ExpectText(TrackBlock.RunwayLine(end, northEast, DistanceUnit.NauticalMiles), "AGRPL 32 045° 12nm");
+        ExpectText(TrackBlock.RunwayLine(end, northEast, DistanceUnit.Kilometres), "AGRPL 32 045° 22km");
+        ExpectText(TrackBlock.RunwayLine(end, new Vector3(1000, 0, 2000 + 5000), DistanceUnit.NauticalMiles), "AGRPL 32 360° 2.7nm");
     }
 
     private static void RunwayLineWhileTargeted()
@@ -151,10 +151,10 @@ internal static class TrackToolTests
         tool.OnClick(OnUnit(Viper));
         var mark = Marks(context)[0];
         Expect(mark.Text.EndsWith("270°\nZ3", StringComparison.Ordinal), $"expected no runway line with none targeted, got {mark.Text}");
-        source.TargetedRunway = new RunwayEnd("AGRPL RWY 32", Vector2.Zero);
+        source.TargetedRunway = new RunwayEnd("AGRPL 32", Vector2.Zero);
         source.Time += 1f;
         tool.OnFrame(new RecordingLabels());
-        Expect(mark.Text.EndsWith("\nZ3\nAGRPL RWY 32 360° 18nm", StringComparison.Ordinal), $"expected the runway line under the square, got {mark.Text}");
+        Expect(mark.Text.EndsWith("\nZ3\nAGRPL 32 360° 18nm", StringComparison.Ordinal), $"expected the runway line under the square, got {mark.Text}");
         source.TargetedRunway = null;
         source.Time += 1f;
         tool.OnFrame(new RecordingLabels());
@@ -164,14 +164,14 @@ internal static class TrackToolTests
     private static void StaleFixRunwayFromShown()
     {
         var (tool, source, context) = Setup();
-        source.TargetedRunway = new RunwayEnd("AGRPL RWY 32", Vector2.Zero);
+        source.TargetedRunway = new RunwayEnd("AGRPL 32", Vector2.Zero);
         tool.OnClick(OnUnit(Viper));
         context.Live = false;
         source.Aircraft[Viper] = Reading("FA-26", "Viper 1-1", "Baanish", new Vector2(0, 30 * 1852f), 3780f, 420 * Knot, 270f);
         source.Time += 1f;
         tool.OnFrame(new RecordingLabels());
         var text = Marks(context)[0].Text;
-        Expect(text.EndsWith("\nAGRPL RWY 32 360° 18nm", StringComparison.Ordinal), $"expected the range to where the map shows the aircraft, got {text}");
+        Expect(text.EndsWith("\nAGRPL 32 360° 18nm", StringComparison.Ordinal), $"expected the range to where the map shows the aircraft, got {text}");
     }
 
     private static void ClickTracksAndDrops()
