@@ -437,10 +437,10 @@ internal static class PenTextTests
         ExpectNoteAt(context, text, new Vector2(1500, 2000), new Vector3(1500, 3200, 2000), "BOMBERS");
 
         context.States[7] = TrackState.Stale;
-        context.Positions[7] = new Vector3(4000, 5000, 0);
         ExpectNoteAt(context, text, new Vector2(1500, 2000), new Vector3(1500, 3200, 2000), "BOMBERS\nlost");
 
         context.States.Remove(7);
+        context.Positions[7] = new Vector3(4000, 5000, 0);
         ExpectNoteAt(context, text, new Vector2(4000, 0), new Vector3(4000, 5000, 0), "BOMBERS");
     }
 
