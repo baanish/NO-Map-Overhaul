@@ -364,7 +364,7 @@ What the mod reads, and why each is fair:
 | Shows | Reads | Fair because |
 | --- | --- | --- |
 | Drawings on a unit, and their 3D labels and rings | `FactionHQ.TryGetKnownPosition`, live while `IsTargetBeingTracked`; every unit when `DynamicMap.HQ` is null | The same position, altitude included, that the unit's icon and marker use |
-| A drawing on a stale or destroyed unit | `KnownPositions`: the last live position, with `TryResolve` false, so the label says lost | Matches the frozen icon, and nothing moves until the unit is spotted again |
+| A drawing on a stale or destroyed unit | `KnownPositions`: the game's last known position while stale (`FactionHQ.TryGetKnownPosition`, the spot the map icon uses, and the HUD marker once it is outdated), then the last of those once the unit is destroyed, with `TryResolve` false, so the label says lost | Sits on the frozen icon, even when the game saw the unit again on frames when no drawing read it, and nothing moves until the unit is spotted again |
 | A note on a destroyed unit going | `IMapToolContext.IsUnitGone`: `Unit.disabled`, or the unit gone from `UnitRegistry` | Setting `disabled` (synced to every client) or destroying the unit raises `Unit.onDisableUnit`, which removes its map icon (`UnitMapIcon_OnUnitDisabled`) and its track (`FactionHQ.DeregisterTrackedUnit`), so the note goes as the icon does |
 | The unit a click lands on | Active `UnitMapIcon`s in `DynamicMap.mapIcons`, at their on-screen position | Only units whose icon the player can see |
 | Your aircraft | `CombatHUD.aircraft` | Your own |

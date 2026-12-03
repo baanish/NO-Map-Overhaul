@@ -8,7 +8,7 @@ Automated checks come first, then in-game checks. A screenshot from one flight s
 dotnet run --project tests/NoMapOverhaul.Tests -c Release
 ```
 
-364 tests pass. They cover:
+365 tests pass. They cover:
 
 - the approach: nothing beyond range, the closer end from either side and over the runway, a base leg flown side-on, and the nearest of parallel and crossing runways;
 - callout text, painted-number overrides, L, C and R on parallel runways (Feldspar and Harmony Sands from the game data, and three lines), the abbreviation table, and the fallback abbreviation rule;
@@ -34,7 +34,7 @@ dotnet run --project tests/NoMapOverhaul.Tests -c Release
 - the performance log's detail and teammates lines: render counters reading n/a where unmeasured, rebuild and ring counts starting over each window, mission time, each teammate's drawings held and shown, Steam's session status or n/a, and teammates not ready with no traffic folded into a count;
 - 3D ring projection: near-plane and screen-edge clipping, heading, the chord count, moving a ring instead of rebuilding it, and thousands of random rings matching a reference copy of the earlier algorithm;
 - the shared mesh the 3D ring shader places: both ends of each chord decoding to the same pair of points, and each triangle joining neighbouring lanes of one chord;
-- tracked positions: live, stale, first seen stale, and never known;
+- tracked positions: live, stale at the game's last known position rather than an older one seen live, lost, first seen stale, and never known;
 - sharing's security checks: a Steam ID listed twice or on another faction getting no drawings, a flooding teammate or stranger leaving the receive budget to honest teammates, and a snapshot with the wrong session or an old sequence rejected before its drawings are decoded or cached;
 - note text: line and paragraph separators and text-direction controls rejected when typed, sent, and received, and characters the font lacks shown as one question mark each, surrogate pairs included;
 - settings migration from a real 0.4.0 file, a new value winning, and dropping a removed setting;

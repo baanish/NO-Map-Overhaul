@@ -69,7 +69,6 @@ internal static class MeasureToolTests
         ExpectText(Draw(map).Labels[0].Text, "090° 2.5nm 9.8k ft");
 
         map.States[7] = TrackState.Stale;
-        map.Positions[7] = new Vector3(3 * Nm, 5000, 0);
         var stale = Draw(map);
         ExpectText(stale.Labels[0].Text, "090° 2.5nm 9.8k ft\nlost");
         Expect(stale.Arrows[0].To == new Vector2(2 * Nm, 0), "expected a stale end to stay where the unit was last known");
@@ -79,6 +78,7 @@ internal static class MeasureToolTests
         ExpectText(labels.Added[0].Text, "090° 2.5nm 9.8k ft\nlost");
 
         map.States[7] = TrackState.Live;
+        map.Positions[7] = new Vector3(3 * Nm, 5000, 0);
         ExpectText(Draw(map).Labels[0].Text, "090° 4.0nm 16k ft");
     }
 

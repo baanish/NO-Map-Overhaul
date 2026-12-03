@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0 - Unreleased
+
+### Fixed
+
+- A drawing put on a unit your side has lost sight of sits on the unit's map icon. If your side had seen the unit again somewhere else since an earlier drawing on it, the new drawing could land at the older spot.
+
 ## 0.6.1 - 2026-11-12
 
 ### Added
