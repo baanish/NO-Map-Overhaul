@@ -370,19 +370,23 @@ internal sealed class MapToolInput
 
     /// <summary>
     /// Screen to map through the icon layer, the same space the game places unit icons in and this mod draws in: map
-    /// units are meters times <c>mapDisplayFactor</c>. The unit is the nearest unit icon within reach.
+    /// units are meters times <c>mapDisplayFactor</c>. The unit is the nearest unit icon within reach, and the aircraft
+    /// the nearest aircraft icon within reach.
     /// </summary>
     private static MapPointer Pointer(DynamicMap map, Vector2 screen)
     {
         var layer = map.iconLayer.transform;
-        return new MapPointer(ToMeters(map, layer, screen), NearestUnit(map, layer, screen));
+        var (unit, aircraft) = NearestUnits(map, layer, screen);
+        return new MapPointer(ToMeters(map, layer, screen), unit, aircraft);
     }
 
-    private static MapPoint? NearestUnit(DynamicMap map, Transform layer, Vector2 screen)
+    private static (MapPoint? Unit, MapPoint? Aircraft) NearestUnits(DynamicMap map, Transform layer, Vector2 screen)
     {
         var pixelsPerIconUnit = layer.lossyScale.x / map.mapImage.transform.localScale.x;
         var nearest = UnitReach * pixelsPerIconUnit * (UnitReach * pixelsPerIconUnit);
+        var nearestAircraft = nearest;
         UnitMapIcon? found = null;
+        UnitMapIcon? foundAircraft = null;
         var icons = map.mapIcons;
         for (var i = 0; i < icons.Count; i++)
         {
@@ -398,10 +402,19 @@ internal sealed class MapToolInput
                 nearest = distance;
                 found = icon;
             }
+
+            if (icon.unit is Aircraft && distance < nearestAircraft)
+            {
+                nearestAircraft = distance;
+                foundAircraft = icon;
+            }
         }
 
-        return found == null ? null : new MapPoint(ToMeters(map, layer, found.iconImage.transform.position), found.unit.persistentID.Id);
+        return (IconPoint(map, layer, found), IconPoint(map, layer, foundAircraft));
     }
+
+    private static MapPoint? IconPoint(DynamicMap map, Transform layer, UnitMapIcon? icon) =>
+        icon == null ? null : new MapPoint(ToMeters(map, layer, icon.iconImage.transform.position), icon.unit.persistentID.Id);
 
     private static FlatVector ToMeters(DynamicMap map, Transform layer, Vector2 screen)
     {

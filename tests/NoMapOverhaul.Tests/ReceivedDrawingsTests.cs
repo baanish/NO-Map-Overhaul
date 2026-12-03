@@ -579,6 +579,7 @@ internal static class ReceivedDrawingsTests
         public void Arrow(Vector2 from, Vector2 to, ShapeColor color) => Arrows.Add((from, to));
         public void Label(LabelAnchor anchor, string text, ShapeColor color) => MapLabels.Add(text);
         public void Add(Vector3 position, string text, ShapeColor color) => WorldLabels.Add((position, text));
+        public void AddBelow(Vector3 position, string text, ShapeColor color) => WorldLabels.Add((position, text));
         public void Line(Vector2 from, Vector2 to, ShapeColor color) { }
         public void Polyline(IReadOnlyList<Vector2> points, ShapeColor color) { }
         public void Circle(Vector2 center, float radius, ShapeColor color) => Circles.Add(center);
