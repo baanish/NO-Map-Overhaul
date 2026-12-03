@@ -8,7 +8,7 @@ Automated checks come first, then in-game checks. A screenshot from one flight s
 dotnet run --project tests/NoMapOverhaul.Tests -c Release
 ```
 
-367 tests pass. They cover:
+368 tests pass. They cover:
 
 - the approach: nothing beyond range, the closer end from either side and over the runway, a base leg flown side-on, and the nearest of parallel and crossing runways;
 - callout text, painted-number overrides, L, C and R on parallel runways (Feldspar and Harmony Sands from the game data, and three lines), the abbreviation table, and the fallback abbreviation rule;
@@ -19,7 +19,7 @@ dotnet run --project tests/NoMapOverhaul.Tests -c Release
 - recolouring: a drawing taking the picked colour as one undo step on its own channel, one already that colour left alone, every shape keeping its geometry and text, and the preview redrawing when the colour changes;
 - the eraser with shared drawings: picking the nearest of shared and local shapes and breaking ties, skipping invisible geometry while a shape at alpha 1 stays selectable, refusing a read-only shape under an overlap, permission changing while the cursor stays still, refusing a stale reference, safe callback defaults, and remote requests keeping received drawings and local history;
 - who drew the drawing under the cursor: a teammate's owner by name, no one for your own, `Teammate` when the roster has no name, and one roster lookup per drawing pointed at;
-- the waypoint route: when a waypoint counts as reached or passed, advancing, restarting, progress across undo, an erase, and undoing back to an older route, progress coming back after the perf test, a destroyed unit's waypoints leaving the route with the same waypoint next from every place along it, no undo or redo bringing one back, a route left empty going, the numbered drawing, and the 3D label text;
+- the waypoint route: when a waypoint counts as reached or passed, advancing, restarting, progress across undo, an erase, and undoing back to an older route, progress coming back after the perf test, a destroyed unit's waypoints leaving the route with the same waypoint next from every place along it and on a route erased or replaced before the kill and undone back, no undo or redo bringing one back, a route left empty going, the numbered drawing, and the 3D label text;
 - the pen: point spacing, simplifying, the point budget, and undo and erase;
 - text notes: typing, Escape, Backspace, the length cap, and placing;
 - notes on units: a click putting the note on a unit, following it, reading lost while stale and resuming, going when the unit is destroyed, and undo, redo, and undoing a Clear never bringing it back;
