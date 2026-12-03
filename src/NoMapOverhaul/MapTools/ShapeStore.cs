@@ -146,6 +146,33 @@ public sealed class ShapeStore
         return true;
     }
 
+    /// <summary>
+    /// Forgets every drawing that <paramref name="match"/> picks in the current shapes or any undo or redo step, each as
+    /// <see cref="Forget"/> does, so a drawing undone before its subject went can't be redone onto it either. Returns
+    /// how many.
+    /// </summary>
+    public int ForgetAll(Func<MapShape, bool> match)
+    {
+        var picked = new List<MapShape>();
+        foreach (var shapes in _history)
+        {
+            foreach (var shape in shapes)
+            {
+                if (match(shape) && !picked.Exists(kept => kept.Id == shape.Id))
+                {
+                    picked.Add(shape);
+                }
+            }
+        }
+
+        foreach (var shape in picked)
+        {
+            Forget(shape);
+        }
+
+        return picked.Count;
+    }
+
     /// <summary>Swaps in an edited copy at the same place in the draw order, keeping the id. Growing past the point cap fails.</summary>
     public bool Replace(MapShape shape, MapShape replacement)
     {
