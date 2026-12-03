@@ -23,6 +23,9 @@ public interface IRunwayTarget
     /// <summary>On a targeted carrier deck, whether its orbit shows and the way in leads onto it. Targeting an end turns it off.</summary>
     bool Orbit { get; set; }
 
+    /// <summary>The pilot's place in the landing queue, 1 to <see cref="ApproachPattern.SlotCount"/>; later places turn base further out. Targeting an end goes back to 1.</summary>
+    int Slot { get; set; }
+
     /// <summary>Targets one end of <see cref="Lines"/>, or with null clears the target, so the nearest runway shows again.</summary>
     void Target(ApproachChoice? end);
 
@@ -37,7 +40,8 @@ public interface IRunwayTarget
 /// the rule the line uses for the aircraft, so a one-way runway or a carrier deck always targets the end it's landed
 /// on from. The end a click would target is marked on the map while the cursor is over it. While an end is targeted,
 /// Flip moves its pattern to the other side, and on a carrier's deck Orbit adds the ship's orbit and leads the way in
-/// onto it, with Circuit going back to the circuit alone. The target isn't a drawing: undo, Clear in the rail's actions, and
+/// onto it, with Circuit going back to the circuit alone. Slot steps through the landing queue's places, each turning
+/// base 10 s further out, so a flight lands in line. The target isn't a drawing: undo, Clear in the rail's actions, and
 /// sharing leave it alone, and a new mission drops it.
 /// </summary>
 public sealed class RunwayTool : MapTool
@@ -46,12 +50,12 @@ public sealed class RunwayTool : MapTool
     public const float Reach = 12f;
 
     private const string IdleStatus = "Click a runway end to target it and show its approaches.";
-    private const string TargetedStatus = "Flip moves the pattern to the other side. Click the targeted end again, or Clear, to show the nearest runway.";
-    private const string DeckStatus = "Flip moves the pattern to the other side, Orbit adds the ship's orbit. Click the targeted end again, or Clear, to show the nearest runway.";
-    private const string DeckOrbitStatus = "Flip moves the pattern to the other side, Circuit drops the orbit. Click the targeted end again, or Clear, to show the nearest runway.";
-    private static readonly string[] TargetedOptions = { "Flip", "Clear" };
-    private static readonly string[] DeckOptions = { "Flip", "Orbit", "Clear" };
-    private static readonly string[] DeckOrbitOptions = { "Flip", "Circuit", "Clear" };
+    private const string TargetedStatus = "Flip: other side. Slot: your place in line, turning base 10 s later each. Click the end again, or Clear, for the nearest runway.";
+    private const string DeckStatus = "Flip: other side. Orbit: the ship's orbit. Slot: your place in line, turning base 10 s later each. Click the end again, or Clear, for the nearest runway.";
+    private const string DeckOrbitStatus = "Flip: other side. Circuit: drop the orbit. Slot: your place in line, turning base 10 s later each. Click the end again, or Clear, for the nearest runway.";
+    private static readonly string[][] TargetedOptions = EachSlot(slot => new[] { "Flip", slot, "Clear" });
+    private static readonly string[][] DeckOptions = EachSlot(slot => new[] { "Flip", "Orbit", slot, "Clear" });
+    private static readonly string[][] DeckOrbitOptions = EachSlot(slot => new[] { "Flip", "Circuit", slot, "Clear" });
 
     private readonly IRunwayTarget _target;
     private Vector2? _cursor;
@@ -66,9 +70,25 @@ public sealed class RunwayTool : MapTool
     public override string Status =>
         _target.Targeted is null ? IdleStatus : !_target.TargetedOnShip ? TargetedStatus : _target.Orbit ? DeckOrbitStatus : DeckStatus;
 
-    /// <summary>Orbit and Circuit are one button whose label says what it does next, so it needs no picked state.</summary>
+    /// <summary>
+    /// Orbit and Circuit are one button whose label says what it does next, and Slot one that names the current place
+    /// and steps to the next, so neither needs a picked state. Each combination is built once, since the strip compares
+    /// its labels by reference every frame.
+    /// </summary>
     public override IReadOnlyList<string> Options =>
-        _target.Targeted is null ? Array.Empty<string>() : !_target.TargetedOnShip ? TargetedOptions : _target.Orbit ? DeckOrbitOptions : DeckOptions;
+        _target.Targeted is null ? Array.Empty<string>()
+        : (!_target.TargetedOnShip ? TargetedOptions : _target.Orbit ? DeckOrbitOptions : DeckOptions)[_target.Slot - 1];
+
+    private static string[][] EachSlot(Func<string, string[]> options)
+    {
+        var all = new string[ApproachPattern.SlotCount][];
+        for (var slot = 1; slot <= all.Length; slot++)
+        {
+            all[slot - 1] = options($"Slot {slot}");
+        }
+
+        return all;
+    }
 
     public override void OnOption(int index)
     {
@@ -80,8 +100,12 @@ public sealed class RunwayTool : MapTool
             case "Flip":
                 _target.PatternLeft = !_target.PatternLeft;
                 break;
-            default:
+            case "Orbit":
+            case "Circuit":
                 _target.Orbit = !_target.Orbit;
+                break;
+            default:
+                _target.Slot = _target.Slot % ApproachPattern.SlotCount + 1;
                 break;
         }
     }

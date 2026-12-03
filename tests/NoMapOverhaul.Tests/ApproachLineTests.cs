@@ -39,10 +39,15 @@ internal static class ApproachLineTests
         ("the hover mark goes when the cursor leaves the map or the tool is switched off", HoverGoesOffMap),
         ("Flip moves the targeted end's pattern to the other side and back", FlipMovesPatternSide),
         ("on a carrier deck Orbit shows the orbit and Circuit drops it, held until a new target or Clear", OrbitButtonOnDecks),
+        ("Slot names the pilot's place in line and steps 1 to 4 and round, held until a new target or Clear, on land and decks", SlotButtonCycles),
         ("a left-hand pattern's corners to 09", LeftPatternTo09),
         ("a right-hand pattern mirrors it across the centre line", RightPatternTo09),
         ("the pattern to 27 turns the other way round", LeftPatternTo27),
         ("base turns with the threshold 45 degrees behind, so final is as long as downwind is wide", BaseTurnsAt45Degrees),
+        ("each later slot turns base 1800 m, 10 s at 350 kt, further out", SlotStepPolicy),
+        ("slots 2 to 4 move the base and final turns out a step each, both sides and both ways", SlotsMoveBaseTurnOut),
+        ("on a carrier both circuits move their base turn the same step per slot", SlotsOnCarrierCircuits),
+        ("a later slot's straight-in lines up at its base turn and its long final draws no way in", GuidanceWithLaterSlot),
         ("on land a pattern starts on the left; on a carrier, left for an aeroplane and right for an aircraft that can hover", PatternSideOnLandAndDecks),
         ("parallel runways' patterns start on the sides away from each other", ParallelPatternsTurnApart),
         ("in front of the runway the way in is a straight-in lined up 3 nm out", GuidanceStraightIn),
@@ -156,7 +161,7 @@ internal static class ApproachLineTests
         var (tool, target) = NewTool(EastWest);
         tool.OnClick(At(-80, 30));
         Expect(target.Targeted is { RunwayIndex: 0, Reverse: false }, $"expected 09 targeted, got {target.Targeted}");
-        Expect(tool.Options.Count == 2, "expected Flip and Clear while targeted");
+        Expect(tool.Options.Count == 3, "expected Flip, Slot and Clear while targeted");
         tool.OnClick(At(300, 0));
         Expect(target.Targeted is null, "expected the targeted end clicked again to clear");
         Expect(tool.Options.Count == 0, "expected no buttons with nothing targeted");
@@ -189,7 +194,7 @@ internal static class ApproachLineTests
     {
         var (tool, target) = NewTool(EastWest);
         tool.OnClick(At(0, 0));
-        tool.OnOption(1);
+        tool.OnOption(2);
         Expect(target.Targeted is null, "expected Clear to drop the target");
         tool.OnClick(At(0, 0));
         tool.OnMissionStart();
@@ -234,14 +239,14 @@ internal static class ApproachLineTests
         var (tool, target) = NewTool(EastWest);
         Expect(tool.Options.Count == 0, "expected no buttons with nothing targeted");
         tool.OnClick(At(0, 0));
-        Expect(tool.Options.Count == 2 && tool.Options[0] == "Flip" && tool.Options[1] == "Clear", "expected Flip and Clear once an end is targeted");
+        Expect(string.Join(" ", tool.Options) == "Flip Slot 1 Clear", $"expected Flip, Slot 1 and Clear once an end is targeted, got {string.Join(" ", tool.Options)}");
         Expect(tool.PickedOption == -1, "expected Flip to be a button, not a picked state");
         tool.OnOption(0);
         Expect(!target.PatternLeft, "expected Flip to put the pattern on the right");
         tool.OnOption(0);
         Expect(target.PatternLeft, "expected a second Flip to put it back");
         Expect(target.Targeted is { RunwayIndex: 0, Reverse: false }, "expected Flip to keep the target");
-        tool.OnOption(1);
+        tool.OnOption(2);
         Expect(target.Targeted is null, "expected Clear to drop the target");
     }
 
@@ -250,10 +255,10 @@ internal static class ApproachLineTests
         var (tool, target) = NewTool(EastWest, North);
         target.OnShip = true;
         tool.OnClick(At(0, 0));
-        Expect(string.Join(" ", tool.Options) == "Flip Orbit Clear", $"expected Flip, Orbit and Clear on a deck, got {string.Join(" ", tool.Options)}");
+        Expect(string.Join(" ", tool.Options) == "Flip Orbit Slot 1 Clear", $"expected Flip, Orbit, Slot 1 and Clear on a deck, got {string.Join(" ", tool.Options)}");
         Expect(!target.Orbit, "expected a deck to start with its circuit alone");
         tool.OnOption(1);
-        Expect(target.Orbit && string.Join(" ", tool.Options) == "Flip Circuit Clear", "expected Orbit to show the orbit and turn into Circuit");
+        Expect(target.Orbit && string.Join(" ", tool.Options) == "Flip Circuit Slot 1 Clear", "expected Orbit to show the orbit and turn into Circuit");
         Expect(tool.PickedOption == -1, "expected Orbit to be a button, not a picked state");
         tool.OnOption(0);
         Expect(target.Orbit && !target.PatternLeft, "expected Flip to keep the orbit");
@@ -263,11 +268,44 @@ internal static class ApproachLineTests
         tool.OnClick(At(0, 3000));
         Expect(target.Targeted is { RunwayIndex: 1 } && !target.Orbit, "expected a new target to start without the orbit");
         tool.OnOption(1);
-        tool.OnOption(2);
+        tool.OnOption(3);
         Expect(target.Targeted is null && !target.Orbit, "expected Clear to drop the target and the orbit");
         target.OnShip = false;
         tool.OnClick(At(0, 0));
-        Expect(string.Join(" ", tool.Options) == "Flip Clear", "expected no Orbit on a land runway");
+        Expect(string.Join(" ", tool.Options) == "Flip Slot 1 Clear", "expected no Orbit on a land runway");
+    }
+
+    private static void SlotButtonCycles()
+    {
+        var (tool, target) = NewTool(EastWest, North);
+        tool.OnClick(At(0, 0));
+        Expect(target.Slot == 1, "expected a new target to start in slot 1");
+        foreach (var next in new[] { 2, 3, 4, 1 })
+        {
+            tool.OnOption(1);
+            Expect(target.Slot == next && tool.Options[1] == $"Slot {next}", $"expected Slot to step to {next}, got {target.Slot} labelled {tool.Options[1]}");
+        }
+
+        Expect(tool.PickedOption == -1, "expected Slot to be a button, not a picked state");
+        Expect(ReferenceEquals(tool.Options, tool.Options), "expected the same labels each frame, so the strip doesn't rebuild");
+        tool.OnOption(1);
+        tool.OnOption(0);
+        Expect(target.Slot == 2 && target.Targeted is { RunwayIndex: 0 }, "expected Flip to keep the slot and the target");
+        tool.OnClick(At(0, 3000));
+        Expect(target.Slot == 1, "expected a new target to go back to slot 1");
+        tool.OnOption(1);
+        tool.OnOption(2);
+        tool.OnClick(At(0, 3000));
+        Expect(target.Slot == 1, "expected Clear to go back to slot 1");
+
+        target.OnShip = true;
+        tool.OnClick(At(0, 0));
+        tool.OnOption(2);
+        Expect(tool.Options[2] == "Slot 2", "expected Slot after Orbit on a deck");
+        tool.OnOption(1);
+        Expect(target.Orbit && target.Slot == 2 && string.Join(" ", tool.Options) == "Flip Circuit Slot 2 Clear", "expected Orbit to keep the slot");
+        tool.OnOption(2);
+        Expect(target.Orbit && target.Slot == 3, "expected Slot to step with the orbit on");
     }
 
     /// <summary>
@@ -286,6 +324,78 @@ internal static class ApproachLineTests
     private static void LeftPatternTo27() =>
         ExpectCorners(Pattern(EastWest.End, EastWest.Start, left: true),
             new(2000, 463), new(-926, 463), new(-926, -4630), new(6630, -4630), new(6630, 0), new(2000, 0));
+
+    private static void SlotStepPolicy()
+    {
+        ExpectNear(ApproachPattern.SlotStepMeters, 1800f);
+        Expect(MathF.Abs(ApproachPattern.SlotStepMeters - 10f * 350f * 1852f / 3600f) < 1f, "expected the step to be 10 s at 350 kt");
+        Expect(ApproachPattern.SlotCount == 4, "expected four slots");
+        ExpectNear(ApproachPattern.Stagger(1), 0f);
+        ExpectNear(ApproachPattern.Stagger(2), 1800f);
+        ExpectNear(ApproachPattern.Stagger(4), 5400f);
+    }
+
+    /// <summary>Each later slot moves the base turn and the final turn 1800 m further out; the rest stays put.</summary>
+    private static void SlotsMoveBaseTurnOut()
+    {
+        foreach (var (slot, x) in new[] { (2, -6430f), (3, -8230f), (4, -10030f) })
+        {
+            ExpectCorners(Pattern(EastWest.Start, EastWest.End, left: true, slot),
+                new(0, -463), new(2926, -463), new(2926, 4630), new(x, 4630), new(x, 0), new(0, 0));
+            ExpectCorners(Pattern(EastWest.Start, EastWest.End, left: false, slot),
+                new(0, 463), new(2926, 463), new(2926, -4630), new(x, -4630), new(x, 0), new(0, 0));
+        }
+
+        ExpectCorners(Pattern(EastWest.End, EastWest.Start, left: true, 3),
+            new(2000, 463), new(-926, 463), new(-926, -4630), new(10230, -4630), new(10230, 0), new(2000, 0));
+    }
+
+    /// <summary>
+    /// A 200 m deck landing east: an aeroplane's 2.5 nm circuit and the 1 nm circuit of an aircraft that can hover both
+    /// turn base the same 1800 m further out per slot, with full turns at every corner.
+    /// </summary>
+    private static void SlotsOnCarrierCircuits()
+    {
+        var corners = new Vector2[ApproachPattern.CornerCount];
+        var cuts = new float[ApproachPattern.CornerCount];
+        foreach (var vtol in new[] { false, true })
+        {
+            var (offset, turn, beside) = ApproachPattern.Size(onShip: true, vtol, Offset);
+            var left = ApproachPattern.DefaultLeft(onShip: true, vtol, "");
+            ApproachPattern.Corners(new Vector2(0, 0), new Vector2(200, 0), left, offset, 926f, beside, ApproachPattern.Stagger(4), corners);
+            var side = left ? 1f : -1f;
+            ExpectPoint(corners[3], new Vector2(-(offset + 5400f), side * offset));
+            ExpectPoint(corners[4], new Vector2(-(offset + 5400f), 0));
+            TurnPath.Cuts(corners, ApproachPattern.CornerCount, turn, cuts);
+            ExpectNear(cuts[3], turn);
+            ExpectNear(cuts[4], turn);
+        }
+    }
+
+    /// <summary>
+    /// Slot 4 at the defaults turns base 10030 m out, past the 3 nm line-up point, so a straight-in lines up there
+    /// instead, and the long final is inside the circuit, with no way in drawn.
+    /// </summary>
+    private static void GuidanceWithLaterSlot()
+    {
+        var stagger = ApproachPattern.Stagger(4);
+        JoinRoute Slot4(Vector2 aircraft) => ApproachGuidance.Choose(aircraft, EastWest.Start, EastWest.End, left: true, Offset, 926f, null, stagger);
+        var route = Slot4(new Vector2(-20000, 2000));
+        Expect(route.Kind == JoinKind.StraightIn, $"expected a straight-in from far out in front, got {route.Kind}");
+        ExpectPoint(route.Join, new Vector2(-10030, 0));
+        Expect(Slot4(new Vector2(-9000, 4630)).Kind == JoinKind.None, "expected none on slot 4's longer downwind");
+        Expect(Slot4(new Vector2(-8000, 100)).Kind == JoinKind.None, "expected none on slot 4's longer final");
+        Expect(Slot4(new Vector2(1000, 15000)).Kind == JoinKind.Downwind45, "expected the 45 degree entry to midfield downwind unchanged");
+        ExpectPoint(Guidance(new Vector2(-20000, 2000)).Join, new Vector2(-ApproachGuidance.LineUpMeters, 0));
+
+        var narrow = 0.5f * 1852f;
+        var narrowRoute = ApproachGuidance.Choose(new Vector2(-20000, 0), EastWest.Start, EastWest.End, left: true, narrow, 926f, null, stagger);
+        ExpectPoint(narrowRoute.Join, new Vector2(-(narrow + stagger), 0));
+        Expect(ApproachGuidance.Choose(new Vector2(-6000, 0), EastWest.Start, EastWest.End, left: true, narrow, 926f, null, stagger).Kind == JoinKind.None,
+            "expected none on a narrow pattern's slot 4 final, past the 3 nm line-up point");
+        Expect(ApproachGuidance.Choose(new Vector2(-5000, 0), EastWest.Start, EastWest.End, left: true, narrow, 926f, null, ApproachPattern.Stagger(2)).Kind == JoinKind.None,
+            "expected none on a narrow pattern's slot 2 final, inside the 3 nm line-up point");
+    }
 
     private static void BaseTurnsAt45Degrees()
     {
@@ -516,7 +626,7 @@ internal static class ApproachLineTests
             ExpectNear(cuts[corner], TurnPath.RadiusMeters);
         }
 
-        ApproachPattern.Corners(EastWest.Start, EastWest.End, left: true, Offset, 0f, ApproachPattern.UpwindBesideMeters, corners);
+        ApproachPattern.Corners(EastWest.Start, EastWest.End, left: true, Offset, 0f, ApproachPattern.UpwindBesideMeters, 0f, corners);
         TurnPath.Cuts(corners, ApproachPattern.CornerCount, TurnPath.RadiusMeters, cuts);
         ExpectNear(cuts[1], TurnPath.RadiusMeters);
         ExpectPoint(corners[1] - new Vector2(cuts[1], 0), new Vector2(2000 - 874.4f, -463));
@@ -570,10 +680,10 @@ internal static class ApproachLineTests
     private static void ExpectPoint(Vector2 actual, Vector2 expected) =>
         Expect(Vector2.Distance(actual, expected) < 1f, $"expected {expected}, got {actual}");
 
-    private static Vector2[] Pattern(Vector2 threshold, Vector2 farEnd, bool left)
+    private static Vector2[] Pattern(Vector2 threshold, Vector2 farEnd, bool left, int slot = 1)
     {
         var corners = new Vector2[ApproachPattern.CornerCount];
-        ApproachPattern.Corners(threshold, farEnd, left, Offset, 0.5f * 1852f, ApproachPattern.UpwindBesideMeters, corners);
+        ApproachPattern.Corners(threshold, farEnd, left, Offset, 0.5f * 1852f, ApproachPattern.UpwindBesideMeters, ApproachPattern.Stagger(slot), corners);
         return corners;
     }
 
@@ -619,6 +729,8 @@ internal static class ApproachLineTests
 
         public bool Orbit { get; set; }
 
+        public int Slot { get; set; } = 1;
+
         public ApproachChoice? Hovered { get; private set; }
 
         public int HoverCalls { get; private set; }
@@ -628,6 +740,7 @@ internal static class ApproachLineTests
             Targeted = end;
             PatternLeft = true;
             Orbit = false;
+            Slot = 1;
         }
 
         public void Hover(ApproachChoice? end)

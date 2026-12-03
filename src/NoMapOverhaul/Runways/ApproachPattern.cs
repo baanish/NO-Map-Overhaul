@@ -11,7 +11,8 @@ namespace NoMapOverhaul.Runways;
 /// side away from the pattern, so no leg but final is drawn over the runway, and <c>upwind</c> past the far end.
 /// Downwind runs <c>offset</c> off the centre line on the pattern side. Base is
 /// turned once the threshold is 45 degrees behind, which is <c>offset</c> past it, so final is as long as downwind is
-/// wide. The corners are where the legs would meet; the map turns through them as they're flown, with
+/// wide. A later place in the landing queue (<see cref="SlotStepMeters"/>) turns base <c>stagger</c> further out, and
+/// final is that much longer. The corners are where the legs would meet; the map turns through them as they're flown, with
 /// <see cref="TurnPath"/>.
 /// </summary>
 public static class ApproachPattern
@@ -30,11 +31,24 @@ public static class ApproachPattern
     /// <summary>How far beside a carrier's deck the upwind leg runs for an aircraft that can hover, scaled to its 1 nm circuit: 0.1 nm.</summary>
     public const float VtolUpwindBesideMeters = 0.1f * 1852f;
 
+    /// <summary>The landing queue's places: slot 1 flies the pattern as it is, and each later slot turns base one step further out.</summary>
+    public const int SlotCount = 4;
+
+    /// <summary>
+    /// How much further out each later slot turns base: 1800 m, about 10 s at 350 kt, the spacing a flight lands with.
+    /// It's a fixed policy, never the aircraft's live speed, so the pattern stays put while the pilot slows down.
+    /// </summary>
+    public const float SlotStepMeters = 1800f;
+
+    /// <summary>How much further out than slot 1 the base turn of <paramref name="slot"/> is, a step per place.</summary>
+    public static float Stagger(int slot) => (slot - 1) * SlotStepMeters;
+
     /// <param name="threshold">The end the pilot lands at.</param>
     /// <param name="farEnd">The runway's other end, which the landing rolls toward.</param>
     /// <param name="left">True for a left-hand pattern, turning left from upwind onto crosswind.</param>
+    /// <param name="stagger">How much further out than <paramref name="offset"/> base is turned, from <see cref="Stagger"/>.</param>
     /// <param name="corners">Filled with <see cref="CornerCount"/> points.</param>
-    public static void Corners(Vector2 threshold, Vector2 farEnd, bool left, float offset, float upwind, float beside, Vector2[] corners)
+    public static void Corners(Vector2 threshold, Vector2 farEnd, bool left, float offset, float upwind, float beside, float stagger, Vector2[] corners)
     {
         var landing = Vector2.Normalize(farEnd - threshold);
         var side = Side(threshold, farEnd, left);
@@ -42,8 +56,8 @@ public static class ApproachPattern
         corners[0] = threshold - side * beside;
         corners[1] = upwindEnd - side * beside;
         corners[2] = upwindEnd + side * offset;
-        corners[3] = threshold - landing * offset + side * offset;
-        corners[4] = threshold - landing * offset;
+        corners[3] = threshold - landing * (offset + stagger) + side * offset;
+        corners[4] = threshold - landing * (offset + stagger);
         corners[5] = threshold;
     }
 

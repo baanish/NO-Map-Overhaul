@@ -382,7 +382,7 @@ public sealed class Plugin : BaseUnityPlugin
         _approaches.Vtol = aircraft != null && aircraft.GetControlsFilter() is { } controls && controls.HasAutoHover();
         _approach = SelectApproach(rotary ? null : flying);
         _mapOverlay.Render(map, _runways, _approach, _approaches.Targeted is null ? null : _approaches.PatternLeft, _approaches.TargetedOnShip,
-            _approaches.TargetedOnShip && _approaches.Orbit, _approaches.Vtol, flying, _hudCallout.HudStyle);
+            _approaches.TargetedOnShip && _approaches.Orbit, _approaches.Slot, _approaches.Vtol, flying, _hudCallout.HudStyle);
 
         // The boundary keeps the icon layer's first slot and the names the one after it, so both draw under the runways.
         CollectNamedAirbases();

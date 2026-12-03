@@ -63,7 +63,9 @@ public static class ApproachGuidance
     /// <param name="offset">How far downwind runs off the centre line, which also sizes the entries.</param>
     /// <param name="upwind">How far upwind runs past the far end.</param>
     /// <param name="orbit">A carrier deck's orbit, the way in away from final; null on land.</param>
-    public static JoinRoute Choose(Vector2 aircraft, Vector2 threshold, Vector2 farEnd, bool left, float offset, float upwind, CarrierOrbit? orbit = null)
+    /// <param name="stagger">How much further out base is turned for the pilot's slot (<see cref="ApproachPattern.Stagger"/>), which lengthens final.</param>
+    public static JoinRoute Choose(Vector2 aircraft, Vector2 threshold, Vector2 farEnd, bool left, float offset, float upwind, CarrierOrbit? orbit = null,
+        float stagger = 0f)
     {
         var landing = Vector2.Normalize(farEnd - threshold);
         var side = ApproachPattern.Side(threshold, farEnd, left);
@@ -71,18 +73,21 @@ public static class ApproachGuidance
         var outward = -Vector2.Dot(relative, landing);
         var lateral = Vector2.Dot(relative, side);
 
-        // The circuit with half a downwind offset of room all round, and final out to the line-up point.
+        // The circuit with half a downwind offset of room all round, and final out to the line-up point. A later slot's
+        // final is longer, so a straight-in lines up no closer than the slot's base turn, behind the pilots ahead.
         var margin = offset * 0.5f;
         var length = Vector2.Distance(threshold, farEnd);
-        if ((outward <= offset + margin && outward >= -(length + upwind + margin) && lateral >= -margin && lateral <= offset + margin) ||
-            (outward > 0f && outward < LineUpMeters && System.Math.Abs(lateral) <= margin))
+        var final = offset + stagger;
+        var lineUpOut = System.Math.Max(LineUpMeters, final);
+        if ((outward <= final + margin && outward >= -(length + upwind + margin) && lateral >= -margin && lateral <= offset + margin) ||
+            (outward > 0f && outward < lineUpOut && System.Math.Abs(lateral) <= margin))
         {
             return default;
         }
 
-        if (outward >= LineUpMeters && System.Math.Abs(lateral) <= outward * System.MathF.Tan(StraightInDegrees * System.MathF.PI / 180f))
+        if (outward >= lineUpOut && System.Math.Abs(lateral) <= outward * System.MathF.Tan(StraightInDegrees * System.MathF.PI / 180f))
         {
-            var lineUp = threshold - landing * LineUpMeters;
+            var lineUp = threshold - landing * lineUpOut;
             return new JoinRoute(JoinKind.StraightIn, lineUp, lineUp, landing);
         }
 
