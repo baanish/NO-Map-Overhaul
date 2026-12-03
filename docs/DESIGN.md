@@ -1,6 +1,6 @@
 # How it works
 
-The plugin draws overlays, switches the player's controls off while a map tool takes the mouse or keyboard, and can share fixed drawings with teammates. Its Harmony patches isolate Steam connection callbacks by ownership and hold back NOAutopilot right-clicks while drawing (see Patches). On each of the game's own map refreshes (ten times a second, plus every frame while the player pans or zooms the full map) it reads the game's objects, works out what to show, and updates a few UI elements it owns. If drawing throws, it logs the error and rebuilds its graphics after a pause. If a game update breaks something else it calls, it logs the error and disables itself. If the Steam ownership patch can't load, sharing stays off. If an update breaks the HUD label it copies by reflection, it logs a warning at startup and that feature stays off.
+The plugin draws overlays, switches the player's controls off while a map tool takes the mouse or keyboard, and can share fixed drawings with teammates. Its Harmony patches isolate Steam connection callbacks by ownership and hold back NOAutopilot right-clicks while drawing (see Patches). On each of the game's own map refreshes (ten times a second, plus every frame while the player pans or zooms the full map) it reads the game's objects, works out what to show, and updates a few UI elements it owns. If drawing throws, it logs the error and rebuilds its graphics after a pause. If a game update breaks something else it calls, it logs the error and disables itself. If the Steam ownership patch can't load, sharing stays off. If an update breaks a HUD label it reads by reflection (the runway callout's, or the hover label the formation readout sits beside), it logs a warning at startup and that feature stays off.
 
 ## One map refresh
 
@@ -15,6 +15,7 @@ Plugin.RefreshMap   (on DynamicMap.onMapChanged: 10 Hz, and per frame during pan
 Plugin.LateUpdate   (every frame)
   ├─ PerfTest.Update                    idle unless the player started the perf test
   ├─ RunwayHudCallout.Render            "RWY 27" follows the camera
+  ├─ FormationHover.Update              range, closure, altitude, and ETA either side of a hovered friendly
   ├─ RunwayMapOverlay.KeepLabelsUpright numbers counter-rotate the minimap
   └─ MapToolHost.Update                 the map tools (see Map tools)
 ```
@@ -23,7 +24,7 @@ The game raises `DynamicMap.onMapChanged` from its own map update, on the same 1
 
 The handler runs inside the game's update, so it catches every exception rather than breaking the map. An exception while building or updating graphics takes all the mod's graphics down and builds them again after a pause (`DrawingRecovery`). The pause starts at 1 second, doubles up to 60 while failures repeat, and drops back to 1 after 30 healthy seconds. The drawings, teammates' drawings, and sharing carry on through it. Any other exception disables the plugin.
 
-`LateUpdate` runs the per-frame work: the HUD label, which tracks the camera, the check that stands the numbers upright again as the heading-up minimap turns, and the map tools.
+`LateUpdate` runs the per-frame work: the HUD label, which tracks the camera, the formation readout, the check that stands the numbers upright again as the heading-up minimap turns, and the map tools.
 
 ## Game data it reads
 
@@ -94,6 +95,16 @@ The boundary layer keeps the icon layer's first slot and the names layer the slo
 `AirbaseOverlay` is the game's landing guide. Its private `airbaseLabel` field, read by reflection, is the "Taxi to Runway 21" text. The callout clones that label into the same parent, so it inherits the HUD canvas, font, and visibility. It projects the threshold with `CameraStateManager.mainCamera.WorldToScreenPoint`. It looks for the overlay at most once a second, including inactive objects, so the map numbers can get the font before the HUD is visible.
 
 The mod never calls `AirbaseOverlay`'s landing methods, because they send network commands and change runway usage.
+
+## Formation info on hover
+
+The game names a friendly aircraft near the player's aim with `AllyInfo`, on the HUD's icon layer. Every 0.5 s (`UpdateAllyInfoOnHover`) it picks, from the player's own faction's aircraft (`NetworkHQ.GetActiveAircraft`), the one closest to the camera's line of sight. Its label shows while that aircraft's HUD marker is within 200 canvas units of the HUD's centre, and hides while the aircraft is in the target list or the HUD is jammed (`AllyInfo.LateUpdate`). When the hovered aircraft changes, the game writes the pilot's name for a player, the aircraft's type, and blank lines into its private `hoveredAllyInfo` label. The label's lines are centred on the marker, so the blank lines lift the name and type above it.
+
+`Hud/FormationHover` puts the readout either side of the friendly's triangle and leaves the game's label as the game wrote it. The readout is two TextMeshPro texts of the mod's own, children of `hoveredAllyInfo`: range over relative altitude, right-aligned with its right edge 40 canvas units left of the label's centre, and closure over ETA, left-aligned with its left edge 40 units right of it. Each holds two lines centred on the label's middle. As a child it moves with the label, which `AllyInfo.LateUpdate` puts on the marker every frame. It copies the label's font, material, and style once, and its HMD text size and friendly colour on each refresh. Each `Plugin.LateUpdate` it shows while the game's label is enabled and hides while it isn't, so it shows exactly when the name does. Each half-second hover update shows the game's label again before `AllyInfo.LateUpdate` hides it in the same frame while the friendly is in the target list or the HUD is jammed, so the readout checks both itself and doesn't flash in between. It reads `hoveredAllyInfo` and `hoveredAlly` by reflection, recomputes the readout four times a second or when the hovered friendly changes, and sets the text only when it changed. A new mission destroys the HUD and the readout with it, so a lost `AllyInfo` is looked for again at most once a second. Turning the setting or the mod off destroys the readout.
+
+The game hovers only its own faction's aircraft. The mod still compares the hovered aircraft's `NetworkHQ` with the player's before it writes, so an enemy or neutral aircraft never gets a readout.
+
+`Hud/FormationReadout` holds the maths and the text, free of Unity and unit-tested (`FormationReadoutTests`). Closure is how fast the range shrinks: the relative velocity along the line of sight, the quantity the cockpit MFD shows as `REL` speed (`TargetScreenUI`). ETA is range over closure, a countdown that assumes neither aircraft turns or changes speed. It is not an intercept solution. It shows a dash below 5 kt of closure, opening included, and from an hour up (`FormationReadout.EtaMinClosureKnots` names the policy and its reasons). Units follow the game's `PlayerSettings.unitSystem`, as the game's own readouts do: feet, nautical miles, and knots for imperial, metres, kilometres, and km/h for metric.
 
 ## Choosing the approach
 
@@ -368,6 +379,7 @@ What the mod reads, and why each is fair:
 | A note on a destroyed unit going | `IMapToolContext.IsUnitGone`: `Unit.disabled`, or the unit gone from `UnitRegistry` | Setting `disabled` (synced to every client) or destroying the unit raises `Unit.onDisableUnit`, which removes its map icon (`UnitMapIcon_OnUnitDisabled`) and its track (`FactionHQ.DeregisterTrackedUnit`), so the note goes as the icon does |
 | The unit a click lands on | Active `UnitMapIcon`s in `DynamicMap.mapIcons`, at their on-screen position | Only units whose icon the player can see |
 | Your aircraft | `CombatHUD.aircraft` | Your own |
+| Range, closure, relative altitude, and ETA of a hovered friendly | Both aircraft's `GlobalPosition` and `rb.velocity`, only for an aircraft of your own faction that the game's `AllyInfo` already names | Your side knows its own aircraft where they are (`FactionHQ.GetKnownPosition`), and the cockpit MFD shows the same relative values for a target (`TargetScreenUI`) |
 | Ground height under a fixed point | A ray down that passes through units | Terrain and sea only, so a hidden ship or building doesn't lift a label |
 | Runways, boundaries, the HUD callout, airbase names | `DynamicMap.HQ.GetAirbases()`, carriers skipped | Your side's airbases, which the game already marks |
 

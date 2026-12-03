@@ -8,7 +8,7 @@ Automated checks come first, then in-game checks. A screenshot from one flight s
 dotnet run --project tests/NoMapOverhaul.Tests -c Release
 ```
 
-364 tests pass. They cover:
+369 tests pass. They cover:
 
 - the approach: nothing beyond range, the closer end from either side and over the runway, a base leg flown side-on, and the nearest of parallel and crossing runways;
 - callout text, painted-number overrides, L, C and R on parallel runways (Feldspar and Harmony Sands from the game data, and three lines), the abbreviation table, and the fallback abbreviation rule;
@@ -35,6 +35,7 @@ dotnet run --project tests/NoMapOverhaul.Tests -c Release
 - 3D ring projection: near-plane and screen-edge clipping, heading, the chord count, moving a ring instead of rebuilding it, and thousands of random rings matching a reference copy of the earlier algorithm;
 - the shared mesh the 3D ring shader places: both ends of each chord decoding to the same pair of points, and each triangle joining neighbouring lanes of one chord;
 - tracked positions: live, stale, first seen stale, and never known;
+- formation info on hover: range, closure, and relative altitude from the offset and both velocities, closing, opening, abeam, and crossing; range, closure, and altitude text in both unit families; the ETA policy's dash below 5 kt of closure, opening, and from an hour up; and two pinned readouts;
 - sharing's security checks: a Steam ID listed twice or on another faction getting no drawings, a flooding teammate or stranger leaving the receive budget to honest teammates, and a snapshot with the wrong session or an old sequence rejected before its drawings are decoded or cached;
 - note text: line and paragraph separators and text-direction controls rejected when typed, sent, and received, and characters the font lacks shown as one question mark each, surrogate pairs included;
 - settings migration from a real 0.4.0 file, a new value winning, and dropping a removed setting;
@@ -76,6 +77,12 @@ pwsh ./tools/Test-SteamConnectionOwnership.ps1
 Its seven offline cases cover owned, foreign, invalid, and terminal callbacks. It makes no native Steam calls and applies no Harmony detours, since installing the patches needs the game's Mono runtime.
 
 The suite doesn't start Unity or the game. It doesn't cover drawing, map scale, font borrowing, input handling, 3D label stacking, the perf test switching the mod and map, or game-version compatibility.
+
+## Automated in-game checks for the 0.7.0 prototype
+
+NO-Agentic-Framework ran these on 2026-12-02, game build 26327221, at 2560x1440. They add evidence, but the owner's own check of how things look still decides.
+
+- **Formation info on hover.** A friendly AI KR-67 closing from 3 km ahead kept the game's own `KR-67` label above its triangle, unchanged, and showed `RNG 1.6nm` over `ALT +100ft` left of the triangle and `Vc +230kt` over `ETA 0:25` right of it, in the game's friendly colour, clear of the triangle and of the HUD's speed and altitude readouts. Turning Show formation info off left only the game's label, and turning it on brought the readout back. A friendly pulling away read `ETA -`. With no friendly near the aim and a Boscali fighter dead ahead, no label showed. The log had no errors from the mod. A second run at 1280x720, with the game's units set to metric, showed `RNG 3.0km` over `ALT +30m` and `Vc +426km/h` over `ETA 0:25`. With that friendly targeted, neither the game's label nor the readout showed for 3 s. Not yet checked: a friendly player's name in multiplayer.
 
 ## Automated in-game checks for 0.6.1
 

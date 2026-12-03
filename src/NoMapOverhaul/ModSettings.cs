@@ -64,6 +64,8 @@ internal sealed class ModSettings
         HudAirbaseName = Bind(SettingSections.HudRunwayCallout, "IncludeAirbaseName", true, "Include airbase name", "Prefix the callout with the abbreviated airbase name, e.g. NBSCLI RWY 27.");
         HudColor = Bind(SettingSections.HudRunwayCallout, "CalloutColor", new Color(0.2f, 1f, 0.2f, 1f), "Callout colour", "Colour of the HUD runway callout.");
 
+        FormationInfo = Bind(SettingSections.HudFormationInfo, "ShowOnFriendlyHover", true, "Show formation info", "When the HUD names a friendly aircraft near your aim, add its range, closure rate, height above or below you, and a rough time to reach it. Never shown for enemy or neutral aircraft.");
+
         ShowMapTools = Bind(SettingSections.MapToolsGeneral, "ShowTools", true, "Show map tools", "Show the Tools button on the full map and everything drawn with it. Off hides both; drawings come back when it's on again, until you leave the mission.");
         MapToolShowOnMinimap = Bind(SettingSections.MapToolsGeneral, "ShowOnMinimap", true, "Show on minimap", "Show drawings on the minimap as well as the full map. Off keeps the minimap clear; the full map and the 3D labels still show them.");
         MapToolCirclesIn3D = Bind(SettingSections.MapToolsGeneral, "ShowCirclesIn3D", true, "Circles in 3D view", "Draw each circle in the 3D view as well, as a thin ring level with its centre: a unit's altitude, or the ground under a fixed point.");
@@ -194,6 +196,8 @@ internal sealed class ModSettings
     public ConfigEntry<bool> HudGearDownOnly { get; }
     public ConfigEntry<bool> HudAirbaseName { get; }
     public ConfigEntry<Color> HudColor { get; }
+
+    public ConfigEntry<bool> FormationInfo { get; }
 
     public ConfigEntry<bool> ShowMapTools { get; }
     public ConfigEntry<bool> MapSharingEnabled { get; }
