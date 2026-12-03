@@ -106,6 +106,12 @@ public sealed class ShapeStore
     }
 
     /// <summary>
+    /// Takes a drawing out of the current shapes and out of every undo and redo step, so nothing brings it back: for a
+    /// drawing whose subject is gone. Adds no step. False if no step holds it.
+    /// </summary>
+    public bool Forget(MapShape shape) => RewriteAll(kept => kept.Id == shape.Id ? null : kept) > 0;
+
+    /// <summary>
     /// Rewrites drawings in the current shapes and every undo and redo step, so no step brings back what changed: for
     /// drawings whose subject is gone, such as those on a destroyed unit. <paramref name="rewrite"/> returns the drawing
     /// itself to keep it, null to take it out, or a copy to put in its place, which takes the drawing's id and channel.
