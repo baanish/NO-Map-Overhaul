@@ -45,7 +45,7 @@ internal static class MapToolTests
         ("every shape recolours with its geometry and text", EveryShapeRecolorsWithItsGeometry),
         ("the recolour preview redraws for a new colour on the same shape", RecolorPreviewFollowsTheColor),
         ("right-click is the game's unless the menu is open with no unit to order", RightClickIsGamesUnlessMenuOpen),
-        ("right-click cancels mid-draw, else deletes a drawing", RightClickCancelsElseDeletes),
+        ("right-click cancels mid-draw, else removes the tool's own mark, else deletes a drawing", RightClickCancelsElseDeletes),
     };
 
     private static readonly ShapeColor White = new(255, 255, 255);
@@ -282,9 +282,9 @@ internal static class MapToolTests
     /// <summary>NOAutopilot is held back exactly when the tools take the click, so the two can't both act on it.</summary>
     private static void RightClickIsGamesUnlessMenuOpen()
     {
-        Expect(RightClickRule.Decide(menuOpen: false, unitOrdered: false, inProgress: true, onDrawing: true) == RightClickAction.Game,
+        Expect(RightClickRule.Decide(menuOpen: false, unitOrdered: false, inProgress: true, onToolMark: true, onDrawing: true) == RightClickAction.Game,
             "expected the menu closed to leave right-click alone");
-        Expect(RightClickRule.Decide(menuOpen: true, unitOrdered: true, inProgress: true, onDrawing: true) == RightClickAction.Game,
+        Expect(RightClickRule.Decide(menuOpen: true, unitOrdered: true, inProgress: true, onToolMark: true, onDrawing: true) == RightClickAction.Game,
             "expected a unit's move order to win over the tools");
         Expect(!RightClickRule.ToolsTake(menuOpen: false, unitOrdered: false) && !RightClickRule.ToolsTake(menuOpen: true, unitOrdered: true),
             "expected NOAutopilot to keep the click whenever the game or nobody has it");
@@ -293,11 +293,15 @@ internal static class MapToolTests
 
     private static void RightClickCancelsElseDeletes()
     {
-        Expect(RightClickRule.Decide(menuOpen: true, unitOrdered: false, inProgress: true, onDrawing: true) == RightClickAction.Cancel,
+        Expect(RightClickRule.Decide(menuOpen: true, unitOrdered: false, inProgress: true, onToolMark: true, onDrawing: true) == RightClickAction.Cancel,
             "expected a half-drawn shape to be cancelled rather than a drawing under it deleted");
-        Expect(RightClickRule.Decide(menuOpen: true, unitOrdered: false, inProgress: false, onDrawing: true) == RightClickAction.Delete,
+        Expect(RightClickRule.Decide(menuOpen: true, unitOrdered: false, inProgress: false, onToolMark: true, onDrawing: true) == RightClickAction.RemoveMark,
+            "expected the tool's own mark to be removed rather than a drawing under it deleted");
+        Expect(RightClickRule.Decide(menuOpen: true, unitOrdered: false, inProgress: false, onToolMark: true, onDrawing: false) == RightClickAction.RemoveMark,
+            "expected the tool's own mark to be removed");
+        Expect(RightClickRule.Decide(menuOpen: true, unitOrdered: false, inProgress: false, onToolMark: false, onDrawing: true) == RightClickAction.Delete,
             "expected a drawing to be deleted");
-        Expect(RightClickRule.Decide(menuOpen: true, unitOrdered: false, inProgress: false, onDrawing: false) == RightClickAction.Nothing,
+        Expect(RightClickRule.Decide(menuOpen: true, unitOrdered: false, inProgress: false, onToolMark: false, onDrawing: false) == RightClickAction.Nothing,
             "expected empty map to do nothing");
     }
 

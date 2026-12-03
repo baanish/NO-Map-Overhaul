@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using NoMapOverhaul.Airbases;
 using NoMapOverhaul.Drawing;
 using NoMapOverhaul.MapTools;
 using TMPro;
@@ -9,7 +10,9 @@ namespace NoMapOverhaul.Runways;
 /// <summary>
 /// Draws runway strips, end numbers, and the approach line on the DynamicMap. The game uses one DynamicMap
 /// for both the minimap and the full map, so a layer under its icon layer shows on both and inherits
-/// their pan, zoom, and rotation. Sizes are in map units times the inverse map scale, the same convention
+/// their pan, zoom, and rotation. The approach line, its pattern, the way in and the hover mark have a layer of their
+/// own under the airbase names and the runways, so a runway number or a name is never crossed out by a line. Sizes
+/// are in map units times the inverse map scale, the same convention
 /// the game's own icons use, so they read the same at every zoom.
 /// </summary>
 internal sealed class RunwayMapOverlay
@@ -35,21 +38,26 @@ internal sealed class RunwayMapOverlay
     /// </summary>
     private const float GridSquareMeters = 5120f;
 
-    /// <summary>One dash plus its gap spans 500 m of ground, so the dashes double as distance ticks: two per km.</summary>
-    private const float DashCycleMeters = 500f;
-    private const float DashMeters = 300f;
-
     private readonly ModSettings _settings;
     private readonly Dictionary<Airbase.Runway, RunwayGraphic> _graphics = new();
     private readonly HashSet<Airbase.Runway> _seen = new();
     private readonly List<Airbase.Runway> _stale = new();
+    /// <summary>The approach line's layer name, which the names layer looks for to take the slot after it.</summary>
+    public const string LineLayerName = "BaanishApproachLayer";
+
     private RectTransform? _layer;
-    private readonly List<FeatheredRect> _approachDashes = new();
+    private RectTransform? _lineLayer;
+    private ApproachLineGraphic? _approachLine;
     private Quaternion _uprightFor = Quaternion.identity;
 
     public RunwayMapOverlay(ModSettings settings) => _settings = settings;
 
-    public void Render(DynamicMap map, IReadOnlyList<Airbase.Runway> runways, Airbase.Runway.RunwayUsage? approach, TextMeshProUGUI? hudStyle)
+    /// <param name="patternLeft">For an end the player targeted, the side of its traffic pattern; null for the nearest runway's line.</param>
+    /// <param name="carrier">True when the targeted end is a carrier's deck, which adds its orbit.</param>
+    /// <param name="vtol">True when the player's aircraft can hover, which flies a carrier's smaller circuit and orbit.</param>
+    /// <param name="aircraft">The flying aircraft, in meters, for a targeted end's way in; null while not flying.</param>
+    public void Render(DynamicMap map, IReadOnlyList<Airbase.Runway> runways, Airbase.Runway.RunwayUsage? approach, bool? patternLeft, bool carrier,
+        bool orbit, int slot, bool vtol, System.Numerics.Vector2? aircraft, TextMeshProUGUI? hudStyle)
     {
         var layer = EnsureLayer(map);
         var factor = map.mapDisplayFactor;
@@ -90,7 +98,20 @@ internal sealed class RunwayMapOverlay
             _graphics.Remove(runway);
         }
 
-        UpdateApproachLine(layer, approach, factor, inverseScale);
+        KeepLineLayerUnderNames();
+        _approachLine ??= new ApproachLineGraphic(_lineLayer!);
+        _approachLine.Update(approach, patternLeft, carrier, orbit, slot, vtol, aircraft, _settings, factor, inverseScale, hudStyle);
+    }
+
+    /// <summary>Per frame, so the mark keeps up with the cursor: marks the end the Runway tool would target, or none.</summary>
+    public void UpdateHover(DynamicMap? map, Airbase.Runway.RunwayUsage? hovered)
+    {
+        if (_layer == null || map == null)
+        {
+            return;
+        }
+
+        _approachLine?.UpdateHover(hovered, _settings, map.mapDisplayFactor, 1f / map.mapImage.transform.localScale.x);
     }
 
     /// <summary>
@@ -117,6 +138,8 @@ internal sealed class RunwayMapOverlay
         {
             graphic.KeepLabelsUpright();
         }
+
+        _approachLine?.KeepLabelsUpright();
     }
 
     public void Reset()
@@ -126,8 +149,14 @@ internal sealed class RunwayMapOverlay
             Object.Destroy(_layer.gameObject);
         }
 
+        if (_lineLayer != null)
+        {
+            Object.Destroy(_lineLayer.gameObject);
+        }
+
         _layer = null;
-        _approachDashes.Clear();
+        _lineLayer = null;
+        _approachLine = null;
         _graphics.Clear();
         _uprightFor = Quaternion.identity; // how every number is made
     }
@@ -145,42 +174,23 @@ internal sealed class RunwayMapOverlay
         // A canvas of its own: Unity re-batches a whole canvas when anything in it moves, and the game's icons move every frame.
         _layer.gameObject.AddComponent<Canvas>();
         _layer.SetAsFirstSibling();
+        _lineLayer = NewRect(LineLayerName, map.iconLayer.transform);
+        _lineLayer.gameObject.AddComponent<Canvas>();
         return _layer;
     }
 
-    private void UpdateApproachLine(RectTransform layer, Airbase.Runway.RunwayUsage? approach, float factor, float inverseScale)
+    /// <summary>
+    /// Keeps the line layer in the slot after the boundary layer, which keeps the first, so the lines draw over the
+    /// map and the boundary and under the names, the runways, and everything after them. It moves only when out of
+    /// place, since each move re-sorts the map's canvas.
+    /// </summary>
+    private void KeepLineLayerUnderNames()
     {
-        var lengthMeters = _settings.ApproachLineLengthKm.Value * 1000f;
-        var dashCount = approach is null ? 0 : Mathf.CeilToInt(lengthMeters / DashCycleMeters);
-        while (_approachDashes.Count < dashCount)
+        var first = _lineLayer!.parent.GetChild(0);
+        var slot = first != _lineLayer && first.name == AirbaseBoundaryOverlay.LayerName ? 1 : 0;
+        if (_lineLayer.GetSiblingIndex() != slot)
         {
-            _approachDashes.Add(NewFeatheredRect("ApproachDash", layer, new Vector2(0.5f, 0f)));
-        }
-
-        for (var i = 0; i < _approachDashes.Count; i++)
-        {
-            _approachDashes[i].enabled = i < dashCount;
-        }
-
-        if (approach is not { } usage)
-        {
-            return;
-        }
-
-        var threshold = MapPoint(usage.GetStart(), factor);
-        var outward = (threshold - MapPoint(usage.GetEnd(), factor)).normalized;
-        var rotation = MapRotation(outward);
-        var width = _settings.ApproachLineWidth.Value * inverseScale;
-        var color = _settings.ApproachLineColor.Value;
-        for (var i = 0; i < dashCount; i++)
-        {
-            var from = i * DashCycleMeters;
-            var dash = _approachDashes[i];
-            TransformWrites.SetLocalPosition(dash.rectTransform, threshold + outward * (from * factor));
-            TransformWrites.SetLocalRotation(dash.rectTransform, rotation);
-            TransformWrites.SetSizeDelta(dash.rectTransform, new Vector2(width, Mathf.Min(DashMeters, lengthMeters - from) * factor));
-            dash.color = color;
-            ApplyEdges(dash, _settings, inverseScale);
+            _lineLayer.SetSiblingIndex(slot);
         }
     }
 
@@ -203,7 +213,7 @@ internal sealed class RunwayMapOverlay
     }
 
     /// <summary>The side letter for landing at the runway's Start, among every runway at its airbase.</summary>
-    private static string ParallelSide(Airbase.Runway runway)
+    internal static string ParallelSide(Airbase.Runway runway)
     {
         var runways = runway.airbase?.runways;
         if (runways == null)

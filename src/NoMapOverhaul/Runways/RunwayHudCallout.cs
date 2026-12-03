@@ -7,8 +7,9 @@ using UnityEngine;
 namespace NoMapOverhaul.Runways;
 
 /// <summary>
-/// Pins "RWY 27" over the threshold of the nearest runway end, so an ATC call can be read
-/// straight off the HUD. The label is a clone of the game's own airbase label from <see cref="AirbaseOverlay"/>,
+/// Pins "RWY 27" over the threshold of the nearest or targeted runway end, so an ATC call can be read
+/// straight off the HUD. A carrier deck gets none: its lanes are named, not numbered, and they overlap, so a number
+/// worked out from its heading would be wrong as a call. The label is a clone of the game's own airbase label from <see cref="AirbaseOverlay"/>,
 /// so it shares the HUD canvas, font, and visibility (it hides with the HUD and when the map is open).
 /// </summary>
 internal sealed class RunwayHudCallout
@@ -42,7 +43,8 @@ internal sealed class RunwayHudCallout
         }
 
         var camera = SceneSingleton<CameraStateManager>.i?.mainCamera;
-        if (!_settings.HudCallout.Value || approach is not { } usage || camera == null || !GearAllowsCallout())
+        if (!_settings.HudCallout.Value || approach is not { } usage || usage.Runway.airbase?.AttachedAirbase == true ||
+            camera == null || !GearAllowsCallout())
         {
             _label!.enabled = false;
             return;

@@ -4,7 +4,12 @@
 
 ### Added
 
-- Formation info. When the HUD names a friendly aircraft near your aim, its range and height above you show left of its triangle, and the closure rate and a rough time to reach it show right of it. **HUD / Formation Info → Show formation info** turns it off.
+- A Runway tool, the rail's eighth, on key `9`. Click a runway or carrier deck end to target it: its approach line and traffic pattern show at any range, with upwind beside the runway and the turns drawn as flown and dashes from your aircraft to the way in. On a carrier deck, **Orbit** swaps the circuit for its orbit and the turn in from astern: a left-hand circuit 2.5 nm wide for aeroplanes, and a right-hand one 1 nm wide, orbited clockwise, for VTOL aircraft. **Flip** moves the pattern to the other side, **Slot** sets your place in line for a flight landing together, turning base 10 seconds later per slot, and **Clear** or a right click on the target goes back to the nearest runway. The lines draw under the runway numbers and airbase names. **Map / Approach Pattern** sets its size.
+
+### Changed
+
+- The approach line has a mark at every kilometre or mile from the threshold, numbered when zoomed in, and comes off friendly carrier decks too.
+- The approach line, traffic pattern and way in are easier to see: 70% opacity instead of 40%, 1.5 units wide instead of 1, and a wider dark rim. The first start moves the line's colour and width to the new defaults once if they're still at the old ones. Anything you changed stays as you set it.
 
 ## 0.6.1 - 2026-11-12
 

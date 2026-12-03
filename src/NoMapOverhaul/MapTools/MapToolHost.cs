@@ -4,6 +4,7 @@ using NoMapOverhaul.MapTools.Circle;
 using NoMapOverhaul.MapTools.Eraser;
 using NoMapOverhaul.MapTools.Pen;
 using NoMapOverhaul.MapTools.Recolor;
+using NoMapOverhaul.MapTools.Runway;
 using NoMapOverhaul.MapTools.Text;
 using NoMapOverhaul.MapTools.Track;
 using NoMapOverhaul.MapTools.Waypoint;
@@ -183,7 +184,7 @@ internal sealed class MapToolHost
     /// <summary>A received drawing's owner's name on the game's roster, or null; see <see cref="DrawingAuthor"/>.</summary>
     public System.Func<ulong, string?>? OwnerName { private get; set; }
 
-    public MapToolHost(ModSettings settings)
+    public MapToolHost(ModSettings settings, IRunwayTarget runwayTarget)
     {
         _settings = settings;
         _context = new MapToolContext(settings, _store);
@@ -192,7 +193,7 @@ internal sealed class MapToolHost
         _eraser = new EraserTool(_context, _layer, () => _visibleReceived, CanEraseReceived,
             shape => RequestSharedErase?.Invoke(shape) ?? false);
         _track = new TrackTool(_context, new GameTrackSource(settings));
-        // Rail order, each with its icon and the key that picks it, 1 to 8 by default. Each tool lives in its own folder under MapTools.
+        // Rail order, each with its icon and the key that picks it, 1 to 9 by default. Each tool lives in its own folder under MapTools.
         var tools = new (MapTool Tool, RailIcon Icon, ConfigEntry<KeyboardShortcut> Key)[]
         {
             (new BearingRangeTool(_context), RailIcon.BearingRange, settings.MapToolBearingRangeKey),
@@ -203,6 +204,7 @@ internal sealed class MapToolHost
             (_eraser, RailIcon.Eraser, settings.MapToolEraserKey),
             (new RecolorTool(_context, _layer), RailIcon.Recolor, settings.MapToolRecolorKey),
             (_track, RailIcon.Track, settings.MapToolTrackKey),
+            (new RunwayTool(_context, runwayTarget), RailIcon.Runway, settings.MapToolRunwayKey),
         };
         _tools = System.Array.ConvertAll(tools, entry => entry.Tool);
         _openingTool = System.Array.FindIndex(_tools, tool => tool is BearingRange.BearingRangeTool);
@@ -705,16 +707,20 @@ internal sealed class MapToolHost
     }
 
     /// <summary>
-    /// A right-click on the map with the menu open, from any tool: cancels what's half-drawn, else deletes the drawing
-    /// in the eraser's reach. The game reads the same click for a move order, which wins (see <see cref="RightClickRule"/>).
+    /// A right-click on the map with the menu open, from any tool: cancels what's half-drawn, else removes the tool's
+    /// own mark under it, else deletes the drawing in the eraser's reach. The game reads the same click for a move
+    /// order, which wins (see <see cref="RightClickRule"/>).
     /// </summary>
     private void RightClick(DynamicMap map, MapTool tool, MapPointer pointer)
     {
         var shape = _eraser.FindAt(pointer.Position);
-        switch (RightClickRule.Decide(menuOpen: true, GameOrdersRightClick(map), tool.InProgress, shape != null))
+        switch (RightClickRule.Decide(menuOpen: true, GameOrdersRightClick(map), tool.InProgress, tool.HasMarkAt(pointer.Position), shape != null))
         {
             case RightClickAction.Cancel:
                 Drop(tool);
+                break;
+            case RightClickAction.RemoveMark:
+                tool.OnRightClick(pointer);
                 break;
             case RightClickAction.Delete:
                 _eraser.TryErase(shape!);
