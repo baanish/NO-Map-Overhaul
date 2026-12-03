@@ -10,7 +10,7 @@ namespace NoMapOverhaul.Runways;
 /// than a place in the list, so it outlives the list being rebuilt. It goes for good once its runway is missing from a
 /// refresh, which is when its airbase is lost or the mission ends, so recapturing the airbase doesn't bring it back.
 /// Its pattern side is <see cref="ApproachPattern.DefaultLeft"/> for the end and the player's aircraft, unless the tool
-/// flipped it; targeting an end clears the flip.
+/// flipped it. On a carrier's deck, <see cref="Orbit"/> adds the ship's orbit. Targeting an end clears the flip and the orbit.
 /// <para>
 /// With Show map tools off, the target and the hover mark are held back rather than dropped: the nearest runway shows
 /// as if nothing were targeted, since the tool that clears the target is hidden, and the target comes back with it.
@@ -52,8 +52,9 @@ internal sealed class ApproachRunways : IRunwayTarget
         set => _flipped = value != ApproachPattern.DefaultLeft(_targetedOnShip, Vtol, _targetedParallelSide);
     }
 
-    /// <summary>True when the targeted end is a carrier's deck.</summary>
     public bool TargetedOnShip => _targetedOnShip && Targeted is not null;
+
+    public bool Orbit { get; set; }
 
     /// <summary>The end under the Runway tool's cursor, as of this frame's list.</summary>
     public Airbase.Runway.RunwayUsage? Hovered =>
@@ -71,6 +72,8 @@ internal sealed class ApproachRunways : IRunwayTarget
             _targetedParallelSide = _targetedReverse ? RunwayNames.Mirrored(side) : side;
             _flipped = false;
         }
+
+        Orbit = false;
     }
 
     public void Hover(ApproachChoice? end) => _hovered = end;

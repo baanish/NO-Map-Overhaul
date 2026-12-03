@@ -38,6 +38,7 @@ internal static class ApproachLineTests
         ("the hover mark follows the end under the cursor", HoverFollowsCursor),
         ("the hover mark goes when the cursor leaves the map or the tool is switched off", HoverGoesOffMap),
         ("Flip moves the targeted end's pattern to the other side and back", FlipMovesPatternSide),
+        ("on a carrier deck Orbit shows the orbit and Circuit drops it, held until a new target or Clear", OrbitButtonOnDecks),
         ("a left-hand pattern's corners to 09", LeftPatternTo09),
         ("a right-hand pattern mirrors it across the centre line", RightPatternTo09),
         ("the pattern to 27 turns the other way round", LeftPatternTo27),
@@ -52,6 +53,7 @@ internal static class ApproachLineTests
         ("a waypoint the aircraft is already past, flying the entry, is skipped", GuidanceSkipsPassedWaypoint),
         ("the way in names the heading of the leg it joins", GuidanceOnwardHeading),
         ("away from a carrier an aeroplane's way in joins its orbit going counter-clockwise", GuidanceJoinsCarrierOrbit),
+        ("with the orbit off, the way in to a carrier follows a runway's rules", GuidanceToDeckWithoutOrbit),
         ("away from a carrier the way in for an aircraft that can hover joins its 1 nm orbit going clockwise", GuidanceJoinsVtolOrbit),
         ("the turn radius is 180 kt at 45 degrees of bank", TurnRadiusPolicy),
         ("on a carrier an aircraft that can hover flies a 1 nm circuit at 120 kt with upwind 0.1 nm off the deck; everything else the setting with jet turns and upwind 0.25 nm off", CircuitSizeByAircraft),
@@ -243,6 +245,31 @@ internal static class ApproachLineTests
         Expect(target.Targeted is null, "expected Clear to drop the target");
     }
 
+    private static void OrbitButtonOnDecks()
+    {
+        var (tool, target) = NewTool(EastWest, North);
+        target.OnShip = true;
+        tool.OnClick(At(0, 0));
+        Expect(string.Join(" ", tool.Options) == "Flip Orbit Clear", $"expected Flip, Orbit and Clear on a deck, got {string.Join(" ", tool.Options)}");
+        Expect(!target.Orbit, "expected a deck to start with its circuit alone");
+        tool.OnOption(1);
+        Expect(target.Orbit && string.Join(" ", tool.Options) == "Flip Circuit Clear", "expected Orbit to show the orbit and turn into Circuit");
+        Expect(tool.PickedOption == -1, "expected Orbit to be a button, not a picked state");
+        tool.OnOption(0);
+        Expect(target.Orbit && !target.PatternLeft, "expected Flip to keep the orbit");
+        tool.OnOption(1);
+        Expect(!target.Orbit && tool.Options[1] == "Orbit", "expected Circuit to drop the orbit");
+        tool.OnOption(1);
+        tool.OnClick(At(0, 3000));
+        Expect(target.Targeted is { RunwayIndex: 1 } && !target.Orbit, "expected a new target to start without the orbit");
+        tool.OnOption(1);
+        tool.OnOption(2);
+        Expect(target.Targeted is null && !target.Orbit, "expected Clear to drop the target and the orbit");
+        target.OnShip = false;
+        tool.OnClick(At(0, 0));
+        Expect(string.Join(" ", tool.Options) == "Flip Clear", "expected no Orbit on a land runway");
+    }
+
     /// <summary>
     /// Downwind 2.5 nm off, so base turns 2.5 nm out, and upwind 0.5 nm past the far end: the settings' defaults. Upwind
     /// runs 0.25 nm (463 m) beside the runway on the side away from the pattern, from abeam the threshold.
@@ -375,6 +402,19 @@ internal static class ApproachLineTests
             "expected a straight-in from astern, in the cone");
         Expect(ApproachGuidance.Choose(new Vector2(100, 5500), deck.Threshold, deck.FarEnd, left: true, Offset, 926f, orbit).Kind == JoinKind.None,
             "expected none within a turn of the orbit");
+    }
+
+    /// <summary>The same deck with no orbit: an entry to downwind from the pattern side, a midfield crossing from the other.</summary>
+    private static void GuidanceToDeckWithoutOrbit()
+    {
+        var deck = (Threshold: new Vector2(0, 0), FarEnd: new Vector2(200, 0));
+        var north = ApproachGuidance.Choose(new Vector2(100, 20000), deck.Threshold, deck.FarEnd, left: true, Offset, 926f);
+        Expect(north.Kind == JoinKind.Downwind45, $"expected a 45 degree entry from the pattern side, got {north.Kind}");
+        ExpectPoint(north.Join, new Vector2(100, 4630));
+        var south = ApproachGuidance.Choose(new Vector2(100, -20000), deck.Threshold, deck.FarEnd, left: true, Offset, 926f);
+        Expect(south.Kind == JoinKind.MidfieldCrosswind, $"expected a midfield crossing from the other side, got {south.Kind}");
+        Expect(ApproachGuidance.Choose(new Vector2(-20000, 2000), deck.Threshold, deck.FarEnd, left: true, Offset, 926f).Kind == JoinKind.StraightIn,
+            "expected a straight-in from astern, in the cone");
     }
 
     /// <summary>The same deck with a right-hand 1 nm circuit, which the aircraft can come much closer to before joining.</summary>
@@ -572,6 +612,13 @@ internal static class ApproachLineTests
 
         public bool PatternLeft { get; set; } = true;
 
+        /// <summary>Whether every runway here counts as a carrier's deck.</summary>
+        public bool OnShip { get; set; }
+
+        public bool TargetedOnShip => OnShip && Targeted is not null;
+
+        public bool Orbit { get; set; }
+
         public ApproachChoice? Hovered { get; private set; }
 
         public int HoverCalls { get; private set; }
@@ -580,6 +627,7 @@ internal static class ApproachLineTests
         {
             Targeted = end;
             PatternLeft = true;
+            Orbit = false;
         }
 
         public void Hover(ApproachChoice? end)

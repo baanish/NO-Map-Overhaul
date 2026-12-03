@@ -17,6 +17,12 @@ public interface IRunwayTarget
     /// <summary>The side of the targeted end's traffic pattern: true for left. Targeting an end sets its usual side.</summary>
     bool PatternLeft { get; set; }
 
+    /// <summary>True when the targeted end is a carrier's deck.</summary>
+    bool TargetedOnShip { get; }
+
+    /// <summary>On a targeted carrier deck, whether its orbit shows and the way in leads onto it. Targeting an end turns it off.</summary>
+    bool Orbit { get; set; }
+
     /// <summary>Targets one end of <see cref="Lines"/>, or with null clears the target, so the nearest runway shows again.</summary>
     void Target(ApproachChoice? end);
 
@@ -30,7 +36,8 @@ public interface IRunwayTarget
 /// back to the nearest runway's line. A click picks the runway nearest the cursor and the end of it nearer the cursor,
 /// the rule the line uses for the aircraft, so a one-way runway or a carrier deck always targets the end it's landed
 /// on from. The end a click would target is marked on the map while the cursor is over it. While an end is targeted,
-/// Flip moves its pattern to the other side. The target isn't a drawing: undo, Clear in the rail's actions, and
+/// Flip moves its pattern to the other side, and on a carrier's deck Orbit adds the ship's orbit and leads the way in
+/// onto it, with Circuit going back to the circuit alone. The target isn't a drawing: undo, Clear in the rail's actions, and
 /// sharing leave it alone, and a new mission drops it.
 /// </summary>
 public sealed class RunwayTool : MapTool
@@ -40,7 +47,11 @@ public sealed class RunwayTool : MapTool
 
     private const string IdleStatus = "Click a runway end to target it and show its approaches.";
     private const string TargetedStatus = "Flip moves the pattern to the other side. Click the targeted end again, or Clear, to show the nearest runway.";
+    private const string DeckStatus = "Flip moves the pattern to the other side, Orbit adds the ship's orbit. Click the targeted end again, or Clear, to show the nearest runway.";
+    private const string DeckOrbitStatus = "Flip moves the pattern to the other side, Circuit drops the orbit. Click the targeted end again, or Clear, to show the nearest runway.";
     private static readonly string[] TargetedOptions = { "Flip", "Clear" };
+    private static readonly string[] DeckOptions = { "Flip", "Orbit", "Clear" };
+    private static readonly string[] DeckOrbitOptions = { "Flip", "Circuit", "Clear" };
 
     private readonly IRunwayTarget _target;
     private Vector2? _cursor;
@@ -52,19 +63,27 @@ public sealed class RunwayTool : MapTool
 
     public override string Name => "Runway";
 
-    public override string Status => _target.Targeted is null ? IdleStatus : TargetedStatus;
+    public override string Status =>
+        _target.Targeted is null ? IdleStatus : !_target.TargetedOnShip ? TargetedStatus : _target.Orbit ? DeckOrbitStatus : DeckStatus;
 
-    public override IReadOnlyList<string> Options => _target.Targeted is null ? Array.Empty<string>() : TargetedOptions;
+    /// <summary>Orbit and Circuit are one button whose label says what it does next, so it needs no picked state.</summary>
+    public override IReadOnlyList<string> Options =>
+        _target.Targeted is null ? Array.Empty<string>() : !_target.TargetedOnShip ? TargetedOptions : _target.Orbit ? DeckOrbitOptions : DeckOptions;
 
     public override void OnOption(int index)
     {
-        if (index == 1)
+        switch (Options[index])
         {
-            _target.Target(null);
-            return;
+            case "Clear":
+                _target.Target(null);
+                break;
+            case "Flip":
+                _target.PatternLeft = !_target.PatternLeft;
+                break;
+            default:
+                _target.Orbit = !_target.Orbit;
+                break;
         }
-
-        _target.PatternLeft = !_target.PatternLeft;
     }
 
     public override void OnClick(MapPointer pointer)
