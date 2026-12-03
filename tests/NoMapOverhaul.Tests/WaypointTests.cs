@@ -30,6 +30,7 @@ internal static class WaypointTests
         ("the eraser takes the whole route", EraserTakesWholeRoute),
         ("a destroyed unit's waypoints leave the route, which joins up with the same waypoint next", KilledWaypointsLeaveRoute),
         ("no undo or redo brings a destroyed unit's waypoint back, and a route left empty goes", KilledWaypointsStayGone),
+        ("a route erased or replaced before the kill keeps the same waypoint next when undo brings it back", KilledWaypointsRemapErasedRoutes),
         ("the 3D label re-formats only when its text changes, and says lost", CalloutReformatsOnlyOnChange),
     };
 
@@ -254,6 +255,38 @@ internal static class WaypointTests
             Expect(progress.Route is { Count: 2 } route && route.Id == id && route[0].Point.Position == new Vector2(0, 1000) &&
                 route[1].Point.Position == new Vector2(0, 3000), "expected WP1 and WP3 left, joined up as WP1 and WP2");
             Expect(progress.Next == next, $"expected WP{next + 1} next after flying {flown}, got WP{progress.Next + 1}");
+        }
+    }
+
+    /// <summary>
+    /// WP1 on unit 7 and WP2 next, then the route erased, or erased and a new one drawn, before the kill. Undo brings the
+    /// route back as WP1 alone, the old WP2, still next.
+    /// </summary>
+    private static void KilledWaypointsRemapErasedRoutes()
+    {
+        foreach (var replaced in new[] { false, true })
+        {
+            var context = new FakeContext();
+            var progress = new RouteProgress();
+            var route = AddRoute(context.Shapes, OnUnit(7, 0, 1000), Fixed(0, 2000), Fixed(0, 3000));
+            progress.Refresh(context.Shapes);
+            progress.Skip();
+            context.Shapes.Remove(route);
+            progress.Refresh(context.Shapes);
+            if (replaced)
+            {
+                AddRoute(context.Shapes, Fixed(5000, 0));
+                progress.Refresh(context.Shapes);
+            }
+
+            UnitDeath.ForgetDrawings(context.Shapes, progress, 7);
+            while (progress.Route?.Id != route.Id && context.Shapes.Undo())
+            {
+                progress.Refresh(context.Shapes);
+            }
+
+            Expect(progress.Route is { Count: 2 } back && back[0].Point.Position == new Vector2(0, 2000) && progress.Next == 0,
+                $"expected the old WP2 next as WP1 after undo (replaced {replaced}), got WP{progress.Next + 1}");
         }
     }
 

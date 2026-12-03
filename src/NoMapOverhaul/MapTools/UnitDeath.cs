@@ -17,7 +17,8 @@ public static class UnitDeath
 {
     /// <summary>
     /// Takes the unit's drawings out of the store and every undo and redo step (<see cref="ShapeStore.RewriteAll"/>),
-    /// first moving <paramref name="progress"/> so the same remaining waypoint stays next. A route rewritten to the
+    /// then moves <paramref name="progress"/> on every route that lost a waypoint, on the map or in the history, so the
+    /// same remaining waypoint stays next. A route rewritten to the
     /// waypoints an older step already held reuses that step's copy, so the two steps merge and no undo is left doing
     /// nothing. Returns how many drawings changed.
     /// </summary>
@@ -25,13 +26,19 @@ public static class UnitDeath
     {
         bool Killed(uint id) => id == unitId;
         bool OnKilled(MapPoint point) => point.IsAnchored && point.UnitId == unitId;
-        progress?.DropWaypoints(store, OnKilled);
+        progress?.Refresh(store);
         var routes = new Dictionary<int, WaypointRoute>();
-        return store.RewriteAll(shape =>
+        var longest = new Dictionary<int, WaypointRoute>();
+        var changed = store.RewriteAll(shape =>
         {
             if (shape is not WaypointRoute route)
             {
                 return TakesShape(shape, Killed) ? null : shape;
+            }
+
+            if (!longest.TryGetValue(route.Id, out var held) || route.Count > held.Count)
+            {
+                longest[route.Id] = route;
             }
 
             var kept = route.Without(OnKilled);
@@ -48,6 +55,12 @@ public static class UnitDeath
             routes[route.Id] = kept;
             return kept;
         });
+        foreach (var route in longest.Values)
+        {
+            progress?.DropWaypoints(route, OnKilled);
+        }
+
+        return changed;
     }
 
     /// <summary>True for an arrow, circle or note on a killed unit, which goes whole. A route only loses waypoints.</summary>

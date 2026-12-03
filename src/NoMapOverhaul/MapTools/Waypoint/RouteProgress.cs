@@ -104,33 +104,36 @@ public sealed class RouteProgress
     }
 
     /// <summary>
-    /// The route is about to lose the waypoints <paramref name="dropped"/> picks (<see cref="UnitDeath"/>), so the same
-    /// remaining waypoint stays next: each dropped waypoint before it moves it up a place, and a dropped next waypoint
-    /// passes to the one after it, which hasn't been seen ahead yet. A flown route stays flown.
+    /// The route <paramref name="before"/>, or a later route under its id, lost the waypoints <paramref name="dropped"/>
+    /// picks (<see cref="UnitDeath"/>), so its progress keeps the same remaining waypoint next, whether it's the route
+    /// on the map or one an undo can bring back: each dropped waypoint before it moves it up a place, and a dropped
+    /// next waypoint passes to the one after it, which hasn't been seen ahead yet. A flown route stays flown. Pass the
+    /// longest copy the history held, since adding a waypoint only appends.
     /// </summary>
-    public void DropWaypoints(ShapeStore store, Func<MapPoint, bool> dropped)
+    public void DropWaypoints(WaypointRoute before, Func<MapPoint, bool> dropped)
     {
-        Refresh(store);
-        if (Route == null)
+        if (before.Id == _routeId)
         {
-            return;
+            (Next, _seenAhead) = Remap(before, Next, _seenAhead, dropped);
         }
-
-        if (HasNext && dropped(Route[Next].Point))
+        else if (_others.TryGetValue(before.Id, out var kept))
         {
-            _seenAhead = false;
+            _others[before.Id] = Remap(before, kept.Next, kept.SeenAhead, dropped);
         }
+    }
 
-        var next = 0;
-        for (var i = 0; i < Next; i++)
+    private static (int Next, bool SeenAhead) Remap(WaypointRoute before, int next, bool seenAhead, Func<MapPoint, bool> dropped)
+    {
+        var kept = 0;
+        for (var i = 0; i < next && i < before.Count; i++)
         {
-            if (!dropped(Route[i].Point))
+            if (!dropped(before[i].Point))
             {
-                next++;
+                kept++;
             }
         }
 
-        Next = next;
+        return (kept, seenAhead && !(next < before.Count && dropped(before[next].Point)));
     }
 
     public void Skip()
