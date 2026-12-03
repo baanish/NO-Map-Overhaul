@@ -8,6 +8,7 @@ using NoMapOverhaul.MapTools.Runway;
 using NoMapOverhaul.MapTools.Text;
 using NoMapOverhaul.MapTools.Track;
 using NoMapOverhaul.MapTools.Waypoint;
+using NoMapOverhaul.Runways;
 using BepInEx.Configuration;
 using TMPro;
 using UnityEngine;
@@ -184,7 +185,7 @@ internal sealed class MapToolHost
     /// <summary>A received drawing's owner's name on the game's roster, or null; see <see cref="DrawingAuthor"/>.</summary>
     public System.Func<ulong, string?>? OwnerName { private get; set; }
 
-    public MapToolHost(ModSettings settings, IRunwayTarget runwayTarget)
+    public MapToolHost(ModSettings settings, ApproachRunways runways)
     {
         _settings = settings;
         _context = new MapToolContext(settings, _store);
@@ -192,7 +193,7 @@ internal sealed class MapToolHost
         _layer = new MapShapeLayer(settings, _context);
         _eraser = new EraserTool(_context, _layer, () => _visibleReceived, CanEraseReceived,
             shape => RequestSharedErase?.Invoke(shape) ?? false);
-        _track = new TrackTool(_context, new GameTrackSource(settings));
+        _track = new TrackTool(_context, new GameTrackSource(settings, runways));
         // Rail order, each with its icon and the key that picks it, 1 to 9 by default. Each tool lives in its own folder under MapTools.
         var tools = new (MapTool Tool, RailIcon Icon, ConfigEntry<KeyboardShortcut> Key)[]
         {
@@ -204,7 +205,7 @@ internal sealed class MapToolHost
             (_eraser, RailIcon.Eraser, settings.MapToolEraserKey),
             (new RecolorTool(_context, _layer), RailIcon.Recolor, settings.MapToolRecolorKey),
             (_track, RailIcon.Track, settings.MapToolTrackKey),
-            (new RunwayTool(_context, runwayTarget), RailIcon.Runway, settings.MapToolRunwayKey),
+            (new RunwayTool(_context, runways), RailIcon.Runway, settings.MapToolRunwayKey),
         };
         _tools = System.Array.ConvertAll(tools, entry => entry.Tool);
         _openingTool = System.Array.FindIndex(_tools, tool => tool is BearingRange.BearingRangeTool);

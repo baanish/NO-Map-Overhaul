@@ -29,6 +29,9 @@ public interface ITrackSource
     /// </summary>
     string? GridSquare(Vector3 position);
 
+    /// <summary>The runway end or carrier deck the local player has targeted with the Runway tool, or null for none.</summary>
+    RunwayEnd? TargetedRunway { get; }
+
     /// <summary>Writes a line to the mod's log: each track placed, dropped, lost, or received, for checking sharing.</summary>
     void Log(string message);
 }
@@ -199,13 +202,15 @@ public sealed class TrackTool : MapTool
     }
 
     /// <summary>
-    /// Rebuilds the block. Its grid square is where the map shows the aircraft, so an enemy whose fix holds after the
-    /// side lost sight of it doesn't give away where it is now.
+    /// Rebuilds the block. Its grid square and runway line are where the map shows the aircraft, so an enemy whose fix
+    /// holds after the side lost sight of it doesn't give away where it is now.
     /// </summary>
     private void Refresh(TrackMark mark, in AircraftReading reading)
     {
         Context.TryResolveWorld(mark.At, out var shown);
-        mark.Refresh(reading, _source.Time, Context.Units, _source.GridSquare(shown));
+        var square = _source.GridSquare(shown);
+        var runway = _source.TargetedRunway is { } end ? TrackBlock.RunwayLine(end, shown, Context.Units) : null;
+        mark.Refresh(reading, _source.Time, Context.Units, square == null ? runway : runway == null ? square : square + "\n" + runway);
     }
 
     private TrackMark? Find(uint unitId)
