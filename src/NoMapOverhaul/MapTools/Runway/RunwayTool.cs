@@ -50,9 +50,9 @@ public sealed class RunwayTool : MapTool
     public const float Reach = 12f;
 
     private const string IdleStatus = "Click a runway end to target it and show its approaches.";
-    private const string TargetedStatus = "Flip: other side. Slot: your place in line, base 10 s later each. Clear, or click the end again, for the nearest runway.";
-    private const string DeckStatus = "Flip: other side. Orbit: the ship's orbit. Slot: your place in line. Clear, or click the end again, for the nearest runway.";
-    private const string DeckOrbitStatus = "Flip: other side. Circuit: drop the orbit. Slot: your place in line. Clear, or click the end again, for the nearest runway.";
+    private const string TargetedStatus = "Flip: other side. Slot: place in line, base 10 s later each. Clear: nearest runway.";
+    private const string DeckStatus = "Flip: other side. Orbit: ship's orbit. Slot: place in line. Clear: nearest runway.";
+    private const string DeckOrbitStatus = "Flip: other side. Circuit: no orbit. Slot: place in line. Clear: nearest runway.";
     private static readonly string[][] TargetedOptions = EachSlot(slot => new[] { "Flip", slot, "Clear" });
     private static readonly string[][] DeckOptions = EachSlot(slot => new[] { "Flip", "Orbit", slot, "Clear" });
     private static readonly string[][] DeckOrbitOptions = EachSlot(slot => new[] { "Flip", "Circuit", slot, "Clear" });
