@@ -7,10 +7,11 @@ namespace NoMapOverhaul.MapTools;
 /// <summary>A mouse event on the full map, in meters.</summary>
 public readonly struct MapPointer
 {
-    public MapPointer(Vector2 position, MapPoint? unit)
+    public MapPointer(Vector2 position, MapPoint? unit, MapPoint? aircraft = null)
     {
         Position = position;
         Unit = unit;
+        Aircraft = aircraft;
     }
 
     /// <summary>The ground under the cursor: X east, Y north.</summary>
@@ -18,6 +19,12 @@ public readonly struct MapPointer
 
     /// <summary>The unit whose map icon is on or just beside the cursor, as a point anchored to it, or null.</summary>
     public MapPoint? Unit { get; }
+
+    /// <summary>
+    /// The aircraft whose map icon is nearest the cursor within the same reach, or null. A parked aircraft's icon sits
+    /// under its revetment's, so the nearest unit can be the revetment when the aircraft is the one meant.
+    /// </summary>
+    public MapPoint? Aircraft { get; }
 
     /// <summary>The unit under the cursor if there is one, else the fixed point under the cursor.</summary>
     public MapPoint Point => Unit ?? new MapPoint(Position);

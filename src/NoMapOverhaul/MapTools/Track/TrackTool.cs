@@ -90,7 +90,7 @@ public sealed class TrackTool : MapTool
 
     public override void OnClick(MapPointer pointer)
     {
-        if (pointer.Unit is not { } unit)
+        if ((pointer.Aircraft ?? pointer.Unit) is not { } unit)
         {
             SetStatus(IdleStatus, warning: false);
             return;

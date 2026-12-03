@@ -33,6 +33,7 @@ internal static class TrackToolTests
         ("clicking an aircraft tracks it and clicking it again drops it", ClickTracksAndDrops),
         ("placing and dropping a track undoes like any drawing", DropUndoes),
         ("clicking the ground or a non-friendly unit tracks nothing", ClickRefusesOthers),
+        ("a click tracks the aircraft in reach over a nearer ground unit, and drops it the same way", ClickPrefersAircraft),
         ("past the track or drawing limit a click says so and tracks nothing", ClickPastCapWarns),
         ("a track goes when its aircraft dies, despawns, or changes side, and undo can't bring it back", TrackGoesWithAircraft),
         ("the block refreshes once a second and shows the trend since the last refresh", RefreshesOnceASecond),
@@ -166,6 +167,18 @@ internal static class TrackToolTests
         Expect(Marks(context).Count == 0 && tool.Warning, "expected a unit the source refuses to warn and track nothing");
         tool.OnClick(OnUnit(Viper));
         Expect(Marks(context).Count == 1 && !tool.Warning, "expected the warning cleared by a good click");
+    }
+
+    private static void ClickPrefersAircraft()
+    {
+        var (tool, _, context) = Setup();
+        var at = new Vector2(0, 18 * 1852f);
+        var parked = new MapPointer(at, new MapPoint(at, Truck), new MapPoint(at, Viper));
+        tool.OnClick(parked);
+        var marks = Marks(context);
+        Expect(marks.Count == 1 && marks[0].At.UnitId == Viper && !tool.Warning, "expected the aircraft under the ground unit's icon tracked");
+        tool.OnClick(parked);
+        Expect(Marks(context).Count == 0, "expected the same click to drop it");
     }
 
     private static void ClickPastCapWarns()

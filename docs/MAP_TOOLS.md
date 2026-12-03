@@ -126,7 +126,7 @@ Pick a swatch, then Recolour. Point at one of your drawings and it shows in that
 
 ## Track
 
-Track is for a player working as air traffic control. Click an aircraft's icon to track it: any aircraft on your side, or an enemy while your side has an accurate fix on it, the same rule the game's map tooltip uses before it shows an enemy's speed, altitude, and heading. A ring goes round the icon, and a data block hangs beside it on a short line:
+Track is for a player working as air traffic control. Click an aircraft's icon to track it: any aircraft on your side, or an enemy while your side has an accurate fix on it, the same rule the game's map tooltip uses before it shows an enemy's speed, altitude, and heading. An aircraft's icon wins over a nearer ground unit's, so a parked aircraft can be tracked through the revetment it sits in. A ring goes round the icon, and a data block hangs beside it on a short line:
 
 ```text
 KR-67 Ifrit Viper 1-1 Maverick
