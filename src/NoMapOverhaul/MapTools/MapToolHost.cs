@@ -633,6 +633,15 @@ internal sealed class MapToolHost
         _receivedKey = (-1, -1f, false, false);
     }
 
+    /// <summary>A building the game repaired is back under the same ID, so drawings on it show and its next kill counts.</summary>
+    public void OnUnitRepaired(uint unitId)
+    {
+        if (_killedUnits.Remove(unitId))
+        {
+            _receivedKey = (-1, -1f, false, false);
+        }
+    }
+
     /// <summary>
     /// Which received drawings show, worked out again when they change, on each of the game's 10 Hz map refreshes, and
     /// when the perf test changes what it shows. A drawing hides while a unit it's on was never known to the player's
