@@ -22,7 +22,7 @@ These work on the full map. The mouse works while the rail is open. The keys wor
 | Right click while drawing | Cancel what you're halfway through. |
 | Right click a drawing | Delete your drawing, or request a shared erase on a collaborative channel. Undo restores only your work. |
 | Right click one of your colours | Remove it from the rail. |
-| Right click the targeted runway end | Clear the Runway tool's target, as **Clear** does. |
+| Right click the targeted runway end, with Runway picked | Clear the Runway tool's target, as **Clear** does. |
 | `H` | Open or close the rail, like clicking **Tools**. |
 | `1` to `9` | Pick Bearing/range, Circle, Text, Pen, Waypoint, Eraser, Recolour, Track, or Runway, in rail order. With the rail closed, this opens it on that tool. |
 | `1` twice, quickly | Pick Bearing/range and measure from your aircraft: your next click sets the other end. |

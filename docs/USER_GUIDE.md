@@ -40,7 +40,7 @@ While you're flying, dashes also run from your aircraft to the way into the patt
 - On the pattern side, they lead to a 45 degree entry that joins downwind abeam the runway's middle.
 - On the other side, they lead to a point abeam the runway's middle, then across the runway onto downwind. They stay until you cross the runway's centre line, so flying in beside the runway or along upwind still shows them.
 - To a carrier with **Orbit** on, away from its straight-in, they lead to the orbit, meeting it going its way. With it off, a carrier is joined like a runway.
-- Inside the pattern on its side of the runway, or on final, there are none: the pattern shows the way.
+- Inside the pattern on its side of the runway, or on final, there are none: the pattern shows the way. With **Orbit** on, the orbit takes the pattern's place: none within a turn of it.
 
 The dashes turn onto the leg they join, the same way as the pattern's corners. Once you're flying an entry past its first point, they lead straight on to where it joins.
 
@@ -50,7 +50,7 @@ The target clears when its airbase stops being friendly or you leave the mission
 
 ### The HUD callout
 
-The same runway end gets a label pinned just below its threshold in the 3D view, such as `RWY 27`. It uses the same font as the game's own "Taxi to Runway" label and hides with the HUD. It also hides when the threshold is behind you. A carrier deck gets no callout. For an end you target with the Runway tool, the label adds your distance to the threshold, such as `AGRPL RWY 32 4.2nm`, in the map tools' Distance units: tenths under 10 and whole numbers from 10 up.
+The same runway end gets a label pinned just below its threshold in the 3D view, such as `RWY 27`. It uses the same font as the game's own "Taxi to Runway" label and hides with the HUD. It also hides when the threshold is behind you. A carrier deck gets no callout. For an end you target with the Runway tool, the label adds your distance along the ground to the threshold, such as `AGRPL RWY 32 4.2nm`, in the map tools' Distance units: tenths under 10 and whole numbers from 10 up, and in kilometres whole metres under 1 km.
 
 With **Include airbase name** on, the label adds the airbase: `NBSCLI RWY 27`.
 
