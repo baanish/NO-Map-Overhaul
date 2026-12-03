@@ -448,7 +448,7 @@ internal static class PenTextTests
     private static void NoteGoesWithDestroyedUnit()
     {
         var context = TwoNotes(out var text);
-        UnitDeath.ForgetDrawings(context.Shapes, 7);
+        UnitDeath.ForgetDrawings(context.Shapes, null, 7);
         var labels = new RecordingLabels();
         text.OnFrame(labels);
         Expect(labels.Count == 1 && labels.Text == "IP", $"expected only the fixed note's 3D label, got {labels.Count}");
@@ -462,14 +462,14 @@ internal static class PenTextTests
     private static void ClearAndUndoSkipDestroyedUnitNote()
     {
         var context = TwoNotes(out _);
-        UnitDeath.ForgetDrawings(context.Shapes, 7);
+        UnitDeath.ForgetDrawings(context.Shapes, null, 7);
         context.Shapes.Clear();
         Expect(context.Shapes.Undo(), "expected Clear to undo");
         ExpectText(OnlyNote(context).Text, "IP");
 
         context = TwoNotes(out _);
         context.Shapes.Clear();
-        UnitDeath.ForgetDrawings(context.Shapes, 7);
+        UnitDeath.ForgetDrawings(context.Shapes, null, 7);
         Expect(context.Shapes.Undo(), "expected Clear to undo");
         ExpectText(OnlyNote(context).Text, "IP");
         Expect(context.Shapes.Redo() && context.Shapes.Shapes.Count == 0, "expected redo to clear again");

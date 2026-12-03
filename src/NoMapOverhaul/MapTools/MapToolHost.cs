@@ -636,7 +636,7 @@ internal sealed class MapToolHost
             return;
         }
 
-        UnitDeath.ForgetDrawings(_store, unitId);
+        UnitDeath.ForgetDrawings(_store, RouteProgress, unitId);
         _receivedKey = (-1, -1f, false, false);
     }
 

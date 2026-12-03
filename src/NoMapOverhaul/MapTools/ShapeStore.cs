@@ -106,31 +106,61 @@ public sealed class ShapeStore
     }
 
     /// <summary>
-    /// Takes a drawing out of the current shapes and out of every undo and redo step, so nothing brings it back: for a
-    /// drawing whose subject is gone, such as a note on a destroyed unit. A step left the same as the one before it
-    /// merges into it, so no undo or redo is left doing nothing. Adds no step. False if no step holds it.
+    /// Rewrites drawings in the current shapes and every undo and redo step, so no step brings back what changed: for
+    /// drawings whose subject is gone, such as those on a destroyed unit. <paramref name="rewrite"/> returns the drawing
+    /// itself to keep it, null to take it out, or a copy to put in its place, which takes the drawing's id and channel.
+    /// It's called once per drawing object, in the order the steps hold them, oldest step first. A step left the same
+    /// as the one before it merges into it, so no undo or redo is left doing nothing. Adds no step. Returns how many
+    /// drawings changed.
     /// </summary>
-    public bool Forget(MapShape shape)
+    public int RewriteAll(Func<MapShape, MapShape?> rewrite)
     {
-        if (!InHistory(shape.Id))
-        {
-            return false;
-        }
-
+        var rewritten = new Dictionary<MapShape, MapShape?>();
+        var changed = new HashSet<int>();
         var history = new List<MapShape[]>(_history.Count);
         var current = 0;
         for (var i = 0; i < _history.Count; i++)
         {
             var shapes = _history[i];
-            var index = Array.FindIndex(shapes, kept => kept.Id == shape.Id);
-            if (index >= 0)
+            List<MapShape>? next = null;
+            for (var j = 0; j < shapes.Length; j++)
             {
-                shapes = Without(shapes, index);
+                var shape = shapes[j];
+                if (!rewritten.TryGetValue(shape, out var replacement))
+                {
+                    replacement = rewrite(shape);
+                    if (!ReferenceEquals(replacement, shape))
+                    {
+                        changed.Add(shape.Id);
+                        if (replacement != null)
+                        {
+                            replacement.Id = shape.Id;
+                            replacement.Channel = shape.Channel;
+                        }
+                    }
+
+                    rewritten.Add(shape, replacement);
+                }
+
+                if (next == null && !ReferenceEquals(replacement, shape))
+                {
+                    next = new List<MapShape>(shapes.Length);
+                    for (var k = 0; k < j; k++)
+                    {
+                        next.Add(shapes[k]);
+                    }
+                }
+
+                if (next != null && replacement != null)
+                {
+                    next.Add(replacement);
+                }
             }
 
-            if (history.Count == 0 || !SameShapes(history[history.Count - 1], shapes))
+            var step = next?.ToArray() ?? shapes;
+            if (history.Count == 0 || !SameShapes(history[history.Count - 1], step))
             {
-                history.Add(shapes);
+                history.Add(step);
             }
 
             if (i == _current)
@@ -139,38 +169,16 @@ public sealed class ShapeStore
             }
         }
 
+        if (changed.Count == 0)
+        {
+            return 0;
+        }
+
         _history.Clear();
         _history.AddRange(history);
         _current = current;
         Version++;
-        return true;
-    }
-
-    /// <summary>
-    /// Forgets every drawing that <paramref name="match"/> picks in the current shapes or any undo or redo step, each as
-    /// <see cref="Forget"/> does, so a drawing undone before its subject went can't be redone onto it either. Returns
-    /// how many.
-    /// </summary>
-    public int ForgetAll(Func<MapShape, bool> match)
-    {
-        var picked = new List<MapShape>();
-        foreach (var shapes in _history)
-        {
-            foreach (var shape in shapes)
-            {
-                if (match(shape) && !picked.Exists(kept => kept.Id == shape.Id))
-                {
-                    picked.Add(shape);
-                }
-            }
-        }
-
-        foreach (var shape in picked)
-        {
-            Forget(shape);
-        }
-
-        return picked.Count;
+        return changed.Count;
     }
 
     /// <summary>Swaps in an edited copy at the same place in the draw order, keeping the id. Growing past the point cap fails.</summary>

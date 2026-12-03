@@ -13,7 +13,7 @@
 - The approach line has a mark at every kilometre or mile from the threshold, numbered when zoomed in, and comes off friendly carrier decks too.
 - The approach line, traffic pattern and way in are easier to see: 70% opacity instead of 40%. **Border width** in **Map / Approach Line** sets their dark border, 1 by default, apart from the runways' outline. The first start moves the line's colour to the new default once if it's still at the old one. Anything you changed stays as you set it.
 - Sharing speaks protocol 7, which carries tracks. Teammates need 0.7.0 to share drawings with you; a 0.6.x player shows as on another version.
-- A destroyed unit takes the bearing and range arrows, circles, and notes on it off your map and your teammates' maps, and Undo can't bring them back. A route keeps its waypoint on the unit, reading `lost`. A unit that only leaves the game, such as an aircraft that lands back or one whose player disconnects, keeps its drawings, reading `lost`, notes included.
+- A destroyed unit takes the bearing and range arrows, circles, and notes on it off your map and your teammates' maps, and Undo can't bring them back. A waypoint on it leaves your route, which joins up and keeps the same waypoint next. A unit that only leaves the game, such as an aircraft that lands back or one whose player disconnects, keeps its drawings, reading `lost`, notes included.
 
 ## 0.6.1 - 2026-11-12
 
