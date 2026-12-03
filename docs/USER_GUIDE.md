@@ -90,7 +90,7 @@ Up to 0.4.0 this mod was called Baanish UI Improvements. Its saved settings carr
 
 The table lists the sections in the order F1 shows them.
 
-When a release changes a default, its first start moves a setting still at the old default to the new one, once, and keeps any you changed. 0.6.0 did this for the map's look, and 0.7.0 does it for the approach line's colour and width only.
+When a release changes a default, its first start moves a setting still at the old default to the new one, once, and keeps any you changed. 0.6.0 did this for the map's look, and 0.7.0 does it for the approach line's colour only.
 
 | Section | F1 name | Key | Default | What it does |
 | --- | --- | --- | --- | --- |
@@ -118,7 +118,8 @@ When a release changes a default, its first start moves a setting still at the o
 | Map / Approach Line | Line colour | LineColor | `00D900B2` | Approach line colour. The distance numbers use it at full strength. |
 | Map / Approach Line | Distance marks | DistanceMarks | `true` | Mark the line at every whole distance unit from the threshold and number the marks when zoomed in. |
 | Map / Approach Line | Carrier approach | Carriers | `true` | Let the line and the pattern come off a friendly carrier's deck. |
-| Map / Approach Line | Line width, *advanced* | LineWidth | `1.5` | Width of the approach line, the traffic pattern, the carrier orbit and the way in. |
+| Map / Approach Line | Line width, *advanced* | LineWidth | `1` | Width of the approach line, the traffic pattern, the carrier orbit and the way in. |
+| Map / Approach Line | Border width, *advanced* | BorderWidth | `1` | Width of the dark border around the approach line, the traffic pattern, the carrier orbit and the way in, in **Outline colour**. `0` turns it off. |
 | Map / Approach Pattern | Show traffic pattern | ShowPattern | `true` | Draw the traffic pattern to the targeted runway end, with an arrow on each leg. It starts on the left, on a carrier on the right for a VTOL aircraft, and on parallel runways on the side away from the other runway. **Flip** in the Runway tool moves it. On a carrier deck, **Orbit** in the Runway tool shows its orbit and the turn in from it instead. **Slot** in the Runway tool turns base 10 seconds later per place in line. The nearest runway's automatic line never gets one. |
 | Map / Approach Pattern | Downwind offset (nm) | DownwindOffsetNm | `2.5` | How far downwind runs from the centre line, from `0.5` to `5`. Base is turned with the runway end 45 degrees behind, so final is as long, plus 1800 m for each later **Slot**. On a carrier, a VTOL aircraft's circuit is 1 nm whatever this is. |
 | Map / Approach Pattern | Upwind (nm) | UpwindNm | `0.5` | How far upwind runs past the far end before the crosswind turn, from `0` to `5`. |
@@ -131,7 +132,7 @@ When a release changes a default, its first start moves a setting still at the o
 | Map / Airbase Boundary | Edge opacity, *advanced* | EdgeOpacity | `0.1` | Opacity of the edge line, from 0 to 1. `0` hides it. |
 | Map / Outline | Outline colour, *advanced* | OutlineColor | `000000FF` | Rim around strips, approach dashes, and map text. |
 | Map / Outline | Text outline width, *advanced* | TextOutlineWidth | `2` | Rim width around runway numbers and airbase names, in the outline colour, from `0` (none) to `3`. |
-| Map / Outline | Outline width, *advanced* | OutlineWidth | `1` | Rim width around strips and dashes. The approach line, traffic pattern, carrier orbit and way in get twice it. `0` turns it off. |
+| Map / Outline | Outline width, *advanced* | OutlineWidth | `1` | Rim width around runway strips. The approach line, traffic pattern, carrier orbit and way in use **Border width** under Map / Approach Line instead. `0` turns it off. |
 | HUD / Runway Callout | Show runway callout | ShowRunwayCallout | `true` | Show the `RWY 27` label. |
 | HUD / Runway Callout | Only with gear down | OnlyWithGearDown | `false` | Show the label only while the landing gear is down. |
 | HUD / Runway Callout | Include airbase name | IncludeAirbaseName | `true` | Prefix the label with the abbreviated airbase name. |
