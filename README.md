@@ -32,7 +32,7 @@ On the full map, click **Tools** or press `H` to open a rail of planning tools b
 5. **Waypoint** builds a numbered route, with the next two waypoints labelled in the 3D view.
 6. **Eraser** deletes a drawing.
 7. **Recolour** gives one of your drawings the colour you've picked.
-8. **Track** puts an ATC data block on an aircraft: type, callsign and name, altitude and climb trend, speed, heading, and range and bearing from the nearest airbase. Tracks share with your teammates and show in the 3D view.
+8. **Track** puts an ATC data block on an aircraft: type, callsign and name, altitude and climb trend, speed, heading, and the map grid square it's in. Tracks share with your teammates and show in the 3D view.
 
 ![The tool rail left of the map with Bearing/range picked, and the strip above the map naming the tool](docs/images/tool-rail.jpg)
 

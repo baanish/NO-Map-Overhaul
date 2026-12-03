@@ -4,9 +4,6 @@ using System.IO;
 using BepInEx;
 using BepInEx.Bootstrap;
 using BepInEx.Logging;
-using NoMapOverhaul.Airbases;
-using NoMapOverhaul.Runways;
-using FlatVector = System.Numerics.Vector2;
 using WorldVector = System.Numerics.Vector3;
 
 namespace NoMapOverhaul.MapTools.Track;
@@ -29,8 +26,6 @@ internal sealed class GameTrackSource : ITrackSource
 
     private readonly ModSettings _settings;
     private readonly ManualLogSource _log = Logger.CreateLogSource("NO Map Overhaul Track");
-    private readonly List<AirbaseFix> _airbases = new();
-    private readonly Dictionary<string, string> _shortNames = new();
 
     /// <summary>Each player's split name by SteamID64, kept until the name the game gives changes.</summary>
     private readonly Dictionary<ulong, (string Raw, string Name, string? Callsign)> _pilots = new();
@@ -82,7 +77,21 @@ internal sealed class GameTrackSource : ITrackSource
         return true;
     }
 
-    public string? ReferenceLine(WorldVector position, DistanceUnit units) => TrackBlock.AirbaseLine(Airbases(), position, units);
+    /// <summary>
+    /// The game's own <c>GridLabels.GetGridPosition</c>, which names the cursor's and the player's squares in the full
+    /// map's corner, so a block names a square exactly as the map does.
+    /// </summary>
+    public string? GridSquare(WorldVector position)
+    {
+        var map = SceneSingleton<DynamicMap>.i;
+        if (map == null || map.gridLabels == null)
+        {
+            return null;
+        }
+
+        var square = map.gridLabels.GetGridPosition(new GlobalPosition(position.X, position.Y, position.Z));
+        return string.IsNullOrEmpty(square) ? null : square;
+    }
 
     /// <summary>
     /// A player's name and callsign: the callsign in their name, else the one their row in the alias list gives. A
@@ -195,45 +204,5 @@ internal sealed class GameTrackSource : ITrackSource
         }
 
         return Path.GetFullPath(Path.IsPathRooted(configured) ? configured : Path.Combine(Paths.ConfigPath, configured));
-    }
-
-    /// <summary>
-    /// The side's airbases in use, carriers included, by the short names the HUD callout uses
-    /// (<see cref="RunwayNames.AbbreviateAirbase"/>). A carrier with no airbase name goes by its ship's.
-    /// </summary>
-    private IReadOnlyList<AirbaseFix> Airbases()
-    {
-        _airbases.Clear();
-        var map = SceneSingleton<DynamicMap>.i;
-        var hq = map != null ? map.HQ : null;
-        if (hq == null)
-        {
-            return _airbases;
-        }
-
-        foreach (var airbase in hq.GetAirbases())
-        {
-            if (airbase.disabled || airbase.center == null)
-            {
-                continue;
-            }
-
-            var name = AirbaseLabelOverlay.NameOf(airbase) ?? (airbase.TryGetAttachedUnit(out var ship) && ship != null ? ship.unitName : null);
-            if (string.IsNullOrWhiteSpace(name))
-            {
-                continue;
-            }
-
-            if (!_shortNames.TryGetValue(name!, out var shortName))
-            {
-                shortName = RunwayNames.AbbreviateAirbase(name!);
-                _shortNames.Add(name!, shortName);
-            }
-
-            var center = airbase.center.GlobalPosition();
-            _airbases.Add(new AirbaseFix(shortName, new FlatVector(center.x, center.z)));
-        }
-
-        return _airbases;
     }
 }

@@ -26,10 +26,10 @@ internal static class TrackToolTests
         ("a player's name splits into name and callsign at its last bar", SplitsPlayerName),
         ("north reads 360 in headings and bearings", NorthIs360),
         ("climbing or descending past 300 ft a minute shows a trend", TrendThresholds),
-        ("the data block reads type, callsign, name, altitude, trend, speed, heading, and the nearest base", DataBlockPinned),
+        ("the data block reads type, callsign, name, altitude, trend, speed, heading, and grid square", DataBlockPinned),
         ("the data block follows the metric unit setting", DataBlockMetric),
-        ("an AI aircraft with no reference gives a two-line block", DataBlockAiNoAirbase),
-        ("the nearest airbase is the one whose range and bearing show", NearestAirbase),
+        ("an AI aircraft off the map grid gives a two-line block", DataBlockOffGrid),
+        ("a block changes its grid square only when the square does", GridSquareChangesWithSquare),
         ("clicking an aircraft tracks it and clicking it again drops it", ClickTracksAndDrops),
         ("placing and dropping a track undoes like any drawing", DropUndoes),
         ("clicking the ground or a non-friendly unit tracks nothing", ClickRefusesOthers),
@@ -45,7 +45,7 @@ internal static class TrackToolTests
         ("one block per aircraft: your own track first, then the first teammate's", OneBlockPerAircraft),
         ("a block filling in or hiding marks the track for a redraw, and an unchanged block doesn't", BlockChangeRedraws),
         ("a track whose fix holds without a live sighting shows at the last known position", StaleFixStillShows),
-        ("a track whose fix holds without a live sighting measures its airbase line from the last known position", StaleFixMeasuresFromShown),
+        ("a track whose fix holds without a live sighting names the grid square of its last known position", StaleFixMeasuresFromShown),
         ("placing, dropping, losing, and receiving a track each log a line", TrackEventsLogged),
         ("a data block sits upper right of its ring on a leader from the ring", BlockUpperRightOnLeader),
         ("a blocked data block tries the other corners, then further out", BlockTriesCornersThenFurther),
@@ -88,7 +88,6 @@ internal static class TrackToolTests
         ExpectText(TrackBlock.Heading(359.6f), "360°");
         ExpectText(TrackBlock.Heading(0.4f), "360°");
         ExpectText(TrackBlock.Heading(1f), "001°");
-        ExpectText(TrackBlock.AirbaseLine(Bases(), new Vector3(0, 0, 18 * 1852f), DistanceUnit.NauticalMiles)!, "NBSCLI 360° 18nm");
     }
 
     private static void TrendThresholds()
@@ -101,10 +100,10 @@ internal static class TrackToolTests
     private static void DataBlockPinned()
     {
         var reading = Reading("FA-26", "Viper 1-1", "Baanish", new Vector2(0, 18 * 1852f), 3780f, 420 * Knot, 270f);
-        ExpectText(TrackBlock.Format(reading, TrackTrend.Climbing, Airbase(reading, DistanceUnit.NauticalMiles), DistanceUnit.NauticalMiles),
-            "FA-26 Viper 1-1 Baanish\n12.4k ft ^ 420kt 270°\nNBSCLI 360° 18nm");
-        ExpectText(TrackBlock.Format(reading, TrackTrend.Descending, Airbase(reading, DistanceUnit.NauticalMiles), DistanceUnit.NauticalMiles),
-            "FA-26 Viper 1-1 Baanish\n12.4k ft v 420kt 270°\nNBSCLI 360° 18nm");
+        ExpectText(TrackBlock.Format(reading, TrackTrend.Climbing, "Jh122", DistanceUnit.NauticalMiles),
+            "FA-26 Viper 1-1 Baanish\n12.4k ft ^ 420kt 270°\nJh122");
+        ExpectText(TrackBlock.Format(reading, TrackTrend.Descending, "Jh122", DistanceUnit.NauticalMiles),
+            "FA-26 Viper 1-1 Baanish\n12.4k ft v 420kt 270°\nJh122");
         var noCallsign = Reading("FA-26", null, "A very long player name", new Vector2(0, 0), 3780f, 420 * Knot, 0f);
         ExpectText(TrackBlock.Format(noCallsign, TrackTrend.Level, null, DistanceUnit.NauticalMiles), "FA-26 A very long play\n12.4k ft 420kt 360°");
     }
@@ -112,25 +111,26 @@ internal static class TrackToolTests
     private static void DataBlockMetric()
     {
         var reading = Reading("FA-26", "Viper 1-1", "Baanish", new Vector2(0, 18 * 1852f), 3780f, 420 * Knot, 270f);
-        ExpectText(TrackBlock.Format(reading, TrackTrend.Level, Airbase(reading, DistanceUnit.Kilometres), DistanceUnit.Kilometres),
-            "FA-26 Viper 1-1 Baanish\n3780 m 778km/h 270°\nNBSCLI 360° 33km");
+        ExpectText(TrackBlock.Format(reading, TrackTrend.Level, "Jh122", DistanceUnit.Kilometres),
+            "FA-26 Viper 1-1 Baanish\n3780 m 778km/h 270°\nJh122");
     }
 
-    private static void DataBlockAiNoAirbase()
+    private static void DataBlockOffGrid()
     {
         var reading = Reading("KR-67", null, null, new Vector2(5000, 0), 1500f, 300 * Knot, 89.6f);
-        Expect(TrackBlock.AirbaseLine(new List<AirbaseFix>(), reading.Position, DistanceUnit.NauticalMiles) == null, "expected no line without airbases");
         ExpectText(TrackBlock.Format(reading, TrackTrend.Level, null, DistanceUnit.NauticalMiles), "KR-67\n4.9k ft 300kt 090°");
     }
 
-    private static void NearestAirbase()
+    private static void GridSquareChangesWithSquare()
     {
-        var bases = Bases();
-        Expect(TrackBlock.TryNearest(bases, new Vector2(30000, 2000), out var nearest) && nearest.Name == "HGSHD", $"expected the east base, got {nearest.Name}");
-        Expect(!TrackBlock.TryNearest(new List<AirbaseFix>(), Vector2.Zero, out _), "expected none without airbases");
-        var reading = Reading("FA-26", null, null, new Vector2(40000, 0), 1000f, 100f, 0f);
-        var text = TrackBlock.Format(reading, TrackTrend.Level, Airbase(reading, DistanceUnit.NauticalMiles), DistanceUnit.NauticalMiles);
-        Expect(text.EndsWith("\nHGSHD 270° 5.4nm", StringComparison.Ordinal), $"expected range and bearing from the east base, got {text}");
+        var mark = new TrackMark(new MapPoint(Vector2.Zero, Viper), Yellow);
+        var reading = Reading("FA-26", "Viper 1-1", "Baanish", new Vector2(0, 18 * 1852f), 3780f, 420 * Knot, 270f);
+        mark.Refresh(reading, 10f, DistanceUnit.NauticalMiles, "Jh122");
+        var built = mark.Revision;
+        mark.Refresh(reading, 11f, DistanceUnit.NauticalMiles, "Jh122");
+        Expect(mark.Revision == built, "expected the same square to leave the block alone");
+        mark.Refresh(reading, 12f, DistanceUnit.NauticalMiles, "Jh123");
+        Expect(mark.Revision != built && mark.Text.EndsWith("\nJh123", StringComparison.Ordinal), $"expected the new square, got {mark.Text}");
     }
 
     private static void ClickTracksAndDrops()
@@ -370,7 +370,7 @@ internal static class TrackToolTests
         source.Time += 1f;
         tool.OnFrame(new RecordingLabels());
         var text = Marks(context)[0].Text;
-        Expect(text.Contains("18nm") && !text.Contains("30nm"), $"expected the airbase line from where the map shows the aircraft, got {text}");
+        Expect(text.EndsWith("\nZ3", StringComparison.Ordinal), $"expected the square where the map shows the aircraft, got {text}");
     }
 
     private static void TrackEventsLogged()
@@ -438,15 +438,6 @@ internal static class TrackToolTests
     private static AircraftReading Reading(string type, string? callsign, string? name, Vector2 at, float altitude, float speed, float heading) =>
         new(type, callsign, name, new Vector3(at.X, altitude, at.Y), speed, heading);
 
-    private static string? Airbase(in AircraftReading reading, DistanceUnit unit) => TrackBlock.AirbaseLine(Bases(), reading.Position, unit);
-
-    /// <summary>A base at the origin and one 50 km east.</summary>
-    private static List<AirbaseFix> Bases() => new()
-    {
-        new AirbaseFix("NBSCLI", Vector2.Zero),
-        new AirbaseFix("HGSHD", new Vector2(50000, 0)),
-    };
-
     /// <summary>A click on an aircraft's icon, where the fake source puts it.</summary>
     private static MapPointer OnUnit(uint unitId)
     {
@@ -474,7 +465,8 @@ internal static class TrackToolTests
 
         public bool TryRead(uint unitId, out AircraftReading reading) => Aircraft.TryGetValue(unitId, out reading);
 
-        public string? ReferenceLine(Vector3 position, DistanceUnit units) => TrackBlock.AirbaseLine(Bases(), position, units);
+        /// <summary>A stand-in for the game's grid: one square per 10 km north.</summary>
+        public string? GridSquare(Vector3 position) => $"Z{(int)MathF.Floor(position.Z / 10000f)}";
 
         public void Log(string message) => Lines.Add(message);
 
