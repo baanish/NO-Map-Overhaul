@@ -41,6 +41,7 @@ internal static class ApproachLineTests
         ("on a carrier deck Orbit shows the orbit and Circuit drops it, held until a new target or Clear", OrbitButtonOnDecks),
         ("Slot names the pilot's place in line and steps 1 to 4 and round, held until a new target or Clear, on land and decks", SlotButtonCycles),
         ("a right click on the targeted end clears it, and anywhere else leaves it", RightClickClearsTarget),
+        ("a targeted end's HUD callout adds the distance to its threshold in each unit, rebuilt only when it shows differently", CalloutAddsDistance),
         ("a targeted end draws its circuit, or on a deck with Orbit on the orbit instead, and the slot moves only the circuit", PictureFollowsOrbit),
         ("a left-hand pattern's corners to 09", LeftPatternTo09),
         ("a right-hand pattern mirrors it across the centre line", RightPatternTo09),
@@ -331,6 +332,22 @@ internal static class ApproachLineTests
         Expect(tool.HasMarkAt(new Vector2(0, 0)), "expected a deck's landing end to take a right click with Orbit and Flip on");
         tool.OnRightClick(At(0, 0));
         Expect(target.Targeted is null && !target.Orbit, "expected the right click to drop the deck's target and its orbit");
+    }
+
+    private static void CalloutAddsDistance()
+    {
+        const string callout = "AGRPL RWY 32";
+        var text = new RunwayCalloutText();
+        Expect(ReferenceEquals(text.Text(callout, null, DistanceUnit.NauticalMiles), callout), "expected the nearest runway's callout alone");
+        ExpectText(text.Text(callout, 7778f, DistanceUnit.NauticalMiles), "AGRPL RWY 32 4.2nm");
+        var shown = text.Text(callout, 7790f, DistanceUnit.NauticalMiles);
+        Expect(ReferenceEquals(text.Text(callout, 7760f, DistanceUnit.NauticalMiles), shown), "expected no new text within the same tenth");
+        ExpectText(text.Text(callout, 25000f, DistanceUnit.NauticalMiles), "AGRPL RWY 32 13nm");
+        ExpectText(text.Text(callout, 4200f, DistanceUnit.Kilometres), "AGRPL RWY 32 4.2km");
+        ExpectText(text.Text(callout, 850f, DistanceUnit.Kilometres), "AGRPL RWY 32 850m");
+        ExpectText(text.Text(callout, 6759f, DistanceUnit.StatuteMiles), "AGRPL RWY 32 4.2mi");
+        ExpectText(text.Text("RWY 14", 6759f, DistanceUnit.StatuteMiles), "RWY 14 4.2mi");
+        ExpectText(text.Text(callout, null, DistanceUnit.StatuteMiles), callout);
     }
 
     private static void PictureFollowsOrbit()

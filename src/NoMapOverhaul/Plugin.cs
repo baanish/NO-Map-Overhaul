@@ -204,7 +204,7 @@ public sealed class Plugin : BaseUnityPlugin
             Draw(() =>
             {
                 var runways = ModTimings.Start();
-                _hudCallout.Render(_approach);
+                _hudCallout.Render(_approach, _approaches.Targeted is not null);
                 _mapOverlay.KeepLabelsUpright();
                 _mapOverlay.UpdateHover(SceneSingleton<DynamicMap>.i, _approaches.Hovered);
                 ModTimings.Stop(ModSection.RunwayOverlays, runways);
