@@ -29,8 +29,11 @@ public interface ITrackSource
     /// </summary>
     string? GridSquare(Vector3 position);
 
-    /// <summary>The runway end or carrier deck the local player has targeted with the Runway tool, or null for none.</summary>
-    RunwayEnd? TargetedRunway { get; }
+    /// <summary>
+    /// The runway end or carrier deck the aircraft's runway line ranges to, or null for no line: the end the local
+    /// player has targeted with the Runway tool for a player's aircraft, and none for an AI aircraft.
+    /// </summary>
+    RunwayEnd? BlockRunway(uint unitId);
 
     /// <summary>Writes a line to the mod's log: each track placed, dropped, lost, or received, for checking sharing.</summary>
     void Log(string message);
@@ -209,7 +212,7 @@ public sealed class TrackTool : MapTool
     {
         Context.TryResolveWorld(mark.At, out var shown);
         var square = _source.GridSquare(shown);
-        var runway = _source.TargetedRunway is { } end ? TrackBlock.RunwayLine(end, shown, Context.Units) : null;
+        var runway = _source.BlockRunway(mark.At.UnitId) is { } end ? TrackBlock.RunwayLine(end, shown, Context.Units) : null;
         mark.Refresh(reading, _source.Time, Context.Units, square == null ? runway : runway == null ? square : square + "\n" + runway);
     }
 

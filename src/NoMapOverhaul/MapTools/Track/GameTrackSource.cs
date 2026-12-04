@@ -103,35 +103,34 @@ internal sealed class GameTrackSource : ITrackSource
     }
 
     /// <summary>
-    /// The targeted end's threshold, named as the HUD callout names it with the airbase's short name, "AGRPL RWY 32". A
-    /// carrier's deck isn't numbered, so it goes by the carrier's short name alone.
+    /// The threshold of the end targeted with the Runway tool, for a player's aircraft only, named by the airbase's short
+    /// name and the end's number, "FLDSPR 06L". A carrier's deck isn't numbered, so it goes by the carrier's short name
+    /// alone.
     /// </summary>
-    public RunwayEnd? TargetedRunway
+    public RunwayEnd? BlockRunway(uint unitId)
     {
-        get
+        if (_runways.Targeted is not { } end || !UnitRegistry.TryGetUnit(new PersistentID { Id = unitId }, out var unit) ||
+            unit is not Aircraft { Player: not null })
         {
-            if (_runways.Targeted is not { } end)
-            {
-                return null;
-            }
-
-            var runway = _runways.Runways[end.RunwayIndex];
-            var threshold = end.Reverse ? runway.End : runway.Start;
-            if (threshold == null)
-            {
-                return null;
-            }
-
-            var key = (runway, end.Reverse, _settings.RunwayPaintedNumbers.Value);
-            if (key != _runwayKey)
-            {
-                _runwayKey = key;
-                _runwayName = RunwayName(runway, end.Reverse, key.Value);
-            }
-
-            var global = threshold.GlobalPosition();
-            return new RunwayEnd(_runwayName, new FlatVector(global.x, global.z));
+            return null;
         }
+
+        var runway = _runways.Runways[end.RunwayIndex];
+        var threshold = end.Reverse ? runway.End : runway.Start;
+        if (threshold == null)
+        {
+            return null;
+        }
+
+        var key = (runway, end.Reverse, _settings.RunwayPaintedNumbers.Value);
+        if (key != _runwayKey)
+        {
+            _runwayKey = key;
+            _runwayName = RunwayName(runway, end.Reverse, key.Value);
+        }
+
+        var global = threshold.GlobalPosition();
+        return new RunwayEnd(_runwayName, new FlatVector(global.x, global.z));
     }
 
     private static string RunwayName(Airbase.Runway runway, bool reverse, bool painted)
@@ -140,11 +139,11 @@ internal sealed class GameTrackSource : ITrackSource
         if (airbase != null && airbase.AttachedAirbase)
         {
             var ship = airbase.SavedAirbase?.DisplayName ?? (airbase.TryGetAttachedUnit(out var unit) && unit != null ? unit.unitName : null);
-            return string.IsNullOrWhiteSpace(ship) ? "DECK" : RunwayNames.AbbreviateAirbase(ship!);
+            return string.IsNullOrWhiteSpace(ship) ? "DECK" : RunwayNames.ShortAirbase(ship!);
         }
 
         var (startNumber, endNumber) = RunwayMapOverlay.EndNumbers(runway, painted);
-        return RunwayNames.Callout(reverse ? endNumber : startNumber, airbase?.SavedAirbase?.DisplayName);
+        return RunwayNames.ReferenceName(reverse ? endNumber : startNumber, airbase?.SavedAirbase?.DisplayName);
     }
 
     /// <summary>
