@@ -22,6 +22,12 @@ internal sealed class MapSharingPanel
     private const float Width = 460f;
     private const float BarHeight = 40f;
     private const float Margin = 8f;
+
+    /// <summary>
+    /// The game's cursor and Current grid square labels fill the map's bottom-right corner to 90 design pixels above its
+    /// bottom edge (GridLabels.Maximize), so the bar sits above them instead of over the player's own square.
+    /// </summary>
+    private const float GridLabelsTop = 90f;
     private const float Pad = 12f;
     private static readonly Color Ground = Rgb(0x050E07, 0.96f);
     private static readonly Color Green = Rgb(0x41FF52, 1f);
@@ -267,10 +273,10 @@ internal sealed class MapSharingPanel
         _mapSize = mapSize;
         var scale = Mathf.Max(0.01f, Mathf.Min(1f, Mathf.Min(
             (mapSize.x - Margin * 2f * Px) / (Width * Px),
-            (mapSize.y - Margin * 2f * Px) / (height * Px))));
+            (mapSize.y - (Margin * 2f + GridLabelsTop) * Px) / (height * Px))));
         _root.anchorMin = _root.anchorMax = new Vector2(1f, 0f);
         _root.pivot = new Vector2(1f, 0f);
-        _root.anchoredPosition = new Vector2(-Margin * Px, Margin * Px);
+        _root.anchoredPosition = new Vector2(-Margin * Px, (GridLabelsTop + Margin) * Px);
         _root.sizeDelta = new Vector2(Width * Px, height * Px);
         _root.localScale = new Vector3(scale, scale, 1f);
         Box(_bar, 0f, height - BarHeight, Width, BarHeight);
