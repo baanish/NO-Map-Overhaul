@@ -30,10 +30,8 @@ public interface ITrackSource
     string? GridSquare(Vector3 position);
 
     /// <summary>
-    /// The runway end or carrier deck the aircraft's runway line ranges to, or null for no line. A player's aircraft
-    /// gets the end the local player has targeted with the Runway tool. An AI aircraft on the player's side gets the end
-    /// its own landing has picked, which only the game running the mission knows, so on a server the player joined it
-    /// gets none. Any other AI aircraft gets none.
+    /// The runway end or carrier deck the aircraft's runway line ranges to, or null for no line: the end the local
+    /// player has targeted with the Runway tool for a player's aircraft, and none for an AI aircraft.
     /// </summary>
     RunwayEnd? BlockRunway(uint unitId);
 

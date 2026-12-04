@@ -1,11 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Reflection;
 using BepInEx;
 using BepInEx.Bootstrap;
 using BepInEx.Logging;
-using HarmonyLib;
 using NoMapOverhaul.Runways;
 using FlatVector = System.Numerics.Vector2;
 using WorldVector = System.Numerics.Vector3;
@@ -27,9 +25,6 @@ internal sealed class GameTrackSource : ITrackSource
 
     /// <summary>How often the alias list's file is checked for changes, in seconds of real time.</summary>
     private const float RenamerCheckSeconds = 5f;
-
-    private static readonly FieldInfo? LandingRunwayField = AccessTools.DeclaredField(typeof(AIPilotLandingState), "runwayUsage");
-    private static readonly FieldInfo? LandingModeField = AccessTools.DeclaredField(typeof(AIPilotLandingState), "landingMode");
 
     private readonly ModSettings _settings;
     private readonly ApproachRunways _runways;
@@ -107,58 +102,31 @@ internal sealed class GameTrackSource : ITrackSource
         return string.IsNullOrEmpty(square) ? null : square;
     }
 
+    /// <summary>
+    /// The threshold of the end targeted with the Runway tool, for a player's aircraft only, named by the airbase's short
+    /// name and the end's number, "FLDSPR 06L". A carrier's deck isn't numbered, so it goes by the carrier's short name
+    /// alone.
+    /// </summary>
     public RunwayEnd? BlockRunway(uint unitId)
     {
-        if (!UnitRegistry.TryGetUnit(new PersistentID { Id = unitId }, out var unit) || unit is not Aircraft aircraft)
+        if (_runways.Targeted is not { } end || !UnitRegistry.TryGetUnit(new PersistentID { Id = unitId }, out var unit) ||
+            unit is not Aircraft { Player: not null })
         {
             return null;
         }
 
-        if (aircraft.Player != null)
-        {
-            return _runways.Targeted is { } end ? End(_runways.Runways[end.RunwayIndex], end.Reverse) : null;
-        }
-
-        return LandingRunway(aircraft) is { Runway: { } runway } usage ? End(runway, usage.Reverse) : null;
-    }
-
-    /// <summary>
-    /// The runway end a friendly AI aircraft's landing has picked: the game's private <c>runwayUsage</c> of
-    /// <c>AIPilotLandingState</c>, set when the state asks the airbase for a runway, and given up when the landing
-    /// aborts. The game makes AI pilot states only on the server (<c>Pilot_OnInitialize</c>), so on a client that
-    /// joined, an AI pilot has none and this gives null. So does a game update that renames the fields.
-    /// </summary>
-    private static Airbase.Runway.RunwayUsage? LandingRunway(Aircraft aircraft)
-    {
-        var map = SceneSingleton<DynamicMap>.i;
-        if (map == null || map.HQ == null || aircraft.NetworkHQ != map.HQ || aircraft.pilots.Length == 0 ||
-            aircraft.pilots[0] == null || aircraft.pilots[0].currentState is not AIPilotLandingState landing ||
-            LandingRunwayField == null || LandingModeField == null ||
-            LandingModeField.GetValue(landing)?.ToString() == "Aborting_Landing")
-        {
-            return null;
-        }
-
-        return LandingRunwayField.GetValue(landing) as Airbase.Runway.RunwayUsage?;
-    }
-
-    /// <summary>
-    /// The end's threshold, named by the airbase's short name and the end's number, "FLDSPR 06L". A carrier's deck isn't
-    /// numbered, so it goes by the carrier's short name alone.
-    /// </summary>
-    private RunwayEnd? End(Airbase.Runway runway, bool reverse)
-    {
-        var threshold = reverse ? runway.End : runway.Start;
+        var runway = _runways.Runways[end.RunwayIndex];
+        var threshold = end.Reverse ? runway.End : runway.Start;
         if (threshold == null)
         {
             return null;
         }
 
-        var key = (runway, reverse, _settings.RunwayPaintedNumbers.Value);
+        var key = (runway, end.Reverse, _settings.RunwayPaintedNumbers.Value);
         if (key != _runwayKey)
         {
             _runwayKey = key;
-            _runwayName = RunwayName(runway, reverse, key.Value);
+            _runwayName = RunwayName(runway, end.Reverse, key.Value);
         }
 
         var global = threshold.GlobalPosition();
