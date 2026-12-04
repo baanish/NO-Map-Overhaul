@@ -26,6 +26,7 @@ internal static class MapToolTests
         ("the point cap counts every shape", PointCapCountsEveryShape),
         ("replace keeps the id and the draw order", ReplaceKeepsIdAndOrder),
         ("reset forgets the history", ResetForgetsHistory),
+        ("a destroyed unit takes its arrows, circles, notes and route waypoints, and no undo brings them back", DestroyedUnitTakesItsDrawings),
         ("restore brings back the shapes and the history", RestoreBringsBackShapesAndHistory),
         ("history keeps the last 100 steps", HistoryKeepsLastSteps),
         ("bearings are three digits true", BearingsAreThreeDigitsTrue),
@@ -147,6 +148,43 @@ internal static class MapToolTests
         store.Reset();
         ExpectShapes(store);
         Expect(!store.CanUndo && !store.CanRedo, "expected no history after a reset");
+    }
+
+    /// <summary>
+    /// Arrows with either end on the unit, and circles and notes on it, go from every step, and the route loses the
+    /// unit's waypoint under the same id. Drawings on other units or fixed points stay.
+    /// </summary>
+    private static void DestroyedUnitTakesItsDrawings()
+    {
+        static MapPoint On(uint unit) => new(new Vector2(unit * 100f, 0), unit);
+        var fixedPoint = new MapPoint(new Vector2(900, 0));
+        var route = new WaypointRoute(White, new RouteWaypoint(fixedPoint, 0)).With(new RouteWaypoint(On(7), 0));
+        var other = new CircleShape(On(8), 500f, 0, White);
+        var line = Line(0, 0, 100, 0);
+        var store = new ShapeStore();
+        store.Add(new BearingRangeShape(On(7), fixedPoint, 0, 0, White));
+        store.Add(route);
+        store.Add(new BearingRangeShape(On(8), On(7), 0, 0, White));
+        store.Add(other);
+        store.Add(new CircleShape(On(7), 500f, 0, White));
+        store.Add(line);
+        store.Add(new TextNote(On(7), 0, "SAM", White));
+        store.Undo();
+
+        var routeId = route.Id;
+        Expect(UnitDeath.ForgetDrawings(store, null, 7) == 5, "expected both arrows, the circle, the note and the route changed");
+        Expect(store.Shapes.Count == 3 && store.Shapes[0] is WaypointRoute { Count: 1 } left && left.Id == routeId &&
+            left[0].Point.Equals(fixedPoint) && ReferenceEquals(store.Shapes[1], other) && ReferenceEquals(store.Shapes[2], line),
+            "expected the route with its fixed waypoint alone, then the other unit's circle and the line");
+        Expect(!store.CanRedo, "expected no redo left to bring the note back");
+        var steps = 0;
+        while (store.Undo())
+        {
+            steps++;
+        }
+
+        Expect(steps == 3, $"expected one undo step per drawing left, got {steps}");
+        Expect(UnitDeath.ForgetDrawings(store, null, 0) == 0, "expected an unanchored point to take nothing");
     }
 
     /// <summary>The perf test swaps its own drawings in and must hand back the player's, undo and redo included.</summary>
@@ -551,7 +589,5 @@ internal static class MapToolTests
         }
 
         public float GroundElevation(Vector2 position) => 0f;
-
-        public bool IsUnitGone(uint unitId) => false;
     }
 }

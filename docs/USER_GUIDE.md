@@ -50,7 +50,7 @@ The target clears when its airbase stops being friendly or you leave the mission
 
 ### The HUD callout
 
-The same runway end gets a label pinned just below its threshold in the 3D view, such as `RWY 27`. It uses the same font as the game's own "Taxi to Runway" label and hides with the HUD. It also hides when the threshold is behind you. A carrier deck gets no callout. For an end you target with the Runway tool, the label adds your distance to the threshold, such as `AGRPL RWY 32 4.2nm`, in the map tools' Distance units: tenths under 10 and whole numbers from 10 up.
+The same runway end gets a label pinned just below its threshold in the 3D view, such as `RWY 27`. It uses the same font as the game's own "Taxi to Runway" label and hides with the HUD. It also hides when the threshold is behind you. A carrier deck gets no callout. For an end you target with the Runway tool, the label adds your distance along the ground to the threshold, such as `AGRPL RWY 32 4.2nm`, in the map tools' Distance units: tenths under 10 and whole numbers from 10 up, and in kilometres whole metres under 1 km.
 
 With **Include airbase name** on, the label adds the airbase: `NBSCLI RWY 27`.
 

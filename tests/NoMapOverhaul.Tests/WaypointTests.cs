@@ -28,6 +28,9 @@ internal static class WaypointTests
         ("undoing back to an older route keeps its progress", UndoBackToOlderRouteKeepsProgress),
         ("the route draws numbered markers on one line", RouteDrawsNumberedMarkers),
         ("the eraser takes the whole route", EraserTakesWholeRoute),
+        ("a destroyed unit's waypoints leave the route, which joins up with the same waypoint next", KilledWaypointsLeaveRoute),
+        ("no undo or redo brings a destroyed unit's waypoint back, and a route left empty goes", KilledWaypointsStayGone),
+        ("a route erased or replaced before the kill keeps the same waypoint next when undo brings it back", KilledWaypointsRemapErasedRoutes),
         ("the 3D label re-formats only when its text changes, and says lost", CalloutReformatsOnlyOnChange),
     };
 
@@ -229,20 +232,125 @@ internal static class WaypointTests
         ExpectText(callout.Text(3, Vector2.Zero, new Vector2(12000, 0), DistanceUnit.Kilometres, lost: true), "WP3 12km 090° lost");
     }
 
-    /// <summary>Adds a route one waypoint at a time, as the tool does: one Add, then a Replace per waypoint.</summary>
-    private static WaypointRoute AddRoute(ShapeStore store, params Vector2[] points)
+    /// <summary>
+    /// WP1 and WP3 fixed, WP2 and WP4 on unit 7, with the route flown up to each place in turn. Each dropped waypoint
+    /// before the next one moves it up a place, a dropped next waypoint passes to the one after it, and a flown route
+    /// stays flown.
+    /// </summary>
+    private static void KilledWaypointsLeaveRoute()
     {
-        var route = new WaypointRoute(White, Fixed(points[0].X, points[0].Y));
-        store.Add(route);
-        for (var i = 1; i < points.Length; i++)
+        foreach (var (flown, next) in new[] { (0, 0), (1, 1), (2, 1), (3, 2), (4, 2) })
         {
-            var longer = route.With(Fixed(points[i].X, points[i].Y));
+            var context = new FakeContext();
+            var progress = new RouteProgress();
+            var id = AddRoute(context.Shapes, Fixed(0, 1000), OnUnit(7, 0, 2000), Fixed(0, 3000), OnUnit(7, 0, 4000)).Id;
+            progress.Refresh(context.Shapes);
+            for (var i = 0; i < flown; i++)
+            {
+                progress.Skip();
+            }
+
+            UnitDeath.ForgetDrawings(context.Shapes, progress, 7);
+            progress.Refresh(context.Shapes);
+            Expect(progress.Route is { Count: 2 } route && route.Id == id && route[0].Point.Position == new Vector2(0, 1000) &&
+                route[1].Point.Position == new Vector2(0, 3000), "expected WP1 and WP3 left, joined up as WP1 and WP2");
+            Expect(progress.Next == next, $"expected WP{next + 1} next after flying {flown}, got WP{progress.Next + 1}");
+        }
+    }
+
+    /// <summary>
+    /// WP1 on unit 7 and WP2 next, then the route erased, or erased and a new one drawn, before the kill. Undo brings the
+    /// route back as WP1 alone, the old WP2, still next.
+    /// </summary>
+    private static void KilledWaypointsRemapErasedRoutes()
+    {
+        foreach (var replaced in new[] { false, true })
+        {
+            var context = new FakeContext();
+            var progress = new RouteProgress();
+            var route = AddRoute(context.Shapes, OnUnit(7, 0, 1000), Fixed(0, 2000), Fixed(0, 3000));
+            progress.Refresh(context.Shapes);
+            progress.Skip();
+            context.Shapes.Remove(route);
+            progress.Refresh(context.Shapes);
+            if (replaced)
+            {
+                AddRoute(context.Shapes, Fixed(5000, 0));
+                progress.Refresh(context.Shapes);
+            }
+
+            UnitDeath.ForgetDrawings(context.Shapes, progress, 7);
+            while (progress.Route?.Id != route.Id && context.Shapes.Undo())
+            {
+                progress.Refresh(context.Shapes);
+            }
+
+            Expect(progress.Route is { Count: 2 } back && back[0].Point.Position == new Vector2(0, 2000) && progress.Next == 0,
+                $"expected the old WP2 next as WP1 after undo (replaced {replaced}), got WP{progress.Next + 1}");
+        }
+    }
+
+    /// <summary>Each step that only added a dropped waypoint merges into the one before it.</summary>
+    private static void KilledWaypointsStayGone()
+    {
+        var context = new FakeContext();
+        AddRoute(context.Shapes, Fixed(0, 1000), OnUnit(7, 0, 2000), Fixed(0, 3000), OnUnit(7, 0, 4000));
+        UnitDeath.ForgetDrawings(context.Shapes, null, 7);
+        var undos = 0;
+        while (context.Shapes.Undo())
+        {
+            undos++;
+            Expect(!OnUnit7(context.Shapes), "expected no undo step to hold a waypoint on unit 7");
+        }
+
+        Expect(undos == 2, $"expected an undo for WP3 and one for WP1, got {undos}");
+        while (context.Shapes.Redo())
+        {
+            Expect(!OnUnit7(context.Shapes), "expected no redo step to hold a waypoint on unit 7");
+        }
+
+        context = new FakeContext();
+        AddRoute(context.Shapes, OnUnit(7, 0, 2000), OnUnit(7, 0, 4000));
+        UnitDeath.ForgetDrawings(context.Shapes, null, 7);
+        Expect(context.Shapes.Shapes.Count == 0 && !context.Shapes.CanUndo && !context.Shapes.CanRedo,
+            "expected a route of only unit 7's waypoints to go, with no undo left");
+
+        static bool OnUnit7(ShapeStore store)
+        {
+            foreach (var shape in store.Shapes)
+            {
+                if (shape is WaypointRoute route)
+                {
+                    for (var i = 0; i < route.Count; i++)
+                    {
+                        if (route[i].Point.UnitId == 7) return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+    }
+
+    /// <summary>Adds a route one waypoint at a time, as the tool does: one Add, then a Replace per waypoint.</summary>
+    private static WaypointRoute AddRoute(ShapeStore store, params Vector2[] points) =>
+        AddRoute(store, System.Array.ConvertAll(points, point => Fixed(point.X, point.Y)));
+
+    private static WaypointRoute AddRoute(ShapeStore store, params RouteWaypoint[] waypoints)
+    {
+        var route = new WaypointRoute(White, waypoints[0]);
+        store.Add(route);
+        for (var i = 1; i < waypoints.Length; i++)
+        {
+            var longer = route.With(waypoints[i]);
             store.Replace(route, longer);
             route = longer;
         }
 
         return route;
     }
+
+    private static RouteWaypoint OnUnit(uint unit, float x, float y) => new(new MapPoint(new Vector2(x, y), unit), 0f);
 
     private static RouteWaypoint Fixed(float x, float y) => new(new MapPoint(new Vector2(x, y)), 0f);
 
@@ -316,7 +424,5 @@ internal static class WaypointTests
         }
 
         public float GroundElevation(Vector2 position) => 0f;
-
-        public bool IsUnitGone(uint unitId) => false;
     }
 }

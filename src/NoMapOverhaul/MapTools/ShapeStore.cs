@@ -107,30 +107,66 @@ public sealed class ShapeStore
 
     /// <summary>
     /// Takes a drawing out of the current shapes and out of every undo and redo step, so nothing brings it back: for a
-    /// drawing whose subject is gone, such as a note on a destroyed unit. A step left the same as the one before it
-    /// merges into it, so no undo or redo is left doing nothing. Adds no step. False if no step holds it.
+    /// drawing whose subject is gone. Adds no step. False if no step holds it.
     /// </summary>
-    public bool Forget(MapShape shape)
-    {
-        if (!InHistory(shape.Id))
-        {
-            return false;
-        }
+    public bool Forget(MapShape shape) => RewriteAll(kept => kept.Id == shape.Id ? null : kept) > 0;
 
+    /// <summary>
+    /// Rewrites drawings in the current shapes and every undo and redo step, so no step brings back what changed: for
+    /// drawings whose subject is gone, such as those on a destroyed unit. <paramref name="rewrite"/> returns the drawing
+    /// itself to keep it, null to take it out, or a copy to put in its place, which takes the drawing's id and channel.
+    /// It's called once per drawing object, in the order the steps hold them, oldest step first. A step left the same
+    /// as the one before it merges into it, so no undo or redo is left doing nothing. Adds no step. Returns how many
+    /// drawings changed.
+    /// </summary>
+    public int RewriteAll(Func<MapShape, MapShape?> rewrite)
+    {
+        var rewritten = new Dictionary<MapShape, MapShape?>();
+        var changed = new HashSet<int>();
         var history = new List<MapShape[]>(_history.Count);
         var current = 0;
         for (var i = 0; i < _history.Count; i++)
         {
             var shapes = _history[i];
-            var index = Array.FindIndex(shapes, kept => kept.Id == shape.Id);
-            if (index >= 0)
+            List<MapShape>? next = null;
+            for (var j = 0; j < shapes.Length; j++)
             {
-                shapes = Without(shapes, index);
+                var shape = shapes[j];
+                if (!rewritten.TryGetValue(shape, out var replacement))
+                {
+                    replacement = rewrite(shape);
+                    if (!ReferenceEquals(replacement, shape))
+                    {
+                        changed.Add(shape.Id);
+                        if (replacement != null)
+                        {
+                            replacement.Id = shape.Id;
+                            replacement.Channel = shape.Channel;
+                        }
+                    }
+
+                    rewritten.Add(shape, replacement);
+                }
+
+                if (next == null && !ReferenceEquals(replacement, shape))
+                {
+                    next = new List<MapShape>(shapes.Length);
+                    for (var k = 0; k < j; k++)
+                    {
+                        next.Add(shapes[k]);
+                    }
+                }
+
+                if (next != null && replacement != null)
+                {
+                    next.Add(replacement);
+                }
             }
 
-            if (history.Count == 0 || !SameShapes(history[history.Count - 1], shapes))
+            var step = next?.ToArray() ?? shapes;
+            if (history.Count == 0 || !SameShapes(history[history.Count - 1], step))
             {
-                history.Add(shapes);
+                history.Add(step);
             }
 
             if (i == _current)
@@ -139,11 +175,16 @@ public sealed class ShapeStore
             }
         }
 
+        if (changed.Count == 0)
+        {
+            return 0;
+        }
+
         _history.Clear();
         _history.AddRange(history);
         _current = current;
         Version++;
-        return true;
+        return changed.Count;
     }
 
     /// <summary>Swaps in an edited copy at the same place in the draw order, keeping the id. Growing past the point cap fails.</summary>

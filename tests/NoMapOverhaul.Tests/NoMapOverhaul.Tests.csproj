@@ -60,6 +60,7 @@
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\ShapeColor.cs" Link="MapTools\ShapeColor.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\ShapeHitTest.cs" Link="MapTools\ShapeHitTest.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\ShapeStore.cs" Link="MapTools\ShapeStore.cs" />
+    <Compile Include="..\..\src\NoMapOverhaul\MapTools\UnitDeath.cs" Link="MapTools\UnitDeath.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\Waypoint\RouteProgress.cs" Link="MapTools\Waypoint\RouteProgress.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\Waypoint\WaypointCallout.cs" Link="MapTools\Waypoint\WaypointCallout.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\Waypoint\WaypointRoute.cs" Link="MapTools\Waypoint\WaypointRoute.cs" />
