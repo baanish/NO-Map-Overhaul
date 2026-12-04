@@ -28,7 +28,9 @@ internal static class Program
             ("parallel runways get side letters", ParallelRunwaysGetSideLetters),
             ("callout uses the squadron table", CalloutUsesTable),
             ("unknown airbase is abbreviated", UnknownAirbaseAbbreviated),
+            ("runway line names the airbase without its kind", ReferenceNameDropsKind),
         };
+        tests.AddRange(ApproachLineTests.All);
         tests.AddRange(MapToolTests.All);
         tests.AddRange(ChannelTests.All);
         tests.AddRange(ChannelKeyModifiersTests.All);
@@ -179,6 +181,20 @@ internal static class Program
         ExpectText(RunwayNames.AbbreviateAirbase("Dustbowl Highway Strip"), "DSTBWL HWY STRP");
         ExpectText(RunwayNames.AbbreviateAirbase("Opal Airport"), "OPL");
         ExpectText(RunwayNames.AbbreviateAirbase("Maris Heliport"), "MRS HELI");
+    }
+
+    private static void ReferenceNameDropsKind()
+    {
+        ExpectText(RunwayNames.ReferenceName("06L", "Feldspar International Airport"), "FLDSPR 06L");
+        ExpectText(RunwayNames.ReferenceName("32", "Agrapol Airbase"), "AGRPL 32");
+        ExpectText(RunwayNames.ReferenceName("27", "Ashwood Airbase"), "ASHWD 27");
+        ExpectText(RunwayNames.ReferenceName("27", "Ashwood Auxiliary Airstrip"), "ASHWD AUX 27");
+        ExpectText(RunwayNames.ReferenceName("14", "Harmony Sands Airstrip"), "HMNY SNDS 14");
+        ExpectText(RunwayNames.ReferenceName("16", "Dustbowl Highway Strip"), "DSTBWL 16");
+        ExpectText(RunwayNames.ReferenceName("09", "Opal Airport"), "OPL 09");
+        ExpectText(RunwayNames.ReferenceName("27", null), "RWY 27");
+        ExpectText(RunwayNames.ShortAirbase("Hyperion"), "HYPRN");
+        ExpectText(RunwayNames.Callout("06L", "Feldspar International Airport"), "FLDSPR INT RWY 06L");
     }
 
     private static void ExpectEnd(ApproachChoice? choice, bool reverse) =>

@@ -575,7 +575,6 @@ internal static class ReceivedDrawingsTests
         }
         public void ClearDraws() { Arrows.Clear(); MapLabels.Clear(); WorldLabels.Clear(); }
         public float GroundElevation(Vector2 position) => 0;
-        public bool IsUnitGone(uint unitId) => false;
         public void Arrow(Vector2 from, Vector2 to, ShapeColor color) => Arrows.Add((from, to));
         public void Label(LabelAnchor anchor, string text, ShapeColor color) => MapLabels.Add(text);
         public void Add(Vector3 position, string text, ShapeColor color) => WorldLabels.Add((position, text));

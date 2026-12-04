@@ -56,6 +56,7 @@ internal sealed class MapToolInput
     private Vector2 _pressAt;
     private Vector2 _lastAt;
     private FlatVector _lastMeters;
+    private MapTool? _pointerOver;
 
     /// <summary>The keyboard belongs to a tool, so the undo and redo keys stay quiet.</summary>
     public bool Typing => _keyboard.IsSuspended;
@@ -86,6 +87,13 @@ internal sealed class MapToolInput
     public void Update(DynamicMap map, MapPointerCatcher? catcher, MapTool? tool, bool menuPanel = false, bool menuKeyboard = false)
     {
         Hover = null;
+        var over = !menuPanel && catcher != null && catcher.Hovered ? tool : null;
+        if (_pointerOver != null && _pointerOver != over)
+        {
+            _pointerOver.OnPointerLeave();
+        }
+
+        _pointerOver = over;
         if (menuPanel)
         {
             EndPress();

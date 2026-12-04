@@ -60,6 +60,7 @@
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\ShapeColor.cs" Link="MapTools\ShapeColor.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\ShapeHitTest.cs" Link="MapTools\ShapeHitTest.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\ShapeStore.cs" Link="MapTools\ShapeStore.cs" />
+    <Compile Include="..\..\src\NoMapOverhaul\MapTools\UnitDeath.cs" Link="MapTools\UnitDeath.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\Waypoint\RouteProgress.cs" Link="MapTools\Waypoint\RouteProgress.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\Waypoint\WaypointCallout.cs" Link="MapTools\Waypoint\WaypointCallout.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\Waypoint\WaypointRoute.cs" Link="MapTools\Waypoint\WaypointRoute.cs" />
@@ -74,6 +75,13 @@
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\Track\TrackTool.cs" Link="MapTools\Track\TrackTool.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\Runways\ApproachSelector.cs" Link="Runways\ApproachSelector.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\Runways\RunwayNames.cs" Link="Runways\RunwayNames.cs" />
+    <Compile Include="..\..\src\NoMapOverhaul\Runways\RunwayCalloutText.cs" Link="Runways\RunwayCalloutText.cs" />
+    <Compile Include="..\..\src\NoMapOverhaul\Runways\ApproachLineLayout.cs" Link="Runways\ApproachLineLayout.cs" />
+    <Compile Include="..\..\src\NoMapOverhaul\Runways\ApproachPattern.cs" Link="Runways\ApproachPattern.cs" />
+    <Compile Include="..\..\src\NoMapOverhaul\Runways\ApproachGuidance.cs" Link="Runways\ApproachGuidance.cs" />
+    <Compile Include="..\..\src\NoMapOverhaul\Runways\TurnPath.cs" Link="Runways\TurnPath.cs" />
+    <Compile Include="..\..\src\NoMapOverhaul\Runways\CarrierOrbit.cs" Link="Runways\CarrierOrbit.cs" />
+    <Compile Include="..\..\src\NoMapOverhaul\MapTools\Runway\RunwayTool.cs" Link="MapTools\Runway\RunwayTool.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\Tracking\KnownPositions.cs" Link="Tracking\KnownPositions.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\Hud\FormationReadout.cs" Link="Hud\FormationReadout.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\SettingSections.cs" Link="SettingSections.cs" />
