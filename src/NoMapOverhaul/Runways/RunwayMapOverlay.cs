@@ -48,6 +48,7 @@ internal sealed class RunwayMapOverlay
     private RectTransform? _layer;
     private RectTransform? _lineLayer;
     private ApproachLineGraphic? _approachLine;
+    private readonly List<ApproachLineGraphic> _atcLines = new();
     private Quaternion _uprightFor = Quaternion.identity;
 
     public RunwayMapOverlay(ModSettings settings) => _settings = settings;
@@ -56,8 +57,9 @@ internal sealed class RunwayMapOverlay
     /// <param name="carrier">True when the targeted end is a carrier's deck, which adds its orbit.</param>
     /// <param name="vtol">True when the player's aircraft can hover, which flies a carrier's smaller circuit and orbit.</param>
     /// <param name="aircraft">The flying aircraft, in meters, for a targeted end's way in; null while not flying.</param>
+    /// <param name="atcPatterns">In ATC mode, the runway ends drawn with their patterns in their own colours; empty otherwise.</param>
     public void Render(DynamicMap map, IReadOnlyList<Airbase.Runway> runways, Airbase.Runway.RunwayUsage? approach, bool? patternLeft, bool carrier,
-        bool orbit, int slot, bool vtol, System.Numerics.Vector2? aircraft, TextMeshProUGUI? hudStyle)
+        bool orbit, int slot, bool vtol, System.Numerics.Vector2? aircraft, TextMeshProUGUI? hudStyle, IReadOnlyList<AtcPattern> atcPatterns)
     {
         var layer = EnsureLayer(map);
         var factor = map.mapDisplayFactor;
@@ -101,6 +103,25 @@ internal sealed class RunwayMapOverlay
         KeepLineLayerUnderNames();
         _approachLine ??= new ApproachLineGraphic(_lineLayer!);
         _approachLine.Update(approach, patternLeft, carrier, orbit, slot, vtol, aircraft, _settings, factor, inverseScale, hudStyle);
+
+        while (_atcLines.Count < atcPatterns.Count)
+        {
+            _atcLines.Add(new ApproachLineGraphic(_lineLayer!));
+        }
+
+        for (var i = 0; i < _atcLines.Count; i++)
+        {
+            if (i < atcPatterns.Count)
+            {
+                var pattern = atcPatterns[i];
+                _atcLines[i].Update(pattern.Usage, pattern.PatternLeft, pattern.Carrier, pattern.Orbit, pattern.Slot, pattern.Vtol, aircraft: null, _settings, factor,
+                    inverseScale, hudStyle, pattern.Color);
+            }
+            else
+            {
+                _atcLines[i].Update(null, null, false, false, 1, false, null, _settings, factor, inverseScale, hudStyle);
+            }
+        }
     }
 
     /// <summary>Per frame, so the mark keeps up with the cursor: marks the end the Runway tool would target, or none.</summary>
@@ -140,6 +161,10 @@ internal sealed class RunwayMapOverlay
         }
 
         _approachLine?.KeepLabelsUpright();
+        foreach (var line in _atcLines)
+        {
+            line.KeepLabelsUpright();
+        }
     }
 
     public void Reset()
@@ -157,6 +182,7 @@ internal sealed class RunwayMapOverlay
         _layer = null;
         _lineLayer = null;
         _approachLine = null;
+        _atcLines.Clear();
         _graphics.Clear();
         _uprightFor = Quaternion.identity; // how every number is made
     }

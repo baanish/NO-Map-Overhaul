@@ -67,6 +67,13 @@ public sealed class TrackMark : MapShape
         }
     }
 
+    /// <summary>Moves an automatic track to another drawing channel, keeping its trend, and redraws it there.</summary>
+    internal void MoveTo(string channel)
+    {
+        _revision += Channel == channel ? 0 : 1;
+        Channel = channel;
+    }
+
     /// <summary>Hides the block until the aircraft can be read again, which starts its trend afresh.</summary>
     public void Lose()
     {

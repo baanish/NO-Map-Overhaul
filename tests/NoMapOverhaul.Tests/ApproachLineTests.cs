@@ -31,6 +31,9 @@ internal static class ApproachLineTests
         ("every mark sits where a dash starts", MarksStartDashes),
         ("marks and then numbers hide as the map zooms out", MarksHideZoomedOut),
         ("clicking near a runway end targets it and clicking again clears it", ClickTargetsAndClears),
+        ("in ATC mode a click puts the end in use, and clicking it again or a right click clears it", AtcClickSetsRunwayInUse),
+        ("each airbase in ATC mode gets its own colour, the same one every refresh", AtcAirbaseColorsDiffer),
+        ("ATC tracks an aircraft inside 10 nm of an airbase, by the nearest one, and drops it outside", AtcTrackRadius),
         ("clicking a one-way runway targets its landing end", ClickOneWayTargetsLandingEnd),
         ("a click away from every runway keeps the target", ClickAwayKeepsTarget),
         ("clicking another end moves the target", ClickAnotherEndMovesTarget),
@@ -169,6 +172,40 @@ internal static class ApproachLineTests
         tool.OnClick(At(300, 0));
         Expect(target.Targeted is null, "expected the targeted end clicked again to clear");
         Expect(tool.Options.Count == 0, "expected no buttons with nothing targeted");
+    }
+
+    private static void AtcClickSetsRunwayInUse()
+    {
+        var (tool, target) = NewTool(EastWest);
+        target.Atc = true;
+        tool.OnClick(At(-80, 30));
+        Expect(target.InUse.Contains(new ApproachChoice(0, false)) && target.Targeted is null, "expected 09 in use and nothing targeted");
+        Expect(tool.Options.Count == 0, "expected no buttons in ATC mode");
+        tool.OnClick(At(-80, 30));
+        Expect(target.InUse.Count == 0, "expected the end in use clicked again to clear");
+        tool.OnClick(At(-80, 30));
+        tool.OnRightClick(At(-80, 30));
+        Expect(target.InUse.Count == 0, "expected a right click on the end in use to clear it");
+    }
+
+    private static void AtcAirbaseColorsDiffer()
+    {
+        var colors = new HashSet<ShapeColor>();
+        for (var i = 0; i < 12; i++)
+        {
+            Expect(colors.Add(AtcView.AirbaseColor(i)), $"expected airbase {i} to get a colour no earlier airbase has");
+        }
+
+        Expect(AtcView.AirbaseColor(3) == AtcView.AirbaseColor(3), "expected an airbase to keep its colour");
+    }
+
+    private static void AtcTrackRadius()
+    {
+        var airbases = new List<System.Numerics.Vector2> { new(0, 0), new(30000, 0) };
+        Expect(AtcView.NearestAirbase(new(-18000, 0), airbases) == 0, "expected 18 km out to be tracked by the first airbase");
+        Expect(AtcView.NearestAirbase(new(16000, 0), airbases) == 1, "expected the nearer airbase to track an aircraft both reach");
+        Expect(AtcView.NearestAirbase(new(-18600, 0), airbases) is null, "expected just past 10 nm to drop the track");
+        Expect(AtcView.NearestAirbase(new(0, 0), new List<System.Numerics.Vector2>()) is null, "expected no track with no airbases");
     }
 
     private static void ClickOneWayTargetsLandingEnd()
@@ -824,6 +861,24 @@ internal static class ApproachLineTests
         public ApproachChoice? Hovered { get; private set; }
 
         public int HoverCalls { get; private set; }
+
+        public bool Atc { get; set; }
+
+        public HashSet<ApproachChoice> InUse { get; } = new();
+
+        public bool IsInUse(ApproachChoice end) => InUse.Contains(end);
+
+        public void SetInUse(ApproachChoice end, bool inUse)
+        {
+            if (inUse)
+            {
+                InUse.Add(end);
+            }
+            else
+            {
+                InUse.Remove(end);
+            }
+        }
 
         public void Target(ApproachChoice? end)
         {

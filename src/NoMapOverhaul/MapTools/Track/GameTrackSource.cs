@@ -107,28 +107,43 @@ internal sealed class GameTrackSource : ITrackSource
     /// <summary>
     /// The threshold of the end targeted with the Runway tool, for a player's aircraft only, named by the airbase's short
     /// name and the end's number, "FLDSPR 06L". A carrier's deck isn't numbered, so it goes by the carrier's short name
-    /// alone.
+    /// alone. In ATC mode it's the end that aircraft's pilot shares on the ATC channel instead.
     /// </summary>
     public RunwayEnd? BlockRunway(uint unitId)
     {
-        if (_runways.Targeted is not { } end || !UnitRegistry.TryGetUnit(new PersistentID { Id = unitId }, out var unit) ||
-            unit is not Aircraft { Player: not null })
+        Airbase.Runway runway;
+        bool reverse;
+        if (_runways.Atc)
         {
-            return null;
+            if (!_runways.PilotPicks.TryGetValue(unitId, out var usage))
+            {
+                return null;
+            }
+
+            (runway, reverse) = (usage.Runway, usage.Reverse);
+        }
+        else
+        {
+            if (_runways.Targeted is not { } end || !UnitRegistry.TryGetUnit(new PersistentID { Id = unitId }, out var unit) ||
+                unit is not Aircraft { Player: not null })
+            {
+                return null;
+            }
+
+            (runway, reverse) = (_runways.Runways[end.RunwayIndex], end.Reverse);
         }
 
-        var runway = _runways.Runways[end.RunwayIndex];
-        var threshold = end.Reverse ? runway.End : runway.Start;
+        var threshold = reverse ? runway.End : runway.Start;
         if (threshold == null)
         {
             return null;
         }
 
-        var key = (runway, end.Reverse, _settings.RunwayPaintedNumbers.Value);
+        var key = (runway, reverse, _settings.RunwayPaintedNumbers.Value);
         if (key != _runwayKey)
         {
             _runwayKey = key;
-            _runwayName = RunwayName(runway, end.Reverse, key.Value);
+            _runwayName = RunwayName(runway, reverse, key.Value);
         }
 
         var global = threshold.GlobalPosition();

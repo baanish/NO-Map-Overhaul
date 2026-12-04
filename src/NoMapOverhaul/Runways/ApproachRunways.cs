@@ -26,6 +26,7 @@ internal sealed class ApproachRunways : IRunwayTarget
     private bool _targetedOnShip;
     private string _targetedParallelSide = string.Empty;
     private bool _flipped;
+    private readonly Dictionary<Airbase, Airbase.Runway.RunwayUsage> _inUse = new();
 
     public IReadOnlyList<Airbase.Runway> Runways => _runways;
 
@@ -38,7 +39,7 @@ internal sealed class ApproachRunways : IRunwayTarget
     {
         get
         {
-            var index = _targeted == null || !ToolsShown ? -1 : _runways.IndexOf(_targeted);
+            var index = _targeted == null || !ToolsShown || Atc ? -1 : _runways.IndexOf(_targeted);
             return index < 0 ? null : new ApproachChoice(index, _targetedReverse);
         }
     }
@@ -57,6 +58,39 @@ internal sealed class ApproachRunways : IRunwayTarget
     public bool Orbit { get; set; }
 
     public int Slot { get; set; } = 1;
+
+    /// <summary>True in ATC mode, set on each map refresh. The player's own target is held back meanwhile, as with Show map tools off.</summary>
+    public bool Atc { get; set; }
+
+    /// <summary>The end ATC set in use at each airbase that has one. It outlives ATC mode going off, and goes with its runway.</summary>
+    public IReadOnlyDictionary<Airbase, Airbase.Runway.RunwayUsage> InUse => _inUse;
+
+    /// <summary>In ATC mode, the runway end each pilot on the ATC channel shares, by the pilot's aircraft unit ID.</summary>
+    public Dictionary<uint, Airbase.Runway.RunwayUsage> PilotPicks { get; } = new();
+
+    public bool IsInUse(ApproachChoice end)
+    {
+        var runway = _runways[end.RunwayIndex];
+        return runway.airbase != null && _inUse.TryGetValue(runway.airbase, out var usage) && usage.Runway == runway && usage.Reverse == end.Reverse;
+    }
+
+    public void SetInUse(ApproachChoice end, bool inUse)
+    {
+        var runway = _runways[end.RunwayIndex];
+        if (runway.airbase == null)
+        {
+            return;
+        }
+
+        if (inUse)
+        {
+            _inUse[runway.airbase] = new Airbase.Runway.RunwayUsage(runway, end.Reverse);
+        }
+        else
+        {
+            _inUse.Remove(runway.airbase);
+        }
+    }
 
     /// <summary>The end under the Runway tool's cursor, as of this frame's list.</summary>
     public Airbase.Runway.RunwayUsage? Hovered =>
@@ -93,12 +127,25 @@ internal sealed class ApproachRunways : IRunwayTarget
         _lines.Add(new RunwayLine(Flat(runway.Start), Flat(runway.End), runway.Reversable));
     }
 
-    /// <summary>Once every runway of this refresh is added: drops a target whose runway isn't among them.</summary>
+    /// <summary>Once every runway of this refresh is added: drops a target, or a runway in use, whose runway isn't among them.</summary>
     public void DropMissingTarget()
     {
         if (_targeted != null && !_runways.Contains(_targeted))
         {
             _targeted = null;
+        }
+
+        if (_inUse.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var airbase in new List<Airbase>(_inUse.Keys))
+        {
+            if (!_runways.Contains(_inUse[airbase].Runway))
+            {
+                _inUse.Remove(airbase);
+            }
         }
     }
 

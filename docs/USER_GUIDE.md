@@ -48,6 +48,17 @@ Near a boundary between two of these, the choice can switch as you move.
 
 The target clears when its airbase stops being friendly or you leave the mission.
 
+### ATC mode
+
+A player working as air traffic control gets ATC mode on the full map while they're out of an aircraft and broadcast on a channel named `ATC`, in any capitals. **Tools → Channels** sets that up. A pilot never gets ATC mode. While it's on, the sharing status line on the map starts with `ATC mode.`. With it off, nothing on this page changes.
+
+- Each friendly airbase, carriers included, gets its own colour, the same one every time you open the map. A base won or lost changes no other base's colour.
+- The Runway tool sets the runway in use. Click an end to put it in use at its airbase, and that end's traffic pattern shows in the airbase's colour. Click it again or right click it to clear it. An airbase with no runway in use shows its runways as usual.
+- Every aircraft within 10 nm of a friendly airbase gets a track in the colour of the nearest one. An enemy needs your side's accurate fix on it, the Track tool's rule. The track drops once the aircraft is more than 10 nm from every friendly airbase. These tracks stay on your map: they aren't sent, and undo and the Eraser don't touch them. **Most tracks** caps them, and tracks you add yourself work as before.
+- A pilot who broadcasts `ATC` and targets a runway end shares it. Its pattern shows on your map in the pilot's drawing colour, at their slot and side, and their aircraft's data block gains the runway line, such as `FLDSPR 06L 5.9km`.
+
+Your own runway target is set aside while ATC mode is on.
+
 ### The HUD callout
 
 The same runway end gets a label pinned just below its threshold in the 3D view, such as `RWY 27`. It uses the same font as the game's own "Taxi to Runway" label and hides with the HUD. It also hides when the threshold is behind you. A carrier deck gets no callout. For an end you target with the Runway tool, the label adds your distance along the ground to the threshold, such as `AGRPL RWY 32 4.2nm`, in the map tools' Distance units: tenths under 10 and whole numbers from 10 up, and in kilometres whole metres under 1 km.
@@ -169,7 +180,7 @@ When a release changes a default, its first start moves a setting still at the o
 | Map Tools / Waypoints | Reached within (km), *advanced* | WaypointReachKm | `2.5` | How close to a waypoint counts as reaching it. |
 | Map Tools / Waypoints | Passed within (km), *advanced* | WaypointPassedKm | `10` | How far behind you a waypoint still counts as reached. `0` turns it off. |
 | Map Tools / Tracks | Tracks in HUD | ShowInHud | `true` | Show each track's data block in the 3D view too, under the aircraft, without the type and altitude while formation info shows on it under the game's name label. Off keeps tracks to the maps. |
-| Map Tools / Tracks | Most tracks, *advanced* | MaxTracks | `32` | Most aircraft you track at once, from `1` to `64`. Teammates' tracks don't count. |
+| Map Tools / Tracks | Most tracks, *advanced* | MaxTracks | `32` | Most aircraft you track at once, from `1` to `64`. Teammates' tracks don't count. In ATC mode it also caps the automatic tracks, counted apart from yours. |
 | Map Tools / Keys and Limits | Tools key | ToolsKey | `H` | Open or close the tools rail while the full map is open, like clicking Tools. |
 | Map Tools / Keys and Limits | Undo key | UndoKey | `Z` | Undo while the full map is open. |
 | Map Tools / Keys and Limits | Redo key | RedoKey | `Y` | Redo while the full map is open. |

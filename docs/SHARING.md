@@ -2,7 +2,7 @@
 
 To set sharing up with your flight, read the [sharing guide](SHARING_GUIDE.md). This page is the technical reference: how channels route drawings, the network design and its security checks, and every limit.
 
-Sharing sends map drawings, including ones attached to units, to compatible Steam teammates. It starts off. Both clients need a build that speaks protocol version 7, the one that adds tracks. Earlier builds can't pair, and the status line shows such a teammate as on another version. [Testing](TESTING.md) records the two-PC checks.
+Sharing sends map drawings, including ones attached to units, to compatible Steam teammates. It starts off. Both clients need a build that speaks protocol version 8, the one that adds runway picks. Earlier builds can't pair, and the status line shows such a teammate as on another version. [Testing](TESTING.md) records the two-PC checks.
 
 An opposing faction never receives drawings, even if it uses the same channel names. Spectators don't receive drawings in 0.6.0. Sharing works on player-hosted and Steam dedicated servers. UDP sessions stay local-only. The client-only build has no cross-faction or host override.
 
@@ -25,6 +25,8 @@ Clear, undo, redo, and waypoint navigation affect only your work. An accepted sh
 Channel membership is an honor system. Any same-faction teammate with this mod can claim a channel name, so a channel doesn't enforce a private command role. Received routes show on the maps, but they don't replace your route or add flight guidance. Received arrows, notes, and circles use the existing 3D labels and rings, subject to the HUD's caps.
 
 BRA arrows may attach either endpoint to an aircraft or unit. A shared anchor carries only the unit's mission ID, with zero position and elevation. Each recipient resolves both endpoints through its faction's own tracks and works out bearing, range, and altitude locally. A received drawing behaves like a local one: when the recipient's side loses a unit, the drawing stops where that side last knew it and reads `lost`. A unit the recipient's side never knew has no position to draw at. A received arrow with such an endpoint stays hidden from the map, HUD, and eraser until the recipient's side knows the unit. An arrow from your aircraft stays anchored to your aircraft for recipients. When a unit is destroyed, each recipient drops the arrows, circles, and notes on it at once, whoever drew them, and the drawer's own copies go too, so its next snapshot leaves them out for every teammate. A route drops its waypoint on the unit on the drawer's map, and teammates get the shorter route with the next snapshot. A route from a teammate on an older build keeps that waypoint, reading `lost`, so its numbers still match what that teammate sees and calls. Circles, notes, and routes attached to units work the same way. Each recipient places them on its own tracks, and a route with a waypoint on a unit its side never knew stays hidden whole until that side knows the unit.
+
+A pilot flying with a targeted runway end shares that pick on the Broadcast channel named `ATC`, in any capitals. The pick is its own wire shape, type 7: the pilot's aircraft as a unit reference, the airbase's unique network name, the runway's index in that airbase's runway list, the pattern slot, a flag for which end of the runway, a flag for a left-hand pattern, a flag for the ship's orbit on a carrier deck, and a flag for an aircraft that can hover, which sizes a carrier circuit differently. It carries no geometry, so a controller's map draws the runway from its own airbase data. It goes first in the pilot's snapshot, so a snapshot cut at the limits still carries it. It isn't a drawing, so undo and the eraser never touch it. It clears when the pilot targets nothing, leaves the aircraft, or stops broadcasting `ATC`. Like a drawing, it reaches only same-faction teammates on that channel.
 
 ## Transport and authorization
 
@@ -61,6 +63,7 @@ The mod releases native pointers even when it rejects a packet. Parsing uses exp
 | Packet bytes | 65,536 |
 | Shapes per owner snapshot | 100, of which at most 5 waypoint routes of up to 50 waypoints |
 | Geometry points per owner snapshot | 3,000, including route points and anchors |
+| Airbase name in a runway pick | 128 characters |
 | Eligible peer slots | 32 other Steam IDs, selected lowest first regardless of mod presence |
 | Received shapes across all peers | 400, split evenly: each teammate shows its oldest drawings up to an equal share, so up to four teammates show everything |
 | Received geometry points across all peers | 10,000, split the same way; a stroke past a teammate's share is hidden whole |

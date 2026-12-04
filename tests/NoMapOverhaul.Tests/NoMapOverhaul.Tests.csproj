@@ -69,6 +69,7 @@
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\Pen\StrokeSimplifier.cs" Link="MapTools\Pen\StrokeSimplifier.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\Text\TextNote.cs" Link="MapTools\Text\TextNote.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\Text\TextTool.cs" Link="MapTools\Text\TextTool.cs" />
+    <Compile Include="..\..\src\NoMapOverhaul\MapTools\Runway\RunwayPick.cs" Link="MapTools\Runway\RunwayPick.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\Track\TrackBlock.cs" Link="MapTools\Track\TrackBlock.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\Track\RenamerAliases.cs" Link="MapTools\Track\RenamerAliases.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\Track\TrackMark.cs" Link="MapTools\Track\TrackMark.cs" />
@@ -81,6 +82,7 @@
     <Compile Include="..\..\src\NoMapOverhaul\Runways\ApproachGuidance.cs" Link="Runways\ApproachGuidance.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\Runways\TurnPath.cs" Link="Runways\TurnPath.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\Runways\CarrierOrbit.cs" Link="Runways\CarrierOrbit.cs" />
+    <Compile Include="..\..\src\NoMapOverhaul\Runways\AtcView.cs" Link="Runways\AtcView.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\Runway\RunwayTool.cs" Link="MapTools\Runway\RunwayTool.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\Tracking\KnownPositions.cs" Link="Tracking\KnownPositions.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\Hud\FormationReadout.cs" Link="Hud\FormationReadout.cs" />
