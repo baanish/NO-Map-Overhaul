@@ -55,6 +55,9 @@ public enum LabelKind
 
     /// <summary>A circle's radius, on its ring.</summary>
     Radius,
+
+    /// <summary>A tracked aircraft's data block, beside the ring round its icon on a leader.</summary>
+    Track,
 }
 
 /// <summary>What a label is attached to. Positions are meters for a shape; the layout works in icon units.</summary>
@@ -70,7 +73,7 @@ public readonly struct LabelAnchor : IEquatable<LabelAnchor>
 
     public LabelKind Kind { get; }
 
-    /// <summary>The note's point, the note's unit, the marker, the arrow's head, or the circle's centre.</summary>
+    /// <summary>The note's point, the note's unit, the marker, the arrow's head, the circle's centre, or the tracked aircraft.</summary>
     public Vector2 Point { get; }
 
     /// <summary>The arrow's tail, for a bearing.</summary>
@@ -88,6 +91,8 @@ public readonly struct LabelAnchor : IEquatable<LabelAnchor>
     public static LabelAnchor Bearing(Vector2 from, Vector2 head) => new(LabelKind.Bearing, head, from, 0f);
 
     public static LabelAnchor Ring(Vector2 center, float radius) => new(LabelKind.Radius, center, center, radius);
+
+    public static LabelAnchor Track(Vector2 unit) => new(LabelKind.Track, unit, unit, 0f);
 
     /// <summary>The same anchor with every position and length times <paramref name="factor"/>, such as meters to icon units.</summary>
     public LabelAnchor Scaled(float factor) => new(Kind, Point * factor, From * factor, Radius * factor);
@@ -142,6 +147,9 @@ public static class MapCanvasMetrics
 
     /// <summary>Half the game's 20-unit map waypoint marker.</summary>
     public const float MarkerRadius = 10f;
+
+    /// <summary>The ring round a tracked aircraft's icon, just clear of the game's unit icons. Its data block's leader starts on it.</summary>
+    public const float TrackRingRadius = 13f;
 
     /// <summary>A character's rough width as a fraction of the text size. The hit test has no font, so it boxes labels with this.</summary>
     public const float CharWidth = 0.6f;

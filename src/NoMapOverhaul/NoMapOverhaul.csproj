@@ -21,6 +21,7 @@
     <Reference Include="BepInEx" HintPath="$(GameDir)\BepInEx\core\BepInEx.dll" Private="false" />
     <Reference Include="0Harmony" HintPath="$(GameDir)\BepInEx\core\0Harmony.dll" Private="false" />
     <Reference Include="Assembly-CSharp" HintPath="$(Managed)\Assembly-CSharp.dll" Private="false" />
+    <Reference Include="Newtonsoft.Json" HintPath="$(Managed)\Newtonsoft.Json.dll" Private="false" />
     <Reference Include="Mirage" HintPath="$(Managed)\Mirage.dll" Private="false" />
     <Reference Include="Mirage.SteamworksSocket" HintPath="$(Managed)\Mirage.SteamworksSocket.dll" Private="false" />
     <Reference Include="Mirage.SocketLayer" HintPath="$(Managed)\Mirage.SocketLayer.dll" Private="false" />

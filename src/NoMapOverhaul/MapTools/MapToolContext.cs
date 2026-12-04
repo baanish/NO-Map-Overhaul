@@ -111,8 +111,6 @@ internal sealed class MapToolContext : IMapToolContext
         return float.IsNegativeInfinity(top) ? 0f : top - Datum.LocalSeaY;
     }
 
-    public bool IsUnitGone(uint unitId) => !TryGetUnit(unitId, out _);
-
     /// <summary>
     /// A remote anchor needs a position from the recipient's own faction, live or last known, and then draws like a
     /// local one, reading <c>lost</c> once the track goes stale. A unit the faction never knew has no position to draw

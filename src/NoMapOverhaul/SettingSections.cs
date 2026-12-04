@@ -11,6 +11,7 @@ internal static class SettingSections
     public const string MapRunways = "Map / Runways";
     public const string MapCentreLine = "Map / Runway Centre Line";
     public const string MapApproachLine = "Map / Approach Line";
+    public const string MapApproachPattern = "Map / Approach Pattern";
     public const string MapAirbaseNames = "Map / Airbase Names";
     public const string MapAirbaseBoundary = "Map / Airbase Boundary";
     public const string MapOutline = "Map / Outline";
@@ -20,6 +21,7 @@ internal static class SettingSections
     public const string MapToolsDrawing = "Map Tools / Drawing";
     public const string MapToolsSharing = "Map Tools / Sharing";
     public const string MapToolsWaypoints = "Map Tools / Waypoints";
+    public const string MapToolsTracks = "Map Tools / Tracks";
     public const string MapToolsKeysAndLimits = "Map Tools / Keys and Limits";
     public const string Diagnostics = "Diagnostics";
 }

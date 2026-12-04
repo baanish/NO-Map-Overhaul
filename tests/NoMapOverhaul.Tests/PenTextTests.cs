@@ -437,10 +437,10 @@ internal static class PenTextTests
         ExpectNoteAt(context, text, new Vector2(1500, 2000), new Vector3(1500, 3200, 2000), "BOMBERS");
 
         context.States[7] = TrackState.Stale;
-        context.Positions[7] = new Vector3(4000, 5000, 0);
         ExpectNoteAt(context, text, new Vector2(1500, 2000), new Vector3(1500, 3200, 2000), "BOMBERS\nlost");
 
         context.States.Remove(7);
+        context.Positions[7] = new Vector3(4000, 5000, 0);
         ExpectNoteAt(context, text, new Vector2(4000, 0), new Vector3(4000, 5000, 0), "BOMBERS");
     }
 
@@ -448,7 +448,7 @@ internal static class PenTextTests
     private static void NoteGoesWithDestroyedUnit()
     {
         var context = TwoNotes(out var text);
-        context.Gone.Add(7);
+        UnitDeath.ForgetDrawings(context.Shapes, null, 7);
         var labels = new RecordingLabels();
         text.OnFrame(labels);
         Expect(labels.Count == 1 && labels.Text == "IP", $"expected only the fixed note's 3D label, got {labels.Count}");
@@ -458,21 +458,19 @@ internal static class PenTextTests
         ExpectText(OnlyNote(context).Text, "IP");
     }
 
-    /// <summary>The unit goes before the Clear, then after it, when an undo brings its note back until the next frame.</summary>
+    /// <summary>The unit goes before the Clear, then after it, while its note is only in the undo history.</summary>
     private static void ClearAndUndoSkipDestroyedUnitNote()
     {
-        var context = TwoNotes(out var text);
-        context.Gone.Add(7);
-        text.OnFrame(new RecordingLabels());
+        var context = TwoNotes(out _);
+        UnitDeath.ForgetDrawings(context.Shapes, null, 7);
         context.Shapes.Clear();
         Expect(context.Shapes.Undo(), "expected Clear to undo");
         ExpectText(OnlyNote(context).Text, "IP");
 
-        context = TwoNotes(out text);
+        context = TwoNotes(out _);
         context.Shapes.Clear();
-        context.Gone.Add(7);
-        context.Shapes.Undo();
-        text.OnFrame(new RecordingLabels());
+        UnitDeath.ForgetDrawings(context.Shapes, null, 7);
+        Expect(context.Shapes.Undo(), "expected Clear to undo");
         ExpectText(OnlyNote(context).Text, "IP");
         Expect(context.Shapes.Redo() && context.Shapes.Shapes.Count == 0, "expected redo to clear again");
     }
@@ -558,7 +556,7 @@ internal static class PenTextTests
 
     /// <summary>
     /// Units sit at the global positions their side reports (X east, Y altitude, Z north), live unless
-    /// <see cref="States"/> says otherwise, until they're <see cref="Gone"/>. Resolved through <see cref="KnownPositions"/>,
+    /// <see cref="States"/> says otherwise. Resolved through <see cref="KnownPositions"/>,
     /// as the game side does.
     /// </summary>
     private sealed class FakeContext : IMapToolContext
@@ -567,7 +565,6 @@ internal static class PenTextTests
 
         public Dictionary<uint, Vector3> Positions { get; } = new();
         public Dictionary<uint, TrackState> States { get; } = new();
-        public HashSet<uint> Gone { get; } = new();
         public ShapeStore Shapes { get; } = new();
         public ShapeColor Color => Yellow;
         public float LineWidth => 1.5f;
@@ -604,7 +601,6 @@ internal static class PenTextTests
 
         public float GroundElevation(Vector2 position) => 120f;
 
-        public bool IsUnitGone(uint unitId) => Gone.Contains(unitId);
     }
 
     /// <summary>Keeps the last label's anchor and text and counts polyline points; the tools here draw nothing else.</summary>
@@ -683,6 +679,8 @@ internal static class PenTextTests
             Text = text;
             Position = position;
         }
+
+        public void AddBelow(Vector3 position, string text, ShapeColor color) => Add(position, text, color);
 
         public void Ring(Vector3 center, float radius, ShapeColor color, object owner)
         {

@@ -49,6 +49,23 @@ public static class RunwayNames
         "Airbase", "Airport", "Airstrip", "Airfield", "Naval",
     };
 
+    /// <summary>
+    /// Words that only say what kind of field an airbase is. A track's runway line drops them: whoever reads it knows a
+    /// runway end is a runway and needs only which airbase. Auxiliary and Heliport aren't here, since they tell
+    /// Ashwood's and Maris's two fields apart.
+    /// </summary>
+    private static readonly HashSet<string> KindWords = new(System.StringComparer.OrdinalIgnoreCase)
+    {
+        "Airbase", "Airport", "Airstrip", "Airfield", "Naval", "International", "Highway", "Strip",
+    };
+
+    /// <summary>Known fields whose abbreviation above carries a kind word, without it.</summary>
+    private static readonly Dictionary<string, string> KnownShortAirbases = new(System.StringComparer.OrdinalIgnoreCase)
+    {
+        ["Feldspar International Airport"] = "FLDSPR",
+        ["Ashwood Airbase"] = "ASHWD",
+    };
+
     private static readonly Dictionary<string, string> WordAbbreviations = new(System.StringComparer.OrdinalIgnoreCase)
     {
         ["International"] = "INT",
@@ -129,16 +146,34 @@ public static class RunwayNames
             ? "RWY " + endNumber
             : AbbreviateAirbase(airbaseDisplayName!) + " RWY " + endNumber;
 
+    /// <summary>"FLDSPR 06L": the airbase's short name and the end's number, for a track's runway line. "RWY 06L" with no airbase name.</summary>
+    public static string ReferenceName(string endNumber, string? airbaseDisplayName) =>
+        string.IsNullOrWhiteSpace(airbaseDisplayName)
+            ? "RWY " + endNumber
+            : ShortAirbase(airbaseDisplayName!) + " " + endNumber;
+
     public static string AbbreviateAirbase(string displayName)
     {
         var name = displayName.Trim();
-        if (KnownAirbases.TryGetValue(name, out var known))
+        return KnownAirbases.TryGetValue(name, out var known) ? known : Abbreviate(name, DroppedWords);
+    }
+
+    /// <summary>The airbase's abbreviation without the words that name its kind of field: "FLDSPR", not "FLDSPR INT".</summary>
+    public static string ShortAirbase(string displayName)
+    {
+        var name = displayName.Trim();
+        if (KnownShortAirbases.TryGetValue(name, out var shortName))
         {
-            return known;
+            return shortName;
         }
 
+        return KnownAirbases.TryGetValue(name, out var known) ? known : Abbreviate(name, KindWords);
+    }
+
+    private static string Abbreviate(string name, HashSet<string> dropped)
+    {
         var words = name.Split(new[] { ' ' }, System.StringSplitOptions.RemoveEmptyEntries);
-        var kept = words.Where(word => !DroppedWords.Contains(word)).ToArray();
+        var kept = words.Where(word => !dropped.Contains(word)).ToArray();
         return string.Join(" ", (kept.Length > 0 ? kept : words).Select(AbbreviateWord));
     }
 

@@ -103,6 +103,39 @@ public sealed class RouteProgress
         return true;
     }
 
+    /// <summary>
+    /// The route <paramref name="before"/>, or a later route under its id, lost the waypoints <paramref name="dropped"/>
+    /// picks (<see cref="UnitDeath"/>), so its progress keeps the same remaining waypoint next, whether it's the route
+    /// on the map or one an undo can bring back: each dropped waypoint before it moves it up a place, and a dropped
+    /// next waypoint passes to the one after it, which hasn't been seen ahead yet. A flown route stays flown. Pass the
+    /// longest copy the history held, since adding a waypoint only appends.
+    /// </summary>
+    public void DropWaypoints(WaypointRoute before, Func<MapPoint, bool> dropped)
+    {
+        if (before.Id == _routeId)
+        {
+            (Next, _seenAhead) = Remap(before, Next, _seenAhead, dropped);
+        }
+        else if (_others.TryGetValue(before.Id, out var kept))
+        {
+            _others[before.Id] = Remap(before, kept.Next, kept.SeenAhead, dropped);
+        }
+    }
+
+    private static (int Next, bool SeenAhead) Remap(WaypointRoute before, int next, bool seenAhead, Func<MapPoint, bool> dropped)
+    {
+        var kept = 0;
+        for (var i = 0; i < next && i < before.Count; i++)
+        {
+            if (!dropped(before[i].Point))
+            {
+                kept++;
+            }
+        }
+
+        return (kept, seenAhead && !(next < before.Count && dropped(before[next].Point)));
+    }
+
     public void Skip()
     {
         if (HasNext)

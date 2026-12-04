@@ -1,0 +1,101 @@
+namespace NoMapOverhaul.MapTools.Track;
+
+/// <summary>
+/// A track on one aircraft: a ring round its icon and its data block beside it on a leader. The drawing itself is the
+/// aircraft and the colour, so a teammate receives which aircraft is tracked and nothing more. The block is a cache
+/// each player's <see cref="TrackTool"/> rebuilds from what their own game shows about the aircraft.
+/// </summary>
+public sealed class TrackMark : MapShape
+{
+    public TrackMark(MapPoint at, ShapeColor color)
+        : base(color)
+    {
+        At = at;
+    }
+
+    /// <summary>The tracked aircraft, always anchored.</summary>
+    public MapPoint At { get; }
+
+    /// <summary>The data block's text, or empty until it's first built or while the aircraft can't be read.</summary>
+    public string Text { get; private set; } = string.Empty;
+
+    /// <summary>When <see cref="Text"/> was last built, in the track source's seconds.</summary>
+    public float RefreshedAt { get; private set; } = float.NegativeInfinity;
+
+    /// <summary>The altitude at the last refresh, which the next one compares with for the climb trend.</summary>
+    public float Altitude { get; private set; } = float.NaN;
+
+    /// <summary>The units <see cref="Text"/> is in, so a change of unit setting rebuilds it at once.</summary>
+    public DistanceUnit Units { get; private set; }
+
+    public TrackTrend Trend { get; private set; }
+
+    private int _revision;
+
+    public override int Revision => _revision;
+
+    public override MapShape WithColor(ShapeColor color) => new TrackMark(At, color)
+    {
+        Text = Text, RefreshedAt = RefreshedAt, Altitude = Altitude, Units = Units, Trend = Trend,
+    };
+
+    /// <summary>
+    /// Rebuilds the data block from a fresh reading. The trend compares the altitude with the last refresh's, so it
+    /// reads level on the first refresh and after a refresh too soon to judge.
+    /// </summary>
+    /// <param name="reference">The block's third line, or null for none.</param>
+    public void Refresh(in AircraftReading reading, float now, DistanceUnit units, string? reference)
+    {
+        var elapsed = now - RefreshedAt;
+        if (!float.IsNaN(Altitude) && elapsed >= TrackBlock.MinTrendSeconds)
+        {
+            Trend = TrackBlock.TrendOf((reading.Position.Y - Altitude) / elapsed);
+        }
+
+        Altitude = reading.Position.Y;
+        RefreshedAt = now;
+        Units = units;
+        var text = TrackBlock.Format(reading, Trend, reference, units);
+        if (text != Text)
+        {
+            Text = text;
+            _revision++;
+        }
+    }
+
+    /// <summary>Hides the block until the aircraft can be read again, which starts its trend afresh.</summary>
+    public void Lose()
+    {
+        _revision += Text.Length > 0 ? 1 : 0;
+        Text = string.Empty;
+        RefreshedAt = float.NegativeInfinity;
+        Altitude = float.NaN;
+        Trend = TrackTrend.Level;
+    }
+
+    /// <summary>
+    /// The ring and the block, or nothing while there's no block. A block means the aircraft was read this second, so
+    /// the map knows where it is: live, or for an enemy whose fix still holds, where the side last saw it.
+    /// </summary>
+    public override void Draw(IMapCanvas canvas)
+    {
+        canvas.TryResolve(At, out var at);
+        if (Text.Length == 0)
+        {
+            return;
+        }
+
+        canvas.Circle(at, MapCanvasMetrics.TrackRingRadius * canvas.MetersPerIconUnit, Color);
+        canvas.Label(LabelAnchor.Track(at), Text, Color);
+    }
+
+    /// <summary>The block again in the 3D view, under the aircraft's own HUD marker.</summary>
+    public void AddWorldLabel(IMapView view, IWorldLabels labels)
+    {
+        if (Text.Length > 0)
+        {
+            view.TryResolveWorld(At, out var position);
+            labels.AddBelow(position, Text, Color);
+        }
+    }
+}

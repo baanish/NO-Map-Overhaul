@@ -78,6 +78,35 @@ public sealed class WaypointRoute : MapShape
         return new WaypointRoute(Color, waypoints);
     }
 
+    /// <summary>
+    /// A copy without the waypoints <paramref name="drop"/> picks, the rest joined up in order and numbered again; this
+    /// route when it picks none, and null when it picks every one.
+    /// </summary>
+    public WaypointRoute? Without(System.Func<MapPoint, bool> drop)
+    {
+        var kept = System.Array.FindAll(_waypoints, waypoint => !drop(waypoint.Point));
+        return kept.Length == _waypoints.Length ? this : kept.Length == 0 ? null : new WaypointRoute(Color, kept);
+    }
+
+    /// <summary>The same colour and the same waypoints in the same order.</summary>
+    public bool SameWaypoints(WaypointRoute other)
+    {
+        if (other.Color != Color || other.Count != Count)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < Count; i++)
+        {
+            if (!other._waypoints[i].Point.Equals(_waypoints[i].Point) || other._waypoints[i].Elevation != _waypoints[i].Elevation)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     public override MapShape WithColor(ShapeColor color) => new WaypointRoute(color, _waypoints);
 
     /// <summary>Each number sits diagonally off its marker; the layout picks which corner.</summary>
@@ -102,7 +131,7 @@ public sealed class WaypointRoute : MapShape
         }
     }
 
-    /// <summary>"3", or "3 lost" for a waypoint on a unit that's destroyed or no longer tracked. Built the first time a number is drawn, then shared by every route.</summary>
+    /// <summary>"3", or "3 lost" for a waypoint on a unit no longer tracked or gone without a kill. Built the first time a number is drawn, then shared by every route.</summary>
     private static string Number(int index, bool lost)
     {
         var texts = lost ? LostTexts : NumberTexts;
