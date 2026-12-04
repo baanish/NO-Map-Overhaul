@@ -1,12 +1,12 @@
 # Changelog
 
-## 0.7.0 beta 1
+## 0.7.0 beta 2
 
 ### Added
 
 - Formation info. When the HUD names a friendly aircraft near your aim, its range and height above you show left of its triangle, and the closure rate and a rough time to reach it show right of it. **HUD / Formation Info → Show formation info** turns it off.
 - Target ETA. A rough time to reach your target shows right of its HUD marker, beside the game's range, and an enemy aircraft your side is tracking gets one too while you point at it. **HUD / Formation Info → Show target ETA** turns it off.
-- A Track tool, the rail's eighth, on key `8`, for a player working as air traffic control. Click a friendly aircraft, or an enemy your side has an accurate fix on, to put a ring and an ATC data block on it: type, callsign and name, altitude and climb trend, speed, heading, and the map grid square it's in, plus bearing and range from the runway end you've targeted with the Runway tool. Tracks share with your teammates and show in the 3D view. Click the aircraft again to drop its track.
+- A Track tool, the rail's eighth, on key `8`, for a player working as air traffic control. Click a friendly aircraft, or an enemy your side has an accurate fix on, to put a ring and an ATC data block on it: type, callsign and name, altitude and climb trend, speed, heading, and the map grid square it's in. On a player's aircraft, with a runway end targeted with the Runway tool, a short runway line such as `FLDSPR 06L 5.9km` gives the range from that end; AI aircraft get none. Tracks share with your teammates and show in the 3D view, where a friendly that formation info shows on leaves out the type and altitude. Click the aircraft again to drop its track.
 - A Runway tool, the rail's ninth, on key `9`. Click a runway or carrier deck end to target it: its approach line and traffic pattern show at any range, with upwind beside the runway and the turns drawn as flown and dashes from your aircraft to the way in. On a carrier deck, **Orbit** swaps the circuit for its orbit and the turn in from astern: a left-hand circuit 2.5 nm wide for aeroplanes, and a right-hand one 1 nm wide, orbited clockwise, for VTOL aircraft. **Flip** moves the pattern to the other side, **Slot** sets your place in line for a flight landing together, turning base 10 seconds later per slot (about 0.33 nm a slot on a VTOL aircraft's carrier circuit), and **Clear** or a right click on the target goes back to the nearest runway. The HUD callout for a targeted end adds your distance to its threshold, such as `AGRPL RWY 32 4.2nm`. The lines draw under the runway numbers and airbase names. **Map / Approach Pattern** sets its size.
 
 ### Changed
