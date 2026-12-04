@@ -16,6 +16,9 @@ public interface ITrackSource
     /// <summary>Whether data blocks also show in the 3D view: the ShowInHud setting.</summary>
     bool ShowInHud { get; }
 
+    /// <summary>The aircraft formation info is showing on, or 0. Its block in the 3D view leaves out what formation info already shows.</summary>
+    uint FormationUnitId { get; }
+
     /// <summary>
     /// The aircraft while it may be tracked: an aircraft whose speed, altitude and heading the game's own map tooltip
     /// shows, so one on the player's side, an enemy while the side's fix on it is accurate, or any aircraft while the
@@ -200,7 +203,7 @@ public sealed class TrackTool : MapTool
 
         if (_source.ShowInHud)
         {
-            mark.AddWorldLabel(Context, labels);
+            mark.AddWorldLabel(Context, labels, _source.FormationUnitId == mark.At.UnitId);
         }
     }
 
