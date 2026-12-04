@@ -6,6 +6,7 @@ using NoMapOverhaul.MapTools.Pen;
 using NoMapOverhaul.MapTools.Recolor;
 using NoMapOverhaul.MapTools.Runway;
 using NoMapOverhaul.MapTools.Text;
+using NoMapOverhaul.MapTools.Track;
 using NoMapOverhaul.MapTools.Waypoint;
 using BepInEx.Configuration;
 using TMPro;
@@ -44,6 +45,7 @@ internal sealed class MapToolHost
     private readonly DoubleTap _bearingKeyTap = new();
     private readonly WorldLabelPool _worldLabels;
     private readonly EraserTool _eraser;
+    private readonly TrackTool _track;
     private readonly DrawingAuthor _author = new();
     private DynamicMap? _map;
     private FactionHQ? _hq;
@@ -52,6 +54,8 @@ internal sealed class MapToolHost
     private List<MapShape> _visibleReceived = new();
     private List<MapShape> _receivedCandidates = new();
     private readonly System.Func<uint, bool> _knowsSharedUnit;
+    private readonly HashSet<uint> _killedUnits = new();
+    private readonly System.Func<uint, bool> _isKilledUnit;
     private int _visibleReceivedVersion;
     private (int Version, float MapTick, bool Testing, bool ShowsReceived) _receivedKey = (-1, -1f, false, false);
     private int _active = -1;
@@ -187,10 +191,12 @@ internal sealed class MapToolHost
         _settings = settings;
         _context = new MapToolContext(settings, _store);
         _knowsSharedUnit = _context.KnowsSharedUnit;
+        _isKilledUnit = _killedUnits.Contains;
         _layer = new MapShapeLayer(settings, _context);
         _eraser = new EraserTool(_context, _layer, () => _visibleReceived, CanEraseReceived,
             shape => RequestSharedErase?.Invoke(shape) ?? false);
-        // Rail order, each with its icon and the key that picks it, 1 to 7 and 9 by default. Each tool lives in its own folder under MapTools.
+        _track = new TrackTool(_context, new GameTrackSource(settings));
+        // Rail order, each with its icon and the key that picks it, 1 to 9 by default. Each tool lives in its own folder under MapTools.
         var tools = new (MapTool Tool, RailIcon Icon, ConfigEntry<KeyboardShortcut> Key)[]
         {
             (new BearingRangeTool(_context), RailIcon.BearingRange, settings.MapToolBearingRangeKey),
@@ -200,6 +206,7 @@ internal sealed class MapToolHost
             (new WaypointTool(_context, settings), RailIcon.Waypoint, settings.MapToolWaypointKey),
             (_eraser, RailIcon.Eraser, settings.MapToolEraserKey),
             (new RecolorTool(_context, _layer), RailIcon.Recolor, settings.MapToolRecolorKey),
+            (_track, RailIcon.Track, settings.MapToolTrackKey),
             (new RunwayTool(_context, runwayTarget), RailIcon.Runway, settings.MapToolRunwayKey),
         };
         _tools = System.Array.ConvertAll(tools, entry => entry.Tool);
@@ -335,6 +342,7 @@ internal sealed class MapToolHost
                 case BearingRangeShape bearing: bearing.AddWorldLabel(_context, _worldLabels); break;
                 case TextNote note: note.AddWorldLabel(_context, _worldLabels); break;
                 case CircleShape circle: circle.AddWorldRing(_context, _worldLabels); break;
+                case TrackMark track: _track.FollowReceived(track, _worldLabels); break;
             }
         }
 
@@ -607,6 +615,7 @@ internal sealed class MapToolHost
         FinishDeactivation();
         if (newMission) _store.Reset();
         else _store.KeepLocal();
+        if (newMission) _killedUnits.Clear();
         Received.Clear();
         _context.ForgetUnits();
         if (newMission) foreach (var tool in _tools)
@@ -616,9 +625,35 @@ internal sealed class MapToolHost
     }
 
     /// <summary>
+    /// A unit was destroyed (<see cref="UnitKillPatch"/>): its drawings (<see cref="UnitDeath"/>) go from the store and
+    /// its undo history, so sharing drops them from teammates' maps with the next snapshot, and a teammate's drawings on
+    /// it hide here at once, also from a teammate whose build keeps them as lost.
+    /// </summary>
+    public void OnUnitKilled(uint unitId)
+    {
+        if (unitId == 0 || !_killedUnits.Add(unitId))
+        {
+            return;
+        }
+
+        UnitDeath.ForgetDrawings(_store, RouteProgress, unitId);
+        _receivedKey = (-1, -1f, false, false);
+    }
+
+    /// <summary>A building the game repaired is back under the same ID, so drawings on it show and its next kill counts.</summary>
+    public void OnUnitRepaired(uint unitId)
+    {
+        if (_killedUnits.Remove(unitId))
+        {
+            _receivedKey = (-1, -1f, false, false);
+        }
+    }
+
+    /// <summary>
     /// Which received drawings show, worked out again when they change, on each of the game's 10 Hz map refreshes, and
-    /// when the perf test changes what it shows. A drawing hides only while a unit it's on was never known to the
-    /// player's side, which the map refresh is quick enough for; a track going stale leaves it showing, as lost.
+    /// when the perf test changes what it shows. A drawing hides while a unit it's on was never known to the player's
+    /// side, which the map refresh is quick enough for, and for good once the unit is destroyed
+    /// (<see cref="UnitDeath"/>); a track going stale leaves it showing, as lost.
     /// </summary>
     private void RefreshReceived(DynamicMap map)
     {
@@ -639,7 +674,7 @@ internal sealed class MapToolHost
                 continue;
             }
 
-            if (SharedShapeVisibility.HasKnownAnchors(received[i], _knowsSharedUnit))
+            if (SharedShapeVisibility.HasKnownAnchors(received[i], _knowsSharedUnit) && !UnitDeath.TakesShape(received[i], _isKilledUnit))
             {
                 _receivedCandidates.Add(received[i]);
             }

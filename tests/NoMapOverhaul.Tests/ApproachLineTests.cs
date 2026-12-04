@@ -846,6 +846,10 @@ internal static class ApproachLineTests
         {
         }
 
+        public void AddBelow(Vector3 position, string text, ShapeColor color)
+        {
+        }
+
         public void Ring(Vector3 center, float radius, ShapeColor color, object owner)
         {
         }

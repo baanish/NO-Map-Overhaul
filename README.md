@@ -33,6 +33,7 @@ On the full map, click **Tools** or press `H` to open a rail of planning tools b
 5. **Waypoint** builds a numbered route, with the next two waypoints labelled in the 3D view.
 6. **Eraser** deletes a drawing.
 7. **Recolour** gives one of your drawings the colour you've picked.
+8. **Track** puts an ATC data block on an aircraft: type, callsign and name, altitude and climb trend, speed, heading, and the map grid square it's in. Tracks share with your teammates and show in the 3D view.
 
 Key `9` picks **Runway**, which targets a runway end for its approach line and traffic pattern.
 
@@ -40,7 +41,7 @@ Key `9` picks **Runway**, which targets a runway end for its approach line and t
 
 ![A BRA arrow to an enemy reading 189° 2.4nm 1.5k ft; two 2 nm range circles; a BRA label with a note stacked under it in the 3D view; and a range circle drawn as a ring on the ground](docs/images/gallery-map-tools.jpg)
 
-Drawings clear when you leave the mission. A drawing on another unit uses only what your side knows. When your side loses the contact, the drawing stops where it was last seen and reads `lost`. A shared drawing on a unit works the same way from the recipient's own tracks, and stays hidden only while the recipient's side has never known the unit.
+Drawings clear when you leave the mission. A drawing on another unit uses only what your side knows. When your side loses the contact, the drawing stops where it was last seen and reads `lost`. When the unit is destroyed, the arrows, circles, notes, and route waypoints on it go. A shared drawing on a unit works the same way from the recipient's own tracks, and stays hidden only while the recipient's side has never known the unit.
 
 The tools work alongside [NOAutopilot](https://github.com/qwerty1423/no-autopilot-mod). Its right-click waypoints work as usual while the rail is closed. While the rail is open, an optional NOAutopilot patch holds them back, so a right click that deletes a drawing doesn't also move your autopilot route.
 

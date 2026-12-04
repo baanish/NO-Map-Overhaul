@@ -72,7 +72,7 @@ By default the labels are pale green with a black outline. They don't show on th
 
 ### Map tools
 
-On the full map, the **Tools** button just outside the map's top-left corner, or the `H` key, opens a rail of planning tools beside the map. Keys `1` to `7` pick bearing and range measurements, range circles, text notes that can tag a contact, a pen, a waypoint route with markers in the 3D view, an eraser, and a recolour tool. Key `9` picks the Runway tool, which targets a runway end (see [Targeting a runway](#targeting-a-runway)). `Z` and `Y` undo and redo. Drawings start local and clear when you leave the mission. The [map tools guide](MAP_TOOLS.md) covers every tool, the mouse and keys, and planning ideas.
+On the full map, the **Tools** button just outside the map's top-left corner, or the `H` key, opens a rail of planning tools beside the map. Keys `1` to `8` pick bearing and range measurements, range circles, text notes that can tag a contact, a pen, a waypoint route with markers in the 3D view, an eraser, a recolour tool, and an ATC track tool that puts a data block on an aircraft. Key `9` picks the Runway tool, which targets a runway end (see [Targeting a runway](#targeting-a-runway)). `Z` and `Y` undo and redo. Drawings start local and clear when you leave the mission. The [map tools guide](MAP_TOOLS.md) covers every tool, the mouse and keys, and planning ideas.
 
 ## How the runway end is chosen
 
@@ -148,6 +148,8 @@ When a release changes a default, its first start moves a setting still at the o
 | Map Tools / Drawing | Text size, *advanced* | TextSize | `10` | Size of text the tools draw on the map. |
 | Map Tools / Waypoints | Reached within (km), *advanced* | WaypointReachKm | `2.5` | How close to a waypoint counts as reaching it. |
 | Map Tools / Waypoints | Passed within (km), *advanced* | WaypointPassedKm | `10` | How far behind you a waypoint still counts as reached. `0` turns it off. |
+| Map Tools / Tracks | Tracks in HUD | ShowInHud | `true` | Show each track's data block in the 3D view too, under the aircraft. Off keeps tracks to the maps. |
+| Map Tools / Tracks | Most tracks, *advanced* | MaxTracks | `32` | Most aircraft you track at once, from `1` to `64`. Teammates' tracks don't count. |
 | Map Tools / Keys and Limits | Tools key | ToolsKey | `H` | Open or close the tools rail while the full map is open, like clicking Tools. |
 | Map Tools / Keys and Limits | Undo key | UndoKey | `Z` | Undo while the full map is open. |
 | Map Tools / Keys and Limits | Redo key | RedoKey | `Y` | Redo while the full map is open. |
@@ -158,6 +160,7 @@ When a release changes a default, its first start moves a setting still at the o
 | Map Tools / Keys and Limits | Waypoint key, *advanced* | WaypointKey | `Alpha5` | Pick Waypoint, the same way. |
 | Map Tools / Keys and Limits | Eraser key, *advanced* | EraserKey | `Alpha6` | Pick Eraser, the same way. |
 | Map Tools / Keys and Limits | Recolour key, *advanced* | RecolorKey | `Alpha7` | Pick Recolour, the same way. |
+| Map Tools / Keys and Limits | Track key, *advanced* | TrackKey | `Alpha8` | Pick Track, the same way. |
 | Map Tools / Keys and Limits | Runway key, *advanced* | RunwayKey | `Alpha9` | Pick Runway, the same way. |
 | Map Tools / Keys and Limits | Channel 1 key, *advanced* | ChannelKey1 | `LeftShift + Alpha1` | Pick Broadcast slot 1 for new drawings while the full map is open. Either Shift key works. Clear the binding to disable the shortcut. |
 | Map Tools / Keys and Limits | Channel 2 key, *advanced* | ChannelKey2 | `LeftShift + Alpha2` | Pick Broadcast slot 2 for new drawings while the full map is open. Either Shift key works. Clear the binding to disable the shortcut. |

@@ -76,7 +76,11 @@ internal sealed class WorldLabelPool : IWorldLabels
         ModTimings.Stop(ModSection.WorldRings, rings);
     }
 
-    public void Add(NumericsVector3 position, string text, ShapeColor color)
+    public void Add(NumericsVector3 position, string text, ShapeColor color) => Place(position, text, color, below: false);
+
+    public void AddBelow(NumericsVector3 position, string text, ShapeColor color) => Place(position, text, color, below: true);
+
+    private void Place(NumericsVector3 position, string text, ShapeColor color, bool below)
     {
         if (_camera == null || _used >= MaxLabels)
         {
@@ -94,16 +98,17 @@ internal sealed class WorldLabelPool : IWorldLabels
             return;
         }
 
-        var height = LineCount(text) * fontSize * LineSpacing * _source.transform.lossyScale.y;
+        var lineHeight = fontSize * LineSpacing * _source.transform.lossyScale.y;
+        var height = LineCount(text) * lineHeight;
         var point = new Vector2(screen.x, screen.y);
-        var centerY = screen.y;
+        var centerY = below ? screen.y - lineHeight - 0.5f * height : screen.y;
         var stack = _used;
         for (var i = 0; i < _used; i++)
         {
             if ((_points[i] - point).sqrMagnitude < SamePointPixels * SamePointPixels)
             {
                 stack = _stacks[i];
-                centerY = _stackBottoms[stack] - 0.5f * height;
+                centerY = Mathf.Min(_stackBottoms[stack] - 0.5f * height, centerY);
                 break;
             }
         }

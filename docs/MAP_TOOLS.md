@@ -24,7 +24,7 @@ These work on the full map. The mouse works while the rail is open. The keys wor
 | Right click one of your colours | Remove it from the rail. |
 | Right click the targeted runway end, with Runway picked | Clear the Runway tool's target, as **Clear** does. |
 | `H` | Open or close the rail, like clicking **Tools**. |
-| `1` to `7` | Pick Bearing/range, Circle, Text, Pen, Waypoint, Eraser, or Recolour, in rail order. With the rail closed, this opens it on that tool. |
+| `1` to `8` | Pick Bearing/range, Circle, Text, Pen, Waypoint, Eraser, Recolour, or Track, in rail order. With the rail closed, this opens it on that tool. |
 | `9` | Pick Runway, the same way. |
 | `1` twice, quickly | Pick Bearing/range and measure from your aircraft: your next click sets the other end. |
 | `Shift+1` to `Shift+9`, `Shift+0` by default | Pick the next drawing's Broadcast channel, slots 1 through 10. Rebind **Channel 1 key** to **Channel 10 key** in F1. Receive channels have no shortcut slots. |
@@ -40,7 +40,7 @@ With a friendly unit selected, right click gives it a move order as usual, and t
 
 ![The tool rail left of the map with Bearing/range picked, and the strip above the map naming the tool](images/tool-rail.jpg)
 
-The rail stands left of the map, in rows of icons read left to right. It has an icon for each tool, in the order of their keys, `1` to `7` and `9`: Bearing/range, Circle, Text, Pen, Waypoint, Eraser, Recolour, and Runway. The dimmed cell after Runway is marked coming soon and does nothing yet. Clicking **Tools** opens it on the tool you last picked, or on Bearing/range the first time after starting the game. Closing the map closes it. The picked tool is solid green. Hover over an icon to see its name and key. Below the tools are Undo, Redo, and Clear, and then six colour swatches: green, white, orange, red, magenta, and cyan. The swatch you pick colours everything you draw next.
+The rail stands left of the map, in rows of icons read left to right. It has an icon for each tool, in the order of their keys, `1` to `9`: Bearing/range, Circle, Text, Pen, Waypoint, Eraser, Recolour, Track, and Runway. Clicking **Tools** opens it on the tool you last picked, or on Bearing/range the first time after starting the game. Closing the map closes it. The picked tool is solid green. Hover over an icon to see its name and key. Below the tools are Undo, Redo, and Clear, and then six colour swatches: green, white, orange, red, magenta, and cyan. The swatch you pick colours everything you draw next.
 
 Under the swatches is a row for up to six colours of your own. Click **+** to open the colour picker in the map's top-left corner. Drag around the wheel to pick the hue, out from its centre for a stronger colour, and along **Brightness** for a lighter or darker one. The swatch beside **Add** shows the result. **Add** puts the colour in the next free slot and draws with it. If a swatch already has that exact colour, **Add** picks that swatch instead. **Cancel**, Escape, or closing the map leaves the row as it was. Your colours work like the six above and are kept for your next game. Right click one to remove it. The colour you're drawing with stays until you pick another. Once all six slots are used, the **+** disappears until you remove one.
 
@@ -64,7 +64,7 @@ While you fly, a line runs from your aircraft to the next waypoint. A waypoint c
 - **Restart** goes back to waypoint 1. A waypoint already behind you then waits until you've turned toward it.
 - **Undo** takes back the last waypoint. The Eraser deletes the whole route.
 
-The next two waypoints show in the 3D view with their distance and bearing from you. A waypoint on a unit that's destroyed, or no longer tracked by your side, reads `lost` and stays where the unit was last seen. A route holds up to 50 waypoints.
+The next two waypoints show in the 3D view with their distance and bearing from you. A waypoint on a unit no longer tracked by your side, or one that leaves the game, reads `lost` and stays where the unit was last seen. When the unit is destroyed, its waypoint leaves the route: the waypoints either side join up and are numbered again, the waypoint you're heading for stays next, and Undo can't bring it back. A route left with no waypoints goes. A route holds up to 50 waypoints.
 
 With NOAutopilot installed, both routes work side by side. Plan the autopilot's route with right clicks while the tools rail is closed. The rail holds NOAutopilot's right clicks back while it's open, so a right click to delete a drawing doesn't also drop an autopilot waypoint.
 
@@ -82,7 +82,7 @@ Click where the note should go, type it, and press Enter. Escape drops it. Click
 
 ![A note reading HIGH PRI!!! tagging an enemy contact](images/unit-note.jpg)
 
-Click on or beside a unit's icon to put the note on that unit, such as `BOMBERS` on a contact. The note sits beside the unit's icon and follows the unit, and in the 3D view it shows on the unit at its altitude. When your side loses track of the unit, the note stops where the unit was last known and reads `lost`, and it follows again once the unit is spotted. When the unit is destroyed, its note goes with its map icon, and Undo can't bring it back.
+Click on or beside a unit's icon to put the note on that unit, such as `BOMBERS` on a contact. The note sits beside the unit's icon and follows the unit, and in the 3D view it shows on the unit at its altitude. When your side loses track of the unit, the note stops where the unit was last known and reads `lost`, and it follows again once the unit is spotted. When the unit is destroyed, its note goes, and Undo can't bring it back. A unit that only leaves the game, such as an aircraft that lands back or one whose player disconnects, leaves its note reading `lost`.
 
 While you type, your keys go to the note, not to the aircraft. Close the chat box before you place a note, since both read the same keys. A note is one line of up to 64 characters, and it also shows in the 3D view: on its unit, or on the ground at that spot.
 
@@ -126,6 +126,24 @@ On a shared channel, both players must broadcast its name to erase another membe
 
 Pick a swatch, then Recolour. Point at one of your drawings and it shows in that colour. Click to keep it, and Undo puts the old colour back. A drawing you share changes colour for your teammates too. A teammate's drawing keeps the colour they gave it.
 
+## Track
+
+Track is for a player working as air traffic control. Click an aircraft's icon to track it: any aircraft on your side, or an enemy while your side has an accurate fix on it, the same rule the game's map tooltip uses before it shows an enemy's speed, altitude, and heading. An aircraft's icon wins over a nearer ground unit's, so a parked aircraft can be tracked through the revetment it sits in. A ring goes round the icon, and a data block hangs beside it on a short line:
+
+```text
+KR-67 Ifrit Viper 1-1 Maverick
+12.4k ft ^ 420kt 270°
+Jh122
+```
+
+The first line is the aircraft type, the pilot's callsign, and the player's name. An AI aircraft shows its type alone. The callsign comes from the player's name when it has the form `name | Viper 1-1`. With the [Client-Side Renamer](https://github.com/baanish/NO-Client-Side-Renamer) installed, a player whose name carries no callsign gets the one their row in its alias list gives, and a callsign read from a name goes into that list as a new row, switched off, so it renames nobody. The second line is the altitude above sea level, a `^` while it climbs or a `v` while it descends faster than about 300 ft a minute, the speed, and the heading. The third line is the map grid square the aircraft is in, named the way the full map names your own square in its corner, such as `Jh122`. An enemy your side has lost sight of, whose fix still holds, shows the square of its last known position. An aircraft off the map grid has no third line. Altitude reads to the nearest 100 ft, or 10 m in kilometres. Speed reads in knots beside nautical miles, km/h beside kilometres, and mph beside statute miles. North reads 360, never 000.
+
+The track follows the aircraft, and its data block updates once a second. The block also shows in the 3D view, under the aircraft, unless you turn off **Tracks in HUD**. Click the aircraft again to drop its track. You can track up to 32 aircraft at once, set by **Most tracks**. The strip shows how many you're tracking. Teammates' tracks don't count.
+
+On the full map the data block takes the upper right of its ring when that's clear, then the upper left, lower right, and lower left, then the same corners further out. It keeps clear of unit icons, airbase names, and other labels, as the other tools' labels do.
+
+A track is a drawing. Undo, the Eraser, right click, and **Clear** remove it, and it goes to your Broadcast channel like any other drawing. A teammate receives which aircraft you track and nothing else: their own game builds the block from what it shows them. Each aircraft shows one block, your own track first. A track goes when its aircraft is destroyed, lands and leaves the game, or leaves your side, and an enemy's track goes when your side loses its accurate fix.
+
 ## Runway
 
 The Runway tool targets one end of a friendly runway or carrier deck, so its approach line and traffic pattern show wherever you are. Point near a runway end and a bar across its threshold, with a short stub of centre line, marks the end a click picks. Click to target it. **Flip** above the map moves the targeted end's traffic pattern to the other side. Click the targeted end again, right click it, or click **Clear** to go back to the nearest runway's line. The target isn't a drawing: undo, the rail's **Clear**, and sharing leave it alone. The [user guide](USER_GUIDE.md#targeting-a-runway) covers what the line and the pattern show.
@@ -140,7 +158,7 @@ The Runway tool targets one end of a friendly runway or carrier deck, so its app
 
 ## What drawings know
 
-Drawings only use what your side knows. A drawing on a unit follows it only where the game shows that unit to you, at the altitude your side knows, and you can only tie a drawing to a unit whose icon is on your map. When nothing on your side has spotted the unit for 4 seconds, or it's destroyed, the unit is lost: the drawing stops where the unit was last known, its label reads `lost`, and its bearing and range stop changing except as you move. If your side spots the unit again, the drawing follows it again. A note on a unit goes when the unit is destroyed, at the moment the game takes the unit's icon off your map.
+Drawings only use what your side knows. A drawing on a unit follows it only where the game shows that unit to you, at the altitude your side knows, and you can only tie a drawing to a unit whose icon is on your map. When nothing on your side has spotted the unit for 4 seconds, or it leaves the game, the unit is lost: the drawing stops where the unit was last known, its label reads `lost`, and its bearing and range stop changing except as you move. If your side spots the unit again, the drawing follows it again. When the unit is destroyed, the bearing and range arrows, circles, and notes on it go from your map and your teammates' maps, and Undo can't bring them back. A route loses its waypoint on the unit and joins up around it.
 
 ## Where drawings show
 
