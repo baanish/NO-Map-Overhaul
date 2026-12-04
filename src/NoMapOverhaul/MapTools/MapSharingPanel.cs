@@ -20,14 +20,9 @@ internal sealed class MapSharingPanel
 {
     private const float Px = 0.75f;
     private const float Width = 460f;
-    private const float BarHeight = 40f;
+    private const float BarWidth = 280f;
+    private const float BarHeight = 34f;
     private const float Margin = 8f;
-
-    /// <summary>
-    /// The game's cursor and Current grid square labels fill the map's bottom-right corner to 90 design pixels above its
-    /// bottom edge (GridLabels.Maximize), so the bar sits above them instead of over the player's own square.
-    /// </summary>
-    private const float GridLabelsTop = 90f;
     private const float Pad = 12f;
     private static readonly Color Ground = Rgb(0x050E07, 0.96f);
     private static readonly Color Green = Rgb(0x41FF52, 1f);
@@ -71,16 +66,16 @@ internal sealed class MapSharingPanel
         _parent = parent;
         _root = NewRect("Sharing", parent);
         _bar = NewPlate("ChannelBar", _root);
-        _destination = NewText(_bar, "Draw to: Local", 14f);
-        Box(_destination.rectTransform, Pad, 1f, Width - 126f, 23f);
+        _destination = NewText(_bar, "Draw to: Local", 13f);
+        Box(_destination.rectTransform, Pad, 1f, BarWidth - 104f, 19f);
         _sharingStatus = NewText(_bar, "Sharing: Off", 11f);
-        Box(_sharingStatus.rectTransform, Pad, 24f, Width - 126f, 14f);
+        Box(_sharingStatus.rectTransform, Pad, 19f, BarWidth - 104f, 13f);
         var channels = NewButton(_bar, "Channels", () =>
         {
             if (Open) Close();
             else OpenDraft();
         });
-        Box(channels.Rect, Width - 104f, 6f, 92f, 28f);
+        Box(channels.Rect, BarWidth - 86f, 5f, 78f, 24f);
 
         _panel = NewPlate("Channels", _root);
         var broadcastLabel = NewText(_panel, "Broadcast", 14f);
@@ -266,20 +261,21 @@ internal sealed class MapSharingPanel
         var count = _configuredBroadcast?.Names.Count ?? 0;
         var contentBottom = count == 0 ? 285f : 237f + ((count + 1) / 2) * 34f;
         var panelHeight = contentBottom + 64f;
+        var width = Open ? Width : BarWidth;
         var height = Open ? panelHeight + 8f + BarHeight : BarHeight;
         var mapSize = _parent.rect.size;
         if (_height != height || _mapSize != mapSize) LayoutVersion++;
         _height = height;
         _mapSize = mapSize;
         var scale = Mathf.Max(0.01f, Mathf.Min(1f, Mathf.Min(
-            (mapSize.x - Margin * 2f * Px) / (Width * Px),
-            (mapSize.y - (Margin * 2f + GridLabelsTop) * Px) / (height * Px))));
+            (mapSize.x - Margin * 2f * Px) / (width * Px),
+            (mapSize.y - Margin * 2f * Px) / (height * Px))));
         _root.anchorMin = _root.anchorMax = new Vector2(1f, 0f);
         _root.pivot = new Vector2(1f, 0f);
-        _root.anchoredPosition = new Vector2(-Margin * Px, (GridLabelsTop + Margin) * Px);
-        _root.sizeDelta = new Vector2(Width * Px, height * Px);
+        _root.anchoredPosition = new Vector2(-Margin * Px, Margin * Px);
+        _root.sizeDelta = new Vector2(width * Px, height * Px);
         _root.localScale = new Vector3(scale, scale, 1f);
-        Box(_bar, 0f, height - BarHeight, Width, BarHeight);
+        Box(_bar, width - BarWidth, height - BarHeight, BarWidth, BarHeight);
         Box(_panel, 0f, 0f, Width, panelHeight);
         Box(_status.rectTransform, Pad, contentBottom + 8f, Width - Pad * 2f, 44f);
     }
