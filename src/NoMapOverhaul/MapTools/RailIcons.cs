@@ -14,6 +14,8 @@ internal enum RailIcon
     Circle,
     Eraser,
     Recolor,
+    Track,
+    Runway,
     ComingSoon,
     Undo,
     Redo,
@@ -84,6 +86,20 @@ internal static class RailIcons
                 pen.Point(20, 15);
                 pen.Arc(20, 20, 2, 0f, 180f);
                 pen.End(closed: true);
+                break;
+            case RailIcon.Track:
+                // A radar target box, its leader, and two lines of data block.
+                pen.Closed(3, 14, 10, 14, 10, 21, 3, 21);
+                pen.Open(10, 14, 14, 10);
+                pen.Open(14, 5, 21, 5);
+                pen.Open(14, 10, 21, 10);
+                break;
+            case RailIcon.Runway:
+                // A runway strip and its dashed approach line, crossed by a distance mark.
+                pen.Closed(9, 13, 15, 13, 15, 22, 9, 22);
+                pen.Open(12, 9.5f, 12, 7.5f);
+                pen.Open(12, 4, 12, 2);
+                pen.Open(8, 5.75f, 16, 5.75f);
                 break;
             case RailIcon.ComingSoon:
                 pen.Dot(6, 12, 2f);

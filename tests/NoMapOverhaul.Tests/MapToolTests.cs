@@ -26,6 +26,7 @@ internal static class MapToolTests
         ("the point cap counts every shape", PointCapCountsEveryShape),
         ("replace keeps the id and the draw order", ReplaceKeepsIdAndOrder),
         ("reset forgets the history", ResetForgetsHistory),
+        ("a destroyed unit takes its arrows, circles, notes and route waypoints, and no undo brings them back", DestroyedUnitTakesItsDrawings),
         ("restore brings back the shapes and the history", RestoreBringsBackShapesAndHistory),
         ("history keeps the last 100 steps", HistoryKeepsLastSteps),
         ("bearings are three digits true", BearingsAreThreeDigitsTrue),
@@ -45,7 +46,7 @@ internal static class MapToolTests
         ("every shape recolours with its geometry and text", EveryShapeRecolorsWithItsGeometry),
         ("the recolour preview redraws for a new colour on the same shape", RecolorPreviewFollowsTheColor),
         ("right-click is the game's unless the menu is open with no unit to order", RightClickIsGamesUnlessMenuOpen),
-        ("right-click cancels mid-draw, else deletes a drawing", RightClickCancelsElseDeletes),
+        ("right-click cancels mid-draw, else removes the tool's own mark, else deletes a drawing", RightClickCancelsElseDeletes),
     };
 
     private static readonly ShapeColor White = new(255, 255, 255);
@@ -147,6 +148,43 @@ internal static class MapToolTests
         store.Reset();
         ExpectShapes(store);
         Expect(!store.CanUndo && !store.CanRedo, "expected no history after a reset");
+    }
+
+    /// <summary>
+    /// Arrows with either end on the unit, and circles and notes on it, go from every step, and the route loses the
+    /// unit's waypoint under the same id. Drawings on other units or fixed points stay.
+    /// </summary>
+    private static void DestroyedUnitTakesItsDrawings()
+    {
+        static MapPoint On(uint unit) => new(new Vector2(unit * 100f, 0), unit);
+        var fixedPoint = new MapPoint(new Vector2(900, 0));
+        var route = new WaypointRoute(White, new RouteWaypoint(fixedPoint, 0)).With(new RouteWaypoint(On(7), 0));
+        var other = new CircleShape(On(8), 500f, 0, White);
+        var line = Line(0, 0, 100, 0);
+        var store = new ShapeStore();
+        store.Add(new BearingRangeShape(On(7), fixedPoint, 0, 0, White));
+        store.Add(route);
+        store.Add(new BearingRangeShape(On(8), On(7), 0, 0, White));
+        store.Add(other);
+        store.Add(new CircleShape(On(7), 500f, 0, White));
+        store.Add(line);
+        store.Add(new TextNote(On(7), 0, "SAM", White));
+        store.Undo();
+
+        var routeId = route.Id;
+        Expect(UnitDeath.ForgetDrawings(store, null, 7) == 5, "expected both arrows, the circle, the note and the route changed");
+        Expect(store.Shapes.Count == 3 && store.Shapes[0] is WaypointRoute { Count: 1 } left && left.Id == routeId &&
+            left[0].Point.Equals(fixedPoint) && ReferenceEquals(store.Shapes[1], other) && ReferenceEquals(store.Shapes[2], line),
+            "expected the route with its fixed waypoint alone, then the other unit's circle and the line");
+        Expect(!store.CanRedo, "expected no redo left to bring the note back");
+        var steps = 0;
+        while (store.Undo())
+        {
+            steps++;
+        }
+
+        Expect(steps == 3, $"expected one undo step per drawing left, got {steps}");
+        Expect(UnitDeath.ForgetDrawings(store, null, 0) == 0, "expected an unanchored point to take nothing");
     }
 
     /// <summary>The perf test swaps its own drawings in and must hand back the player's, undo and redo included.</summary>
@@ -282,9 +320,9 @@ internal static class MapToolTests
     /// <summary>NOAutopilot is held back exactly when the tools take the click, so the two can't both act on it.</summary>
     private static void RightClickIsGamesUnlessMenuOpen()
     {
-        Expect(RightClickRule.Decide(menuOpen: false, unitOrdered: false, inProgress: true, onDrawing: true) == RightClickAction.Game,
+        Expect(RightClickRule.Decide(menuOpen: false, unitOrdered: false, inProgress: true, onToolMark: true, onDrawing: true) == RightClickAction.Game,
             "expected the menu closed to leave right-click alone");
-        Expect(RightClickRule.Decide(menuOpen: true, unitOrdered: true, inProgress: true, onDrawing: true) == RightClickAction.Game,
+        Expect(RightClickRule.Decide(menuOpen: true, unitOrdered: true, inProgress: true, onToolMark: true, onDrawing: true) == RightClickAction.Game,
             "expected a unit's move order to win over the tools");
         Expect(!RightClickRule.ToolsTake(menuOpen: false, unitOrdered: false) && !RightClickRule.ToolsTake(menuOpen: true, unitOrdered: true),
             "expected NOAutopilot to keep the click whenever the game or nobody has it");
@@ -293,11 +331,15 @@ internal static class MapToolTests
 
     private static void RightClickCancelsElseDeletes()
     {
-        Expect(RightClickRule.Decide(menuOpen: true, unitOrdered: false, inProgress: true, onDrawing: true) == RightClickAction.Cancel,
+        Expect(RightClickRule.Decide(menuOpen: true, unitOrdered: false, inProgress: true, onToolMark: true, onDrawing: true) == RightClickAction.Cancel,
             "expected a half-drawn shape to be cancelled rather than a drawing under it deleted");
-        Expect(RightClickRule.Decide(menuOpen: true, unitOrdered: false, inProgress: false, onDrawing: true) == RightClickAction.Delete,
+        Expect(RightClickRule.Decide(menuOpen: true, unitOrdered: false, inProgress: false, onToolMark: true, onDrawing: true) == RightClickAction.RemoveMark,
+            "expected the tool's own mark to be removed rather than a drawing under it deleted");
+        Expect(RightClickRule.Decide(menuOpen: true, unitOrdered: false, inProgress: false, onToolMark: true, onDrawing: false) == RightClickAction.RemoveMark,
+            "expected the tool's own mark to be removed");
+        Expect(RightClickRule.Decide(menuOpen: true, unitOrdered: false, inProgress: false, onToolMark: false, onDrawing: true) == RightClickAction.Delete,
             "expected a drawing to be deleted");
-        Expect(RightClickRule.Decide(menuOpen: true, unitOrdered: false, inProgress: false, onDrawing: false) == RightClickAction.Nothing,
+        Expect(RightClickRule.Decide(menuOpen: true, unitOrdered: false, inProgress: false, onToolMark: false, onDrawing: false) == RightClickAction.Nothing,
             "expected empty map to do nothing");
     }
 
@@ -547,7 +589,5 @@ internal static class MapToolTests
         }
 
         public float GroundElevation(Vector2 position) => 0f;
-
-        public bool IsUnitGone(uint unitId) => false;
     }
 }

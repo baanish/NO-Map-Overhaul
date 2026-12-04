@@ -41,7 +41,7 @@ public sealed class Plugin : BaseUnityPlugin
 
     private readonly List<Airbase> _airbases = new();
     private readonly List<Airbase.Runway> _runways = new();
-    private readonly List<RunwayLine> _runwayLines = new();
+    private readonly ApproachRunways _approaches = new();
     private ModSettings _settings = null!;
     private RunwayMapOverlay _mapOverlay = null!;
     private RunwayHudCallout _hudCallout = null!;
@@ -69,7 +69,7 @@ public sealed class Plugin : BaseUnityPlugin
         _formationHover = new FormationHover(_settings);
         _boundaryOverlay = new AirbaseBoundaryOverlay(_settings);
         _labelOverlay = new AirbaseLabelOverlay(_settings);
-        _mapTools = new MapToolHost(_settings);
+        _mapTools = new MapToolHost(_settings, _approaches);
         _performance = new PerformanceLog(_settings, Logger);
         _perfTest = new PerfTest(_settings, _performance, _mapTools, Logger);
         SteamConnectionOwnershipPatch.Apply(Logger);
@@ -97,6 +97,7 @@ public sealed class Plugin : BaseUnityPlugin
         }
 
         AutopilotRightClickPatch.Apply(_mapTools, Logger);
+        UnitKillPatch.Apply(_mapTools, Logger);
         RingShader.Load(Logger);
 
         Logger.LogInfo($"{PluginName} {PluginVersion} loaded.");
@@ -204,8 +205,9 @@ public sealed class Plugin : BaseUnityPlugin
             Draw(() =>
             {
                 var runways = ModTimings.Start();
-                _hudCallout.Render(_approach);
+                _hudCallout.Render(_approach, _approaches.Targeted is not null);
                 _mapOverlay.KeepLabelsUpright();
+                _mapOverlay.UpdateHover(SceneSingleton<DynamicMap>.i, _approaches.Hovered);
                 ModTimings.Stop(ModSection.RunwayOverlays, runways);
                 _formationHover.Update();
                 _mapTools.Update(_hudCallout.HudStyle);
@@ -339,6 +341,7 @@ public sealed class Plugin : BaseUnityPlugin
         ShutdownStep(() => _sharing?.Dispose());
         ShutdownStep(() => DynamicMap.onMapChanged -= OnMapChanged);
         ShutdownStep(AutopilotRightClickPatch.Remove);
+        ShutdownStep(UnitKillPatch.Remove);
         ShutdownStep(_mapOverlay.Reset);
         ShutdownStep(_hudCallout.Reset);
         ShutdownStep(_formationHover.Reset);
@@ -387,8 +390,12 @@ public sealed class Plugin : BaseUnityPlugin
         var rotary = IsHelicopter(aircraft);
 
         CollectFriendlyAirbases(map.HQ, includeRunways: !rotary);
-        _approach = SelectApproach(aircraft, rotary);
-        _mapOverlay.Render(map, _runways, _approach, _hudCallout.HudStyle);
+        var flying = FlyingPosition(aircraft);
+        _approaches.ToolsShown = _settings.ShowMapTools.Value || _settings.PerfTestShowsDrawings;
+        _approaches.Vtol = aircraft != null && aircraft.GetControlsFilter() is { } controls && controls.HasAutoHover();
+        _approach = SelectApproach(rotary ? null : flying);
+        _mapOverlay.Render(map, _runways, _approach, _approaches.Targeted is null ? null : _approaches.PatternLeft, _approaches.TargetedOnShip,
+            _approaches.TargetedOnShip && _approaches.Orbit, _approaches.Slot, _approaches.Vtol, flying, _hudCallout.HudStyle);
 
         // The boundary keeps the icon layer's first slot and the names the one after it, so both draw under the runways.
         CollectNamedAirbases();
@@ -425,41 +432,50 @@ public sealed class Plugin : BaseUnityPlugin
     }
 
     /// <summary>
-    /// Re-read on every map refresh so captured or lost airbases need no event wiring. Carriers are skipped: a ship has
-    /// one deck, its unit icon already marks it, and its runways carry names rather than headings.
-    /// Helicopters still get airbases, for the landing-zone boundary, but no runways. Takeoff-only runways are
-    /// skipped too: the one in the stock game (Harmony Sands' "Runway14L Short") lies on top of a landing runway.
+    /// Re-read on every map refresh so captured or lost airbases need no event wiring. Carriers get no airbase entry
+    /// or runway strip: a ship has one deck, its unit icon already marks it, and its runways carry names rather than
+    /// headings. Their landing runways can still carry the approach line. Helicopters still get airbases, for the
+    /// landing-zone boundary, but no runway strips; the approach runways are read for them too, so a target survives a
+    /// helicopter sortie. Takeoff-only runways are skipped: the one in the stock game (Harmony Sands' "Runway14L Short")
+    /// lies on top of a landing runway, and carriers launch from theirs.
     /// </summary>
     private void CollectFriendlyAirbases(FactionHQ? hq, bool includeRunways)
     {
         _airbases.Clear();
         _runways.Clear();
-        if (hq == null)
+        _approaches.Clear();
+        if (hq != null)
         {
-            return;
-        }
-
-        foreach (var airbase in hq.GetAirbases())
-        {
-            if (airbase.AttachedAirbase)
+            foreach (var airbase in hq.GetAirbases())
             {
-                continue;
-            }
-
-            _airbases.Add(airbase);
-            if (!includeRunways || airbase.runways == null)
-            {
-                continue;
-            }
-
-            foreach (var runway in airbase.runways)
-            {
-                if (runway?.Start != null && runway.End != null && runway.Landing)
+                var carrier = airbase.AttachedAirbase;
+                if (!carrier)
                 {
-                    _runways.Add(runway);
+                    _airbases.Add(airbase);
+                }
+
+                if (airbase.runways == null || (carrier && !_settings.ApproachCarriers.Value))
+                {
+                    continue;
+                }
+
+                foreach (var runway in airbase.runways)
+                {
+                    if (runway?.Start == null || runway.End == null || !runway.Landing)
+                    {
+                        continue;
+                    }
+
+                    _approaches.Add(runway);
+                    if (includeRunways && !carrier)
+                    {
+                        _runways.Add(runway);
+                    }
                 }
             }
         }
+
+        _approaches.DropMissingTarget();
     }
 
     /// <summary>
@@ -483,26 +499,25 @@ public sealed class Plugin : BaseUnityPlugin
         return _checkedIsHelicopter;
     }
 
-    private Airbase.Runway.RunwayUsage? SelectApproach(Aircraft? aircraft, bool rotary)
+    /// <summary>
+    /// Where the aircraft is in the air; null on the ground or with no aircraft. A helicopter doesn't pick a runway
+    /// automatically, but it draws a targeted end's way in.
+    /// </summary>
+    private static FlatVector? FlyingPosition(Aircraft? aircraft)
     {
-        if (aircraft == null || rotary || aircraft.disabled || aircraft.radarAlt < AirborneRadarAlt)
+        if (aircraft == null || aircraft.disabled || aircraft.radarAlt < AirborneRadarAlt)
         {
             return null;
         }
 
-        _runwayLines.Clear();
-        foreach (var runway in _runways)
-        {
-            _runwayLines.Add(new RunwayLine(Flat(runway.Start), Flat(runway.End)));
-        }
-
-        var choice = ApproachSelector.Select(_runwayLines, Flat(aircraft.transform), _settings.ApproachRangeKm.Value * 1000f);
-        return choice is { } c ? new Airbase.Runway.RunwayUsage(_runways[c.RunwayIndex], c.Reverse) : null;
+        var global = aircraft.transform.GlobalPosition();
+        return new FlatVector(global.x, global.z);
     }
 
-    private static FlatVector Flat(UnityEngine.Transform transform)
+    /// <summary>A targeted end shows whatever the aircraft; the nearest runway only for a plane in the air.</summary>
+    private Airbase.Runway.RunwayUsage? SelectApproach(FlatVector? flying)
     {
-        var global = transform.GlobalPosition();
-        return new FlatVector(global.x, global.z);
+        var choice = ApproachSelector.Select(_approaches.Lines, flying, _settings.ApproachRangeKm.Value * 1000f, _approaches.Targeted);
+        return choice is { } c ? new Airbase.Runway.RunwayUsage(_approaches.Runways[c.RunwayIndex], c.Reverse) : null;
     }
 }
