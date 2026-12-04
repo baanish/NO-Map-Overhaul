@@ -55,6 +55,8 @@ internal sealed class GameTrackSource : ITrackSource
 
     public bool ShowInHud => _settings.MapToolTracksInHud.Value;
 
+    public uint FormationUnitId => Hud.FormationHover.ShownUnitId;
+
     public void Log(string message) => _log.LogInfo(message);
 
     public bool TryRead(uint unitId, out AircraftReading reading)
