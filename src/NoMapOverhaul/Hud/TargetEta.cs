@@ -228,6 +228,7 @@ internal sealed class TargetEta
 
         var holder = new GameObject("BaanishLookedEtaHolder", typeof(RectTransform)).GetComponent<RectTransform>();
         holder.SetParent(label.transform.parent, false);
+        holder.localScale = label.transform.localScale;
         _hud = hud;
         _label = label;
         _eta = BesideMarkerText("BaanishTargetEta", label.transform, label);
