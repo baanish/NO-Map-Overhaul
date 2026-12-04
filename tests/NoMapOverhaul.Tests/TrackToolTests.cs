@@ -511,6 +511,8 @@ internal static class TrackToolTests
 
         public RunwayEnd? TargetedRunway { get; set; }
 
+        public RunwayEnd? BlockRunway(uint unitId) => TargetedRunway;
+
         public void Log(string message) => Lines.Add(message);
 
         /// <summary>Moves the aircraft up by <paramref name="meters"/>.</summary>
