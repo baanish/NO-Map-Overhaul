@@ -16,6 +16,7 @@ Plugin.LateUpdate   (every frame)
   ├─ PerfTest.Update                    idle unless the player started the perf test
   ├─ RunwayHudCallout.Render            "RWY 27" follows the camera
   ├─ FormationHover.Update              range, closure, altitude, and ETA either side of a hovered friendly
+  ├─ TargetEta.Update                   ETA right of the first target's marker
   ├─ RunwayMapOverlay.KeepLabelsUpright numbers counter-rotate the minimap
   └─ MapToolHost.Update                 the map tools (see Map tools)
 ```
@@ -107,6 +108,12 @@ Vanilla Icons Plus's setting Disable Vanilla Friendly Hover Names, on by default
 The game hovers only its own faction's aircraft. The mod still compares the hovered aircraft's `NetworkHQ` with the player's before it writes, so an enemy or neutral aircraft never gets a readout.
 
 `Hud/FormationReadout` holds the maths and the text, free of Unity and unit-tested (`FormationReadoutTests`). Closure is how fast the range shrinks: the relative velocity along the line of sight, the quantity the cockpit MFD shows as `REL` speed (`TargetScreenUI`). ETA is range over closure, a countdown that assumes neither aircraft turns or changes speed. It is not an intercept solution. It shows a dash below 5 kt of closure, opening included, and from an hour up (`FormationReadout.EtaMinClosureKnots` names the policy and its reasons). Units follow the game's `PlayerSettings.unitSystem`, as the game's own readouts do: feet, nautical miles, and knots for imperial, metres, kilometres, and km/h for metric.
+
+## Target ETA
+
+The game labels the first target in the target list on the HUD with `CombatHUD.targetInfo`: the type above the marker and the range below it, from the faction's known position (`ShowTargetInfo`), moved onto the marker every frame and shown while the target is on screen. `Hud/TargetEta` adds one TextMeshPro text of its own, a child of that label, left-aligned with its left edge 40 canvas units right of the label's centre, in the label's font, size, and colour. It shows while the label is enabled and the target is not on the player's side, on the same first target the label marks.
+
+The time follows formation info's rule and dash policy (`FormationReadout.EtaLine`). It uses only what the game already gives the player about the target. The cockpit target screen (`TargetScreenUI`) shows a target's closure (`REL`) only for a single aircraft or missile target whose tracked position is within 20 m (`FactionHQ.IsTargetPositionAccurate`), from its real position and velocity, and a dash otherwise. The ETA uses the same test and values and also asks that the side is spotting the target now (`FactionHQ.IsTargetBeingTracked`), since a stale track still passes the 20 m test while the unit stays near its frozen position. So a ground target, a stale or lost track, or a selection of several targets reads `ETA -`. It reads `targetInfo` by reflection, recomputes four times a second or when the first target changes, and sets the text only when it changed. A new mission brings a new HUD and the text is built again on it. Turning the setting or the mod off destroys the text.
 
 ## Choosing the approach
 

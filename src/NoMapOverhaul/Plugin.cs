@@ -46,6 +46,7 @@ public sealed class Plugin : BaseUnityPlugin
     private RunwayMapOverlay _mapOverlay = null!;
     private RunwayHudCallout _hudCallout = null!;
     private FormationHover _formationHover = null!;
+    private TargetEta _targetEta = null!;
     private AirbaseBoundaryOverlay _boundaryOverlay = null!;
     private AirbaseLabelOverlay _labelOverlay = null!;
     private MapToolHost _mapTools = null!;
@@ -67,6 +68,7 @@ public sealed class Plugin : BaseUnityPlugin
         _mapOverlay = new RunwayMapOverlay(_settings);
         _hudCallout = new RunwayHudCallout(_settings);
         _formationHover = new FormationHover(_settings);
+        _targetEta = new TargetEta(_settings);
         _boundaryOverlay = new AirbaseBoundaryOverlay(_settings);
         _labelOverlay = new AirbaseLabelOverlay(_settings);
         _mapTools = new MapToolHost(_settings);
@@ -94,6 +96,11 @@ public sealed class Plugin : BaseUnityPlugin
         if (!FormationHover.FieldsFound)
         {
             Logger.LogWarning("AllyInfo's hover label fields are missing in this game version: no formation info on friendly hover.");
+        }
+
+        if (!TargetEta.FieldFound)
+        {
+            Logger.LogWarning("CombatHUD.targetInfo is missing in this game version: no target ETA.");
         }
 
         AutopilotRightClickPatch.Apply(_mapTools, Logger);
@@ -208,6 +215,7 @@ public sealed class Plugin : BaseUnityPlugin
                 _mapOverlay.KeepLabelsUpright();
                 ModTimings.Stop(ModSection.RunwayOverlays, runways);
                 _formationHover.Update();
+                _targetEta.Update();
                 _mapTools.Update(_hudCallout.HudStyle);
             });
         });
@@ -342,6 +350,7 @@ public sealed class Plugin : BaseUnityPlugin
         ShutdownStep(_mapOverlay.Reset);
         ShutdownStep(_hudCallout.Reset);
         ShutdownStep(_formationHover.Reset);
+        ShutdownStep(_targetEta.Reset);
         ShutdownStep(_boundaryOverlay.Reset);
         ShutdownStep(_labelOverlay.Reset);
         ShutdownStep(_mapTools.Reset);
@@ -368,6 +377,7 @@ public sealed class Plugin : BaseUnityPlugin
         _mapOverlay.Reset();
         _hudCallout.Reset();
         _formationHover.Reset();
+        _targetEta.Reset();
         _boundaryOverlay.Reset();
         _labelOverlay.Reset();
         _mapTools.Reset();

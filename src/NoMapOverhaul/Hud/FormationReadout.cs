@@ -81,7 +81,10 @@ public static class FormationReadout
 
     /// <summary>How fast the gap closes: closure over ETA, the right side.</summary>
     public static string RateLines(FormationState state, FormationUnits units) =>
-        "Vc " + Closure(state.ClosureMetersPerSecond, units) + "\n" + "ETA " + Eta(EtaSeconds(state.RangeMeters, state.ClosureMetersPerSecond));
+        "Vc " + Closure(state.ClosureMetersPerSecond, units) + "\n" + EtaLine(state);
+
+    /// <summary>The ETA line, also shown alone beside a target.</summary>
+    public static string EtaLine(FormationState state) => "ETA " + Eta(EtaSeconds(state.RangeMeters, state.ClosureMetersPerSecond));
 
     public static string Range(float meters, FormationUnits units)
     {

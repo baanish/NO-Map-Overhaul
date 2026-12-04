@@ -5,6 +5,7 @@
 ### Added
 
 - Formation info. When the HUD names a friendly aircraft near your aim, its range and height above you show left of its triangle, and the closure rate and a rough time to reach it show right of it. **HUD / Formation Info → Show formation info** turns it off.
+- Target ETA. With a target selected, a rough time to reach it shows right of its HUD marker, beside the game's range. **HUD / Formation Info → Show target ETA** turns it off.
 
 ## 0.6.1 - 2026-11-12
 
