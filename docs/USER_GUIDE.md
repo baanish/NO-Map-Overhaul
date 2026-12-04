@@ -52,7 +52,7 @@ The target clears when its airbase stops being friendly or you leave the mission
 
 A player working as air traffic control gets ATC mode on the full map while they're out of an aircraft and broadcast on a channel named `ATC`, in any capitals. **Tools → Channels** sets that up. A pilot never gets ATC mode. While it's on, the sharing status line on the map starts with `ATC mode.`. With it off, nothing on this page changes.
 
-- Each friendly airbase, carriers included, gets its own colour, the same one every time you open the map.
+- Each friendly airbase, carriers included, gets its own colour, the same one every time you open the map. A base won or lost changes no other base's colour.
 - The Runway tool sets the runway in use. Click an end to put it in use at its airbase, and that end's traffic pattern shows in the airbase's colour. Click it again or right click it to clear it. An airbase with no runway in use shows its runways as usual.
 - Every aircraft within 10 nm of a friendly airbase gets a track in the colour of the nearest one. An enemy needs your side's accurate fix on it, the Track tool's rule. The track drops once the aircraft is more than 10 nm from every friendly airbase. These tracks stay on your map: they aren't sent, and undo and the Eraser don't touch them. **Most tracks** caps them, and tracks you add yourself work as before.
 - A pilot who broadcasts `ATC` and targets a runway end shares it. Its pattern shows on your map in the pilot's drawing colour, at their slot and side, and their aircraft's data block gains the runway line, such as `FLDSPR 06L 5.9km`.

@@ -54,6 +54,7 @@ internal sealed class MapToolHost
     private double _missionStart;
     private List<MapShape> _visibleReceived = new();
     private List<MapShape> _receivedCandidates = new();
+    private List<MapShape> _erasableReceived = new();
     private readonly System.Func<uint, bool> _knowsSharedUnit;
     private readonly HashSet<uint> _killedUnits = new();
     private readonly System.Func<uint, bool> _isKilledUnit;
@@ -247,7 +248,7 @@ internal sealed class MapToolHost
         _knowsSharedUnit = _context.KnowsSharedUnit;
         _isKilledUnit = _killedUnits.Contains;
         _layer = new MapShapeLayer(settings, _context);
-        _eraser = new EraserTool(_context, _layer, () => _visibleReceived, CanEraseReceived,
+        _eraser = new EraserTool(_context, _layer, () => _erasableReceived, CanEraseReceived,
             shape => RequestSharedErase?.Invoke(shape) ?? false);
         _track = new TrackTool(_context, new GameTrackSource(settings, runways));
         // Rail order, each with its icon and the key that picks it, 1 to 9 by default. Each tool lives in its own folder under MapTools.
@@ -371,7 +372,7 @@ internal sealed class MapToolHost
         var cursor = _active >= 0 ? _input.Hover
             : open && !_menu.HeadHovered && map.IsCursorInMapRectangle() ? MapToolInput.CursorMeters(map) : null;
         // Without teammates' drawings there's nothing to name, so no hit test.
-        _author.Hover(_visibleReceived.Count > 0 && cursor is { } at ? _eraser.FindAt(at) : null, Received, OwnerName);
+        _author.Hover(_erasableReceived.Count > 0 && cursor is { } at ? _eraser.FindAt(at) : null, Received, OwnerName);
         if (open)
         {
             _menu.ShowAuthor(_author.Name, hudStyle);
@@ -748,15 +749,16 @@ internal sealed class MapToolHost
         if (changed)
         {
             (_visibleReceived, _receivedCandidates) = (_receivedCandidates, _visibleReceived);
+            _erasableReceived = _visibleReceived.GetRange(0, _visibleReceived.Count - _autoTracks.Count);
             _visibleReceivedVersion++;
         }
     }
 
     /// <summary>
     /// ATC mode's automatic tracks, from the plugin's map refresh. They show with the received drawings but live only
-    /// here: never sent, never in the undo history, and the eraser can't take them, since no teammate owns them. Their ids
+    /// here: never sent, never in the undo history, and the eraser passes over them to what's beneath, since no teammate owns them. Their ids
     /// count up from the bottom of the range, clear of the store's and the received ones. One that stays keeps its mark,
-    /// so its data block keeps its trend. They're on the channel new drawings go to, so they never draw dimmed.
+    /// channel switches included, so its data block keeps its trend. They're on the channel new drawings go to, so they never draw dimmed.
     /// </summary>
     public void SetAutoTracks(IReadOnlyList<(uint UnitId, System.Numerics.Vector2 Position, ShapeColor Color)> aircraft)
     {
@@ -775,12 +777,15 @@ internal sealed class MapToolHost
         var next = new List<TrackMark>(aircraft.Count);
         foreach (var (unitId, position, color) in aircraft)
         {
-            next.Add(_autoTracks.Find(mark => mark.At.UnitId == unitId && mark.Color == color && mark.Channel == _store.DrawingChannel) ??
-                new TrackMark(new MapPoint(position, unitId), color) { Id = _nextAutoTrackId++, Channel = _store.DrawingChannel });
+            var mark = _autoTracks.Find(kept => kept.At.UnitId == unitId && kept.Color == color) ??
+                new TrackMark(new MapPoint(position, unitId), color) { Id = _nextAutoTrackId++ };
+            mark.Channel = _store.DrawingChannel;
+            next.Add(mark);
         }
 
         _autoTracks = next;
         _autoTracksVersion++;
+        _visibleReceivedVersion++;
     }
 
     private bool CanEraseReceived(MapShape shape) => SharingEligible && RequestSharedErase != null &&
