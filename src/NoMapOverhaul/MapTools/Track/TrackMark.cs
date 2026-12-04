@@ -30,6 +30,9 @@ public sealed class TrackMark : MapShape
 
     public TrackTrend Trend { get; private set; }
 
+    /// <summary>The block for the 3D view while formation info shows on the aircraft, built with <see cref="Text"/>.</summary>
+    public string TextBesideFormation { get; private set; } = string.Empty;
+
     private int _revision;
 
     public override int Revision => _revision;
@@ -55,6 +58,7 @@ public sealed class TrackMark : MapShape
         Altitude = reading.Position.Y;
         RefreshedAt = now;
         Units = units;
+        TextBesideFormation = TrackBlock.Format(reading, Trend, reference, units, besideFormation: true);
         var text = TrackBlock.Format(reading, Trend, reference, units);
         if (text != Text)
         {
@@ -90,12 +94,12 @@ public sealed class TrackMark : MapShape
     }
 
     /// <summary>The block again in the 3D view, under the aircraft's own HUD marker.</summary>
-    public void AddWorldLabel(IMapView view, IWorldLabels labels)
+    public void AddWorldLabel(IMapView view, IWorldLabels labels, bool besideFormation)
     {
         if (Text.Length > 0)
         {
             view.TryResolveWorld(At, out var position);
-            labels.AddBelow(position, Text, Color);
+            labels.AddBelow(position, besideFormation ? TextBesideFormation : Text, Color);
         }
     }
 }

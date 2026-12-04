@@ -29,6 +29,7 @@ internal static class TrackToolTests
         ("the data block reads type, callsign, name, altitude, trend, speed, heading, and grid square", DataBlockPinned),
         ("the data block follows the metric unit setting", DataBlockMetric),
         ("an AI aircraft off the map grid gives a two-line block", DataBlockOffGrid),
+        ("beside formation info the block leaves out the type and altitude, and drops an empty first line", DataBlockBesideFormation),
         ("a block changes its grid square only when the square does", GridSquareChangesWithSquare),
         ("clicking an aircraft tracks it and clicking it again drops it", ClickTracksAndDrops),
         ("placing and dropping a track undoes like any drawing", DropUndoes),
@@ -40,6 +41,7 @@ internal static class TrackToolTests
         ("changing units rebuilds the block at once", UnitsRebuildAtOnce),
         ("each track draws a ring and its block in its own colour, and keeps its block when recoloured", DrawsRingAndBlock),
         ("the block shows under the aircraft in the 3D view unless turned off", BlockInHud),
+        ("the 3D block leaves out what formation info shows only on that aircraft, and the map block stays whole", HudBlockBesideFormation),
         ("a teammate's track gets its block from this player's game, and hides while the aircraft can't be read", ReceivedTrackUsesOwnGame),
         ("a shared track carries the aircraft's id and colour only", SharedTrackCarriesIdOnly),
         ("one block per aircraft: your own track first, then the first teammate's", OneBlockPerAircraft),
@@ -119,6 +121,16 @@ internal static class TrackToolTests
     {
         var reading = Reading("KR-67", null, null, new Vector2(5000, 0), 1500f, 300 * Knot, 89.6f);
         ExpectText(TrackBlock.Format(reading, TrackTrend.Level, null, DistanceUnit.NauticalMiles), "KR-67\n4.9k ft 300kt 090°");
+    }
+
+    private static void DataBlockBesideFormation()
+    {
+        var reading = Reading("FA-26", "Viper 1-1", "Baanish", new Vector2(0, 18 * 1852f), 3780f, 420 * Knot, 270f);
+        ExpectText(TrackBlock.Format(reading, TrackTrend.Climbing, "Jh122\nAGRPL RWY 32 140° 12nm", DistanceUnit.NauticalMiles, besideFormation: true),
+            "Viper 1-1 Baanish\n420kt 270°\nJh122\nAGRPL RWY 32 140° 12nm");
+        var ai = Reading("KR-67", null, null, new Vector2(5000, 0), 1500f, 300 * Knot, 89.6f);
+        ExpectText(TrackBlock.Format(ai, TrackTrend.Level, "Jh122", DistanceUnit.NauticalMiles, besideFormation: true), "300kt 090°\nJh122");
+        ExpectText(TrackBlock.Format(ai, TrackTrend.Level, null, DistanceUnit.Kilometres, besideFormation: true), "556km/h 090°");
     }
 
     private static void GridSquareChangesWithSquare()
@@ -269,6 +281,22 @@ internal static class TrackToolTests
         labels = new RecordingLabels();
         tool.OnFrame(labels);
         Expect(labels.Below.Count == 0, "expected no 3D block with the setting off");
+    }
+
+    private static void HudBlockBesideFormation()
+    {
+        var (tool, source, context) = Setup();
+        tool.OnClick(OnUnit(Viper));
+        source.FormationUnitId = Viper;
+        var labels = new RecordingLabels();
+        tool.OnFrame(labels);
+        ExpectText(labels.Below[0].Text, "Viper 1-1 Baanish\n420kt 270°\nZ3");
+        Expect(context.Shapes.Shapes.OfType<TrackMark>().Single().Text.StartsWith("FA-26 Viper 1-1 Baanish\n12.4k ft", StringComparison.Ordinal),
+            "expected the map block whole");
+        source.FormationUnitId = Tanker;
+        labels = new RecordingLabels();
+        tool.OnFrame(labels);
+        Expect(labels.Below[0].Text.StartsWith("FA-26 Viper 1-1 Baanish\n", StringComparison.Ordinal), "expected the block whole with formation info on another aircraft");
     }
 
     private static void ReceivedTrackUsesOwnGame()
@@ -460,6 +488,7 @@ internal static class TrackToolTests
         public float Time { get; set; } = 10f;
         public int MaxTracks { get; set; } = 10;
         public bool ShowInHud { get; set; } = true;
+        public uint FormationUnitId { get; set; }
 
         public List<string> Lines { get; } = new();
 

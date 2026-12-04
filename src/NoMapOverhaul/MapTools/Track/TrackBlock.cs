@@ -124,23 +124,40 @@ public static class TrackBlock
     }
 
     /// <param name="reference">The third line, or null for none.</param>
-    public static string Format(in AircraftReading reading, TrackTrend trend, string? reference, DistanceUnit unit)
+    /// <param name="besideFormation">
+    /// For the 3D view while formation info shows on the aircraft: the type and the altitude with its trend are left out,
+    /// since the game's label and formation info show them there, and a first line left empty is dropped.
+    /// </param>
+    public static string Format(in AircraftReading reading, TrackTrend trend, string? reference, DistanceUnit unit, bool besideFormation = false)
     {
         var text = new StringBuilder(64);
-        text.Append(reading.TypeName);
+        if (!besideFormation)
+        {
+            text.Append(reading.TypeName);
+        }
+
         if (reading.Callsign != null)
         {
-            text.Append(' ').Append(Cut(reading.Callsign));
+            text.Append(text.Length > 0 ? " " : string.Empty).Append(Cut(reading.Callsign));
         }
 
         if (reading.Name != null)
         {
-            text.Append(' ').Append(Cut(reading.Name));
+            text.Append(text.Length > 0 ? " " : string.Empty).Append(Cut(reading.Name));
         }
 
-        text.Append('\n').Append(Altitude(reading.Position.Y, unit));
-        text.Append(trend == TrackTrend.Climbing ? ClimbMark : trend == TrackTrend.Descending ? DescentMark : string.Empty);
-        text.Append(' ').Append(NavFormat.Speed(reading.Speed, unit)).Append(' ').Append(Heading(reading.Heading));
+        if (text.Length > 0)
+        {
+            text.Append('\n');
+        }
+
+        if (!besideFormation)
+        {
+            text.Append(Altitude(reading.Position.Y, unit));
+            text.Append(trend == TrackTrend.Climbing ? ClimbMark : trend == TrackTrend.Descending ? DescentMark : string.Empty).Append(' ');
+        }
+
+        text.Append(NavFormat.Speed(reading.Speed, unit)).Append(' ').Append(Heading(reading.Heading));
         if (reference != null)
         {
             text.Append('\n').Append(reference);
