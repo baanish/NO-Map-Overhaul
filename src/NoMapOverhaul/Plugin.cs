@@ -6,6 +6,7 @@ using NoMapOverhaul.Diagnostics;
 using NoMapOverhaul.Drawing;
 using NoMapOverhaul.Hud;
 using NoMapOverhaul.MapTools;
+using NoMapOverhaul.MapTools.Runway;
 using NoMapOverhaul.Runways;
 using NoMapOverhaul.Sharing;
 using BepInEx;
@@ -57,6 +58,10 @@ public sealed class Plugin : BaseUnityPlugin
     private readonly HashSet<string> _airbaseNames = new();
     private readonly DrawingRecovery _recovery = new();
     private Airbase.Runway.RunwayUsage? _approach;
+    private readonly List<AtcPattern> _atcPatterns = new();
+    private readonly List<FlatVector> _atcAirbases = new();
+    private readonly List<ShapeColor> _atcAirbaseColors = new();
+    private readonly List<(uint UnitId, FlatVector Position, ShapeColor Color)> _autoTracks = new();
     private Aircraft? _checkedAircraft;
     private bool _checkedIsHelicopter;
 
@@ -404,13 +409,134 @@ public sealed class Plugin : BaseUnityPlugin
         _approaches.ToolsShown = _settings.ShowMapTools.Value || _settings.PerfTestShowsDrawings;
         _approaches.Vtol = aircraft != null && aircraft.GetControlsFilter() is { } controls && controls.HasAutoHover();
         _approach = SelectApproach(rotary ? null : flying);
+        ShareRunwayPick(aircraft, flying);
+        CollectAtcPatterns(map.HQ, aircraft);
         _mapOverlay.Render(map, _runways, _approach, _approaches.Targeted is null ? null : _approaches.PatternLeft, _approaches.TargetedOnShip,
-            _approaches.TargetedOnShip && _approaches.Orbit, _approaches.Slot, _approaches.Vtol, flying, _hudCallout.HudStyle);
+            _approaches.TargetedOnShip && _approaches.Orbit, _approaches.Slot, _approaches.Vtol, flying, _hudCallout.HudStyle, _atcPatterns);
 
         // The boundary keeps the icon layer's first slot and the names the one after it, so both draw under the runways.
         CollectNamedAirbases();
         _labelOverlay.Render(map, _namedAirbases, _hudCallout.HudStyle);
         _boundaryOverlay.Render(map, _airbases);
+    }
+
+    /// <summary>
+    /// Shares the targeted runway end on the ATC channel while flying. The last pick is kept until something in it
+    /// changes, since sharing sends again whenever the pick is a new object.
+    /// </summary>
+    private void ShareRunwayPick(Aircraft? aircraft, FlatVector? flying)
+    {
+        var channel = _mapTools.AtcChannel;
+        if (channel == null || aircraft == null || flying is not { } at || _approaches.Targeted is not { } targeted ||
+            _approaches.Runways[targeted.RunwayIndex] is not { airbase: { } airbase } runway ||
+            airbase.NetworknetworkUniqueName is not { Length: > 0 and <= RunwayPick.MaxAirbaseLength } name)
+        {
+            _mapTools.SetRunwayPick(null);
+            return;
+        }
+
+        var id = aircraft.persistentID.Id;
+        if (_mapTools.RunwayPick is { } kept && kept.Channel == channel &&
+            kept.Matches(id, name, runway.index, targeted.Reverse, _approaches.Slot, _approaches.PatternLeft))
+        {
+            return;
+        }
+
+        _mapTools.SetRunwayPick(new RunwayPick(new MapPoint(at, id), name, runway.index, targeted.Reverse, _approaches.Slot,
+            _approaches.PatternLeft, _mapTools.Context.Color) { Id = RunwayPick.ShapeId, Channel = channel });
+    }
+
+    /// <summary>
+    /// ATC mode, re-read on every map refresh. It's on while the player broadcasts on the ATC channel and isn't flying,
+    /// so a pilot on the channel never gets it. Each friendly airbase, carriers included, takes a colour from its place in
+    /// the side's list. The runway in use ATC set there draws its pattern in that colour, and an airbase with none set
+    /// shows its runways as usual. Each pick a pilot shares on the channel draws over them in the pilot's colour. Every
+    /// aircraft the side knows within 10 nm of a friendly airbase is tracked, in that airbase's colour, under the Track
+    /// tool's fair play rule and up to Most tracks.
+    /// </summary>
+    private void CollectAtcPatterns(FactionHQ? hq, Aircraft? aircraft)
+    {
+        _atcPatterns.Clear();
+        _atcAirbases.Clear();
+        _atcAirbaseColors.Clear();
+        _approaches.PilotPicks.Clear();
+        _autoTracks.Clear();
+        var channel = _mapTools.AtcChannel;
+        var atc = hq != null && aircraft == null && channel != null;
+        _approaches.Atc = atc;
+        _mapTools.AtcMode = atc;
+        if (!atc)
+        {
+            _mapTools.SetAutoTracks(_autoTracks);
+            return;
+        }
+
+        var index = 0;
+        foreach (var airbase in hq!.GetAirbases())
+        {
+            var color = AtcView.AirbaseColor(index++);
+            if (airbase.center != null)
+            {
+                var center = airbase.center.GlobalPosition();
+                _atcAirbases.Add(new FlatVector(center.x, center.z));
+                _atcAirbaseColors.Add(color);
+            }
+
+            if (_approaches.InUse.TryGetValue(airbase, out var usage))
+            {
+                var side = airbase.AttachedAirbase ? string.Empty : RunwayMapOverlay.ParallelSide(usage.Runway);
+                var left = ApproachPattern.DefaultLeft(airbase.AttachedAirbase, false, usage.Reverse ? RunwayNames.Mirrored(side) : side);
+                _atcPatterns.Add(new AtcPattern(usage, left, airbase.AttachedAirbase, 1, color.ToColor32()));
+            }
+        }
+
+        foreach (var pick in _mapTools.ReceivedPicks)
+        {
+            if (!string.Equals(pick.Channel, channel, System.StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            foreach (var airbase in hq.GetAirbases())
+            {
+                if (airbase.NetworknetworkUniqueName != pick.Airbase || airbase.runways == null)
+                {
+                    continue;
+                }
+
+                foreach (var runway in airbase.runways)
+                {
+                    if (runway?.Start != null && runway.End != null && runway.index == pick.Runway)
+                    {
+                        var usage = new Airbase.Runway.RunwayUsage(runway, pick.Reverse);
+                        _atcPatterns.Add(new AtcPattern(usage, pick.PatternLeft, airbase.AttachedAirbase, pick.Slot, pick.Color.ToColor32()));
+                        _approaches.PilotPicks[pick.Aircraft.UnitId] = usage;
+                    }
+                }
+            }
+        }
+
+        foreach (var other in UnitRegistry.allAircraft)
+        {
+            if (_autoTracks.Count >= _settings.MapToolMaxTracks.Value)
+            {
+                break;
+            }
+
+            if (other == null || other.disabled || (other.NetworkHQ != null && other.NetworkHQ != hq && !hq.IsTargetPositionAccurate(other, 20f)))
+            {
+                continue;
+            }
+
+            var global = other.GlobalPosition();
+            var position = new FlatVector(global.x, global.z);
+            if (AtcView.NearestAirbase(position, _atcAirbases) is { } nearest)
+            {
+                _autoTracks.Add((other.persistentID.Id, position, _atcAirbaseColors[nearest]));
+            }
+        }
+
+        _mapTools.SetAutoTracks(_autoTracks);
     }
 
     /// <summary>

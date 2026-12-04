@@ -88,9 +88,10 @@ internal sealed class ApproachLineGraphic
     /// <param name="slot">The pilot's place in the landing queue, 1 to <see cref="ApproachPattern.SlotCount"/>, which turns base later.</param>
     /// <param name="vtol">True when the player's aircraft can hover, which flies a carrier's smaller circuit and orbit.</param>
     /// <param name="aircraft">The flying aircraft, in meters, which a targeted end draws the way in from; null while not flying.</param>
+    /// <param name="colorOverride">A colour in place of the approach line's setting, as ATC mode gives each pattern its own.</param>
     public void Update(Airbase.Runway.RunwayUsage? approach, bool? patternLeft, bool carrier, bool orbit, int slot, bool vtol, FlatVector? aircraft, ModSettings settings,
         float factor,
-        float inverseScale, TextMeshProUGUI? hudStyle)
+        float inverseScale, TextMeshProUGUI? hudStyle, Color? colorOverride = null)
     {
         if (approach is not { } usage)
         {
@@ -112,7 +113,7 @@ internal sealed class ApproachLineGraphic
         var (patternOffset, turnRadius, beside, slotStep) = ApproachPattern.Size(carrier, vtol, settings.ApproachPatternOffsetNm.Value * NavFormat.MetersPerNauticalMile);
         var (picture, stagger) = ApproachPattern.Drawn(patternLeft is not null && settings.ApproachPattern.Value, orbit, slot, slotStep);
         var upwind = settings.ApproachPatternUpwindNm.Value * NavFormat.MetersPerNauticalMile;
-        var lineColor = settings.ApproachLineColor.Value;
+        var lineColor = colorOverride ?? settings.ApproachLineColor.Value;
         var rim = settings.ApproachBorderWidth.Value * inverseScale;
         var rimColor = settings.OutlineColor.Value;
         Rebuild(((threshold, farEnd, factor, inverseScale, width, lineColor, rim, rimColor), (line, length, unit, marks),
@@ -130,7 +131,7 @@ internal sealed class ApproachLineGraphic
         var outward = (threshold - farEnd).normalized;
         var right = new Vector2(-outward.y, outward.x);
         var labelSize = DynamicMap.mapMaximized ? settings.RunwayLabelSize.Value : settings.MinimapRunwayLabelSize.Value;
-        var color = settings.ApproachLineColor.Value;
+        var color = lineColor;
         color.a = 1f;
         for (var mark = 1; mark <= numbered; mark++)
         {

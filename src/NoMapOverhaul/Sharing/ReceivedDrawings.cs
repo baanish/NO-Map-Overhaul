@@ -4,6 +4,7 @@ using NoMapOverhaul.MapTools;
 using NoMapOverhaul.MapTools.BearingRange;
 using NoMapOverhaul.MapTools.Circle;
 using NoMapOverhaul.MapTools.Pen;
+using NoMapOverhaul.MapTools.Runway;
 using NoMapOverhaul.MapTools.Text;
 using NoMapOverhaul.MapTools.Track;
 using NoMapOverhaul.MapTools.Waypoint;
@@ -184,6 +185,8 @@ public sealed class ReceivedDrawings
                 return true;
             case TrackMark a when right is TrackMark b:
                 return SamePoint(a.At, b.At);
+            case RunwayPick a when right is RunwayPick b:
+                return a.Matches(b.Aircraft.UnitId, b.Airbase, b.Runway, b.Reverse, b.Slot, b.PatternLeft);
             default:
                 return false;
         }
@@ -233,7 +236,7 @@ public static class SharedShapeVisibility
     /// zero position and elevation, and each recipient places it from its own tracks.
     /// </summary>
     public static bool CanShare(MapShape shape) =>
-        shape is BearingRangeShape or CircleShape or PenStroke or TextNote or WaypointRoute or TrackMark;
+        shape is BearingRangeShape or CircleShape or PenStroke or TextNote or WaypointRoute or TrackMark or RunwayPick;
 
     /// <summary>Every anchor must pass the recipient's visibility check; sender fallback data cannot establish visibility.</summary>
     public static bool HasKnownAnchors(MapShape shape, Func<uint, bool> known)
@@ -255,6 +258,8 @@ public static class SharedShapeVisibility
                 return true;
             case TrackMark track:
                 return Visible(track.At);
+            case RunwayPick pick:
+                return Visible(pick.Aircraft);
             default:
                 return false;
         }

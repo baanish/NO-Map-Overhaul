@@ -31,6 +31,15 @@ public interface IRunwayTarget
 
     /// <summary>Marks the end a click would target, under the cursor, on the map; null takes the mark away.</summary>
     void Hover(ApproachChoice? end);
+
+    /// <summary>True in ATC mode, where a click sets its airbase's runway in use instead of the target.</summary>
+    bool Atc { get; }
+
+    /// <summary>Whether the end is the runway in use ATC set at its airbase.</summary>
+    bool IsInUse(ApproachChoice end);
+
+    /// <summary>Makes the end its airbase's runway in use, replacing the one before, or with false clears that airbase's.</summary>
+    void SetInUse(ApproachChoice end, bool inUse);
 }
 
 /// <summary>
@@ -53,6 +62,7 @@ public sealed class RunwayTool : MapTool
     private const string IdleStatus = "Click a runway end to target it and show its approaches.";
     private const string TargetedStatus = "Flip: other side. Slot: place in line, base 10 s later each. Clear: nearest runway.";
     private const string DeckStatus = "Flip: other side. Orbit: ship's orbit instead. Slot: place in line. Clear: nearest runway.";
+    private const string AtcStatus = "ATC: click a runway end to put it in use at its airbase. Click it again or right click to clear.";
     private const string DeckOrbitStatus = "Flip: other side. Circuit: circuit instead. Clear: nearest runway.";
     private static readonly string[][] TargetedOptions = EachSlot(slot => new[] { "Flip", slot, "Clear" });
     private static readonly string[][] DeckOptions = EachSlot(slot => new[] { "Flip", "Orbit", slot, "Clear" });
@@ -69,7 +79,7 @@ public sealed class RunwayTool : MapTool
     public override string Name => "Runway";
 
     public override string Status =>
-        _target.Targeted is null ? IdleStatus : !_target.TargetedOnShip ? TargetedStatus : _target.Orbit ? DeckOrbitStatus : DeckStatus;
+        _target.Atc ? AtcStatus : _target.Targeted is null ? IdleStatus : !_target.TargetedOnShip ? TargetedStatus : _target.Orbit ? DeckOrbitStatus : DeckStatus;
 
     /// <summary>
     /// Orbit and Circuit are one button whose label says what it does next, and Slot one that names the current place
@@ -77,7 +87,7 @@ public sealed class RunwayTool : MapTool
     /// its labels by reference every frame.
     /// </summary>
     public override IReadOnlyList<string> Options =>
-        _target.Targeted is null ? Array.Empty<string>()
+        _target.Atc || _target.Targeted is null ? Array.Empty<string>()
         : !_target.TargetedOnShip ? TargetedOptions[_target.Slot - 1]
         : _target.Orbit ? DeckOrbitOptions
         : DeckOptions[_target.Slot - 1];
@@ -120,12 +130,30 @@ public sealed class RunwayTool : MapTool
             return;
         }
 
+        if (_target.Atc)
+        {
+            _target.SetInUse(end, !_target.IsInUse(end));
+            return;
+        }
+
         _target.Target(Nullable.Equals(end, _target.Targeted) ? null : end);
     }
 
-    public override bool HasMarkAt(Vector2 position) => _target.Targeted is { } targeted && Nullable.Equals(EndAt(position), targeted);
+    public override bool HasMarkAt(Vector2 position) => _target.Atc
+        ? EndAt(position) is { } end && _target.IsInUse(end)
+        : _target.Targeted is { } targeted && Nullable.Equals(EndAt(position), targeted);
 
-    public override void OnRightClick(MapPointer pointer) => _target.Target(null);
+    public override void OnRightClick(MapPointer pointer)
+    {
+        if (!_target.Atc)
+        {
+            _target.Target(null);
+        }
+        else if (EndAt(pointer.Position) is { } end)
+        {
+            _target.SetInUse(end, false);
+        }
+    }
 
     public override void OnPointerMove(MapPointer pointer) => _cursor = pointer.Position;
 

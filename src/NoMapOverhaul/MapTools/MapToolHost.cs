@@ -58,13 +58,16 @@ internal sealed class MapToolHost
     private readonly HashSet<uint> _killedUnits = new();
     private readonly System.Func<uint, bool> _isKilledUnit;
     private int _visibleReceivedVersion;
-    private (int Version, float MapTick, bool Testing, bool ShowsReceived) _receivedKey = (-1, -1f, false, false);
+    private (int Version, float MapTick, bool Testing, bool ShowsReceived, int AutoTracks) _receivedKey = (-1, -1f, false, false, -1);
+    private List<TrackMark> _autoTracks = new();
+    private int _autoTracksVersion;
+    private int _nextAutoTrackId = int.MinValue;
     private int _active = -1;
     private int _unfinished = -1;
     private string? _broadcastConfiguration;
     private string? _receiveConfiguration;
     private PerfSharing? _configuredPerf;
-    private (string Channel, string Error, bool Enabled, string Transport) _sharingStatusKey;
+    private (string Channel, string Error, bool Enabled, string Transport, bool Atc) _sharingStatusKey;
     private string _sharingStatus = string.Empty;
     private bool _editingChannels;
     private bool _pickingColor;
@@ -109,7 +112,45 @@ internal sealed class MapToolHost
     private IReadOnlyList<MapShape>? _heldShapes;
     private bool _sendsStore;
     private List<MapShape>? _outgoing;
-    private (object? Held, int Store) _outgoingKey = (null, -1);
+    private (object? Held, int Store, object? Pick) _outgoingKey = (null, -1, null);
+    private RunwayPick? _pick;
+    private readonly List<RunwayPick> _receivedPicks = new();
+
+    /// <summary>Has sharing send <paramref name="pick"/> ahead of the player's drawings, or stop sending one when null.</summary>
+    public void SetRunwayPick(RunwayPick? pick) => _pick = pick;
+
+    public RunwayPick? RunwayPick => _pick;
+
+    /// <summary>The channel ATC mode and runway picks run on, matched in any case.</summary>
+    public const string AtcChannelName = "ATC";
+
+    /// <summary>True while the plugin has ATC mode on, shown in the channel status.</summary>
+    public bool AtcMode { get; set; }
+
+    /// <summary>The player's broadcast channel named <see cref="AtcChannelName"/> while sharing can send, else null.</summary>
+    public string? AtcChannel
+    {
+        get
+        {
+            if (!SharingEligible)
+            {
+                return null;
+            }
+
+            foreach (var name in SharingBroadcast)
+            {
+                if (string.Equals(name, AtcChannelName, System.StringComparison.OrdinalIgnoreCase))
+                {
+                    return name;
+                }
+            }
+
+            return null;
+        }
+    }
+
+    /// <summary>The runway picks teammates share on channels this player receives, gathered each frame.</summary>
+    public IReadOnlyList<RunwayPick> ReceivedPicks => _receivedPicks;
     private int _outgoingVersion;
 
     /// <summary>Has sharing send <paramref name="held"/>, after the store's drawings if <paramref name="sendStore"/>, until <see cref="ReleaseOutgoing"/>.</summary>
@@ -146,23 +187,35 @@ internal sealed class MapToolHost
 
     private void RefreshOutgoing()
     {
-        var key = (_heldShapes as object, _heldShapes == null || _sendsStore ? _store.Version : -1);
-        if (ReferenceEquals(key.Item1, _outgoingKey.Held) && key.Item2 == _outgoingKey.Store)
+        var key = (_heldShapes as object, _heldShapes == null || _sendsStore ? _store.Version : -1, _pick as object);
+        if (ReferenceEquals(key.Item1, _outgoingKey.Held) && key.Item2 == _outgoingKey.Store && ReferenceEquals(key.Item3, _outgoingKey.Pick))
         {
             return;
         }
 
         _outgoingKey = key;
         _outgoingVersion++;
-        if (_heldShapes == null)
+        if (_heldShapes == null && _pick == null)
         {
             _outgoing = null;
             return;
         }
 
+        // The pick first, so a snapshot cut at the wire limits still carries it.
+        _outgoing = new List<MapShape>(1 + (_heldShapes?.Count ?? 0) + (_heldShapes == null || _sendsStore ? _store.Shapes.Count : 0));
+        if (_pick != null)
+        {
+            _outgoing.Add(_pick);
+        }
+
+        if (_heldShapes == null)
+        {
+            _outgoing.AddRange(_store.Shapes);
+            return;
+        }
+
         // The test's drawings first: a snapshot past the wire limits keeps its first drawings, and a teammate testing too
         // must get the whole test set. One who isn't testing gets only the player's own, the test's channel filtered out.
-        _outgoing = new List<MapShape>(_heldShapes.Count + (_sendsStore ? _store.Shapes.Count : 0));
         if (_sendsStore)
         {
             _outgoing.AddRange(_store.Shapes);
@@ -336,10 +389,12 @@ internal sealed class MapToolHost
             tool.OnFrame(_worldLabels);
         }
 
+        _receivedPicks.Clear();
         foreach (var shape in _visibleReceived)
         {
             switch (shape)
             {
+                case RunwayPick pick: _receivedPicks.Add(pick); break;
                 case BearingRangeShape bearing: bearing.AddWorldLabel(_context, _worldLabels); break;
                 case TextNote note: note.AddWorldLabel(_context, _worldLabels); break;
                 case CircleShape circle: circle.AddWorldRing(_context, _worldLabels); break;
@@ -360,6 +415,7 @@ internal sealed class MapToolHost
     /// </summary>
     public void Reset()
     {
+        _pick = null;
         _editingChannels = false;
         _pickingColor = false;
         _input.Reset();
@@ -580,13 +636,13 @@ internal sealed class MapToolHost
 
     private string ChannelStatus()
     {
-        var key = (_store.DrawingChannel, ChannelError, _settings.MapSharingEnabled.Value, SharingStatus);
+        var key = (_store.DrawingChannel, ChannelError, _settings.MapSharingEnabled.Value, SharingStatus, AtcMode);
         if (key != _sharingStatusKey || _sharingStatus.Length == 0)
         {
             _sharingStatusKey = key;
             _sharingStatus = !ChannelsValid ? "Local. " + ChannelError
                 : _store.DrawingChannel.Length == 0 ? "Receive only. " + (_settings.MapSharingEnabled.Value ? SharingStatus : "Sharing off.")
-                : "Broadcast: " + _store.DrawingChannel + ". " + (_settings.MapSharingEnabled.Value ? SharingStatus : "Sharing off.");
+                : (AtcMode ? "ATC mode. " : string.Empty) + "Broadcast: " + _store.DrawingChannel + ". " + (_settings.MapSharingEnabled.Value ? SharingStatus : "Sharing off.");
         }
 
         return _sharingStatus;
@@ -638,7 +694,7 @@ internal sealed class MapToolHost
         }
 
         UnitDeath.ForgetDrawings(_store, RouteProgress, unitId);
-        _receivedKey = (-1, -1f, false, false);
+        _receivedKey = (-1, -1f, false, false, -1);
     }
 
     /// <summary>A building the game repaired is back under the same ID, so drawings on it show and its next kill counts.</summary>
@@ -646,7 +702,7 @@ internal sealed class MapToolHost
     {
         if (_killedUnits.Remove(unitId))
         {
-            _receivedKey = (-1, -1f, false, false);
+            _receivedKey = (-1, -1f, false, false, -1);
         }
     }
 
@@ -658,7 +714,7 @@ internal sealed class MapToolHost
     /// </summary>
     private void RefreshReceived(DynamicMap map)
     {
-        var key = (Received.Version, map.mapLastUpdated, _settings.PerfTestShowsDrawings, PerfShowsReceived);
+        var key = (Received.Version, map.mapLastUpdated, _settings.PerfTestShowsDrawings, PerfShowsReceived, _autoTracksVersion);
         if (key.Equals(_receivedKey))
         {
             return;
@@ -681,6 +737,8 @@ internal sealed class MapToolHost
             }
         }
 
+        _receivedCandidates.AddRange(_autoTracks);
+
         var changed = _receivedCandidates.Count != _visibleReceived.Count;
         for (var i = 0; !changed && i < _receivedCandidates.Count; i++)
         {
@@ -692,6 +750,36 @@ internal sealed class MapToolHost
             (_visibleReceived, _receivedCandidates) = (_receivedCandidates, _visibleReceived);
             _visibleReceivedVersion++;
         }
+    }
+
+    /// <summary>
+    /// ATC mode's automatic tracks, from the plugin's map refresh. They show with the received drawings but live only
+    /// here: never sent, never in the undo history, and the eraser can't take them, since no teammate owns them. Their ids
+    /// count up from the bottom of the range, clear of the store's and the received ones. One that stays keeps its mark,
+    /// so its data block keeps its trend.
+    /// </summary>
+    public void SetAutoTracks(IReadOnlyList<(uint UnitId, System.Numerics.Vector2 Position, ShapeColor Color)> aircraft)
+    {
+        var changed = aircraft.Count != _autoTracks.Count;
+        for (var i = 0; !changed && i < aircraft.Count; i++)
+        {
+            changed = _autoTracks[i].At.UnitId != aircraft[i].UnitId || _autoTracks[i].Color != aircraft[i].Color;
+        }
+
+        if (!changed)
+        {
+            return;
+        }
+
+        var next = new List<TrackMark>(aircraft.Count);
+        foreach (var (unitId, position, color) in aircraft)
+        {
+            next.Add(_autoTracks.Find(mark => mark.At.UnitId == unitId && mark.Color == color) ??
+                new TrackMark(new MapPoint(position, unitId), color) { Id = _nextAutoTrackId++, Channel = _store.DrawingChannel });
+        }
+
+        _autoTracks = next;
+        _autoTracksVersion++;
     }
 
     private bool CanEraseReceived(MapShape shape) => SharingEligible && RequestSharedErase != null &&

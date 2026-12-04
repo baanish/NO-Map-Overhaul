@@ -5,6 +5,7 @@ using NoMapOverhaul.MapTools;
 using NoMapOverhaul.MapTools.BearingRange;
 using NoMapOverhaul.MapTools.Circle;
 using NoMapOverhaul.MapTools.Pen;
+using NoMapOverhaul.MapTools.Runway;
 using NoMapOverhaul.MapTools.Text;
 using NoMapOverhaul.MapTools.Waypoint;
 using NoMapOverhaul.Sharing;
@@ -21,6 +22,7 @@ internal static class DrawingProtocolTests
         ("drawing protocol puts no anchored fallback coordinates on the wire", AnchoredWire),
         ("shared BRA wire keeps unit IDs and fixed geometry while rejecting sender track data", BearingWire),
         ("drawing protocol shares single-click pen dots and rejects empty strokes", PenDots),
+        ("a shared runway pick keeps its airbase, runway end, slot, side and pilot", PickWire),
         ("drawing protocol preserves handshake subscriptions and sessions", Handshakes),
         ("drawing protocol rejects other versions on every packet kind and tells them from malformed data", PreviousVersion),
         ("native drawing header reads only the fixed prefix before version filtering", NativeHeader),
@@ -243,6 +245,27 @@ internal static class DrawingProtocolTests
         Point(waypoints[0].Point, Vector2.Zero, 333); Point(waypoints[1].Point, new Vector2(-24, 25), 0);
     }
 
+    private static RunwayPick Pick(uint pilot = 55, string airbase = "<UNIT_AIRBASE>++carrier_1", bool reverse = true, int slot = 3) =>
+        Stamp(new RunwayPick(new MapPoint(new Vector2(3, 4), pilot), airbase, 2, reverse, slot, true, Color), RunwayPick.ShapeId);
+
+    private static void PickWire()
+    {
+        var original = Pick();
+        var copy = (RunwayPick)Decode(Encode(Packet(original, Note()))).Shapes[0];
+        Point(copy.Aircraft, Vector2.Zero, 55);
+        Expect(copy.Id == RunwayPick.ShapeId && copy.Airbase == original.Airbase && copy.Runway == 2 && copy.Reverse &&
+            copy.Slot == 3 && copy.PatternLeft, "pick fields preserved");
+        var near = Encode(Packet(Pick(reverse: false)));
+        var far = Encode(Packet(Pick()));
+        var flags = Enumerable.Range(0, near.Length).First(i => near[i] != far[i]);
+        Expect(!((RunwayPick)Decode(near).Shapes[0]).Reverse, "the near end decodes as the near end");
+        Reject(Replace(near, flags, new byte[] { 4 }));
+        Reject(Replace(near, flags - 1, new byte[] { 0 }));
+        Reject(Packet(Pick(pilot: 0)));
+        Reject(Packet(Pick(airbase: "")));
+        Reject(Packet(Pick(slot: 0)));
+    }
+
     private static void AnchoredWire()
     {
         var anchored = Encode(Packet(Note()));
@@ -364,18 +387,19 @@ internal static class DrawingProtocolTests
         foreach (var packet in packets)
         {
             var bytes = Encode(packet);
-            Expect(bytes[4] == 7, "shared tracks need protocol version seven");
+            Expect(bytes[4] == 8, "shared runway picks need protocol version eight");
             Expect(BitConverter.ToUInt32(bytes, DrawingProtocol.SequenceOffset) == packet.Sequence,
                 "the receiver reads a snapshot's sequence before decoding it");
             Decode(bytes);
+            Reject(Replace(bytes, 4, new byte[] { 7 }));
             Reject(Replace(bytes, 4, new byte[] { 6 }));
             Reject(Replace(bytes, 4, new byte[] { 5 }));
             Reject(Replace(bytes, 4, new byte[] { 4 }));
             Reject(Replace(bytes, 4, new byte[] { 3 }));
             Reject(Replace(bytes, 4, new byte[] { 2 }));
             Expect(!DrawingProtocol.IsOtherVersion(bytes) && DrawingProtocol.IsOtherVersion(Replace(bytes, 4, new byte[] { 3 })) &&
-                DrawingProtocol.IsOtherVersion(Replace(bytes, 4, new byte[] { 6 })) &&
-                DrawingProtocol.IsOtherVersion(Replace(bytes, 4, new byte[] { 8 })), "another release's frames are told apart from malformed data");
+                DrawingProtocol.IsOtherVersion(Replace(bytes, 4, new byte[] { 7 })) &&
+                DrawingProtocol.IsOtherVersion(Replace(bytes, 4, new byte[] { 9 })), "another release's frames are told apart from malformed data");
             Expect(!DrawingProtocol.IsOtherVersion(Replace(bytes, 0, new byte[] { 0 })), "a frame without the magic is malformed, not another version");
         }
     }

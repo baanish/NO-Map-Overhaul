@@ -143,9 +143,11 @@ On the full map the data block takes the upper right of its ring when that's cle
 
 A track is a drawing. Undo, the Eraser, right click, and **Clear** remove it, and it goes to your Broadcast channel like any other drawing. A teammate receives which aircraft you track and nothing else: their own game builds the block from what it shows them. Each aircraft shows one block, your own track first. A track goes when its aircraft is destroyed, lands and leaves the game, or leaves your side, and an enemy's track goes when your side loses its accurate fix.
 
+In [ATC mode](USER_GUIDE.md#atc-mode), every aircraft within 10 nm of a friendly airbase is tracked on its own, in that airbase's colour. Those tracks stay on your map, and the Eraser and undo leave them alone.
+
 ## Runway
 
-The Runway tool targets one end of a friendly runway or carrier deck, so its approach line and traffic pattern show wherever you are. Point near a runway end and a bar across its threshold, with a short stub of centre line, marks the end a click picks. Click to target it. **Flip** above the map moves the targeted end's traffic pattern to the other side. Click the targeted end again, right click it, or click **Clear** to go back to the nearest runway's line. The target isn't a drawing: undo, the rail's **Clear**, and sharing leave it alone. The [user guide](USER_GUIDE.md#targeting-a-runway) covers what the line and the pattern show.
+The Runway tool targets one end of a friendly runway or carrier deck, so its approach line and traffic pattern show wherever you are. Point near a runway end and a bar across its threshold, with a short stub of centre line, marks the end a click picks. Click to target it. **Flip** above the map moves the targeted end's traffic pattern to the other side. Click the targeted end again, right click it, or click **Clear** to go back to the nearest runway's line. The target isn't a drawing: undo and the rail's **Clear** leave it alone, and it's shared only on a Broadcast channel named `ATC`. In [ATC mode](USER_GUIDE.md#atc-mode), a click puts an end in use at its airbase instead of targeting it. The [user guide](USER_GUIDE.md#targeting-a-runway) covers what the line and the pattern show.
 
 ## Planning ideas
 
