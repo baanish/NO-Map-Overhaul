@@ -36,7 +36,7 @@ internal static class TrackToolTests
         ("a targeted runway adds its line under the grid square, and clearing it takes the line away", RunwayLineWhileTargeted),
         ("a track whose fix holds without a live sighting measures its runway line from its last known position", StaleFixRunwayFromShown),
         ("a pilot's off-norm pick turns their track the off-norm colour, and a pick back in the norm turns it back", OffNormPickRecoloursTrack),
-        ("an off-norm pick shows on a track of every palette colour, white included", OffNormShowsInEveryPaletteColour),
+        ("an off-norm track gets a second ring on every palette colour, white included, and keeps its runway line", OffNormShowsInEveryPaletteColour),
         ("clicking an aircraft tracks it and clicking it again drops it", ClickTracksAndDrops),
         ("placing and dropping a track undoes like any drawing", DropUndoes),
         ("clicking the ground or a non-friendly unit tracks nothing", ClickRefusesOthers),
@@ -202,13 +202,17 @@ internal static class TrackToolTests
         {
             var normal = DrawnPick(color, offNorm: false);
             var offNorm = DrawnPick(color, offNorm: true);
-            Expect(offNorm.Text.Contains(AtcView.OffNormMark + "SNDRFT 18 ") && !normal.Text.Contains(AtcView.OffNormMark),
-                $"expected only the off-norm block to carry the mark on a track in {color}, got '{normal.Text}' and '{offNorm.Text}'");
-            Expect(offNorm.Color == AtcView.OffNormColor, $"expected the off-norm track in the off-norm colour, not {offNorm.Color}");
+            Expect(normal.Rings.Count == 1 && normal.Rings[0].Color == color,
+                $"expected one ring in {color} for a pick in the norm, got {normal.Rings.Count}");
+            Expect(offNorm.Rings.Count == 2 && offNorm.Rings[0].Color == AtcView.OffNormColor && offNorm.Rings[1].Color == AtcView.OffNormColor &&
+                   offNorm.Rings[1].Radius > offNorm.Rings[0].Radius && offNorm.Rings[0].Center == offNorm.Rings[1].Center,
+                $"expected a second, wider off-norm ring round a track in {color}, got {offNorm.Rings.Count} rings");
+            Expect(normal.Labels[0].Text == offNorm.Labels[0].Text && normal.Labels[0].Text.Contains("SNDRFT 18 ") && !normal.Labels[0].Text.Contains("!"),
+                $"expected the same runway line on and off the norm, got '{normal.Labels[0].Text}' and '{offNorm.Labels[0].Text}'");
         }
     }
 
-    private static (string Text, ShapeColor Color) DrawnPick(ShapeColor color, bool offNorm)
+    private static RecordingCanvas DrawnPick(ShapeColor color, bool offNorm)
     {
         var (tool, source, context) = Setup();
         context.Color = color;
@@ -218,7 +222,7 @@ internal static class TrackToolTests
         tool.OnFrame(new RecordingLabels());
         var canvas = new RecordingCanvas();
         Marks(context)[0].Draw(canvas);
-        return (canvas.Labels[0].Text, canvas.Rings[0].Color);
+        return canvas;
     }
 
     private static void StaleFixRunwayFromShown()

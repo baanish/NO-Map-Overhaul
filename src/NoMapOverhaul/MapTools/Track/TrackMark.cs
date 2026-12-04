@@ -107,6 +107,11 @@ public sealed class TrackMark : MapShape
         }
 
         canvas.Circle(at, MapCanvasMetrics.TrackRingRadius * canvas.MetersPerIconUnit, Shown);
+        if (OffNorm)
+        {
+            canvas.Circle(at, MapCanvasMetrics.OffNormRingRadius * canvas.MetersPerIconUnit, AtcView.OffNormColor);
+        }
+
         canvas.Label(LabelAnchor.Track(at), Text, Shown);
     }
 
