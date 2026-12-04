@@ -151,6 +151,9 @@ public static class MapCanvasMetrics
     /// <summary>The ring round a tracked aircraft's icon, just clear of the game's unit icons. Its data block's leader starts on it.</summary>
     public const float TrackRingRadius = 13f;
 
+    /// <summary>The second ring round a track whose pilot picked a runway end off the one in use.</summary>
+    public const float OffNormRingRadius = 18f;
+
     /// <summary>A character's rough width as a fraction of the text size. The hit test has no font, so it boxes labels with this.</summary>
     public const float CharWidth = 0.6f;
 
