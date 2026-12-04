@@ -244,7 +244,7 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements
                 {
                     var shape = graphics.Shape!;
                     Begin(graphics);
-                    _dimmed = shape.Channel != store.DrawingChannel;
+                    _dimmed = shape.Channel != store.DrawingChannel && shape is not Track.TrackMark { OffNorm: true };
                     shape.Draw(this);
                     _dimmed = false;
                     End();

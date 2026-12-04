@@ -82,7 +82,8 @@ internal sealed class MapToolHost
     public DrawingChannels ReceiveChannels { get; } = new();
     public bool ChannelsValid { get; private set; }
     public string ChannelError { get; private set; } = string.Empty;
-    public bool SharingEligible => (PerfOnlyLists || ChannelsValid) && (SharingBroadcast.Count > 0 || SharingReceive.Count > 0) &&
+    /// <summary>Holds with no channels too, so a pilot sharing on none still sends ATC their runway pick.</summary>
+    public bool SharingEligible => (PerfOnlyLists || ChannelsValid) &&
         (_settings.MapSharingEnabled.Value || PerfSharing != null) &&
         _settings.Enabled.Value && (_settings.ShowMapTools.Value || _settings.PerfTestShowsDrawings);
 

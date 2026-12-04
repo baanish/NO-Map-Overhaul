@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.Numerics;
 using System.Text;
+using NoMapOverhaul.Runways;
 
 namespace NoMapOverhaul.MapTools.Track;
 
@@ -146,12 +147,14 @@ public static class TrackBlock
 
     /// <summary>
     /// "AGRPL 32 12nm": the targeted end's name, then the range from its threshold to the aircraft. A reader knows the
-    /// airbase's runways, so the name and range place the aircraft without a bearing.
+    /// airbase's runways, so the name and range place the aircraft without a bearing. An off-norm pick starts with
+    /// <see cref="AtcView.OffNormMark"/>.
     /// </summary>
     public static string RunwayLine(in RunwayEnd end, Vector3 position, DistanceUnit unit)
     {
         var flat = new Vector2(position.X, position.Z);
-        return end.Name + " " + NavFormat.Distance(Vector2.Distance(end.Threshold, flat), unit);
+        return (end.OffNorm ? AtcView.OffNormMark : string.Empty) + end.Name + " " +
+               NavFormat.Distance(Vector2.Distance(end.Threshold, flat), unit);
     }
 
     /// <param name="reference">The lines after the second, or null for none.</param>

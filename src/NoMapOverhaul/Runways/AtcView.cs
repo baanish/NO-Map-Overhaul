@@ -13,9 +13,13 @@ internal static class AtcView
 {
     /// <summary>
     /// A pick off the runway in use, usually a pilot in a mayday or pan pan, draws its pattern and the pilot's track in
-    /// white. No airbase colour is white, since all of them are mostly saturated.
+    /// white. No airbase colour is white, since all of them are mostly saturated. A pilot can draw in white too, so the
+    /// track's runway line also starts with <see cref="OffNormMark"/>, which no colour can hide.
     /// </summary>
     public static readonly ShapeColor OffNormColor = new(255, 255, 255);
+
+    /// <summary>Starts an off-norm pick's runway line in the track block: "! SNDRFT 36 0.4nm".</summary>
+    public const string OffNormMark = "! ";
 
     /// <summary>10 nautical miles in meters: an aircraft this close to a friendly airbase is tracked on its own.</summary>
     public const float TrackRadius = 18520f;
