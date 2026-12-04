@@ -186,7 +186,7 @@ public sealed class ReceivedDrawings
             case TrackMark a when right is TrackMark b:
                 return SamePoint(a.At, b.At);
             case RunwayPick a when right is RunwayPick b:
-                return a.Matches(b.Aircraft.UnitId, b.Airbase, b.Runway, b.Reverse, b.Slot, b.PatternLeft);
+                return a.Matches(b.Aircraft.UnitId, b.Airbase, b.Runway, b.Reverse, b.Slot, b.PatternLeft, b.Orbit, b.Vtol);
             default:
                 return false;
         }

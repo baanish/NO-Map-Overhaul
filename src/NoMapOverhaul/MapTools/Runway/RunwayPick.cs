@@ -14,7 +14,8 @@ public sealed class RunwayPick : MapShape
     /// <summary>Room for a carrier's airbase name, which is the game's prefix and the ship's unique name.</summary>
     public const int MaxAirbaseLength = 128;
 
-    public RunwayPick(MapPoint aircraft, string airbase, int runway, bool reverse, int slot, bool patternLeft, ShapeColor color)
+    public RunwayPick(MapPoint aircraft, string airbase, int runway, bool reverse, int slot, bool patternLeft, bool orbit, bool vtol,
+        ShapeColor color)
         : base(color)
     {
         Aircraft = aircraft;
@@ -23,6 +24,8 @@ public sealed class RunwayPick : MapShape
         Reverse = reverse;
         Slot = slot;
         PatternLeft = patternLeft;
+        Orbit = orbit;
+        Vtol = vtol;
     }
 
     /// <summary>The pilot's aircraft, always anchored.</summary>
@@ -42,14 +45,20 @@ public sealed class RunwayPick : MapShape
 
     public bool PatternLeft { get; }
 
-    public bool Matches(uint aircraft, string airbase, int runway, bool reverse, int slot, bool patternLeft) =>
+    /// <summary>On a carrier deck with Orbit on: the pilot flies the ship's orbit, not the circuit.</summary>
+    public bool Orbit { get; }
+
+    /// <summary>The pilot's aircraft can hover, which sizes a carrier circuit differently.</summary>
+    public bool Vtol { get; }
+
+    public bool Matches(uint aircraft, string airbase, int runway, bool reverse, int slot, bool patternLeft, bool orbit, bool vtol) =>
         Aircraft.UnitId == aircraft && Airbase == airbase && Runway == runway && Reverse == reverse && Slot == slot &&
-        PatternLeft == patternLeft;
+        PatternLeft == patternLeft && Orbit == orbit && Vtol == vtol;
 
     public override void Draw(IMapCanvas canvas)
     {
     }
 
     public override MapShape WithColor(ShapeColor color) =>
-        new RunwayPick(Aircraft, Airbase, Runway, Reverse, Slot, PatternLeft, color);
+        new RunwayPick(Aircraft, Airbase, Runway, Reverse, Slot, PatternLeft, Orbit, Vtol, color);
 }

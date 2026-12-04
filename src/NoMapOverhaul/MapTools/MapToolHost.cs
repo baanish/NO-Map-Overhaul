@@ -756,14 +756,15 @@ internal sealed class MapToolHost
     /// ATC mode's automatic tracks, from the plugin's map refresh. They show with the received drawings but live only
     /// here: never sent, never in the undo history, and the eraser can't take them, since no teammate owns them. Their ids
     /// count up from the bottom of the range, clear of the store's and the received ones. One that stays keeps its mark,
-    /// so its data block keeps its trend.
+    /// so its data block keeps its trend. They're on the channel new drawings go to, so they never draw dimmed.
     /// </summary>
     public void SetAutoTracks(IReadOnlyList<(uint UnitId, System.Numerics.Vector2 Position, ShapeColor Color)> aircraft)
     {
         var changed = aircraft.Count != _autoTracks.Count;
         for (var i = 0; !changed && i < aircraft.Count; i++)
         {
-            changed = _autoTracks[i].At.UnitId != aircraft[i].UnitId || _autoTracks[i].Color != aircraft[i].Color;
+            changed = _autoTracks[i].At.UnitId != aircraft[i].UnitId || _autoTracks[i].Color != aircraft[i].Color ||
+                _autoTracks[i].Channel != _store.DrawingChannel;
         }
 
         if (!changed)
@@ -774,7 +775,7 @@ internal sealed class MapToolHost
         var next = new List<TrackMark>(aircraft.Count);
         foreach (var (unitId, position, color) in aircraft)
         {
-            next.Add(_autoTracks.Find(mark => mark.At.UnitId == unitId && mark.Color == color) ??
+            next.Add(_autoTracks.Find(mark => mark.At.UnitId == unitId && mark.Color == color && mark.Channel == _store.DrawingChannel) ??
                 new TrackMark(new MapPoint(position, unitId), color) { Id = _nextAutoTrackId++, Channel = _store.DrawingChannel });
         }
 

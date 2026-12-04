@@ -436,14 +436,15 @@ public sealed class Plugin : BaseUnityPlugin
         }
 
         var id = aircraft.persistentID.Id;
+        var orbit = _approaches.TargetedOnShip && _approaches.Orbit;
         if (_mapTools.RunwayPick is { } kept && kept.Channel == channel &&
-            kept.Matches(id, name, runway.index, targeted.Reverse, _approaches.Slot, _approaches.PatternLeft))
+            kept.Matches(id, name, runway.index, targeted.Reverse, _approaches.Slot, _approaches.PatternLeft, orbit, _approaches.Vtol))
         {
             return;
         }
 
         _mapTools.SetRunwayPick(new RunwayPick(new MapPoint(at, id), name, runway.index, targeted.Reverse, _approaches.Slot,
-            _approaches.PatternLeft, _mapTools.Context.Color) { Id = RunwayPick.ShapeId, Channel = channel });
+            _approaches.PatternLeft, orbit, _approaches.Vtol, _mapTools.Context.Color) { Id = RunwayPick.ShapeId, Channel = channel });
     }
 
     /// <summary>
@@ -451,7 +452,7 @@ public sealed class Plugin : BaseUnityPlugin
     /// so a pilot on the channel never gets it. Each friendly airbase, carriers included, takes a colour from its place in
     /// the side's list. The runway in use ATC set there draws its pattern in that colour, and an airbase with none set
     /// shows its runways as usual. Each pick a pilot shares on the channel draws over them in the pilot's colour. Every
-    /// aircraft the side knows within 10 nm of a friendly airbase is tracked, in that airbase's colour, under the Track
+    /// aircraft the side knows within 10 nm of a friendly airbase, at the position its map shows, is tracked, in that airbase's colour, under the Track
     /// tool's fair play rule and up to Most tracks.
     /// </summary>
     private void CollectAtcPatterns(FactionHQ? hq, Aircraft? aircraft)
@@ -486,7 +487,7 @@ public sealed class Plugin : BaseUnityPlugin
             {
                 var side = airbase.AttachedAirbase ? string.Empty : RunwayMapOverlay.ParallelSide(usage.Runway);
                 var left = ApproachPattern.DefaultLeft(airbase.AttachedAirbase, false, usage.Reverse ? RunwayNames.Mirrored(side) : side);
-                _atcPatterns.Add(new AtcPattern(usage, left, airbase.AttachedAirbase, 1, color.ToColor32()));
+                _atcPatterns.Add(new AtcPattern(usage, left, airbase.AttachedAirbase, false, false, 1, color.ToColor32()));
             }
         }
 
@@ -499,7 +500,8 @@ public sealed class Plugin : BaseUnityPlugin
 
             foreach (var airbase in hq.GetAirbases())
             {
-                if (airbase.NetworknetworkUniqueName != pick.Airbase || airbase.runways == null)
+                if (airbase.NetworknetworkUniqueName != pick.Airbase || airbase.runways == null ||
+                    (airbase.AttachedAirbase && !_settings.ApproachCarriers.Value))
                 {
                     continue;
                 }
@@ -509,7 +511,8 @@ public sealed class Plugin : BaseUnityPlugin
                     if (runway?.Start != null && runway.End != null && runway.index == pick.Runway)
                     {
                         var usage = new Airbase.Runway.RunwayUsage(runway, pick.Reverse);
-                        _atcPatterns.Add(new AtcPattern(usage, pick.PatternLeft, airbase.AttachedAirbase, pick.Slot, pick.Color.ToColor32()));
+                        _atcPatterns.Add(new AtcPattern(usage, pick.PatternLeft, airbase.AttachedAirbase, pick.Orbit, pick.Vtol, pick.Slot,
+                            pick.Color.ToColor32()));
                         _approaches.PilotPicks[pick.Aircraft.UnitId] = usage;
                     }
                 }
@@ -529,7 +532,7 @@ public sealed class Plugin : BaseUnityPlugin
             }
 
             var global = other.GlobalPosition();
-            var position = new FlatVector(global.x, global.z);
+            _mapTools.Context.TryResolve(new MapPoint(new FlatVector(global.x, global.z), other.persistentID.Id), out var position);
             if (AtcView.NearestAirbase(position, _atcAirbases) is { } nearest)
             {
                 _autoTracks.Add((other.persistentID.Id, position, _atcAirbaseColors[nearest]));

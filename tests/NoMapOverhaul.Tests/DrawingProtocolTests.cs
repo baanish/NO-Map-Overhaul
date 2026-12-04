@@ -246,7 +246,8 @@ internal static class DrawingProtocolTests
     }
 
     private static RunwayPick Pick(uint pilot = 55, string airbase = "<UNIT_AIRBASE>++carrier_1", bool reverse = true, int slot = 3) =>
-        Stamp(new RunwayPick(new MapPoint(new Vector2(3, 4), pilot), airbase, 2, reverse, slot, true, Color), RunwayPick.ShapeId);
+        Stamp(new RunwayPick(new MapPoint(new Vector2(3, 4), pilot), airbase, 2, reverse, slot, true, true, true, Color),
+            RunwayPick.ShapeId);
 
     private static void PickWire()
     {
@@ -254,12 +255,12 @@ internal static class DrawingProtocolTests
         var copy = (RunwayPick)Decode(Encode(Packet(original, Note()))).Shapes[0];
         Point(copy.Aircraft, Vector2.Zero, 55);
         Expect(copy.Id == RunwayPick.ShapeId && copy.Airbase == original.Airbase && copy.Runway == 2 && copy.Reverse &&
-            copy.Slot == 3 && copy.PatternLeft, "pick fields preserved");
+            copy.Slot == 3 && copy.PatternLeft && copy.Orbit && copy.Vtol, "pick fields preserved");
         var near = Encode(Packet(Pick(reverse: false)));
         var far = Encode(Packet(Pick()));
         var flags = Enumerable.Range(0, near.Length).First(i => near[i] != far[i]);
         Expect(!((RunwayPick)Decode(near).Shapes[0]).Reverse, "the near end decodes as the near end");
-        Reject(Replace(near, flags, new byte[] { 4 }));
+        Reject(Replace(near, flags, new byte[] { 16 }));
         Reject(Replace(near, flags - 1, new byte[] { 0 }));
         Reject(Packet(Pick(pilot: 0)));
         Reject(Packet(Pick(airbase: "")));

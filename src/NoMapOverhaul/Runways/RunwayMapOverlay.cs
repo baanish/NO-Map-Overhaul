@@ -114,7 +114,7 @@ internal sealed class RunwayMapOverlay
             if (i < atcPatterns.Count)
             {
                 var pattern = atcPatterns[i];
-                _atcLines[i].Update(pattern.Usage, pattern.PatternLeft, pattern.Carrier, orbit: false, pattern.Slot, vtol: false, aircraft: null, _settings, factor,
+                _atcLines[i].Update(pattern.Usage, pattern.PatternLeft, pattern.Carrier, pattern.Orbit, pattern.Slot, pattern.Vtol, aircraft: null, _settings, factor,
                     inverseScale, hudStyle, pattern.Color);
             }
             else

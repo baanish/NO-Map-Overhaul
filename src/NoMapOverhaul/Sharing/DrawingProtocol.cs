@@ -398,7 +398,7 @@ public static class DrawingProtocol
                 Require(pick.Airbase.Length > 0); WriteText(writer, pick.Airbase, RunwayPick.MaxAirbaseLength);
                 Require(pick.Runway is >= 0 and <= byte.MaxValue && pick.Slot is >= 1 and <= byte.MaxValue);
                 writer.Write((byte)pick.Runway); writer.Write((byte)pick.Slot);
-                writer.Write((byte)((pick.Reverse ? 1 : 0) | (pick.PatternLeft ? 2 : 0)));
+                writer.Write((byte)((pick.Reverse ? 1 : 0) | (pick.PatternLeft ? 2 : 0) | (pick.Orbit ? 4 : 0) | (pick.Vtol ? 8 : 0)));
                 break;
         }
     }
@@ -483,8 +483,9 @@ public static class DrawingProtocol
                 var pilot = ReadPoint(reader, ref points); Require(pilot.IsAnchored);
                 var airbase = ReadText(reader, RunwayPick.MaxAirbaseLength); Require(airbase.Length > 0);
                 var runway = reader.ReadByte(); var slot = reader.ReadByte(); Require(slot >= 1);
-                var flags = reader.ReadByte(); Require(flags <= 3);
-                shape = new RunwayPick(pilot, airbase, runway, (flags & 1) != 0, slot, (flags & 2) != 0, color);
+                var flags = reader.ReadByte(); Require(flags <= 15);
+                shape = new RunwayPick(pilot, airbase, runway, (flags & 1) != 0, slot, (flags & 2) != 0, (flags & 4) != 0, (flags & 8) != 0,
+                    color);
                 break;
             default: throw new InvalidDataException();
         }
