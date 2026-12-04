@@ -68,6 +68,10 @@
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\Pen\StrokeSimplifier.cs" Link="MapTools\Pen\StrokeSimplifier.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\Text\TextNote.cs" Link="MapTools\Text\TextNote.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\Text\TextTool.cs" Link="MapTools\Text\TextTool.cs" />
+    <Compile Include="..\..\src\NoMapOverhaul\MapTools\Track\TrackBlock.cs" Link="MapTools\Track\TrackBlock.cs" />
+    <Compile Include="..\..\src\NoMapOverhaul\MapTools\Track\RenamerAliases.cs" Link="MapTools\Track\RenamerAliases.cs" />
+    <Compile Include="..\..\src\NoMapOverhaul\MapTools\Track\TrackMark.cs" Link="MapTools\Track\TrackMark.cs" />
+    <Compile Include="..\..\src\NoMapOverhaul\MapTools\Track\TrackTool.cs" Link="MapTools\Track\TrackTool.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\Runways\ApproachSelector.cs" Link="Runways\ApproachSelector.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\Runways\RunwayNames.cs" Link="Runways\RunwayNames.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\Tracking\KnownPositions.cs" Link="Tracking\KnownPositions.cs" />
@@ -76,5 +80,9 @@
     <Compile Include="..\..\src\NoMapOverhaul\SettingsMigration.cs" Link="SettingsMigration.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\LookUpgrade.cs" Link="LookUpgrade.cs" />
     <None Include="Fixtures\*.cfg" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The version the game ships, which the plugin compiles against for the Track tool's Renamer list. -->
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.2" />
   </ItemGroup>
 </Project>

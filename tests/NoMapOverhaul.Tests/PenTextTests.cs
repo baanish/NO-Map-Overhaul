@@ -684,6 +684,8 @@ internal static class PenTextTests
             Position = position;
         }
 
+        public void AddBelow(Vector3 position, string text, ShapeColor color) => Add(position, text, color);
+
         public void Ring(Vector3 center, float radius, ShapeColor color, object owner)
         {
         }

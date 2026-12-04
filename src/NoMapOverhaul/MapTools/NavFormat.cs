@@ -101,6 +101,26 @@ public static class NavFormat
         return Number(value, precision, precision == Precision.Meters ? " m" : "k ft");
     }
 
+    /// <summary>
+    /// "420kt", "780km/h", "480mph": whole numbers in knots beside nautical miles, as the game's imperial speed readout,
+    /// kilometres an hour beside kilometres, as its metric one, and miles an hour beside statute miles. Allocates.
+    /// </summary>
+    public static string Speed(float metersPerSecond, DistanceUnit unit)
+    {
+        if (float.IsNaN(metersPerSecond) || metersPerSecond < 0f)
+        {
+            metersPerSecond = 0f;
+        }
+
+        var (perHour, suffix) = unit switch
+        {
+            DistanceUnit.Kilometres => (1000.0, "km/h"),
+            DistanceUnit.StatuteMiles => ((double)MetersPerStatuteMile, "mph"),
+            _ => ((double)MetersPerNauticalMile, "kt"),
+        };
+        return Number((long)Math.Round(metersPerSecond * 3600.0 / perHour, MidpointRounding.AwayFromZero), Precision.Whole, suffix);
+    }
+
     /// <summary>A shown value and its suffix as one string, with no partial strings on the way: 42 in tenths is "4.2".</summary>
     private static string Number(long value, Precision precision, string suffix)
     {
