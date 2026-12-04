@@ -2,7 +2,7 @@
 
 To set sharing up with your flight, read the [sharing guide](SHARING_GUIDE.md). This page is the technical reference: how channels route drawings, the network design and its security checks, and every limit.
 
-Sharing sends map drawings, including ones attached to units, to compatible Steam teammates. It starts off. Both clients need a build that speaks protocol version 6, 0.6.0 beta 3 or later. Earlier builds can't pair, and the status line shows such a teammate as on another version. [Testing](TESTING.md) records the two-PC checks.
+Sharing sends map drawings, including ones attached to units, to compatible Steam teammates. It starts off. Both clients need a build that speaks protocol version 7, the one that adds tracks. Earlier builds can't pair, and the status line shows such a teammate as on another version. [Testing](TESTING.md) records the two-PC checks.
 
 An opposing faction never receives drawings, even if it uses the same channel names. Spectators don't receive drawings in 0.6.0. Sharing works on player-hosted and Steam dedicated servers. UDP sessions stay local-only. The client-only build has no cross-faction or host override.
 

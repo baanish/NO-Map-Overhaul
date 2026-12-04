@@ -555,6 +555,7 @@ internal static class MeasureToolTests
         public List<(Vector3 Center, float Radius)> Rings { get; } = new();
 
         public void Add(Vector3 position, string text, ShapeColor color) => Added.Add((position, text));
+        public void AddBelow(Vector3 position, string text, ShapeColor color) => Added.Add((position, text));
         public void Ring(Vector3 center, float radius, ShapeColor color, object owner) => Rings.Add((center, radius));
     }
 }

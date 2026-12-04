@@ -5,6 +5,7 @@ using NoMapOverhaul.MapTools.Eraser;
 using NoMapOverhaul.MapTools.Pen;
 using NoMapOverhaul.MapTools.Recolor;
 using NoMapOverhaul.MapTools.Text;
+using NoMapOverhaul.MapTools.Track;
 using NoMapOverhaul.MapTools.Waypoint;
 using BepInEx.Configuration;
 using TMPro;
@@ -43,6 +44,7 @@ internal sealed class MapToolHost
     private readonly DoubleTap _bearingKeyTap = new();
     private readonly WorldLabelPool _worldLabels;
     private readonly EraserTool _eraser;
+    private readonly TrackTool _track;
     private readonly DrawingAuthor _author = new();
     private DynamicMap? _map;
     private FactionHQ? _hq;
@@ -192,7 +194,8 @@ internal sealed class MapToolHost
         _layer = new MapShapeLayer(settings, _context);
         _eraser = new EraserTool(_context, _layer, () => _visibleReceived, CanEraseReceived,
             shape => RequestSharedErase?.Invoke(shape) ?? false);
-        // Rail order, each with its icon and the key that picks it, 1 to 7 by default. Each tool lives in its own folder under MapTools.
+        _track = new TrackTool(_context, new GameTrackSource(settings));
+        // Rail order, each with its icon and the key that picks it, 1 to 8 by default. Each tool lives in its own folder under MapTools.
         var tools = new (MapTool Tool, RailIcon Icon, ConfigEntry<KeyboardShortcut> Key)[]
         {
             (new BearingRangeTool(_context), RailIcon.BearingRange, settings.MapToolBearingRangeKey),
@@ -202,6 +205,7 @@ internal sealed class MapToolHost
             (new WaypointTool(_context, settings), RailIcon.Waypoint, settings.MapToolWaypointKey),
             (_eraser, RailIcon.Eraser, settings.MapToolEraserKey),
             (new RecolorTool(_context, _layer), RailIcon.Recolor, settings.MapToolRecolorKey),
+            (_track, RailIcon.Track, settings.MapToolTrackKey),
         };
         _tools = System.Array.ConvertAll(tools, entry => entry.Tool);
         _openingTool = System.Array.FindIndex(_tools, tool => tool is BearingRange.BearingRangeTool);
@@ -336,6 +340,7 @@ internal sealed class MapToolHost
                 case BearingRangeShape bearing: bearing.AddWorldLabel(_context, _worldLabels); break;
                 case TextNote note: note.AddWorldLabel(_context, _worldLabels); break;
                 case CircleShape circle: circle.AddWorldRing(_context, _worldLabels); break;
+                case TrackMark track: _track.FollowReceived(track, _worldLabels); break;
             }
         }
 

@@ -44,6 +44,12 @@ public abstract class MapShape
     public virtual int PointCount => 0;
 
     /// <summary>
+    /// Changes whenever the drawing changes while its units stay put, such as a track's block filling in or hiding, so
+    /// the map redraws it on a parked aircraft too. Shapes drawn from their points alone leave it 0.
+    /// </summary>
+    public virtual int Revision => 0;
+
+    /// <summary>
     /// Draws the shape. The same call renders it on the map and hit-tests it for the eraser, so draw everything that
     /// should be clickable. Read anchored points through <see cref="IMapView.TryResolve"/> or
     /// <see cref="IMapView.TryResolveWorld"/> and ownship through
