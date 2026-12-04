@@ -83,6 +83,7 @@
     <Compile Include="..\..\src\NoMapOverhaul\Runways\CarrierOrbit.cs" Link="Runways\CarrierOrbit.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\Runway\RunwayTool.cs" Link="MapTools\Runway\RunwayTool.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\Tracking\KnownPositions.cs" Link="Tracking\KnownPositions.cs" />
+    <Compile Include="..\..\src\NoMapOverhaul\Hud\FormationReadout.cs" Link="Hud\FormationReadout.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\SettingSections.cs" Link="SettingSections.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\SettingsMigration.cs" Link="SettingsMigration.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\LookUpgrade.cs" Link="LookUpgrade.cs" />

@@ -63,6 +63,7 @@ internal static class Program
         tests.AddRange(RingProjectionTests.All);
         tests.AddRange(RingMeshTests.All);
         tests.AddRange(KnownPositionsTests.All);
+        tests.AddRange(FormationReadoutTests.All);
         tests.AddRange(SettingsMigrationTests.All);
         tests.AddRange(LookUpgradeTests.All);
 

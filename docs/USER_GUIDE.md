@@ -56,6 +56,22 @@ With **Include airbase name** on, the label adds the airbase: `NBSCLI RWY 27`.
 
 With **Only with gear down** on, the label shows only while your gear is down. It appears as soon as you lower the gear lever.
 
+### Formation info
+
+When you look at a friendly aircraft and the game names it above its HUD triangle, the mod adds range and altitude left of the triangle and closure and ETA right of it:
+
+```text
+RNG 1.9nm  /\  Vc +88kt
+ALT +290ft     ETA 1:18
+```
+
+- `RNG` is the straight-line range to it.
+- `Vc` is the closure rate, positive while you close on it and negative while it pulls away.
+- `ALT` is its height above you, negative when it's below.
+- `ETA` is the range divided by the closure rate, a rough time to reach it if neither of you turns or changes speed. It reads `-` while you close slower than 5 kt or pull apart, and when it would be an hour or more.
+
+Range shows in feet under a nautical mile, then in nautical miles. With the game's units set to metric, it shows metres, kilometres, and km/h. The lines show for the friendly the game would name, so enemy and neutral aircraft never get them, and neither does a friendly in your target list. They still show when Vanilla Icons Plus hides the game's name with Disable Vanilla Friendly Hover Names on. **HUD / Formation Info → Show formation info** turns them off.
+
 ### The airbase boundary
 
 **Map / Airbase Boundary → Show landing zone**, on by default, shades each friendly airbase's landing zone with a faint circle and a thin edge line, in the game's friendly map colour.
@@ -137,6 +153,7 @@ When a release changes a default, its first start moves a setting still at the o
 | HUD / Runway Callout | Only with gear down | OnlyWithGearDown | `false` | Show the label only while the landing gear is down. |
 | HUD / Runway Callout | Include airbase name | IncludeAirbaseName | `true` | Prefix the label with the abbreviated airbase name. |
 | HUD / Runway Callout | Callout colour | CalloutColor | `33FF33FF` | Label colour. |
+| HUD / Formation Info | Show formation info | ShowOnFriendlyHover | `true` | When the HUD names a friendly aircraft near your aim, add its range, closure rate, height above or below you, and a rough time to reach it. Never shown for enemy or neutral aircraft. |
 | Map Tools / General | Show map tools | ShowTools | `true` | Show the Tools button on the full map and everything drawn with it. Off hides both. Drawings come back when it's on again, until you leave the mission. |
 | Map Tools / General | Show on minimap | ShowOnMinimap | `true` | Show drawings on the minimap as well as the full map. Off keeps the minimap clear. The full map and the 3D labels still show them. |
 | Map Tools / General | Circles in 3D view | ShowCirclesIn3D | `true` | Draw each circle in the 3D view as well, as a thin ring level with its centre. |
