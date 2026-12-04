@@ -241,7 +241,6 @@ internal static class CollaborativeEraseTests
         public bool TryResolve(MapPoint point, out Vector2 position) { position = point.Position; return true; }
         public bool TryResolveWorld(MapPoint point, out Vector3 position) { position = new Vector3(point.Position.X, 0, point.Position.Y); return true; }
         public float GroundElevation(Vector2 position) => 0f;
-        public bool IsUnitGone(uint unitId) => false;
         public void Polyline(IReadOnlyList<Vector2> points, ShapeColor color) => Draws++;
         public void Line(Vector2 from, Vector2 to, ShapeColor color) { }
         public void Arrow(Vector2 from, Vector2 to, ShapeColor color) { }

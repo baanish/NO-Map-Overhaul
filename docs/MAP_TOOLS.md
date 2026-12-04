@@ -62,7 +62,7 @@ While you fly, a line runs from your aircraft to the next waypoint. A waypoint c
 - **Restart** goes back to waypoint 1. A waypoint already behind you then waits until you've turned toward it.
 - **Undo** takes back the last waypoint. The Eraser deletes the whole route.
 
-The next two waypoints show in the 3D view with their distance and bearing from you. A waypoint on a unit that's destroyed, or no longer tracked by your side, reads `lost` and stays where the unit was last seen. A route holds up to 50 waypoints.
+The next two waypoints show in the 3D view with their distance and bearing from you. A waypoint on a unit no longer tracked by your side, or one that leaves the game, reads `lost` and stays where the unit was last seen. When the unit is destroyed, its waypoint leaves the route: the waypoints either side join up and are numbered again, the waypoint you're heading for stays next, and Undo can't bring it back. A route left with no waypoints goes. A route holds up to 50 waypoints.
 
 With NOAutopilot installed, both routes work side by side. Plan the autopilot's route with right clicks while the tools rail is closed. The rail holds NOAutopilot's right clicks back while it's open, so a right click to delete a drawing doesn't also drop an autopilot waypoint.
 
@@ -80,7 +80,7 @@ Click where the note should go, type it, and press Enter. Escape drops it. Click
 
 ![A note reading HIGH PRI!!! tagging an enemy contact](images/unit-note.jpg)
 
-Click on or beside a unit's icon to put the note on that unit, such as `BOMBERS` on a contact. The note sits beside the unit's icon and follows the unit, and in the 3D view it shows on the unit at its altitude. When your side loses track of the unit, the note stops where the unit was last known and reads `lost`, and it follows again once the unit is spotted. When the unit is destroyed, its note goes with its map icon, and Undo can't bring it back.
+Click on or beside a unit's icon to put the note on that unit, such as `BOMBERS` on a contact. The note sits beside the unit's icon and follows the unit, and in the 3D view it shows on the unit at its altitude. When your side loses track of the unit, the note stops where the unit was last known and reads `lost`, and it follows again once the unit is spotted. When the unit is destroyed, its note goes, and Undo can't bring it back. A unit that only leaves the game, such as an aircraft that lands back or one whose player disconnects, leaves its note reading `lost`.
 
 While you type, your keys go to the note, not to the aircraft. Close the chat box before you place a note, since both read the same keys. A note is one line of up to 64 characters, and it also shows in the 3D view: on its unit, or on the ground at that spot.
 
@@ -134,7 +134,7 @@ Pick a swatch, then Recolour. Point at one of your drawings and it shows in that
 
 ## What drawings know
 
-Drawings only use what your side knows. A drawing on a unit follows it only where the game shows that unit to you, at the altitude your side knows, and you can only tie a drawing to a unit whose icon is on your map. When nothing on your side has spotted the unit for 4 seconds, or it's destroyed, the unit is lost: the drawing stops where the unit was last known, its label reads `lost`, and its bearing and range stop changing except as you move. If your side spots the unit again, the drawing follows it again. A note on a unit goes when the unit is destroyed, at the moment the game takes the unit's icon off your map.
+Drawings only use what your side knows. A drawing on a unit follows it only where the game shows that unit to you, at the altitude your side knows, and you can only tie a drawing to a unit whose icon is on your map. When nothing on your side has spotted the unit for 4 seconds, or it leaves the game, the unit is lost: the drawing stops where the unit was last known, its label reads `lost`, and its bearing and range stop changing except as you move. If your side spots the unit again, the drawing follows it again. When the unit is destroyed, the bearing and range arrows, circles, and notes on it go from your map and your teammates' maps, and Undo can't bring them back. A route loses its waypoint on the unit and joins up around it.
 
 ## Where drawings show
 

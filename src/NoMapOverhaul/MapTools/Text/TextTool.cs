@@ -129,24 +129,16 @@ public sealed class TextTool : MapTool
     }
 
     /// <summary>
-    /// Reads the store each frame, so a note undone or erased loses its 3D label at once. A note on a unit that's gone
-    /// goes with the unit's map icon, and out of the undo history too, so nothing brings it back onto a dead unit
-    /// (<see cref="ShapeStore.Forget"/>). A note an undo or redo brings back onto a unit that went meanwhile goes the
-    /// same frame, before the map draws it.
+    /// Reads the store each frame, so a note undone or erased loses its 3D label at once. A note on a destroyed unit
+    /// goes from the store before then (<see cref="UnitDeath"/>).
     /// </summary>
     public override void OnFrame(IWorldLabels labels)
     {
-        var shapes = Context.Shapes.Shapes; // Forget replaces the store's lists and leaves this one as it was
+        var shapes = Context.Shapes.Shapes;
         for (var i = 0; i < shapes.Count; i++)
         {
             if (shapes[i] is not TextNote note)
             {
-                continue;
-            }
-
-            if (note.At.IsAnchored && Context.IsUnitGone(note.At.UnitId))
-            {
-                Context.Shapes.Forget(note);
                 continue;
             }
 
