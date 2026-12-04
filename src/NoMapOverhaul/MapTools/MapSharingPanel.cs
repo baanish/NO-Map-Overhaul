@@ -20,8 +20,8 @@ internal sealed class MapSharingPanel
 {
     private const float Px = 0.75f;
     private const float Width = 460f;
-    private const float BarWidth = 280f;
-    private const float BarHeight = 34f;
+    private const float BarWidth = 200f;
+    private const float BarHeight = 28f;
     private const float Margin = 8f;
     private const float Pad = 12f;
     private static readonly Color Ground = Rgb(0x050E07, 0.96f);
@@ -66,16 +66,16 @@ internal sealed class MapSharingPanel
         _parent = parent;
         _root = NewRect("Sharing", parent);
         _bar = NewPlate("ChannelBar", _root);
-        _destination = NewText(_bar, "Draw to: Local", 13f);
-        Box(_destination.rectTransform, Pad, 1f, BarWidth - 104f, 19f);
-        _sharingStatus = NewText(_bar, "Sharing: Off", 11f);
-        Box(_sharingStatus.rectTransform, Pad, 19f, BarWidth - 104f, 13f);
+        _destination = NewText(_bar, "Draw to: Local", 11f);
+        Box(_destination.rectTransform, Pad, 2f, BarWidth - 80f, 13f);
+        _sharingStatus = NewText(_bar, "Sharing: Off", 10f);
+        Box(_sharingStatus.rectTransform, Pad, 14f, BarWidth - 80f, 12f);
         var channels = NewButton(_bar, "Channels", () =>
         {
             if (Open) Close();
             else OpenDraft();
         });
-        Box(channels.Rect, BarWidth - 86f, 5f, 78f, 24f);
+        Box(channels.Rect, BarWidth - 62f, 4f, 56f, 20f);
 
         _panel = NewPlate("Channels", _root);
         var broadcastLabel = NewText(_panel, "Broadcast", 14f);
