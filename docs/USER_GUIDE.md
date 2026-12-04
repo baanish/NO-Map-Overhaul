@@ -72,7 +72,7 @@ By default the labels are pale green with a black outline. They don't show on th
 
 ### Map tools
 
-On the full map, the **Tools** button just outside the map's top-left corner, or the `H` key, opens a rail of planning tools beside the map. Keys `1` to `8` pick bearing and range measurements, range circles, text notes that can tag a contact, a pen, a waypoint route with markers in the 3D view, an eraser, a recolour tool, and an ATC track tool that puts a data block on an aircraft. Key `9` picks the Runway tool, which targets a runway end (see [Targeting a runway](#targeting-a-runway)). `Z` and `Y` undo and redo. Drawings start local and clear when you leave the mission. The [map tools guide](MAP_TOOLS.md) covers every tool, the mouse and keys, and planning ideas.
+On the full map, the **Tools** button just outside the map's top-left corner, or the `H` key, opens a rail of planning tools beside the map. Keys `1` to `9` pick bearing and range measurements, range circles, text notes that can tag a contact, a pen, a waypoint route with markers in the 3D view, an eraser, a recolour tool, an ATC track tool that puts a data block on an aircraft, and the Runway tool, which targets a runway end (see [Targeting a runway](#targeting-a-runway)). `Z` and `Y` undo and redo. Drawings start local and clear when you leave the mission. The [map tools guide](MAP_TOOLS.md) covers every tool, the mouse and keys, and planning ideas.
 
 ## How the runway end is chosen
 

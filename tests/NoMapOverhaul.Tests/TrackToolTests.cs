@@ -30,6 +30,9 @@ internal static class TrackToolTests
         ("the data block follows the metric unit setting", DataBlockMetric),
         ("an AI aircraft off the map grid gives a two-line block", DataBlockOffGrid),
         ("a block changes its grid square only when the square does", GridSquareChangesWithSquare),
+        ("the runway line reads the targeted end's name and the range from its threshold", RunwayLinePinned),
+        ("a targeted runway adds its line under the grid square, and clearing it takes the line away", RunwayLineWhileTargeted),
+        ("a track whose fix holds without a live sighting measures its runway line from its last known position", StaleFixRunwayFromShown),
         ("clicking an aircraft tracks it and clicking it again drops it", ClickTracksAndDrops),
         ("placing and dropping a track undoes like any drawing", DropUndoes),
         ("clicking the ground or a non-friendly unit tracks nothing", ClickRefusesOthers),
@@ -131,6 +134,44 @@ internal static class TrackToolTests
         Expect(mark.Revision == built, "expected the same square to leave the block alone");
         mark.Refresh(reading, 12f, DistanceUnit.NauticalMiles, "Jh123");
         Expect(mark.Revision != built && mark.Text.EndsWith("\nJh123", StringComparison.Ordinal), $"expected the new square, got {mark.Text}");
+    }
+
+    private static void RunwayLinePinned()
+    {
+        var end = new RunwayEnd("AGRPL 32", new Vector2(1000, 2000));
+        var northEast = new Vector3(1000 + 12 * 1852f * MathF.Sin(MathF.PI / 4), 3780f, 2000 + 12 * 1852f * MathF.Cos(MathF.PI / 4));
+        ExpectText(TrackBlock.RunwayLine(end, northEast, DistanceUnit.NauticalMiles), "AGRPL 32 12nm");
+        ExpectText(TrackBlock.RunwayLine(end, northEast, DistanceUnit.Kilometres), "AGRPL 32 22km");
+        ExpectText(TrackBlock.RunwayLine(end, new Vector3(1000, 0, 2000 + 5000), DistanceUnit.NauticalMiles), "AGRPL 32 2.7nm");
+    }
+
+    private static void RunwayLineWhileTargeted()
+    {
+        var (tool, source, context) = Setup();
+        tool.OnClick(OnUnit(Viper));
+        var mark = Marks(context)[0];
+        Expect(mark.Text.EndsWith("270°\nZ3", StringComparison.Ordinal), $"expected no runway line with none targeted, got {mark.Text}");
+        source.TargetedRunway = new RunwayEnd("AGRPL 32", Vector2.Zero);
+        source.Time += 1f;
+        tool.OnFrame(new RecordingLabels());
+        Expect(mark.Text.EndsWith("\nZ3\nAGRPL 32 18nm", StringComparison.Ordinal), $"expected the runway line under the square, got {mark.Text}");
+        source.TargetedRunway = null;
+        source.Time += 1f;
+        tool.OnFrame(new RecordingLabels());
+        Expect(mark.Text.EndsWith("270°\nZ3", StringComparison.Ordinal), $"expected clearing the target to take the line away, got {mark.Text}");
+    }
+
+    private static void StaleFixRunwayFromShown()
+    {
+        var (tool, source, context) = Setup();
+        source.TargetedRunway = new RunwayEnd("AGRPL 32", Vector2.Zero);
+        tool.OnClick(OnUnit(Viper));
+        context.Live = false;
+        source.Aircraft[Viper] = Reading("FA-26", "Viper 1-1", "Baanish", new Vector2(0, 30 * 1852f), 3780f, 420 * Knot, 270f);
+        source.Time += 1f;
+        tool.OnFrame(new RecordingLabels());
+        var text = Marks(context)[0].Text;
+        Expect(text.EndsWith("\nAGRPL 32 18nm", StringComparison.Ordinal), $"expected the range to where the map shows the aircraft, got {text}");
     }
 
     private static void ClickTracksAndDrops()
@@ -467,6 +508,10 @@ internal static class TrackToolTests
 
         /// <summary>A stand-in for the game's grid: one square per 10 km north.</summary>
         public string? GridSquare(Vector3 position) => $"Z{(int)MathF.Floor(position.Z / 10000f)}";
+
+        public RunwayEnd? TargetedRunway { get; set; }
+
+        public RunwayEnd? BlockRunway(uint unitId) => TargetedRunway;
 
         public void Log(string message) => Lines.Add(message);
 

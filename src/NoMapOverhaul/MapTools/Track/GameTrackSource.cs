@@ -4,6 +4,8 @@ using System.IO;
 using BepInEx;
 using BepInEx.Bootstrap;
 using BepInEx.Logging;
+using NoMapOverhaul.Runways;
+using FlatVector = System.Numerics.Vector2;
 using WorldVector = System.Numerics.Vector3;
 
 namespace NoMapOverhaul.MapTools.Track;
@@ -25,6 +27,9 @@ internal sealed class GameTrackSource : ITrackSource
     private const float RenamerCheckSeconds = 5f;
 
     private readonly ModSettings _settings;
+    private readonly ApproachRunways _runways;
+    private (Airbase.Runway? Runway, bool Reverse, bool Painted) _runwayKey;
+    private string _runwayName = string.Empty;
     private readonly ManualLogSource _log = Logger.CreateLogSource("NO Map Overhaul Track");
 
     /// <summary>Each player's split name by SteamID64, kept until the name the game gives changes.</summary>
@@ -38,7 +43,11 @@ internal sealed class GameTrackSource : ITrackSource
     private DateTime _aliasWritten;
     private float _aliasCheckedAt = float.NegativeInfinity;
 
-    public GameTrackSource(ModSettings settings) => _settings = settings;
+    public GameTrackSource(ModSettings settings, ApproachRunways runways)
+    {
+        _settings = settings;
+        _runways = runways;
+    }
 
     public float Time => UnityEngine.Time.time;
 
@@ -91,6 +100,50 @@ internal sealed class GameTrackSource : ITrackSource
 
         var square = map.gridLabels.GetGridPosition(new GlobalPosition(position.X, position.Y, position.Z));
         return string.IsNullOrEmpty(square) ? null : square;
+    }
+
+    /// <summary>
+    /// The threshold of the end targeted with the Runway tool, for a player's aircraft only, named by the airbase's short
+    /// name and the end's number, "FLDSPR 06L". A carrier's deck isn't numbered, so it goes by the carrier's short name
+    /// alone.
+    /// </summary>
+    public RunwayEnd? BlockRunway(uint unitId)
+    {
+        if (_runways.Targeted is not { } end || !UnitRegistry.TryGetUnit(new PersistentID { Id = unitId }, out var unit) ||
+            unit is not Aircraft { Player: not null })
+        {
+            return null;
+        }
+
+        var runway = _runways.Runways[end.RunwayIndex];
+        var threshold = end.Reverse ? runway.End : runway.Start;
+        if (threshold == null)
+        {
+            return null;
+        }
+
+        var key = (runway, end.Reverse, _settings.RunwayPaintedNumbers.Value);
+        if (key != _runwayKey)
+        {
+            _runwayKey = key;
+            _runwayName = RunwayName(runway, end.Reverse, key.Value);
+        }
+
+        var global = threshold.GlobalPosition();
+        return new RunwayEnd(_runwayName, new FlatVector(global.x, global.z));
+    }
+
+    private static string RunwayName(Airbase.Runway runway, bool reverse, bool painted)
+    {
+        var airbase = runway.airbase;
+        if (airbase != null && airbase.AttachedAirbase)
+        {
+            var ship = airbase.SavedAirbase?.DisplayName ?? (airbase.TryGetAttachedUnit(out var unit) && unit != null ? unit.unitName : null);
+            return string.IsNullOrWhiteSpace(ship) ? "DECK" : RunwayNames.ShortAirbase(ship!);
+        }
+
+        var (startNumber, endNumber) = RunwayMapOverlay.EndNumbers(runway, painted);
+        return RunwayNames.ReferenceName(reverse ? endNumber : startNumber, airbase?.SavedAirbase?.DisplayName);
     }
 
     /// <summary>

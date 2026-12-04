@@ -44,16 +44,33 @@ public readonly struct AircraftReading
     public float Heading { get; }
 }
 
+/// <summary>A runway end or carrier deck the local player targeted with the Runway tool, for a block's runway line.</summary>
+public readonly struct RunwayEnd
+{
+    public RunwayEnd(string name, Vector2 threshold)
+    {
+        Name = name;
+        Threshold = threshold;
+    }
+
+    /// <summary>The mod's short name for the end, such as "AGRPL 32", or a carrier's short name alone.</summary>
+    public string Name { get; }
+
+    /// <summary>Global meters: X east, Y north.</summary>
+    public Vector2 Threshold { get; }
+}
+
 /// <summary>
 /// A track's data block, laid out like a radar controller's:
 /// <code>
 /// FA-26 Viper 1-1 Baanish
 /// 12.4k ft ^ 420kt 270°
 /// Jh122
+/// AGRPL 32 12nm
 /// </code>
 /// The type, callsign and player's name (an AI aircraft shows its type alone), then altitude above sea level with the
 /// climb or descent trend, speed and heading, then the map grid square the aircraft is in, named as the game's own map
-/// names it. Units follow the map tools' distance setting. Headings and bearings read 360 for north, never 000. Culture-invariant.
+/// names it, then the <see cref="RunwayLine"/> to the end <see cref="ITrackSource.BlockRunway"/> gives, if any. Units follow the map tools' distance setting. Headings and bearings read 360 for north, never 000. Culture-invariant.
 /// </summary>
 public static class TrackBlock
 {
@@ -123,7 +140,17 @@ public static class TrackBlock
         return (hundreds / 10).ToString(CultureInfo.InvariantCulture) + "." + (hundreds % 10).ToString(CultureInfo.InvariantCulture) + "k ft";
     }
 
-    /// <param name="reference">The third line, or null for none.</param>
+    /// <summary>
+    /// "AGRPL 32 12nm": the targeted end's name, then the range from its threshold to the aircraft. A reader knows the
+    /// airbase's runways, so the name and range place the aircraft without a bearing.
+    /// </summary>
+    public static string RunwayLine(in RunwayEnd end, Vector3 position, DistanceUnit unit)
+    {
+        var flat = new Vector2(position.X, position.Z);
+        return end.Name + " " + NavFormat.Distance(Vector2.Distance(end.Threshold, flat), unit);
+    }
+
+    /// <param name="reference">The lines after the second, or null for none.</param>
     public static string Format(in AircraftReading reading, TrackTrend trend, string? reference, DistanceUnit unit)
     {
         var text = new StringBuilder(64);
