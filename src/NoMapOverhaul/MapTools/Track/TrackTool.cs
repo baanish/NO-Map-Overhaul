@@ -218,7 +218,7 @@ public sealed class TrackTool : MapTool
         var end = _source.BlockRunway(mark.At.UnitId);
         var runway = end is { } picked ? TrackBlock.RunwayLine(picked, shown, Context.Units) : null;
         mark.Refresh(reading, _source.Time, Context.Units, square == null ? runway : runway == null ? square : square + "\n" + runway,
-            end is { OffNorm: true });
+            end is { OffNorm: true }, end?.GlideDeviation);
     }
 
     private TrackMark? Find(uint unitId)

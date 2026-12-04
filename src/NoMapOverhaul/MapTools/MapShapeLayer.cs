@@ -622,11 +622,11 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements
     /// Sets the text now; the label is placed once every shape has drawn (<see cref="PlaceLabels"/>), if it changed. A live
     /// shape draws ten times a second, and its labels mostly haven't moved.
     /// </summary>
-    public void Label(LabelAnchor anchor, string text, ShapeColor color)
+    public void Label(LabelAnchor anchor, string text, ShapeColor color, Runways.GlideScale? glide = null)
     {
         Local(anchor.Point);
         var change = _target!.NextLabel().Set(anchor.Scaled(_factor / _inverseScale), text, _settings.MapToolTextSize.Value,
-            Shade(color), _settings.OutlineColor.Value, _hudStyle, _inverseScale);
+            Shade(color), _settings.OutlineColor.Value, _hudStyle, _inverseScale, glide);
         _labelsChanged |= change == LabelChange.Changed;
         _labelsMoved |= change == LabelChange.Moved;
     }
