@@ -2,9 +2,15 @@
 
 ## 0.7.0 - Unreleased
 
+### Added
+
+- A Runway tool, the rail's ninth, on key `9`. Click a runway or carrier deck end to target it: its approach line and traffic pattern show at any range, with upwind beside the runway and the turns drawn as flown and dashes from your aircraft to the way in. On a carrier deck, **Orbit** swaps the circuit for its orbit and the turn in from astern: a left-hand circuit 2.5 nm wide for aeroplanes, and a right-hand one 1 nm wide, orbited clockwise, for VTOL aircraft. **Flip** moves the pattern to the other side, **Slot** sets your place in line for a flight landing together, turning base 10 seconds later per slot, and **Clear** or a right click on the target goes back to the nearest runway. The HUD callout for a targeted end adds your distance to its threshold, such as `AGRPL RWY 32 4.2nm`. The lines draw under the runway numbers and airbase names. **Map / Approach Pattern** sets its size.
+
 ### Changed
 
 - A destroyed unit takes the bearing and range arrows, circles, and notes on it off your map and your teammates' maps, and Undo can't bring them back. A waypoint on it leaves your route, which joins up and keeps the same waypoint next. A unit that only leaves the game, such as an aircraft that lands back or one whose player disconnects, keeps its drawings, reading `lost`, notes included.
+- The approach line has a mark at every kilometre or mile from the threshold, numbered when zoomed in, and comes off friendly carrier decks too.
+- The approach line, traffic pattern and way in are easier to see: 70% opacity instead of 40%. **Border width** in **Map / Approach Line** sets their dark border, 1 by default, apart from the runways' outline. The first start moves the line's colour to the new default once if it's still at the old one. Anything you changed stays as you set it.
 
 ### Fixed
 

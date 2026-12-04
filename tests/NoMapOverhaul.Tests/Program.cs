@@ -29,6 +29,7 @@ internal static class Program
             ("callout uses the squadron table", CalloutUsesTable),
             ("unknown airbase is abbreviated", UnknownAirbaseAbbreviated),
         };
+        tests.AddRange(ApproachLineTests.All);
         tests.AddRange(MapToolTests.All);
         tests.AddRange(ChannelTests.All);
         tests.AddRange(ChannelKeyModifiersTests.All);
