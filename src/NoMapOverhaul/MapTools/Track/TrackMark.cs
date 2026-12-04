@@ -39,7 +39,7 @@ public sealed class TrackMark : MapShape
 
     public override MapShape WithColor(ShapeColor color) => new TrackMark(At, color)
     {
-        Text = Text, RefreshedAt = RefreshedAt, Altitude = Altitude, Units = Units, Trend = Trend,
+        Text = Text, TextBesideFormation = TextBesideFormation, RefreshedAt = RefreshedAt, Altitude = Altitude, Units = Units, Trend = Trend,
     };
 
     /// <summary>

@@ -49,7 +49,7 @@ internal sealed class FormationHover
 
     public FormationHover(ModSettings settings) => _settings = settings;
 
-    /// <summary>The aircraft the readout is showing on, or 0, so a track's HUD block can leave out what the readout already shows.</summary>
+    /// <summary>The aircraft the readout is showing on under the game's own name label, or 0, so a track's HUD block can leave out what the two already show.</summary>
     public static uint ShownUnitId { get; private set; }
 
     /// <summary>False when this game version renamed the hover label's fields: no readout.</summary>
@@ -215,7 +215,7 @@ internal sealed class FormationHover
 
     private void SetShown(bool shown)
     {
-        ShownUnitId = shown ? _shownAlly!.persistentID.Id : 0;
+        ShownUnitId = shown && !HoverNameOff() ? _shownAlly!.persistentID.Id : 0;
         if (!shown)
         {
             _shownAlly = null;
