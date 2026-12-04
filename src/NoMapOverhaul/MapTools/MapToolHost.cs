@@ -779,13 +779,12 @@ internal sealed class MapToolHost
         {
             var mark = _autoTracks.Find(kept => kept.At.UnitId == unitId && kept.Color == color) ??
                 new TrackMark(new MapPoint(position, unitId), color) { Id = _nextAutoTrackId++ };
-            mark.Channel = _store.DrawingChannel;
+            mark.MoveTo(_store.DrawingChannel);
             next.Add(mark);
         }
 
         _autoTracks = next;
         _autoTracksVersion++;
-        _visibleReceivedVersion++;
     }
 
     private bool CanEraseReceived(MapShape shape) => SharingEligible && RequestSharedErase != null &&
