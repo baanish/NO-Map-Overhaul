@@ -65,8 +65,11 @@ internal sealed class ApproachRunways : IRunwayTarget
     /// <summary>The end ATC set in use at each airbase that has one. It outlives ATC mode going off, and goes with its runway.</summary>
     public IReadOnlyDictionary<Airbase, Airbase.Runway.RunwayUsage> InUse => _inUse;
 
-    /// <summary>In ATC mode, the runway end each pilot on the ATC channel shares, by the pilot's aircraft unit ID.</summary>
-    public Dictionary<uint, Airbase.Runway.RunwayUsage> PilotPicks { get; } = new();
+    /// <summary>
+    /// In ATC mode, the runway end each tracked pilot shares, by the pilot's aircraft unit ID, and whether it's off the
+    /// end in use at its airbase.
+    /// </summary>
+    public Dictionary<uint, (Airbase.Runway.RunwayUsage Usage, bool OffNorm)> PilotPicks { get; } = new();
 
     public bool IsInUse(ApproachChoice end)
     {

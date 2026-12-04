@@ -1,5 +1,6 @@
 using System.Numerics;
 using NoMapOverhaul.MapTools;
+using NoMapOverhaul.MapTools.Runway;
 using NoMapOverhaul.MapTools.Text;
 using static NoMapOverhaul.Tests.Program;
 
@@ -42,6 +43,7 @@ internal static class ChannelTests
         ("broadcast channels receive drawings without receive-only subscriptions", BroadcastReceives),
         ("receive-only channels accept drawings but cannot send or collaborate", ReceiveOnly),
         ("unsubscribed channels cannot send receive or collaborate", UnauthorizedChannels),
+        ("a runway pick reaches a teammate on ATC whatever channel the pilot broadcasts on, and drawings still need their channel", RunwayPickAnyChannel),
         ("collaborative edits require both players to broadcast the channel", CollaborativeDirections),
         ("ten broadcast and ten disjoint receive-only channels keep their separate permissions", DisjointLists),
         ("new drawings keep their chosen channels through undo and redo", AddHistory),
@@ -258,6 +260,21 @@ internal static class ChannelTests
         Expect(!ChannelRouting.CanCollaborate("command", empty, command) &&
             !ChannelRouting.CanCollaborate("command", command, empty),
             "receive-only membership on either side cannot permit erasure");
+    }
+
+    private static void RunwayPickAnyChannel()
+    {
+        var viper = new[] { "viper" };
+        var atc = new[] { "atc" };
+        var empty = Array.Empty<string>();
+        var green = ShapeColor.Palette[0];
+        var pick = new RunwayPick(new MapPoint(Vector2.Zero, 55), "Sandrift", 0, false, 1, true, false, false, green) { Channel = "atc" };
+        Expect(ChannelRouting.CanSend(pick, viper, atc, empty), "a pilot broadcasting viper reaches a controller broadcasting atc");
+        Expect(ChannelRouting.CanSend(pick, empty, atc, empty), "a pilot broadcasting nothing reaches ATC too");
+        Expect(!ChannelRouting.CanSend(pick, viper, viper, empty), "a teammate off the ATC channel gets no pick");
+        var note = new TextNote(new MapPoint(Vector2.Zero), 0, "hold short", green) { Channel = "atc" };
+        Expect(!ChannelRouting.CanSend(note, viper, atc, empty), "a drawing on atc still needs its sender to broadcast atc");
+        Expect(ChannelRouting.CanSend(note, atc, atc, empty), "a drawing on atc reaches ATC from a sender broadcasting it");
     }
 
     private static void UnauthorizedChannels()

@@ -388,10 +388,11 @@ internal static class DrawingProtocolTests
         foreach (var packet in packets)
         {
             var bytes = Encode(packet);
-            Expect(bytes[4] == 8, "shared runway picks need protocol version eight");
+            Expect(bytes[4] == 9, "runway picks sent to ATC from any channel need protocol version nine");
             Expect(BitConverter.ToUInt32(bytes, DrawingProtocol.SequenceOffset) == packet.Sequence,
                 "the receiver reads a snapshot's sequence before decoding it");
             Decode(bytes);
+            Reject(Replace(bytes, 4, new byte[] { 8 }));
             Reject(Replace(bytes, 4, new byte[] { 7 }));
             Reject(Replace(bytes, 4, new byte[] { 6 }));
             Reject(Replace(bytes, 4, new byte[] { 5 }));
@@ -399,8 +400,8 @@ internal static class DrawingProtocolTests
             Reject(Replace(bytes, 4, new byte[] { 3 }));
             Reject(Replace(bytes, 4, new byte[] { 2 }));
             Expect(!DrawingProtocol.IsOtherVersion(bytes) && DrawingProtocol.IsOtherVersion(Replace(bytes, 4, new byte[] { 3 })) &&
-                DrawingProtocol.IsOtherVersion(Replace(bytes, 4, new byte[] { 7 })) &&
-                DrawingProtocol.IsOtherVersion(Replace(bytes, 4, new byte[] { 9 })), "another release's frames are told apart from malformed data");
+                DrawingProtocol.IsOtherVersion(Replace(bytes, 4, new byte[] { 8 })) &&
+                DrawingProtocol.IsOtherVersion(Replace(bytes, 4, new byte[] { 10 })), "another release's frames are told apart from malformed data");
             Expect(!DrawingProtocol.IsOtherVersion(Replace(bytes, 0, new byte[] { 0 })), "a frame without the magic is malformed, not another version");
         }
     }

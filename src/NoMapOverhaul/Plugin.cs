@@ -63,6 +63,7 @@ public sealed class Plugin : BaseUnityPlugin
     private readonly List<ShapeColor> _atcAirbaseColors = new();
     private readonly Dictionary<Airbase, int> _atcColorSlots = new();
     private readonly List<(uint UnitId, FlatVector Position, ShapeColor Color)> _autoTracks = new();
+    private readonly HashSet<uint> _atcTracked = new();
     private Aircraft? _checkedAircraft;
     private bool _checkedIsHelicopter;
 
@@ -422,13 +423,13 @@ public sealed class Plugin : BaseUnityPlugin
     }
 
     /// <summary>
-    /// Shares the targeted runway end on the ATC channel while flying. The last pick is kept until something in it
-    /// changes, since sharing sends again whenever the pick is a new object.
+    /// Shares the targeted runway end with ATC while flying, whatever channel the pilot broadcasts on: pilots stay off
+    /// the ATC channel, since their drawings would clutter it. The last pick is kept until something in it changes,
+    /// since sharing sends again whenever the pick is a new object.
     /// </summary>
     private void ShareRunwayPick(Aircraft? aircraft, FlatVector? flying)
     {
-        var channel = _mapTools.AtcChannel;
-        if (channel == null || aircraft == null || flying is not { } at || _approaches.Targeted is not { } targeted ||
+        if (aircraft == null || flying is not { } at || _approaches.Targeted is not { } targeted ||
             _approaches.Runways[targeted.RunwayIndex] is not { airbase: { } airbase } runway ||
             airbase.NetworknetworkUniqueName is not { Length: > 0 and <= RunwayPick.MaxAirbaseLength } name)
         {
@@ -438,21 +439,25 @@ public sealed class Plugin : BaseUnityPlugin
 
         var id = aircraft.persistentID.Id;
         var orbit = _approaches.TargetedOnShip && _approaches.Orbit;
-        if (_mapTools.RunwayPick is { } kept && kept.Channel == channel && kept.Color == _mapTools.Context.Color &&
+        if (_mapTools.RunwayPick is { } kept && kept.Color == _mapTools.Context.Color &&
             kept.Matches(id, name, runway.index, targeted.Reverse, _approaches.Slot, _approaches.PatternLeft, orbit, _approaches.Vtol))
         {
             return;
         }
 
         _mapTools.SetRunwayPick(new RunwayPick(new MapPoint(at, id), name, runway.index, targeted.Reverse, _approaches.Slot,
-            _approaches.PatternLeft, orbit, _approaches.Vtol, _mapTools.Context.Color) { Id = RunwayPick.ShapeId, Channel = channel });
+            _approaches.PatternLeft, orbit, _approaches.Vtol, _mapTools.Context.Color)
+        {
+            Id = RunwayPick.ShapeId, Channel = MapToolHost.AtcChannelName,
+        });
     }
 
     /// <summary>
     /// ATC mode, re-read on every map refresh. It's on while the player broadcasts on the ATC channel and isn't flying,
     /// so a pilot on the channel never gets it. Each friendly airbase, carriers included, keeps the colour it
     /// first took while ATC mode stays on, so a base won or lost recolours no other. The runway in use ATC set there draws its pattern in that colour, and an airbase with none set
-    /// shows its runways as usual. Each pick a pilot shares on the channel draws over them in the pilot's colour. Every
+    /// shows its runways as usual. Each pick from a pilot with a track on this map draws over them in the pilot's colour,
+    /// or in the off-norm colour when it isn't the end in use there. Every
     /// aircraft the side knows within 10 nm of a friendly airbase, at the position its map shows, is tracked, in that airbase's colour, under the Track
     /// tool's fair play rule and up to Most tracks.
     /// </summary>
@@ -498,9 +503,12 @@ public sealed class Plugin : BaseUnityPlugin
             }
         }
 
+        _atcTracked.Clear();
+        AtcView.AddTrackedUnits(_atcTracked, _mapTools.Context.Shapes.Shapes);
+        AtcView.AddTrackedUnits(_atcTracked, _mapTools.VisibleReceived);
         foreach (var pick in _mapTools.ReceivedPicks)
         {
-            if (!string.Equals(pick.Channel, channel, System.StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(pick.Channel, channel, System.StringComparison.OrdinalIgnoreCase) || !_atcTracked.Contains(pick.Aircraft.UnitId))
             {
                 continue;
             }
@@ -517,11 +525,13 @@ public sealed class Plugin : BaseUnityPlugin
                     if (runway?.Start != null && runway.End != null && runway.index == pick.Runway)
                     {
                         var usage = new Airbase.Runway.RunwayUsage(runway, pick.Reverse);
-                        _approaches.PilotPicks[pick.Aircraft.UnitId] = usage;
+                        var offNorm = AtcView.IsOffNorm(_approaches.InUse.TryGetValue(airbase, out var inUse) ? (inUse.Runway.index, inUse.Reverse) : null,
+                            runway.index, pick.Reverse);
+                        _approaches.PilotPicks[pick.Aircraft.UnitId] = (usage, offNorm);
                         if (!airbase.AttachedAirbase || _settings.ApproachCarriers.Value)
                         {
                             _atcPatterns.Add(new AtcPattern(usage, pick.PatternLeft, airbase.AttachedAirbase, pick.Orbit, pick.Vtol, pick.Slot,
-                                pick.Color.ToColor32()));
+                                (offNorm ? AtcView.OffNormColor : pick.Color).ToColor32()));
                         }
                     }
                 }

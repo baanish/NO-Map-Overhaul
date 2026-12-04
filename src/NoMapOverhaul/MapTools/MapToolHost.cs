@@ -123,7 +123,7 @@ internal sealed class MapToolHost
     public RunwayPick? RunwayPick => _pick;
 
     /// <summary>The channel ATC mode and runway picks run on, matched in any case.</summary>
-    public const string AtcChannelName = "ATC";
+    public const string AtcChannelName = "atc";
 
     /// <summary>True while the plugin has ATC mode on, shown in the channel status.</summary>
     public bool AtcMode { get; set; }
@@ -150,7 +150,7 @@ internal sealed class MapToolHost
         }
     }
 
-    /// <summary>The runway picks teammates share on channels this player receives, gathered each frame.</summary>
+    /// <summary>The runway picks teammates send to the ATC channel when this player listens on it, gathered each frame.</summary>
     public IReadOnlyList<RunwayPick> ReceivedPicks => _receivedPicks;
     private int _outgoingVersion;
 

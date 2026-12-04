@@ -1,6 +1,7 @@
 using System.Numerics;
 using NoMapOverhaul.MapTools;
 using NoMapOverhaul.MapTools.Track;
+using NoMapOverhaul.Runways;
 using NoMapOverhaul.Sharing;
 using static NoMapOverhaul.Tests.Program;
 
@@ -34,6 +35,7 @@ internal static class TrackToolTests
         ("the runway line reads the targeted end's name and the range from its threshold", RunwayLinePinned),
         ("a targeted runway adds its line under the grid square, and clearing it takes the line away", RunwayLineWhileTargeted),
         ("a track whose fix holds without a live sighting measures its runway line from its last known position", StaleFixRunwayFromShown),
+        ("a pilot's off-norm pick turns their track the off-norm colour, and a pick back in the norm turns it back", OffNormPickRecoloursTrack),
         ("clicking an aircraft tracks it and clicking it again drops it", ClickTracksAndDrops),
         ("placing and dropping a track undoes like any drawing", DropUndoes),
         ("clicking the ground or a non-friendly unit tracks nothing", ClickRefusesOthers),
@@ -171,6 +173,26 @@ internal static class TrackToolTests
         source.Time += 1f;
         tool.OnFrame(new RecordingLabels());
         Expect(mark.Text.EndsWith("270°\nZ3", StringComparison.Ordinal), $"expected clearing the target to take the line away, got {mark.Text}");
+    }
+
+    private static void OffNormPickRecoloursTrack()
+    {
+        var (tool, source, context) = Setup();
+        tool.OnClick(OnUnit(Viper));
+        source.TargetedRunway = new RunwayEnd("SNDRFT 18", Vector2.Zero, offNorm: true);
+        source.Time += 1f;
+        tool.OnFrame(new RecordingLabels());
+        var canvas = new RecordingCanvas();
+        Marks(context)[0].Draw(canvas);
+        Expect(canvas.Rings[0].Color == AtcView.OffNormColor && canvas.Labels[0].Color == AtcView.OffNormColor,
+            "expected an off-norm pick to draw the track in the off-norm colour");
+        Expect(((TrackMark)Marks(context)[0].WithColor(Cyan)).OffNorm, "expected a recoloured track to stay off the norm");
+        source.TargetedRunway = new RunwayEnd("SNDRFT 18", Vector2.Zero);
+        source.Time += 1f;
+        tool.OnFrame(new RecordingLabels());
+        canvas = new RecordingCanvas();
+        Marks(context)[0].Draw(canvas);
+        Expect(canvas.Rings[0].Color == Yellow && canvas.Labels[0].Color == Yellow, "expected a pick back in the norm to draw the track as placed");
     }
 
     private static void StaleFixRunwayFromShown()

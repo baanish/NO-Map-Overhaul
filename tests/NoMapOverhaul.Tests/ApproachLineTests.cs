@@ -1,6 +1,7 @@
 using System.Numerics;
 using NoMapOverhaul.MapTools;
 using NoMapOverhaul.MapTools.Runway;
+using NoMapOverhaul.MapTools.Track;
 using NoMapOverhaul.Runways;
 using static NoMapOverhaul.Tests.Program;
 
@@ -34,6 +35,8 @@ internal static class ApproachLineTests
         ("in ATC mode a click puts the end in use, and clicking it again or a right click clears it", AtcClickSetsRunwayInUse),
         ("each airbase in ATC mode gets its own colour, the same one every refresh", AtcAirbaseColorsDiffer),
         ("ATC tracks an aircraft inside 10 nm of an airbase, by the nearest one, and drops it outside", AtcTrackRadius),
+        ("ATC counts a pilot as tracked by any track on its map, its own, a teammate's or an automatic one", AtcTrackedPilots),
+        ("a pick is off the norm only when another end is in use at its airbase, and the off-norm colour is no airbase's", AtcOffNorm),
         ("clicking a one-way runway targets its landing end", ClickOneWayTargetsLandingEnd),
         ("a click away from every runway keeps the target", ClickAwayKeepsTarget),
         ("clicking another end moves the target", ClickAnotherEndMovesTarget),
@@ -206,6 +209,32 @@ internal static class ApproachLineTests
         Expect(AtcView.NearestAirbase(new(16000, 0), airbases) == 1, "expected the nearer airbase to track an aircraft both reach");
         Expect(AtcView.NearestAirbase(new(-18600, 0), airbases) is null, "expected just past 10 nm to drop the track");
         Expect(AtcView.NearestAirbase(new(0, 0), new List<System.Numerics.Vector2>()) is null, "expected no track with no airbases");
+    }
+
+    private static void AtcTrackedPilots()
+    {
+        var green = ShapeColor.Palette[0];
+        var tracked = new HashSet<uint>();
+        AtcView.AddTrackedUnits(tracked, new MapShape[]
+        {
+            new TrackMark(new MapPoint(Vector2.Zero, 7), green),
+            new RunwayPick(new MapPoint(Vector2.Zero, 9), "Sandrift", 0, false, 1, true, false, false, green),
+        });
+        AtcView.AddTrackedUnits(tracked, new MapShape[] { new TrackMark(new MapPoint(Vector2.Zero, 8), green) });
+        Expect(tracked.SetEquals(new uint[] { 7, 8 }), $"expected the two tracked aircraft and not the untracked pilot, got {string.Join(",", tracked)}");
+    }
+
+    private static void AtcOffNorm()
+    {
+        Expect(!AtcView.IsOffNorm(null, 1, true), "expected a pick at an airbase with no runway in use to be in the norm");
+        Expect(!AtcView.IsOffNorm((1, true), 1, true), "expected the end in use to be in the norm");
+        Expect(AtcView.IsOffNorm((1, true), 1, false), "expected the other end of the runway in use to be off the norm");
+        Expect(AtcView.IsOffNorm((1, true), 0, true), "expected another runway to be off the norm");
+        for (var i = 0; i < 64; i++)
+        {
+            var color = AtcView.AirbaseColor(i);
+            Expect(Math.Min(color.R, Math.Min(color.G, color.B)) <= 64, $"expected airbase {i}'s colour to be far from the off-norm white");
+        }
     }
 
     private static void ClickOneWayTargetsLandingEnd()

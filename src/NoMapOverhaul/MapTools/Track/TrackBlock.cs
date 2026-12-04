@@ -47,10 +47,11 @@ public readonly struct AircraftReading
 /// <summary>A runway end or carrier deck the local player targeted with the Runway tool, for a block's runway line.</summary>
 public readonly struct RunwayEnd
 {
-    public RunwayEnd(string name, Vector2 threshold)
+    public RunwayEnd(string name, Vector2 threshold, bool offNorm = false)
     {
         Name = name;
         Threshold = threshold;
+        OffNorm = offNorm;
     }
 
     /// <summary>The mod's short name for the end, such as "AGRPL 32", or a carrier's short name alone.</summary>
@@ -58,6 +59,9 @@ public readonly struct RunwayEnd
 
     /// <summary>Global meters: X east, Y north.</summary>
     public Vector2 Threshold { get; }
+
+    /// <summary>In ATC mode, the pilot picked an end other than the one in use at its airbase.</summary>
+    public bool OffNorm { get; }
 }
 
 /// <summary>
