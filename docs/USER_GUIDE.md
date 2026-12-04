@@ -42,7 +42,7 @@ ALT +290ft     ETA 1:18
 - `ALT` is its height above you, negative when it's below.
 - `ETA` is the range divided by the closure rate, a rough time to reach it if neither of you turns or changes speed. It reads `-` while you close slower than 5 kt or pull apart, and when it would be an hour or more.
 
-Range shows in feet under a nautical mile, then in nautical miles. With the game's units set to metric, it shows metres, kilometres, and km/h. The lines show and hide with the game's name, so enemy and neutral aircraft never get them, and neither does a friendly in your target list. **HUD / Formation Info → Show formation info** turns them off.
+Range shows in feet under a nautical mile, then in nautical miles. With the game's units set to metric, it shows metres, kilometres, and km/h. The lines show for the friendly the game would name, so enemy and neutral aircraft never get them, and neither does a friendly in your target list. They still show when another mod hides the game's name, such as Vanilla Icons Plus with Disable Vanilla Friendly Hover Names on. **HUD / Formation Info → Show formation info** turns them off.
 
 ### The airbase boundary
 
