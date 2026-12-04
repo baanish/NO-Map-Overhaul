@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using NoMapOverhaul.MapTools.Runway;
 
 namespace NoMapOverhaul.MapTools;
 
@@ -8,6 +9,16 @@ public static class ChannelRouting
     public static bool CanSend(string channel, IReadOnlyList<string> localBroadcast,
         IReadOnlyList<string> remoteBroadcast, IReadOnlyList<string> remoteReceiveOnly) =>
         Contains(localBroadcast, channel) && CanReceive(channel, remoteBroadcast, remoteReceiveOnly);
+
+    /// <summary>
+    /// Whether a sender's drawing reaches a recipient. A runway pick is for ATC, so it reaches a recipient on its channel
+    /// whatever the pilot broadcasts: pilots stay off the ATC channel, where their drawings would clutter it.
+    /// </summary>
+    public static bool CanSend(MapShape shape, IReadOnlyList<string> senderBroadcast,
+        IReadOnlyList<string> recipientBroadcast, IReadOnlyList<string> recipientReceiveOnly) =>
+        shape is RunwayPick
+            ? CanReceive(shape.Channel, recipientBroadcast, recipientReceiveOnly)
+            : CanSend(shape.Channel, senderBroadcast, recipientBroadcast, recipientReceiveOnly);
 
     public static bool CanReceive(string channel, IReadOnlyList<string> broadcast,
         IReadOnlyList<string> receiveOnly) => Contains(broadcast, channel) || Contains(receiveOnly, channel);

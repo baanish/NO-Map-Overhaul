@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.Numerics;
 using System.Text;
+using NoMapOverhaul.Runways;
 
 namespace NoMapOverhaul.MapTools.Track;
 
@@ -47,10 +48,11 @@ public readonly struct AircraftReading
 /// <summary>A runway end or carrier deck the local player targeted with the Runway tool, for a block's runway line.</summary>
 public readonly struct RunwayEnd
 {
-    public RunwayEnd(string name, Vector2 threshold)
+    public RunwayEnd(string name, Vector2 threshold, bool offNorm = false)
     {
         Name = name;
         Threshold = threshold;
+        OffNorm = offNorm;
     }
 
     /// <summary>The mod's short name for the end, such as "AGRPL 32", or a carrier's short name alone.</summary>
@@ -58,6 +60,9 @@ public readonly struct RunwayEnd
 
     /// <summary>Global meters: X east, Y north.</summary>
     public Vector2 Threshold { get; }
+
+    /// <summary>In ATC mode, the pilot picked an end other than the one in use at its airbase.</summary>
+    public bool OffNorm { get; }
 }
 
 /// <summary>
@@ -142,12 +147,14 @@ public static class TrackBlock
 
     /// <summary>
     /// "AGRPL 32 12nm": the targeted end's name, then the range from its threshold to the aircraft. A reader knows the
-    /// airbase's runways, so the name and range place the aircraft without a bearing.
+    /// airbase's runways, so the name and range place the aircraft without a bearing. An off-norm pick starts with
+    /// <see cref="AtcView.OffNormMark"/>.
     /// </summary>
     public static string RunwayLine(in RunwayEnd end, Vector3 position, DistanceUnit unit)
     {
         var flat = new Vector2(position.X, position.Z);
-        return end.Name + " " + NavFormat.Distance(Vector2.Distance(end.Threshold, flat), unit);
+        return (end.OffNorm ? AtcView.OffNormMark : string.Empty) + end.Name + " " +
+               NavFormat.Distance(Vector2.Distance(end.Threshold, flat), unit);
     }
 
     /// <param name="reference">The lines after the second, or null for none.</param>

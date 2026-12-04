@@ -59,7 +59,7 @@ public sealed class DrawingPacket
 public static class DrawingProtocol
 {
     public const uint Magic = 0x444F4D4E;
-    public const byte Version = 8;
+    public const byte Version = 9;
     public const int MaxPacketBytes = 65536;
     /// <summary>Per owner snapshot. The local drawing and pen-point settings top out at 100 and 2,500, so they fit.</summary>
     public const int MaxShapes = 100;

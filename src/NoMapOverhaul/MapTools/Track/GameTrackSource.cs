@@ -107,20 +107,21 @@ internal sealed class GameTrackSource : ITrackSource
     /// <summary>
     /// The threshold of the end targeted with the Runway tool, for a player's aircraft only, named by the airbase's short
     /// name and the end's number, "FLDSPR 06L". A carrier's deck isn't numbered, so it goes by the carrier's short name
-    /// alone. In ATC mode it's the end that aircraft's pilot shares on the ATC channel instead.
+    /// alone. In ATC mode it's the end that aircraft's pilot shares with ATC instead, marked when it's off the norm.
     /// </summary>
     public RunwayEnd? BlockRunway(uint unitId)
     {
         Airbase.Runway runway;
         bool reverse;
+        var offNorm = false;
         if (_runways.Atc)
         {
-            if (!_runways.PilotPicks.TryGetValue(unitId, out var usage))
+            if (!_runways.PilotPicks.TryGetValue(unitId, out var pick))
             {
                 return null;
             }
 
-            (runway, reverse) = (usage.Runway, usage.Reverse);
+            (runway, reverse, offNorm) = (pick.Usage.Runway, pick.Usage.Reverse, pick.OffNorm);
         }
         else
         {
@@ -147,7 +148,7 @@ internal sealed class GameTrackSource : ITrackSource
         }
 
         var global = threshold.GlobalPosition();
-        return new RunwayEnd(_runwayName, new FlatVector(global.x, global.z));
+        return new RunwayEnd(_runwayName, new FlatVector(global.x, global.z), offNorm);
     }
 
     private static string RunwayName(Airbase.Runway runway, bool reverse, bool painted)

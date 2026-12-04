@@ -215,8 +215,10 @@ public sealed class TrackTool : MapTool
     {
         Context.TryResolveWorld(mark.At, out var shown);
         var square = _source.GridSquare(shown);
-        var runway = _source.BlockRunway(mark.At.UnitId) is { } end ? TrackBlock.RunwayLine(end, shown, Context.Units) : null;
-        mark.Refresh(reading, _source.Time, Context.Units, square == null ? runway : runway == null ? square : square + "\n" + runway);
+        var end = _source.BlockRunway(mark.At.UnitId);
+        var runway = end is { } picked ? TrackBlock.RunwayLine(picked, shown, Context.Units) : null;
+        mark.Refresh(reading, _source.Time, Context.Units, square == null ? runway : runway == null ? square : square + "\n" + runway,
+            end is { OffNorm: true });
     }
 
     private TrackMark? Find(uint unitId)

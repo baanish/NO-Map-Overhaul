@@ -1,3 +1,5 @@
+using NoMapOverhaul.Runways;
+
 namespace NoMapOverhaul.MapTools.Track;
 
 /// <summary>
@@ -30,6 +32,11 @@ public sealed class TrackMark : MapShape
 
     public TrackTrend Trend { get; private set; }
 
+    /// <summary>In ATC mode, the pilot's runway pick is off the end in use, so the track draws in the off-norm colour.</summary>
+    public bool OffNorm { get; private set; }
+
+    private ShapeColor Shown => OffNorm ? AtcView.OffNormColor : Color;
+
     /// <summary>The block for the 3D view while formation info shows on the aircraft, built with <see cref="Text"/>.</summary>
     public string TextBesideFormation { get; private set; } = string.Empty;
 
@@ -40,6 +47,7 @@ public sealed class TrackMark : MapShape
     public override MapShape WithColor(ShapeColor color) => new TrackMark(At, color)
     {
         Text = Text, TextBesideFormation = TextBesideFormation, RefreshedAt = RefreshedAt, Altitude = Altitude, Units = Units, Trend = Trend,
+        OffNorm = OffNorm,
     };
 
     /// <summary>
@@ -47,7 +55,8 @@ public sealed class TrackMark : MapShape
     /// reads level on the first refresh and after a refresh too soon to judge.
     /// </summary>
     /// <param name="reference">The block's third line, or null for none.</param>
-    public void Refresh(in AircraftReading reading, float now, DistanceUnit units, string? reference)
+    /// <param name="offNorm">The pilot's runway pick is off the end in use.</param>
+    public void Refresh(in AircraftReading reading, float now, DistanceUnit units, string? reference, bool offNorm = false)
     {
         var elapsed = now - RefreshedAt;
         if (!float.IsNaN(Altitude) && elapsed >= TrackBlock.MinTrendSeconds)
@@ -60,9 +69,10 @@ public sealed class TrackMark : MapShape
         Units = units;
         TextBesideFormation = TrackBlock.Format(reading, Trend, reference, units, besideFormation: true);
         var text = TrackBlock.Format(reading, Trend, reference, units);
-        if (text != Text)
+        if (text != Text || offNorm != OffNorm)
         {
             Text = text;
+            OffNorm = offNorm;
             _revision++;
         }
     }
@@ -96,8 +106,8 @@ public sealed class TrackMark : MapShape
             return;
         }
 
-        canvas.Circle(at, MapCanvasMetrics.TrackRingRadius * canvas.MetersPerIconUnit, Color);
-        canvas.Label(LabelAnchor.Track(at), Text, Color);
+        canvas.Circle(at, MapCanvasMetrics.TrackRingRadius * canvas.MetersPerIconUnit, Shown);
+        canvas.Label(LabelAnchor.Track(at), Text, Shown);
     }
 
     /// <summary>The block again in the 3D view, under the aircraft's own HUD marker.</summary>
@@ -106,7 +116,7 @@ public sealed class TrackMark : MapShape
         if (Text.Length > 0)
         {
             view.TryResolveWorld(At, out var position);
-            labels.AddBelow(position, besideFormation ? TextBesideFormation : Text, Color);
+            labels.AddBelow(position, besideFormation ? TextBesideFormation : Text, Shown);
         }
     }
 }

@@ -653,7 +653,7 @@ internal sealed class SteamDrawingSharing : IDisposable
     private bool SharedChannels(MapShape[] shapes, DrawingPeerState peer)
     {
         foreach (var shape in shapes)
-            if (!ChannelRouting.CanSend(shape.Channel, peer.Protocol.RemoteBroadcastChannels,
+            if (!ChannelRouting.CanSend(shape, peer.Protocol.RemoteBroadcastChannels,
                     _host.SharingBroadcast, _host.SharingReceive) ||
                 !SharedShapeVisibility.CanShare(shape)) return false;
         return true;
@@ -744,7 +744,7 @@ internal sealed class SteamDrawingSharing : IDisposable
         foreach (var shape in outgoing)
         {
             if (!SharedShapeVisibility.CanShare(shape)) { localOnly++; continue; }
-            if (ChannelRouting.CanSend(shape.Channel, _host.SharingBroadcast,
+            if (ChannelRouting.CanSend(shape, _host.SharingBroadcast,
                 peer.Protocol.RemoteBroadcastChannels, peer.Protocol.RemoteChannels))
             {
                 shapes.Add(shape);

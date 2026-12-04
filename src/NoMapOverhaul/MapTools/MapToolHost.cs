@@ -82,7 +82,8 @@ internal sealed class MapToolHost
     public DrawingChannels ReceiveChannels { get; } = new();
     public bool ChannelsValid { get; private set; }
     public string ChannelError { get; private set; } = string.Empty;
-    public bool SharingEligible => (PerfOnlyLists || ChannelsValid) && (SharingBroadcast.Count > 0 || SharingReceive.Count > 0) &&
+    /// <summary>Holds with no channels too, so a pilot sharing on none still sends ATC their runway pick.</summary>
+    public bool SharingEligible => (PerfOnlyLists || ChannelsValid) &&
         (_settings.MapSharingEnabled.Value || PerfSharing != null) &&
         _settings.Enabled.Value && (_settings.ShowMapTools.Value || _settings.PerfTestShowsDrawings);
 
@@ -123,7 +124,7 @@ internal sealed class MapToolHost
     public RunwayPick? RunwayPick => _pick;
 
     /// <summary>The channel ATC mode and runway picks run on, matched in any case.</summary>
-    public const string AtcChannelName = "ATC";
+    public const string AtcChannelName = "atc";
 
     /// <summary>True while the plugin has ATC mode on, shown in the channel status.</summary>
     public bool AtcMode { get; set; }
@@ -150,7 +151,7 @@ internal sealed class MapToolHost
         }
     }
 
-    /// <summary>The runway picks teammates share on channels this player receives, gathered each frame.</summary>
+    /// <summary>The runway picks teammates send to the ATC channel when this player listens on it, gathered each frame.</summary>
     public IReadOnlyList<RunwayPick> ReceivedPicks => _receivedPicks;
     private int _outgoingVersion;
 
