@@ -92,7 +92,8 @@ internal sealed class PlateText
         glyphs.Font = _typesetter.font;
         glyphs.MaterialIndices.Clear();
         glyphs.Sprites.Clear();
-        glyphs.Lines.Clear();
+        var ranges = glyphs.Ranges;
+        ranges.Clear();
         glyphs.Version++;
         var info = _typesetter.textInfo;
         glyphs.Ready = info != null;
@@ -130,10 +131,21 @@ internal sealed class PlateText
                 TMP_MaterialManager.AddFallbackMaterialReference(material); // does nothing for a material that isn't a fallback
             }
 
+            var last = ranges.Count - 1;
+            var range = last >= 0 ? ranges[last] : default;
+            if (last >= 0 && ReferenceEquals(range.Material, material) && range.Line == character.lineNumber)
+            {
+                range.Count += 4;
+                ranges[last] = range;
+            }
+            else
+            {
+                ranges.Add((material, character.lineNumber, glyphs.Materials.Count * 4, 4));
+            }
+
             glyphs.Materials.Add(material);
             glyphs.MaterialIndices.Add(character.materialReferenceIndex);
             glyphs.Sprites.Add(character.elementType == TMP_TextElementType.Sprite);
-            glyphs.Lines.Add(character.lineNumber);
         }
 
         glyphs.Append(info, runMesh, runFirst, runCorners);
@@ -157,16 +169,9 @@ internal sealed class PlateText
     {
         var typeset = glyphs.Quads;
         var place = new GlyphBatch.Place(toMap, center, inverseScale);
-        for (var quad = 0; quad < glyphs.Materials.Count; quad++)
+        foreach (var range in glyphs.Ranges)
         {
-            var batch = Batch(glyphs.Materials[quad]);
-            if (!batch.HasRoom)
-            {
-                continue;
-            }
-
-            var glyphColor = glyphs.Lines[quad] == accentLine ? accentColor : color;
-            batch.Add(typeset, quad, glyphColor, place);
+            Batch(range.Material).Add(typeset, range.First, range.Count, range.Line == accentLine ? accentColor : color, place);
         }
     }
 
@@ -279,7 +284,7 @@ internal sealed class PlateText
         public List<bool> Sprites { get; } = new();
 
         /// <summary>Each glyph's line in its text, 0 for the first, for colouring one line apart from the rest.</summary>
-        public List<int> Lines { get; } = new();
+        public List<(Material Material, int Line, int First, int Count)> Ranges { get; } = new();
 
         /// <summary>Counts typesets, so a copy of these glyphs can tell it's stale.</summary>
         public int Version { get; set; }

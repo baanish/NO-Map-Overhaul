@@ -20,10 +20,10 @@ internal sealed class GlyphBatch : ModGraphic
     /// <summary>16-bit indices reach 65535 vertices; past that the canvas update would fail, where nothing catches it.</summary>
     private const int MaxVertices = 64000;
 
-    private readonly List<Run> _runs = new();
+    private readonly List<(Typeset Typeset, Color32 Color, int First, int Count)> _runs = new();
 
     /// <summary>The texts, colours and quad counts the mesh's colours, normals, tangents and texture coordinates were built from.</summary>
-    private readonly List<(Typeset Typeset, Color32 Color, int Quads)> _built = new();
+    private readonly List<(Typeset Typeset, Color32 Color, int First, int Count)> _built = new();
 
     private readonly List<Vector3> _positions = new();
     private readonly List<Color32> _colors = new();
@@ -42,17 +42,13 @@ internal sealed class GlyphBatch : ModGraphic
 
     /// <summary>This pass added whole quads with their own channels (<see cref="AddRange"/>), so those are already current.</summary>
     private bool _channelsFresh;
-    private int _runCount;
 
     public override Texture mainTexture =>
         m_Material != null && m_Material.mainTexture != null ? m_Material.mainTexture : s_WhiteTexture;
 
-    /// <summary>Room for another quad; past it, quads are dropped.</summary>
-    public bool HasRoom => _positions.Count + 4 <= MaxVertices;
-
     public void Clear()
     {
-        _runCount = 0;
+        _runs.Clear();
         _positions.Clear();
         _colors.Clear();
         _uv0.Clear();
@@ -63,14 +59,16 @@ internal sealed class GlyphBatch : ModGraphic
     }
 
     /// <summary>
-    /// One glyph's four corners, quad <paramref name="quad"/> of <paramref name="glyphs"/>, in <paramref name="color"/>,
-    /// where <paramref name="place"/> stands the text on the map.
+    /// A range of glyphs in one colour, clipped to the quads that still fit in the batch.
     /// </summary>
-    public void Add(in Typeset glyphs, int quad, Color32 color, in Place place)
+    public void Add(in Typeset glyphs, int first, int count, Color32 color, in Place place)
     {
-        var run = RunOf(glyphs, color);
-        run.Quads.Add(quad);
-        place.Write(_positions, glyphs.Positions, quad * 4, ref _min, ref _max);
+        count = Mathf.Min(count, MaxVertices - _positions.Count);
+        if (count > 0)
+        {
+            _runs.Add((glyphs, color, first, count));
+            place.Write(_positions, glyphs.Positions, first, count, ref _min, ref _max);
+        }
     }
 
     /// <summary>Whole quads already made, <paramref name="count"/> vertices from <paramref name="first"/>, lying within <paramref name="min"/> and <paramref name="max"/>.</summary>
@@ -188,16 +186,16 @@ internal sealed class GlyphBatch : ModGraphic
     /// <summary>Whether this pass's runs are the texts the mesh's colours, normals, tangents and texture coordinates hold.</summary>
     private bool Changed()
     {
-        if (_positions.Count == 0 || _built.Count != _runCount || _builtVertices != _positions.Count)
+        if (_positions.Count == 0 || _built.Count != _runs.Count || _builtVertices != _positions.Count)
         {
             return true; // an emptied batch clears its channels, since none belong to a mesh of no vertices
         }
 
-        for (var i = 0; i < _runCount; i++)
+        for (var i = 0; i < _runs.Count; i++)
         {
             var run = _runs[i];
             var built = _built[i];
-            if (!run.Typeset.Same(built.Typeset) || !Same(run.Color, built.Color) || run.Quads.Count != built.Quads)
+            if (!run.Typeset.Same(built.Typeset) || !Same(run.Color, built.Color) || run.First != built.First || run.Count != built.Count)
             {
                 return true;
             }
@@ -215,47 +213,22 @@ internal sealed class GlyphBatch : ModGraphic
         _normals.Clear();
         _tangents.Clear();
         _built.Clear();
-        for (var r = 0; r < _runCount; r++)
+        foreach (var run in _runs)
         {
-            var run = _runs[r];
             var glyphs = run.Typeset;
-            foreach (var quad in run.Quads)
+            var end = run.First + run.Count;
+            for (var i = run.First; i < end; i++)
             {
-                for (var corner = 0; corner < 4; corner++)
-                {
-                    var index = quad * 4 + corner;
-                    _colors.Add(run.Color);
-                    _uv0.Add(glyphs.Uvs0[index]);
-                    _uv1.Add(glyphs.Uvs1[index]);
-                    _normals.Add(glyphs.Normals[index]);
-                    _tangents.Add(glyphs.Tangents[index]);
-                }
+                _colors.Add(run.Color);
+                _uv0.Add(glyphs.Uvs0[i]);
+                _uv1.Add(glyphs.Uvs1[i]);
+                _normals.Add(glyphs.Normals[i]);
+                _tangents.Add(glyphs.Tangents[i]);
             }
-
-            _built.Add((run.Typeset, run.Color, run.Quads.Count));
         }
 
+        _built.AddRange(_runs);
         _builtVertices = _positions.Count;
-    }
-
-    /// <summary>The run this quad joins: one text's glyphs in one colour, added again as the same run while it's the last one.</summary>
-    private Run RunOf(in Typeset glyphs, Color32 color)
-    {
-        if (_runCount > 0 && _runs[_runCount - 1].Typeset.Same(glyphs) && Same(_runs[_runCount - 1].Color, color))
-        {
-            return _runs[_runCount - 1];
-        }
-
-        if (_runCount == _runs.Count)
-        {
-            _runs.Add(new Run());
-        }
-
-        var run = _runs[_runCount++];
-        run.Typeset = glyphs;
-        run.Color = color;
-        run.Quads.Clear();
-        return run;
     }
 
     private static bool Same(Color32 a, Color32 b) => a.r == b.r && a.g == b.g && a.b == b.b && a.a == b.a;
@@ -336,11 +309,12 @@ internal sealed class GlyphBatch : ModGraphic
         /// <paramref name="positions"/> in the batch's frame, and grows the batch's bounds <paramref name="min"/> and
         /// <paramref name="max"/> around them.
         /// </summary>
-        public void Write(List<Vector3> positions, Vector3[] corners, int first, ref Vector2 min, ref Vector2 max)
+        public void Write(List<Vector3> positions, Vector3[] corners, int first, int count, ref Vector2 min, ref Vector2 max)
         {
-            for (var corner = 0; corner < 4; corner++)
+            var end = first + count;
+            for (var i = first; i < end; i++)
             {
-                var point = corners[first + corner];
+                var point = corners[i];
                 var x = (_at.x + point.x) * _scale;
                 var y = (_at.y + point.y) * _scale;
                 var z = (_at.z + point.z) * _scale;
@@ -376,15 +350,5 @@ internal sealed class GlyphBatch : ModGraphic
                 positions.Add(position);
             }
         }
-    }
-
-    /// <summary>One text's quads in the batch, in the order they came, and the colour they're drawn in.</summary>
-    private sealed class Run
-    {
-        public Typeset Typeset;
-        public Color32 Color;
-
-        /// <summary>Which of the text's quads are in this batch: those its material draws, past the vertex cap.</summary>
-        public readonly List<int> Quads = new();
     }
 }
