@@ -141,7 +141,10 @@ internal sealed class StrokeGraphic : ModGraphic
         SetVerticesDirty();
     }
 
-    /// <summary>True when these strokes and points are the uploaded mesh moved, to a hundredth of the thinnest half width.</summary>
+    /// <summary>
+    /// True when these strokes and points are the uploaded mesh moved: each point to a hundredth of the thinnest half
+    /// width, and each segment to a hundredth of its length (<see cref="StrokeReuse"/>).
+    /// </summary>
     private bool OnlyMoved(Vector2 center, Vector2 size)
     {
         if (_meshStrokes.Count == 0 || _meshStrokes.Count != _strokes.Count || _meshPoints.Count != _points.Count)
@@ -174,6 +177,22 @@ internal sealed class StrokeGraphic : ModGraphic
             if ((_points[i] - center - _meshPoints[i]).sqrMagnitude > tolerance * tolerance)
             {
                 return false;
+            }
+        }
+
+        foreach (var stroke in _strokes)
+        {
+            var segments = stroke.Closed ? stroke.Count : stroke.Count - 1;
+            for (var k = 0; k < segments; k++)
+            {
+                var from = stroke.Start + k;
+                var to = stroke.Start + (k + 1) % stroke.Count;
+                var now = _points[to] - _points[from];
+                var then = _meshPoints[to] - _meshPoints[from];
+                if (!StrokeReuse.SegmentHeld(now.x, now.y, then.x, then.y))
+                {
+                    return false;
+                }
             }
         }
 
