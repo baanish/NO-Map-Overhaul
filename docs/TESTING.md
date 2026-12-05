@@ -8,7 +8,7 @@ Automated checks come first, then in-game checks. A screenshot from one flight s
 dotnet run --project tests/NoMapOverhaul.Tests -c Release
 ```
 
-496 tests pass. They cover:
+499 tests pass. They cover:
 
 - the approach: nothing beyond range, the closer end from either side and over the runway, a base leg flown side-on, the nearest of parallel and crossing runways, a one-way runway giving only its landing end, and a targeted end winning at any range or with no aircraft;
 - the approach line's layout: dashes, marks, and numbers in kilometres, nautical miles, and statute miles, the first mark's unit, the mark cap, and numbers and then marks hiding as the map zooms out;
@@ -44,6 +44,7 @@ dotnet run --project tests/NoMapOverhaul.Tests -c Release
 - the performance log's detail and teammates lines: render counters reading n/a where unmeasured, rebuild and ring counts starting over each window, mission time, each teammate's drawings held and shown, Steam's session status or n/a, and teammates not ready with no traffic folded into a count;
 - 3D ring projection: near-plane and screen-edge clipping, heading, the chord count, moving a ring instead of rebuilding it, and thousands of random rings matching a reference copy of the earlier algorithm;
 - the shared mesh the 3D ring shader places: both ends of each chord decoding to the same pair of points, and each triangle joining neighbouring lanes of one chord;
+- a line keeping its mesh when the drawing has only moved: a pan within float rounding keeps it, a short segment turning round inside the point tolerance rebuilds it, and so does a line doubling back;
 - tracked positions: live, stale at the game's last known position rather than an older one seen live, lost, first seen stale, and never known;
 - formation info on hover: range, closure, and relative altitude from the offset and both velocities, closing, opening, abeam, and crossing; range, closure, and altitude text in both unit families; the ETA policy's dash below 5 kt of closure, opening, and from an hour up; and two pinned readouts;
 - sharing's security checks: a Steam ID listed twice or on another faction getting no drawings, a flooding teammate or stranger leaving the receive budget to honest teammates, and a snapshot with the wrong session or an old sequence rejected before its drawings are decoded or cached;

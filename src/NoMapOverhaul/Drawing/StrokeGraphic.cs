@@ -35,6 +35,15 @@ internal sealed class StrokeGraphic : ModGraphic
     private float _reach;
     private bool _wasEmpty = true;
 
+    /// <summary>
+    /// What the mesh in the canvas was built from, each point relative to the centre it was applied at: a drawing that
+    /// has only moved can keep that mesh and move the rect under it instead of rebuilding.
+    /// </summary>
+    private readonly List<Vector2> _meshPoints = new();
+    private readonly List<Stroke> _meshStrokes = new();
+    private Vector2 _meshSize;
+    private Vector2 _meshCenter;
+
     /// <summary>No line since the last <see cref="Clear"/>.</summary>
     public bool IsEmpty => _strokes.Count == 0;
 
@@ -95,7 +104,10 @@ internal sealed class StrokeGraphic : ModGraphic
         _strokeStart = _points.Count;
     }
 
-    /// <summary>Fits the rect and queues the mesh rebuild. Skips the rebuild when the graphic was empty and still is.</summary>
+    /// <summary>
+    /// Fits the rect and queues the mesh rebuild. Skips the rebuild when the graphic was empty and still is, and when
+    /// the drawing is the uploaded mesh moved, where moving the rect is enough.
+    /// </summary>
     public void Apply()
     {
         var empty = _strokes.Count == 0;
@@ -105,13 +117,128 @@ internal sealed class StrokeGraphic : ModGraphic
         }
 
         _wasEmpty = empty;
-        if (!empty)
+        if (empty)
         {
-            FitRect((_min + _max) * 0.5f, _max - _min + Vector2.one * (2f * _reach));
+            _meshPoints.Clear();
+            _meshStrokes.Clear();
+            SetVerticesDirty();
+            return;
         }
 
+        var center = (_min + _max) * 0.5f;
+        var size = _max - _min + Vector2.one * (2f * _reach);
+        if (OnlyMoved(center, size))
+        {
+            if ((Vector2)rectTransform.localPosition != center)
+            {
+                rectTransform.localPosition = center;
+            }
+
+            return;
+        }
+
+        FitRect(center, size);
+        Remember(center, size);
         SetVerticesDirty();
     }
+
+    /// <summary>
+    /// True when these strokes and points are the uploaded mesh moved: each point to a hundredth of the thinnest half
+    /// width, and each segment to a hundredth of its length, with no point where the line doubles back
+    /// (<see cref="StrokeReuse"/>).
+    /// </summary>
+    private bool OnlyMoved(Vector2 center, Vector2 size)
+    {
+        if (_meshStrokes.Count == 0 || _meshStrokes.Count != _strokes.Count || _meshPoints.Count != _points.Count)
+        {
+            return false;
+        }
+
+        var halfWidth = _strokes[0].HalfWidth;
+        foreach (var stroke in _strokes)
+        {
+            halfWidth = Mathf.Min(halfWidth, stroke.HalfWidth);
+        }
+
+        var tolerance = 0.01f * halfWidth;
+        for (var i = 0; i < _strokes.Count; i++)
+        {
+            if (!SameStroke(_strokes[i], _meshStrokes[i]))
+            {
+                return false;
+            }
+        }
+
+        if ((size - _meshSize).sqrMagnitude > tolerance * tolerance)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < _points.Count; i++)
+        {
+            if ((_points[i] - center - (_meshPoints[i] - _meshCenter)).sqrMagnitude > tolerance * tolerance)
+            {
+                return false;
+            }
+        }
+
+        foreach (var stroke in _strokes)
+        {
+            var segments = stroke.Closed ? stroke.Count : stroke.Count - 1;
+            for (var k = 0; k < segments; k++)
+            {
+                var from = stroke.Start + k;
+                var to = stroke.Start + (k + 1) % stroke.Count;
+                var now = _points[to] - _points[from];
+                var then = _meshPoints[to] - _meshPoints[from];
+                if (!StrokeReuse.SegmentHeld(now.x, now.y, then.x, then.y))
+                {
+                    return false;
+                }
+
+                if (k + 1 < segments || stroke.Closed)
+                {
+                    var after = _points[stroke.Start + (k + 2) % stroke.Count] - _points[to];
+                    if (StrokeReuse.NearReversal(now.x, now.y, after.x, after.y))
+                    {
+                        return false;
+                    }
+                }
+            }
+        }
+
+        return true;
+    }
+
+    private void Remember(Vector2 center, Vector2 size)
+    {
+        _meshPoints.Clear();
+        foreach (var point in _points)
+        {
+            _meshPoints.Add(point);
+        }
+
+        _meshStrokes.Clear();
+        _meshStrokes.AddRange(_strokes);
+        _meshSize = size;
+        _meshCenter = center;
+    }
+
+    private static bool SameStroke(Stroke stroke, Stroke other) =>
+        stroke.Start == other.Start
+        && stroke.Count == other.Count
+        && stroke.Closed == other.Closed
+        && stroke.HalfWidth == other.HalfWidth
+        && stroke.Fill.r == other.Fill.r
+        && stroke.Fill.g == other.Fill.g
+        && stroke.Fill.b == other.Fill.b
+        && stroke.Fill.a == other.Fill.a
+        && stroke.RimWidth == other.RimWidth
+        && stroke.Rim.r == other.Rim.r
+        && stroke.Rim.g == other.Rim.g
+        && stroke.Rim.b == other.Rim.b
+        && stroke.Rim.a == other.Rim.a
+        && stroke.Feather == other.Feather;
 
     /// <summary>
     /// The mesh handed to the canvas, filled straight from these lists: <see cref="VertexHelper"/> would write and upload
