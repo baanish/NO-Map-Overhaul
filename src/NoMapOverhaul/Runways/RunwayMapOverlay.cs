@@ -234,8 +234,8 @@ internal sealed class RunwayMapOverlay
     {
         var airbase = painted ? runway.airbase?.SavedAirbase?.DisplayName : null; // no airbase, no paint override
         var side = ParallelSide(runway);
-        return (RunwayNames.Painted(airbase, HeadingNumber(runway.GetDirection(reverse: false)).ToString("00")) + side,
-                RunwayNames.Painted(airbase, HeadingNumber(runway.GetDirection(reverse: true)).ToString("00")) + RunwayNames.Mirrored(side));
+        return (RunwayNames.Painted(airbase, HeadingNumber(runway.GetDirection(reverse: false))) + side,
+                RunwayNames.Painted(airbase, HeadingNumber(runway.GetDirection(reverse: true))) + RunwayNames.Mirrored(side));
     }
 
     /// <summary>The side letter for landing at the runway's Start, among every runway at its airbase.</summary>
@@ -270,10 +270,10 @@ internal sealed class RunwayMapOverlay
     }
 
     /// <summary>The same arithmetic as <c>Airbase.Runway.GetName</c> for an unnamed runway, so the numbers match its clearance.</summary>
-    private static int HeadingNumber(Vector3 direction)
+    private static string HeadingNumber(Vector3 direction)
     {
         var number = Mathf.RoundToInt(Quaternion.LookRotation(direction, Vector3.up).eulerAngles.y * 0.1f);
-        return number == 0 ? 36 : number;
+        return (number == 0 ? 36 : number).ToString("00");
     }
 
     private static Vector2 MapPoint(Transform transform, float factor)
@@ -311,7 +311,7 @@ internal sealed class RunwayMapOverlay
         private readonly OutlinedText _endLabel;
         private bool _startTurned;
         private bool _endTurned;
-        private (bool Painted, int Heading) _numbersFor;
+        private bool? _numbersPainted;
         private (string Start, string End) _numbers = (string.Empty, string.Empty);
 
         public RunwayGraphic(Transform layer, Airbase.Runway runway)
@@ -344,12 +344,12 @@ internal sealed class RunwayMapOverlay
             UpdateCentreLine(start, end, axis, Mathf.Max(realWidth, settings.RunwayMinWidth.Value * inverseScale), settings, factor, inverseScale);
 
             // A number names the end a pilot lands at, so it sits by that end: past it, or painted on the runway there.
-            // The numbers change only with the paint setting or the heading number (a carrier turning); no heading numbers 0.
-            var numbersFor = (settings.RunwayPaintedNumbers.Value, HeadingNumber(_runway.GetDirection(reverse: false)));
-            if (_numbersFor != numbersFor)
+            // A land runway never turns (carriers get no runway graphic), so only the paint setting changes its numbers.
+            var painted = settings.RunwayPaintedNumbers.Value;
+            if (_numbersPainted != painted)
             {
-                _numbers = EndNumbers(_runway, numbersFor.Value);
-                _numbersFor = numbersFor;
+                _numbers = EndNumbers(_runway, painted);
+                _numbersPainted = painted;
             }
 
             var (startNumber, endNumber) = _numbers;
