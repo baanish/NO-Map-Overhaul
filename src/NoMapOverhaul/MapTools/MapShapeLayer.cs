@@ -14,7 +14,8 @@ namespace NoMapOverhaul.MapTools;
 /// past the mod's other map layers there, so drawings cover the runways but never hide a unit icon.
 /// It is also the <see cref="IMapCanvas"/> the shapes draw into. Each shape keeps its own mesh and labels, rebuilt only
 /// when the shape is added, when the zoom or a drawing setting changes, or on the game's 10 Hz map refresh if it drew
-/// anything live. Panning moves the layer with the map and rebuilds nothing. Unity re-batches a whole canvas when any
+/// anything live. A ring round an aircraft that only moved is moved with it, not built again, since a track's ring is
+/// the same geometry every refresh. Panning moves the layer with the map and rebuilds nothing. Unity re-batches a whole canvas when any
 /// graphic in it changes or moves, so the layer is two: the lines in the layer's own canvas, so rebuilding a shape doesn't
 /// re-batch the game's icons and icons moving every frame don't re-batch a long pen stroke, and the markers and labels in
 /// a canvas of their own, since the minimap turns them upright as it turns.
@@ -101,6 +102,9 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements
     /// <summary>Meters to icon units for a label's anchor, and the text's world scale, as this redraw's labels read them.</summary>
     private float _anchorFactor;
     private float _labelScale;
+
+    /// <summary>The half width and edge fade this redraw's strokes draw with.</summary>
+    private (float Half, float Feather) _strokeSize;
 
     /// <summary>
     /// The shape drawing now is on a channel other than the one new drawings go to, and draws fainter and darker by the
@@ -238,6 +242,7 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements
             // Every label of this redraw hangs and typesets at the same scale, so these are read once, not per label.
             _anchorFactor = factor / inverseScale;
             _labelScale = _plateText!.WorldScale(inverseScale);
+            _strokeSize = StrokeSize;
 
             foreach (var graphics in _graphics.Values)
             {
@@ -250,7 +255,9 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements
                      (graphics.InView || AnchorsNearView(graphics))))
                 {
                     var shape = graphics.Shape!;
-                    Begin(graphics);
+                    // Nothing about the drawing itself has changed, so a ring can be the one it drew moved rather
+                    // than drawn again; a ring that changed in any way is built as before.
+                    Begin(graphics, !graphics.Undrawn && !restyle && !synced);
                     _dimmed = shape.Channel != store.DrawingChannel && shape is not Track.TrackMark { OffNorm: true };
                     shape.Draw(this);
                     _dimmed = false;
@@ -263,7 +270,7 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements
                 var overlay = _overlays[i]!;
                 if (restyle || synced || tools[i].OverlayInvalid || (tick && overlay.Live))
                 {
-                    Begin(overlay);
+                    Begin(overlay, moving: false);
                     _dimmed = tools[i].OverlayChannel is { } channel && channel != store.DrawingChannel;
                     tools[i].DrawOverlay(this);
                     _dimmed = false;
@@ -597,15 +604,24 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements
         EndStroke(color, closed: false);
     }
 
-    /// <summary>About one segment per 6 icon units of circumference, so the ring looks round at any zoom.</summary>
+    /// <summary>
+    /// About one segment per 6 icon units of circumference, so the ring looks round at any zoom. A ring the last draw
+    /// put down about a point that has since moved is moved with it, not built again (see
+    /// <see cref="ShapeGraphics.MovedRing"/>).
+    /// </summary>
     public void Circle(FlatVector center, float radius, ShapeColor color)
     {
-        var middle = Local(center);
+        var middle = new Vector2(center.X, center.Y) * _factor;
         var local = radius * _factor;
-        _target!.Include(middle - Vector2.one * local);
-        _target.Include(middle + Vector2.one * local);
         var segments = Mathf.Clamp(Mathf.CeilToInt(2f * Mathf.PI * local / (6f * _inverseScale)), 16, 256);
-        var strokes = _target!.Strokes;
+        if (_target!.MovedRing(middle, local, segments, Shade(color)))
+        {
+            return;
+        }
+
+        _target.Include(middle - Vector2.one * local);
+        _target.Include(middle + Vector2.one * local);
+        var strokes = _target.Strokes;
         for (var i = 0; i < segments; i++)
         {
             var angle = i * 2f * Mathf.PI / segments;
@@ -759,9 +775,10 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements
         _storeVersion = store.Version;
     }
 
-    private void Begin(ShapeGraphics graphics)
+    /// <summary>Starts a draw into <paramref name="graphics"/>, which may move the rings it drew last time when nothing but where they sit has changed.</summary>
+    private void Begin(ShapeGraphics graphics, bool moving)
     {
-        graphics.Begin();
+        graphics.Begin(moving, _strokeSize);
         _target = graphics;
     }
 
@@ -799,9 +816,13 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements
     private void EndStroke(ShapeColor color, bool closed)
     {
         var fill = Shade(color);
-        _target!.Strokes.EndStroke(closed, _settings.MapToolLineWidth.Value * 0.5f * _inverseScale, fill, 0f, fill,
-            EdgeProfile.AntiAliasWidth * _inverseScale);
+        var (half, feather) = _strokeSize;
+        _target!.Strokes.EndStroke(closed, half, fill, 0f, fill, feather);
     }
+
+    /// <summary>The half width and edge fade every stroke draws with, which change with the settings or the zoom.</summary>
+    private (float Half, float Feather) StrokeSize =>
+        (_settings.MapToolLineWidth.Value * 0.5f * _inverseScale, EdgeProfile.AntiAliasWidth * _inverseScale);
 
     /// <summary>A point in the layer's units; while a drawing draws, it also grows that drawing's bounds.</summary>
     private Vector2 Local(FlatVector meters)
@@ -831,6 +852,19 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements
         private ImageBatch? _markers;
         private MapShape? _shape;
         private int _labelsUsed;
+
+        /// <summary>The rings the last finished draw put down, so the next one can move them rather than build them.</summary>
+        private List<Ring> _last = new();
+
+        /// <summary>The rings this draw has put down so far, and how many of them, from the start, it moved.</summary>
+        private List<Ring> _drawn = new();
+        private int _kept;
+        private Vector2 _shift;
+        private bool _moving;
+        private (float Half, float Feather) _stroke;
+
+        /// <summary>What the last draw put down, moved with its rings, while <see cref="HasBounds"/>.</summary>
+        private UnityEngine.Rect? _lastBounds;
 
         /// <summary>How many labels the last finished draw used.</summary>
         private int _lastLabelCount;
@@ -882,7 +916,7 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements
 
         private void ApplyView()
         {
-            var lines = InView && !Strokes.IsEmpty;
+            var lines = InView && Strokes.HasLines;
             if (Strokes.enabled != lines)
             {
                 Strokes.enabled = lines;
@@ -916,7 +950,7 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements
         /// <summary>For a tool's overlay, the id of the stored shape it draws again (<see cref="MapTool.RedrawnShape"/>), or 0.</summary>
         public int RedrawnId { get; set; }
 
-        public void Begin()
+        public void Begin(bool moving, (float Half, float Feather) stroke)
         {
             Strokes.Clear();
             _markers?.Clear();
@@ -926,20 +960,112 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements
             HasBounds = false;
             Undrawn = false;
             DrawnRevision = _shape?.Revision ?? 0;
+            _moving = moving;
+            _stroke = stroke;
+            _drawn.Clear();
+            _kept = 0;
         }
 
         /// <summary>True when this draw used a different number of labels from the last, so the labels need placing again.</summary>
         public bool End()
         {
+            if (_kept > 0 && _kept == _drawn.Count && _drawn.Count == _last.Count && Strokes.IsEmpty)
+            {
+                Strokes.Move(_shift);
+                if (_lastBounds is { } bounds)
+                {
+                    Include(bounds.min + _shift);
+                    Include(bounds.max + _shift);
+                }
+            }
+            else
+            {
+                BuildKept();
+                Strokes.Apply();
+            }
+
             _markers?.Apply();
-            Strokes.Apply();
             // A note or an idle tool draws no lines, and an enabled graphic is still culled against the map's mask every
             // frame, as is one out of view.
             ApplyView();
 
+            (_last, _drawn) = (_drawn, _last);
+            _lastBounds = HasBounds ? Bounds : null;
+            _drawn.Clear();
+            _kept = 0;
+
             var labelsChanged = _labelsUsed != _lastLabelCount;
             _lastLabelCount = _labelsUsed;
             return labelsChanged;
+        }
+
+        /// <summary>
+        /// Keeps the ring this draw would put down as the one the last draw put down, moved, when every ring so far is
+        /// the same one about the moved point. False when it has to be built, which builds any ring kept before it too.
+        /// </summary>
+        public bool MovedRing(Vector2 centre, float radius, int segments, Color32 colour)
+        {
+            if (_moving && _kept == _drawn.Count && _drawn.Count < _last.Count)
+            {
+                var last = _last[_drawn.Count];
+                var shift = centre - last.Centre;
+                if (last.Radius == radius && last.Segments == segments && SameColour(last.Colour, colour) && (_kept == 0 || shift == _shift))
+                {
+                    _shift = shift;
+                    _drawn.Add(new Ring(centre, radius, segments, colour));
+                    _kept++;
+                    return true;
+                }
+            }
+
+            if (_kept > 0)
+            {
+                BuildKept();
+            }
+
+            _moving = false;
+            _drawn.Add(new Ring(centre, radius, segments, colour));
+            return false;
+        }
+
+        /// <summary>Builds the rings this draw kept, which it can't keep after all, in the order they were drawn.</summary>
+        private void BuildKept()
+        {
+            for (var i = 0; i < _kept; i++)
+            {
+                var ring = _drawn[i];
+                Include(ring.Centre - Vector2.one * ring.Radius);
+                Include(ring.Centre + Vector2.one * ring.Radius);
+                for (var point = 0; point < ring.Segments; point++)
+                {
+                    var angle = point * 2f * Mathf.PI / ring.Segments;
+                    Strokes.AddPoint(ring.Centre + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * ring.Radius);
+                }
+
+                Strokes.EndStroke(closed: true, _stroke.Half, ring.Colour, 0f, ring.Colour, _stroke.Feather);
+            }
+
+            _kept = 0;
+        }
+
+        private static bool SameColour(Color32 first, Color32 second) =>
+            first.r == second.r && first.g == second.g && first.b == second.b && first.a == second.a;
+
+        /// <summary>A ring as the canvas drew it: about where, how finely, and in what colour.</summary>
+        private readonly struct Ring
+        {
+            public Ring(Vector2 centre, float radius, int segments, Color32 colour)
+            {
+                Centre = centre;
+                Radius = radius;
+                Segments = segments;
+                Colour = colour;
+            }
+
+            public Vector2 Centre { get; }
+            public float Radius { get; }
+            public int Segments { get; }
+            public Color32 Colour { get; }
         }
 
         public MapLabel NextLabel()
