@@ -107,13 +107,15 @@ internal sealed class GameTrackSource : ITrackSource
     /// <summary>
     /// The threshold of the end targeted with the Runway tool, for a player's aircraft only, named by the airbase's short
     /// name and the end's number, "FLDSPR 06L". A carrier's deck isn't numbered, so it goes by the carrier's short name
-    /// alone. In ATC mode it's the end that aircraft's pilot shares with ATC instead, marked when it's off the norm.
+    /// alone. In ATC mode it's the end that aircraft's pilot shares with ATC instead, marked when it's off the norm, with
+    /// the pilot's height off the glide path while on final when the Glide path scale setting is on.
     /// </summary>
     public RunwayEnd? BlockRunway(uint unitId)
     {
         Airbase.Runway runway;
         bool reverse;
         var offNorm = false;
+        float? glide = null;
         if (_runways.Atc)
         {
             if (!_runways.PilotPicks.TryGetValue(unitId, out var pick))
@@ -122,6 +124,7 @@ internal sealed class GameTrackSource : ITrackSource
             }
 
             (runway, reverse, offNorm) = (pick.Usage.Runway, pick.Usage.Reverse, pick.OffNorm);
+            glide = _settings.MapToolGlideScale.Value ? GlideDeviation(unitId, pick.Usage) : null;
         }
         else
         {
@@ -148,7 +151,24 @@ internal sealed class GameTrackSource : ITrackSource
         }
 
         var global = threshold.GlobalPosition();
-        return new RunwayEnd(_runwayName, new FlatVector(global.x, global.z), offNorm);
+        return new RunwayEnd(_runwayName, new FlatVector(global.x, global.z), offNorm, glide);
+    }
+
+    /// <summary>The game's own glide slope error for the aircraft on that end, while it's on final.</summary>
+    private static float? GlideDeviation(uint unitId, Airbase.Runway.RunwayUsage usage)
+    {
+        if (!UnitRegistry.TryGetUnit(new PersistentID { Id = unitId }, out var unit) || unit is not Aircraft aircraft || aircraft.definition == null)
+        {
+            return null;
+        }
+
+        var at = aircraft.GlobalPosition();
+        var touchdown = usage.GetTouchdownPoint();
+        var landing = usage.GetDirection();
+        return GlidePath.OnFinal(new FlatVector(at.x, at.z), aircraft.transform.eulerAngles.y, at.y - touchdown.y,
+            new FlatVector(touchdown.x, touchdown.z), new FlatVector(landing.x, landing.z))
+            ? usage.GetGlideslopeError(aircraft, 0f)
+            : null;
     }
 
     private static string RunwayName(Airbase.Runway runway, bool reverse, bool painted)

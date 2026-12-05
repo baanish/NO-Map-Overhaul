@@ -47,11 +47,12 @@ public readonly struct AircraftReading
 /// <summary>A runway end or carrier deck the local player targeted with the Runway tool, for a block's runway line.</summary>
 public readonly struct RunwayEnd
 {
-    public RunwayEnd(string name, Vector2 threshold, bool offNorm = false)
+    public RunwayEnd(string name, Vector2 threshold, bool offNorm = false, float? glideDeviation = null)
     {
         Name = name;
         Threshold = threshold;
         OffNorm = offNorm;
+        GlideDeviation = glideDeviation;
     }
 
     /// <summary>The mod's short name for the end, such as "AGRPL 32", or a carrier's short name alone.</summary>
@@ -62,6 +63,12 @@ public readonly struct RunwayEnd
 
     /// <summary>In ATC mode, the pilot picked an end other than the one in use at its airbase.</summary>
     public bool OffNorm { get; }
+
+    /// <summary>
+    /// In ATC mode, while the pilot is on final for this end (<see cref="Runways.GlidePath.OnFinal"/>), meters above the
+    /// game's glide path, negative below; null otherwise.
+    /// </summary>
+    public float? GlideDeviation { get; }
 }
 
 /// <summary>

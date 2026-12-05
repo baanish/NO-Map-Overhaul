@@ -1,4 +1,5 @@
 using NoMapOverhaul.Drawing;
+using NoMapOverhaul.Runways;
 using TMPro;
 using UnityEngine;
 using FlatVector = System.Numerics.Vector2;
@@ -25,6 +26,15 @@ internal sealed class MapLabel
 
     private const float LeaderWidth = 1.125f;
 
+    /// <summary>The glide path scale's sizes in ems: the plate's gap to its line, its tick lengths, and its caret and label.</summary>
+    private const float GlideGap = 0.8f;
+
+    private const float GlideTick = 0.25f;
+    private const float GlideCentreTick = 0.45f;
+    private const float GlideCaretGap = 0.3f;
+    private const float GlideCaretWidth = 0.5f;
+    private const float GlideLabelGap = 0.2f;
+
     /// <summary>How far the text's world scale may drift before it's typeset again for the glyphs' new SDF scale.</summary>
     internal const float RetypesetScaleChange = 0.01f;
 
@@ -34,6 +44,7 @@ internal sealed class MapLabel
     private readonly PlateText _plateText;
     private readonly NoteText _noteText;
     private readonly PlateText.Glyphs _glyphs = new();
+    private readonly PlateText.Glyphs _glideGlyphs = new();
 
     /// <summary>Made the first time this label is a note, so it covers the notes made before it.</summary>
     private NoteText.Note? _note;
@@ -46,9 +57,13 @@ internal sealed class MapLabel
     private bool _measuredPlated;
     private float _typesetScale;
     private Vector2 _textSize;
+    private FlatVector _plateHalf;
     private Color32 _color;
     private Color32 _rim;
     private bool _plated;
+    private string? _glideText;
+    private Vector2 _glideSize;
+    private float _caret;
 
     public MapLabel(PlateText plateText, NoteText noteText)
     {
@@ -64,14 +79,16 @@ internal sealed class MapLabel
     /// Says whether its text or size changed, so the labels need laying out again, or only where it hangs or its colour,
     /// so it keeps its slot and only its plate and text move.
     /// </summary>
-    public LabelChange Set(LabelAnchor anchor, string text, float size, Color32 color, Color rim, TextMeshProUGUI? hudStyle, float inverseScale)
+    public LabelChange Set(LabelAnchor anchor, string text, float size, Color32 color, Color rim, TextMeshProUGUI? hudStyle, float inverseScale,
+        GlideScale? glide = null)
     {
         _plated = !LabelLayout.IsNote(anchor.Kind);
         var font = hudStyle != null ? hudStyle.font : null;
         var changed = !ReferenceEquals(text, _measuredText) || size != _measuredSize || !ReferenceEquals(font, _measuredFont) ||
                       _plated != _measuredPlated;
         Color32 rimColor = rim;
-        var moved = !anchor.Equals(_anchor) || !Same(color, _color) || !Same(rimColor, _rim);
+        var caret = glide?.Caret ?? 0f;
+        var moved = !anchor.Equals(_anchor) || !Same(color, _color) || !Same(rimColor, _rim) || caret != _caret;
         if (!_plated)
         {
             _note ??= _noteText.NewNote();
@@ -85,6 +102,15 @@ internal sealed class MapLabel
             // TextMeshPro generates nothing before its Awake, which waits for an inactive parent; the next call tries again.
             _measuredText = text.Length == 0 || _glyphs.Ready ? text : null;
             changed = true;
+            _glideText = null;
+        }
+
+        var glideText = _plated ? glide?.Text : null;
+        if (!ReferenceEquals(glideText, _glideText))
+        {
+            _glideSize = glideText == null ? Vector2.zero : _plateText.Typeset(glideText, size, hudStyle, inverseScale, _glideGlyphs);
+            _glideText = glideText == null || _glideGlyphs.Ready ? glideText : null;
+            changed = true;
         }
 
         _measuredSize = size;
@@ -93,8 +119,11 @@ internal sealed class MapLabel
         _color = color;
         _rim = rimColor;
         _anchor = anchor;
+        _caret = caret;
         Placement.Text = text;
-        Placement.HalfSize = LabelLayout.HalfSize(anchor.Kind, new FlatVector(_textSize.x, _textSize.y), size);
+        _plateHalf = LabelLayout.HalfSize(anchor.Kind, new FlatVector(_textSize.x, _textSize.y), size);
+        Placement.HalfSize = new FlatVector(_plateHalf.X + GlideWidth * 0.5f,
+            _glideText == null ? _plateHalf.Y : Mathf.Max(_plateHalf.Y, GlideReach + _glideSize.y * 0.5f));
         return changed ? LabelChange.Changed : moved ? LabelChange.Moved : LabelChange.None;
     }
 
@@ -118,16 +147,71 @@ internal sealed class MapLabel
 
         if (Placement.Leader)
         {
-            plates.AddLine(At(Placement.LeaderFrom), At(Placement.LeaderTo), LeaderWidth * 0.5f * inverseScale, Faded(_color, LeaderOpacity),
+            var leaderTo = Placement.LeaderTo;
+            var leaderFrom = Placement.LeaderFrom;
+            if (_glideText != null)
+            {
+                leaderTo = LabelBox.Around(PlateCenter, _plateHalf).Nearest(Placement.Anchor.Point);
+                var toward = leaderTo - Placement.Anchor.Point;
+                var length = toward.Length();
+                var start = Placement.Anchor.Kind == LabelKind.Track ? MapCanvasMetrics.TrackRingRadius : LabelLayout.LeaderStart;
+                leaderFrom = length > start ? Placement.Anchor.Point + toward * (start / length) : Placement.Anchor.Point;
+            }
+
+            plates.AddLine(At(leaderFrom), At(leaderTo), LeaderWidth * 0.5f * inverseScale, Faded(_color, LeaderOpacity),
                 EdgeProfile.AntiAliasWidth * inverseScale);
         }
 
         if (_plated)
         {
-            plates.Add(At(Placement.Center), across, ToUnity(Placement.HalfSize) * inverseScale, PlateColor, PlateRimWidth * inverseScale,
+            plates.Add(At(PlateCenter), across, ToUnity(_plateHalf) * inverseScale, PlateColor, PlateRimWidth * inverseScale,
                 Faded(_color, PlateRimOpacity), EdgeProfile.AntiAliasWidth * inverseScale);
         }
+
+        if (_glideText != null)
+        {
+            // The scale: a line with end caps and quarter ticks, a centre tick, and a triangle caret at the deviation.
+            var feather = EdgeProfile.AntiAliasWidth * inverseScale;
+            var x = GlideLineX;
+            var mid = PlateCenter.Y;
+            var reach = GlideReach;
+            var em = _measuredSize;
+            var halfWidth = LeaderWidth * 0.5f * inverseScale;
+            var lineColor = Faded(_color, LeaderOpacity);
+            plates.AddLine(At(new FlatVector(x, mid - reach)), At(new FlatVector(x, mid + reach)), halfWidth, lineColor, feather);
+            var tick = GlideTick * em;
+            plates.AddLine(At(new FlatVector(x - tick, mid + reach)), At(new FlatVector(x + tick, mid + reach)), halfWidth, lineColor, feather);
+            plates.AddLine(At(new FlatVector(x - tick, mid + reach * 0.5f)), At(new FlatVector(x + tick, mid + reach * 0.5f)), halfWidth, lineColor, feather);
+            plates.AddLine(At(new FlatVector(x - tick, mid - reach * 0.5f)), At(new FlatVector(x + tick, mid - reach * 0.5f)), halfWidth, lineColor, feather);
+            plates.AddLine(At(new FlatVector(x - tick, mid - reach)), At(new FlatVector(x + tick, mid - reach)), halfWidth, lineColor, feather);
+
+            var centreTick = GlideCentreTick * em;
+            plates.AddLine(At(new FlatVector(x - centreTick, mid)), At(new FlatVector(x + centreTick, mid)), halfWidth, lineColor, feather);
+            var caretY = mid + _caret * reach;
+            var tip = x + GlideCaretGap * em;
+            var baseX = tip + GlideCaretWidth * em;
+            var halfHeight = 0.3f * em;
+            var stripHalf = halfHeight / 6f * 1.15f * inverseScale;
+            for (var k = 0; k < 6; k++)
+            {
+                var dy = -halfHeight + (k + 0.5f) * (2f * halfHeight / 6f);
+                var width = GlideCaretWidth * em * (1f - Mathf.Abs(dy) / halfHeight);
+                plates.AddLine(At(new FlatVector(baseX - width, caretY + dy)), At(new FlatVector(baseX, caretY + dy)), stripHalf, _color, feather);
+            }
+        }
     }
+
+    /// <summary>How far the scale reaches right of the plate: none without one.</summary>
+    private float GlideWidth => _glideText == null ? 0f : (GlideGap + GlideCaretGap + GlideCaretWidth + GlideLabelGap) * _measuredSize + _glideSize.x;
+
+    /// <summary>The plate's centre, in the upright frame: the layout centre less half the scale's reach.</summary>
+    private FlatVector PlateCenter => Placement.Center - new FlatVector(GlideWidth * 0.5f, 0f);
+
+    /// <summary>The scale's line, in the upright frame: a gap right of the plate's right edge.</summary>
+    private float GlideLineX => PlateCenter.X + _plateHalf.X + GlideGap * _measuredSize;
+
+    /// <summary>Half the line's height: as tall as the block's text lines.</summary>
+    private float GlideReach => _textSize.y * 0.5f;
 
     /// <summary>
     /// Adds the label's text, centred where the layout put it: a plated label's to the layer's text mesh, a note's
@@ -137,7 +221,13 @@ internal sealed class MapLabel
     {
         if (_plated)
         {
-            _plateText.Add(_glyphs, _color, toMap, ToUnity(Placement.Center), inverseScale);
+            _plateText.Add(_glyphs, _color, toMap, ToUnity(PlateCenter), inverseScale);
+            if (_glideText != null)
+            {
+                var label = new Vector2(GlideLineX + (GlideCaretGap + GlideCaretWidth + GlideLabelGap) * _measuredSize + _glideSize.x * 0.5f,
+                    PlateCenter.Y + _caret * GlideReach);
+                _plateText.Add(_glideGlyphs, _color, toMap, label, inverseScale);
+            }
         }
         else
         {

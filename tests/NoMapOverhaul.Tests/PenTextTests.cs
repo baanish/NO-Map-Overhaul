@@ -660,7 +660,7 @@ internal static class PenTextTests
         {
         }
 
-        void IMapCanvas.Label(LabelAnchor anchor, string text, ShapeColor color)
+        void IMapCanvas.Label(LabelAnchor anchor, string text, ShapeColor color, NoMapOverhaul.Runways.GlideScale? glide)
         {
             Anchor = anchor;
             Label = text;

@@ -37,6 +37,7 @@ internal static class TrackToolTests
         ("a track whose fix holds without a live sighting measures its runway line from its last known position", StaleFixRunwayFromShown),
         ("a pilot's off-norm pick turns their track the off-norm colour, and a pick back in the norm turns it back", OffNormPickRecoloursTrack),
         ("an off-norm track gets a second ring on every palette colour, white included, and keeps its runway line", OffNormShowsInEveryPaletteColour),
+        ("a pilot on final gets a glide path scale beside the block, in its units, and the runway line stays as it was", GlideScaleBesideBlock),
         ("clicking an aircraft tracks it and clicking it again drops it", ClickTracksAndDrops),
         ("placing and dropping a track undoes like any drawing", DropUndoes),
         ("clicking the ground or a non-friendly unit tracks nothing", ClickRefusesOthers),
@@ -210,6 +211,32 @@ internal static class TrackToolTests
             Expect(normal.Labels[0].Text == offNorm.Labels[0].Text && normal.Labels[0].Text.Contains("SNDRFT 18 ") && !normal.Labels[0].Text.Contains("!"),
                 $"expected the same runway line on and off the norm, got '{normal.Labels[0].Text}' and '{offNorm.Labels[0].Text}'");
         }
+    }
+
+    private static void GlideScaleBesideBlock()
+    {
+        var (tool, source, context) = Setup();
+        tool.OnClick(OnUnit(Viper));
+        source.TargetedRunway = new RunwayEnd("SNDRFT 18", Vector2.Zero);
+        source.Time += 1f;
+        tool.OnFrame(new RecordingLabels());
+        var off = new RecordingCanvas();
+        Marks(context)[0].Draw(off);
+        Expect(off.Glides.Count == 1 && off.Glides[0] == null, "expected no scale off final");
+
+        source.TargetedRunway = new RunwayEnd("SNDRFT 18", Vector2.Zero, glideDeviation: 36.6f);
+        source.Time += 1f;
+        tool.OnFrame(new RecordingLabels());
+        var mark = Marks(context)[0];
+        var on = new RecordingCanvas();
+        mark.Draw(on);
+        Expect(on.Glides[0] is { Text: "+120ft" }, $"expected a +120ft scale on final, got '{on.Glides[0]?.Text}'");
+        Expect(on.Labels[0].Text == off.Labels[0].Text, $"expected the same block text on final, got '{on.Labels[0].Text}'");
+        Expect(((TrackMark)mark.WithColor(Cyan)).Glide is { Text: "+120ft" }, "expected a recoloured track to keep its scale");
+
+        context.Units = DistanceUnit.Kilometres;
+        tool.OnFrame(new RecordingLabels());
+        Expect(mark.Glide is { Text: "+35m" }, $"expected the scale in metres, got '{mark.Glide?.Text}'");
     }
 
     private static RecordingCanvas DrawnPick(ShapeColor color, bool offNorm)
@@ -639,6 +666,7 @@ internal static class TrackToolTests
     {
         public List<(Vector2 Center, float Radius, ShapeColor Color)> Rings { get; } = new();
         public List<(LabelAnchor Anchor, string Text, ShapeColor Color)> Labels { get; } = new();
+        public List<GlideScale?> Glides { get; } = new();
         public DistanceUnit Units => DistanceUnit.NauticalMiles;
         public float MetersPerIconUnit => 10f;
         public float TextSize => 10f;
@@ -675,7 +703,11 @@ internal static class TrackToolTests
         {
         }
 
-        public void Label(LabelAnchor anchor, string text, ShapeColor color) => Labels.Add((anchor, text, color));
+        public void Label(LabelAnchor anchor, string text, ShapeColor color, GlideScale? glide = null)
+        {
+            Labels.Add((anchor, text, color));
+            Glides.Add(glide);
+        }
     }
 
     private sealed class RecordingLabels : IWorldLabels

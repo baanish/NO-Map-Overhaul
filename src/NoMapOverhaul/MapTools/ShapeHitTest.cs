@@ -113,7 +113,7 @@ public sealed class ShapeHitTest : IMapCanvas
     /// The label's box where the map placed it, so a click anywhere on the plate counts. A label the map hasn't placed
     /// is boxed by its longest line and its line count, in its first slot.
     /// </summary>
-    public void Label(LabelAnchor anchor, string text, ShapeColor color)
+    public void Label(LabelAnchor anchor, string text, ShapeColor color, Runways.GlideScale? glide = null)
     {
         var unit = MetersPerIconUnit;
         if (_placements == null || _shape == null || !_placements.TryGetBox(_shape, _labelIndex++, out var box))
