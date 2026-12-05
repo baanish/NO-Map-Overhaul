@@ -396,7 +396,6 @@ public sealed class Plugin : BaseUnityPlugin
         _boundaryOverlay.Reset();
         _labelOverlay.Reset();
         _mapTools.Reset();
-        _ownEmergency.Reset();
         _approach = null;
     }
 
