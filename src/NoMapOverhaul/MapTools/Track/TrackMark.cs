@@ -42,18 +42,44 @@ public sealed class TrackMark : MapShape
     private ShapeColor Shown => OffNorm ? AtcView.OffNormColor : Color;
 
     /// <summary>The block for the 3D view while formation info shows on the aircraft, built with <see cref="Text"/> the first time it is read after a refresh.</summary>
-    public string TextBesideFormation => _textBesideFormation ??= Text.Length == 0 ? string.Empty : TrackBlock.Format(_reading, Trend, _reference, Units, besideFormation: true);
+    public string TextBesideFormation
+    {
+        get
+        {
+            BuildBesideFormation();
+            return _textBesideFormation!;
+        }
+    }
+
+    /// <summary>The emergency line of <see cref="TextBesideFormation"/>, drawn in a colour of its own, or null for no emergency.</summary>
+    public LineAccent? AccentBesideFormation
+    {
+        get
+        {
+            BuildBesideFormation();
+            return _accentBesideFormation;
+        }
+    }
 
     private AircraftReading _reading;
     private string? _reference;
     private string? _textBesideFormation;
+    private LineAccent? _accentBesideFormation;
 
     /// <summary>The emergency line of <see cref="Text"/>, drawn in a colour of its own, or null for no emergency.</summary>
     public LineAccent? Accent { get; private set; }
 
-    /// <summary>The emergency line of <see cref="TextBesideFormation"/>, drawn in a colour of its own, or null for no emergency.</summary>
-    public LineAccent? AccentBesideFormation =>
-        LineAccent.Find(TextBesideFormation, EmergencyRules.BlockLine(_emergency), EmergencyRules.LineColor(_emergency));
+    /// <summary>Builds the block beside the formation and its accent together, so a frame that asks for both builds them once.</summary>
+    private void BuildBesideFormation()
+    {
+        if (_textBesideFormation is not null)
+        {
+            return;
+        }
+
+        _textBesideFormation = Text.Length == 0 ? string.Empty : TrackBlock.Format(_reading, Trend, _reference, Units, besideFormation: true);
+        _accentBesideFormation = LineAccent.Find(_textBesideFormation, EmergencyRules.BlockLine(_emergency), EmergencyRules.LineColor(_emergency));
+    }
 
     private Emergency _emergency;
 
