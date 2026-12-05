@@ -59,6 +59,9 @@ public sealed class Plugin : BaseUnityPlugin
     private readonly List<Airbase> _namedAirbases = new();
     private readonly HashSet<string> _airbaseNames = new();
     private readonly DrawingRecovery _recovery = new();
+
+    /// <summary>The per-frame callbacks, made once: a lambda that reads the plugin's fields is a new delegate on every call.</summary>
+    private System.Action? _frameStep, _drawStep, _refreshStep, _refreshMap;
     private Airbase.Runway.RunwayUsage? _approach;
     private readonly List<AtcPattern> _atcPatterns = new();
     private readonly List<FlatVector> _atcAirbases = new();
@@ -199,7 +202,7 @@ public sealed class Plugin : BaseUnityPlugin
     private void LateUpdate()
     {
         var start = _performance.Start();
-        Guard(() =>
+        Guard(_frameStep ??= () =>
         {
             _mapTools.RefreshChannels();
             _mapTools.TrackMission(SceneSingleton<DynamicMap>.i);
@@ -220,7 +223,7 @@ public sealed class Plugin : BaseUnityPlugin
                 _approach = null; // the runways it points at went with the scene
             }
 
-            Draw(() =>
+            Draw(_drawStep ??= () =>
             {
                 var runways = ModTimings.Start();
                 _hudCallout.Render(_approach, _approaches.Targeted is not null);
@@ -314,7 +317,7 @@ public sealed class Plugin : BaseUnityPlugin
     private void OnMapChanged()
     {
         var start = _performance.Start();
-        Guard(() => Draw(RefreshMap));
+        Guard(_refreshStep ??= () => Draw(_refreshMap ??= RefreshMap));
         _performance.AddRefresh(start);
     }
 
