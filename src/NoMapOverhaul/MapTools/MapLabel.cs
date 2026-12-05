@@ -60,6 +60,8 @@ internal sealed class MapLabel
     private FlatVector _plateHalf;
     private Color32 _color;
     private Color32 _rim;
+    private int _accentLine = -1;
+    private Color32 _accentColor;
     private bool _plated;
     private string? _glideText;
     private Vector2 _glideSize;
@@ -79,8 +81,8 @@ internal sealed class MapLabel
     /// Says whether its text or size changed, so the labels need laying out again, or only where it hangs or its colour,
     /// so it keeps its slot and only its plate and text move.
     /// </summary>
-    public LabelChange Set(LabelAnchor anchor, string text, float size, Color32 color, Color rim, TextMeshProUGUI? hudStyle, float inverseScale,
-        GlideScale? glide = null)
+    public LabelChange Set(LabelAnchor anchor, string text, float size, Color32 color, int accentLine, Color32 accentColor, Color rim,
+        TextMeshProUGUI? hudStyle, float inverseScale, GlideScale? glide = null)
     {
         _plated = !LabelLayout.IsNote(anchor.Kind);
         var font = hudStyle != null ? hudStyle.font : null;
@@ -88,7 +90,8 @@ internal sealed class MapLabel
                       _plated != _measuredPlated;
         Color32 rimColor = rim;
         var caret = glide?.Caret ?? 0f;
-        var moved = !anchor.Equals(_anchor) || !Same(color, _color) || !Same(rimColor, _rim) || caret != _caret;
+        var moved = !anchor.Equals(_anchor) || !Same(color, _color) || !Same(rimColor, _rim) || caret != _caret || accentLine != _accentLine ||
+                    !Same(accentColor, _accentColor);
         if (!_plated)
         {
             _note ??= _noteText.NewNote();
@@ -118,6 +121,8 @@ internal sealed class MapLabel
         _measuredPlated = _plated;
         _color = color;
         _rim = rimColor;
+        _accentLine = accentLine;
+        _accentColor = accentColor;
         _anchor = anchor;
         _caret = caret;
         Placement.Text = text;
@@ -221,12 +226,12 @@ internal sealed class MapLabel
     {
         if (_plated)
         {
-            _plateText.Add(_glyphs, _color, toMap, ToUnity(PlateCenter), inverseScale);
+            _plateText.Add(_glyphs, _color, _accentLine, _accentColor, toMap, ToUnity(PlateCenter), inverseScale);
             if (_glideText != null)
             {
                 var label = new Vector2(GlideLineX + (GlideCaretGap + GlideCaretWidth + GlideLabelGap) * _measuredSize + _glideSize.x * 0.5f,
                     PlateCenter.Y + _caret * GlideReach);
-                _plateText.Add(_glideGlyphs, _color, toMap, label, inverseScale);
+                _plateText.Add(_glideGlyphs, _color, -1, _color, toMap, label, inverseScale);
             }
         }
         else

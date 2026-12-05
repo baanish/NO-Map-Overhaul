@@ -586,9 +586,9 @@ internal static class ReceivedDrawingsTests
         public void ClearDraws() { Arrows.Clear(); MapLabels.Clear(); WorldLabels.Clear(); }
         public float GroundElevation(Vector2 position) => 0;
         public void Arrow(Vector2 from, Vector2 to, ShapeColor color) => Arrows.Add((from, to));
-        public void Label(LabelAnchor anchor, string text, ShapeColor color, NoMapOverhaul.Runways.GlideScale? glide = null) => MapLabels.Add(text);
+        public void Label(LabelAnchor anchor, string text, ShapeColor color, NoMapOverhaul.Runways.GlideScale? glide = null, LineAccent? accent = null) => MapLabels.Add(text);
         public void Add(Vector3 position, string text, ShapeColor color) => WorldLabels.Add((position, text));
-        public void AddBelow(Vector3 position, string text, ShapeColor color) => WorldLabels.Add((position, text));
+        public void AddBelow(Vector3 position, string text, ShapeColor color, LineAccent? accent = null) => WorldLabels.Add((position, text));
         public void Line(Vector2 from, Vector2 to, ShapeColor color) { }
         public void Polyline(IReadOnlyList<Vector2> points, ShapeColor color) { }
         public void Circle(Vector2 center, float radius, ShapeColor color) => Circles.Add(center);

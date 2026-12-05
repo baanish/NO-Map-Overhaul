@@ -76,11 +76,12 @@ public readonly struct RunwayEnd
 /// <code>
 /// FA-26 Viper 1-1 Baanish
 /// 12.4k ft ^ 420kt 270°
+/// MAYDAY
 /// Jh122
 /// AGRPL 32 12nm
 /// </code>
 /// The type, callsign and player's name (an AI aircraft shows its type alone), then altitude above sea level with the
-/// climb or descent trend, speed and heading, then the map grid square the aircraft is in, named as the game's own map
+/// climb or descent trend, speed and heading, then the pilot's emergency (<see cref="EmergencyRules.BlockLine"/>) if their game sent one, then the map grid square the aircraft is in, named as the game's own map
 /// names it, then the <see cref="RunwayLine"/> to the end <see cref="ITrackSource.BlockRunway"/> gives, if any. Units follow the map tools' distance setting. Headings and bearings read 360 for north, never 000. Culture-invariant.
 /// </summary>
 public static class TrackBlock

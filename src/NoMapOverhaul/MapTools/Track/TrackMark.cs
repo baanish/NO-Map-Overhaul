@@ -48,6 +48,15 @@ public sealed class TrackMark : MapShape
     private string? _reference;
     private string? _textBesideFormation;
 
+    /// <summary>The emergency line of <see cref="Text"/>, drawn in a colour of its own, or null for no emergency.</summary>
+    public LineAccent? Accent { get; private set; }
+
+    /// <summary>The emergency line of <see cref="TextBesideFormation"/>, drawn in a colour of its own, or null for no emergency.</summary>
+    public LineAccent? AccentBesideFormation =>
+        LineAccent.Find(TextBesideFormation, EmergencyRules.BlockLine(_emergency), EmergencyRules.LineColor(_emergency));
+
+    private Emergency _emergency;
+
     private int _revision;
 
     public override int Revision => _revision;
@@ -55,7 +64,7 @@ public sealed class TrackMark : MapShape
     public override MapShape WithColor(ShapeColor color) => new TrackMark(At, color)
     {
         Text = Text, _reading = _reading, _reference = _reference, RefreshedAt = RefreshedAt, Altitude = Altitude, Units = Units, Trend = Trend,
-        OffNorm = OffNorm, Glide = Glide,
+        OffNorm = OffNorm, Glide = Glide, Accent = Accent, _emergency = _emergency,
     };
 
     /// <summary>
@@ -65,7 +74,9 @@ public sealed class TrackMark : MapShape
     /// <param name="reference">The block's third line, or null for none.</param>
     /// <param name="offNorm">The pilot's runway pick is off the end in use.</param>
     /// <param name="glideDeviation">Meters above the glide path while the pilot is on final, else null.</param>
-    public void Refresh(in AircraftReading reading, float now, DistanceUnit units, string? reference, bool offNorm = false, float? glideDeviation = null)
+    /// <param name="emergency">The emergency the pilot sent, whose line draws in the emergency colour.</param>
+    public void Refresh(in AircraftReading reading, float now, DistanceUnit units, string? reference, bool offNorm = false, float? glideDeviation = null,
+        Emergency emergency = Emergency.None)
     {
         var elapsed = now - RefreshedAt;
         if (!float.IsNaN(Altitude) && elapsed >= TrackBlock.MinTrendSeconds)
@@ -80,6 +91,10 @@ public sealed class TrackMark : MapShape
         _reference = reference;
         _textBesideFormation = null;
         var text = TrackBlock.Format(reading, Trend, reference, units);
+        var line = EmergencyRules.BlockLine(emergency);
+        var color = EmergencyRules.LineColor(emergency);
+        Accent = LineAccent.Find(text, line, color);
+        _emergency = emergency;
         GlideScale? glide = glideDeviation is { } deviation ? GlidePath.Scale(deviation, units) : null;
         if (glide is { } scale && Glide is { } shown && scale.Text == shown.Text)
         {
@@ -108,6 +123,8 @@ public sealed class TrackMark : MapShape
         _revision += Text.Length > 0 ? 1 : 0;
         Text = string.Empty;
         _textBesideFormation = null;
+        Accent = null;
+        _emergency = Emergency.None;
         RefreshedAt = float.NegativeInfinity;
         Altitude = float.NaN;
         Trend = TrackTrend.Level;
@@ -131,7 +148,7 @@ public sealed class TrackMark : MapShape
             canvas.Circle(at, MapCanvasMetrics.OffNormRingRadius * canvas.MetersPerIconUnit, AtcView.OffNormColor);
         }
 
-        canvas.Label(LabelAnchor.Track(at), Text, Shown, Glide);
+        canvas.Label(LabelAnchor.Track(at), Text, Shown, Glide, Accent);
     }
 
     /// <summary>The block again in the 3D view, under the aircraft's own HUD marker.</summary>
@@ -140,7 +157,7 @@ public sealed class TrackMark : MapShape
         if (Text.Length > 0)
         {
             view.TryResolveWorld(At, out var position);
-            labels.AddBelow(position, besideFormation ? TextBesideFormation : Text, Shown);
+            labels.AddBelow(position, besideFormation ? TextBesideFormation : Text, Shown, besideFormation ? AccentBesideFormation : Accent);
         }
     }
 }

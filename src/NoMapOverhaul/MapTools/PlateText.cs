@@ -89,6 +89,7 @@ internal sealed class PlateText
         glyphs.Font = _typesetter.font;
         glyphs.MaterialIndices.Clear();
         glyphs.Sprites.Clear();
+        glyphs.Lines.Clear();
         glyphs.Version++;
         var info = _typesetter.textInfo;
         glyphs.Ready = info != null;
@@ -128,6 +129,7 @@ internal sealed class PlateText
             glyphs.Materials.Add(mesh.material);
             glyphs.MaterialIndices.Add(character.materialReferenceIndex);
             glyphs.Sprites.Add(character.elementType == TMP_TextElementType.Sprite);
+            glyphs.Lines.Add(character.lineNumber);
         }
 
         return new Vector2(_typesetter.preferredWidth, _typesetter.preferredHeight);
@@ -145,7 +147,7 @@ internal sealed class PlateText
     /// Adds a label's glyphs with their middle at <paramref name="center"/>, in the upright frame's icon units, turned
     /// into the map's frame by <paramref name="toMap"/>, as the label's own text would stand.
     /// </summary>
-    public void Add(Glyphs glyphs, Color32 color, Quaternion toMap, Vector2 center, float inverseScale)
+    public void Add(Glyphs glyphs, Color32 color, int accentLine, Color32 accentColor, Quaternion toMap, Vector2 center, float inverseScale)
     {
         var at = (Vector3)center;
         for (var quad = 0; quad < glyphs.Materials.Count; quad++)
@@ -156,11 +158,12 @@ internal sealed class PlateText
                 continue;
             }
 
+            var glyphColor = glyphs.Lines[quad] == accentLine ? accentColor : color;
             for (var corner = 0; corner < 4; corner++)
             {
                 var vertex = glyphs.Vertices[quad * 4 + corner];
                 vertex.position = toMap * ((at + vertex.position) * inverseScale);
-                vertex.color = color;
+                vertex.color = glyphColor;
                 batch.Add(vertex);
             }
         }
@@ -223,6 +226,9 @@ internal sealed class PlateText
 
         /// <summary>Each glyph is a sprite, such as an emoji from TextMeshPro's default sprite asset, which isn't tinted the text's colour.</summary>
         public List<bool> Sprites { get; } = new();
+
+        /// <summary>Each glyph's line in its text, 0 for the first, for colouring one line apart from the rest.</summary>
+        public List<int> Lines { get; } = new();
 
         /// <summary>Counts typesets, so a copy of these glyphs can tell it's stale.</summary>
         public int Version { get; set; }

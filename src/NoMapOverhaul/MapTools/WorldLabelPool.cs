@@ -49,6 +49,12 @@ internal sealed class WorldLabelPool : IWorldLabels
     private readonly Vector2[] _points = new Vector2[MaxLabels];
     private readonly int[] _stacks = new int[MaxLabels];
     private readonly float[] _stackBottoms = new float[MaxLabels];
+
+    /// <summary>
+    /// Each slot drew a line in a colour of its own last frame. A label that loses its accent is typeset again, which
+    /// puts every glyph back in the label's own colour.
+    /// </summary>
+    private readonly bool[] _accented = new bool[MaxLabels];
     private readonly WorldRingPool _rings;
     private TextMeshProUGUI? _source;
     private Camera? _camera;
@@ -76,11 +82,12 @@ internal sealed class WorldLabelPool : IWorldLabels
         ModTimings.Stop(ModSection.WorldRings, rings);
     }
 
-    public void Add(NumericsVector3 position, string text, ShapeColor color) => Place(position, text, color, below: false);
+    public void Add(NumericsVector3 position, string text, ShapeColor color) => Place(position, text, color, accent: null, below: false);
 
-    public void AddBelow(NumericsVector3 position, string text, ShapeColor color) => Place(position, text, color, below: true);
+    public void AddBelow(NumericsVector3 position, string text, ShapeColor color, LineAccent? accent = null) =>
+        Place(position, text, color, accent, below: true);
 
-    private void Place(NumericsVector3 position, string text, ShapeColor color, bool below)
+    private void Place(NumericsVector3 position, string text, ShapeColor color, LineAccent? accent, bool below)
     {
         if (_camera == null || _used >= MaxLabels)
         {
@@ -122,6 +129,54 @@ internal sealed class WorldLabelPool : IWorldLabels
         label.fontSize = fontSize;
         label.color = color.ToColor32();
         label.enabled = true;
+        Accent(label, _used - 1, accent);
+    }
+
+    /// <summary>
+    /// Puts one line of <paramref name="label"/>'s text in <paramref name="accent"/>'s colour, or puts every glyph back
+    /// in the label's own colour when the slot had an accent last frame and has none now. Never touches the text, which
+    /// is typeset from lines rather than marked up with rich text.
+    /// </summary>
+    private void Accent(TextMeshProUGUI label, int slot, LineAccent? accent)
+    {
+        if (accent is not { } line)
+        {
+            if (_accented[slot])
+            {
+                label.ForceMeshUpdate();
+            }
+
+            _accented[slot] = false;
+            return;
+        }
+
+        label.ForceMeshUpdate();
+        var info = label.textInfo;
+        if (info is null)
+        {
+            _accented[slot] = false;
+            return;
+        }
+
+        var accentColor = line.Color.ToColor32();
+        accentColor.a = ((Color32)label.color).a;
+        for (var i = 0; i < info.characterCount; i++)
+        {
+            var character = info.characterInfo[i];
+            if (!character.isVisible || character.lineNumber != line.Line)
+            {
+                continue;
+            }
+
+            var mesh = info.meshInfo[character.materialReferenceIndex];
+            for (var corner = 0; corner < 4; corner++)
+            {
+                mesh.colors32[character.vertexIndex + corner] = accentColor;
+            }
+        }
+
+        label.UpdateVertexData(TMP_VertexDataUpdateFlags.Colors32);
+        _accented[slot] = true;
     }
 
     public void Ring(NumericsVector3 center, float radius, ShapeColor color, object owner)
@@ -153,6 +208,7 @@ internal sealed class WorldLabelPool : IWorldLabels
 
         _layer = null;
         _labels.Clear();
+        System.Array.Clear(_accented, 0, _accented.Length);
         _rings.Reset();
         _source = null;
         _camera = null;

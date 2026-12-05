@@ -39,6 +39,9 @@ public interface ITrackSource
     /// </summary>
     RunwayEnd? BlockRunway(uint unitId);
 
+    /// <summary>The emergency the aircraft's pilot sent, or <see cref="Emergency.None"/>. Read from no aircraft directly.</summary>
+    Emergency BlockEmergency(uint unitId);
+
     /// <summary>Writes a line to the mod's log: each track placed, dropped, lost, or received, for checking sharing.</summary>
     void Log(string message);
 }
@@ -220,9 +223,13 @@ public sealed class TrackTool : MapTool
         var square = _source.GridSquare(shown);
         var end = _source.BlockRunway(mark.At.UnitId);
         var runway = end is { } picked ? TrackBlock.RunwayLine(picked, shown, Context.Units) : null;
-        mark.Refresh(reading, _source.Time, Context.Units, square == null ? runway : runway == null ? square : square + "\n" + runway,
-            end is { OffNorm: true }, end?.GlideDeviation);
+        var emergency = _source.BlockEmergency(mark.At.UnitId);
+        var line = EmergencyRules.BlockLine(emergency);
+        mark.Refresh(reading, _source.Time, Context.Units, Lines(line, Lines(square, runway)), end is { OffNorm: true },
+            end?.GlideDeviation, emergency);
     }
+
+    private static string? Lines(string? first, string? second) => first == null ? second : second == null ? first : first + "\n" + second;
 
     private TrackMark? Find(uint unitId)
     {

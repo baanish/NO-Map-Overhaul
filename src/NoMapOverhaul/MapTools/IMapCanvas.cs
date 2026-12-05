@@ -137,7 +137,8 @@ public interface IMapCanvas : IMapView
     /// of the game's labels and icons (see <see cref="LabelLayout"/>). May hold line breaks. A live shape draws ten times
     /// a second, so pass a cached string. A <paramref name="glide"/> scale stands a short gap right of the plate.
     /// </summary>
-    void Label(LabelAnchor anchor, string text, ShapeColor color, Runways.GlideScale? glide = null);
+    /// <param name="accent">One line of the text in a colour of its own, or null for the whole text in <paramref name="color"/>.</param>
+    void Label(LabelAnchor anchor, string text, ShapeColor color, Runways.GlideScale? glide = null, LineAccent? accent = null);
 }
 
 /// <summary>Sizes the map drawing and the eraser's hit test share, in icon units.</summary>

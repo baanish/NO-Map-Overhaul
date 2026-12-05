@@ -944,7 +944,7 @@ internal static class ApproachLineTests
         {
         }
 
-        public void AddBelow(Vector3 position, string text, ShapeColor color)
+        public void AddBelow(Vector3 position, string text, ShapeColor color, LineAccent? accent = null)
         {
         }
 

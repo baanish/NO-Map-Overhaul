@@ -34,6 +34,8 @@ internal static class TrackToolTests
         ("a block changes its grid square only when the square does", GridSquareChangesWithSquare),
         ("the runway line reads the targeted end's name and the range from its threshold", RunwayLinePinned),
         ("a targeted runway adds its line under the grid square, and clearing it takes the line away", RunwayLineWhileTargeted),
+        ("a pilot's emergency adds its line over the grid square on own and teammates' tracks, and clearing it takes the line away", EmergencyLine),
+        ("a pilot's emergency line draws in its own colour and the rest of the block keeps the track's", EmergencyLineColour),
         ("a track whose fix holds without a live sighting measures its runway line from its last known position", StaleFixRunwayFromShown),
         ("a pilot's off-norm pick turns their track the off-norm colour, and a pick back in the norm turns it back", OffNormPickRecoloursTrack),
         ("an off-norm track gets a second ring on every palette colour, white included, and keeps its runway line", OffNormShowsInEveryPaletteColour),
@@ -176,6 +178,62 @@ internal static class TrackToolTests
         source.Time += 1f;
         tool.OnFrame(new RecordingLabels());
         Expect(mark.Text.EndsWith("270°\nZ3", StringComparison.Ordinal), $"expected clearing the target to take the line away, got {mark.Text}");
+    }
+
+    private static void EmergencyLine()
+    {
+        var (tool, source, context) = Setup();
+        tool.OnClick(OnUnit(Viper));
+        var mark = Marks(context)[0];
+        var received = new TrackMark(new MapPoint(Vector2.Zero, Tanker), Cyan);
+        source.Emergencies[Viper] = Emergency.Mayday;
+        source.Emergencies[Tanker] = Emergency.MinFuel;
+        source.TargetedRunway = new RunwayEnd("AGRPL 32", Vector2.Zero);
+        source.Time += 1f;
+        tool.OnFrame(new RecordingLabels());
+        tool.FollowReceived(received, new RecordingLabels());
+        Expect(mark.Text.EndsWith("270°\nMAYDAY\nZ3\nAGRPL 32 18nm", StringComparison.Ordinal), $"expected the emergency over the square, got {mark.Text}");
+        Expect(received.Text.EndsWith("090°\nMIN FUEL\nZ0\nAGRPL 32 0.0nm", StringComparison.Ordinal), $"expected a teammate's track to show it too, got {received.Text}");
+        source.Emergencies.Clear();
+        source.Time += 1f;
+        tool.OnFrame(new RecordingLabels());
+        Expect(mark.Text.EndsWith("270°\nZ3\nAGRPL 32 18nm", StringComparison.Ordinal), $"expected the line gone once cleared, got {mark.Text}");
+    }
+
+    private static void EmergencyLineColour()
+    {
+        var (tool, source, context) = Setup();
+        tool.OnClick(OnUnit(Viper));
+        var mark = Marks(context)[0];
+        source.Emergencies[Viper] = Emergency.Mayday;
+        source.Time += 1f;
+        var labels = new RecordingLabels();
+        tool.OnFrame(labels);
+        var canvas = new RecordingCanvas();
+        mark.Draw(canvas);
+        var label = canvas.Labels[0];
+        Expect(label.Color == Yellow && label.Accent is { } mayday && mayday.Line == Array.IndexOf(mark.Text.Split('\n'), "MAYDAY") &&
+               mayday.Color == EmergencyRules.DistressColor,
+            $"expected the MAYDAY line in red on a block in the track's own colour, got {label.Accent}");
+        Expect(labels.Below[0].Accent.Equals(label.Accent), "expected the 3D block's MAYDAY line in the same red");
+        source.Emergencies[Viper] = Emergency.MinFuel;
+        source.Time += 1f;
+        labels = new RecordingLabels();
+        tool.OnFrame(labels);
+        canvas = new RecordingCanvas();
+        mark.Draw(canvas);
+        label = canvas.Labels[0];
+        Expect(label.Color == Yellow && label.Accent is { } minFuel &&
+               minFuel.Line == Array.IndexOf(mark.Text.Split('\n'), "MIN FUEL") && minFuel.Color == EmergencyRules.MinFuelColor &&
+               labels.Below[0].Accent.Equals(label.Accent),
+            $"expected the MIN FUEL line in amber on the map and in the 3D view, got {label.Accent}");
+        source.Emergencies.Clear();
+        source.Time += 1f;
+        labels = new RecordingLabels();
+        tool.OnFrame(labels);
+        canvas = new RecordingCanvas();
+        mark.Draw(canvas);
+        Expect(canvas.Labels[0].Accent == null && labels.Below[0].Accent == null, "expected no accented line once cleared");
     }
 
     private static void OffNormPickRecoloursTrack()
@@ -645,6 +703,10 @@ internal static class TrackToolTests
 
         public RunwayEnd? BlockRunway(uint unitId) => TargetedRunway;
 
+        public Dictionary<uint, Emergency> Emergencies { get; } = new();
+
+        public Emergency BlockEmergency(uint unitId) => Emergencies.TryGetValue(unitId, out var emergency) ? emergency : Emergency.None;
+
         public void Log(string message) => Lines.Add(message);
 
         /// <summary>Moves the aircraft up by <paramref name="meters"/>.</summary>
@@ -689,7 +751,7 @@ internal static class TrackToolTests
     private sealed class RecordingCanvas : IMapCanvas
     {
         public List<(Vector2 Center, float Radius, ShapeColor Color)> Rings { get; } = new();
-        public List<(LabelAnchor Anchor, string Text, ShapeColor Color)> Labels { get; } = new();
+        public List<(LabelAnchor Anchor, string Text, ShapeColor Color, LineAccent? Accent)> Labels { get; } = new();
         public List<GlideScale?> Glides { get; } = new();
         public DistanceUnit Units => DistanceUnit.NauticalMiles;
         public float MetersPerIconUnit => 10f;
@@ -727,22 +789,22 @@ internal static class TrackToolTests
         {
         }
 
-        public void Label(LabelAnchor anchor, string text, ShapeColor color, GlideScale? glide = null)
+        public void Label(LabelAnchor anchor, string text, ShapeColor color, GlideScale? glide = null, LineAccent? accent = null)
         {
-            Labels.Add((anchor, text, color));
+            Labels.Add((anchor, text, color, accent));
             Glides.Add(glide);
         }
     }
 
     private sealed class RecordingLabels : IWorldLabels
     {
-        public List<(Vector3 Position, string Text)> Below { get; } = new();
+        public List<(Vector3 Position, string Text, LineAccent? Accent)> Below { get; } = new();
 
         public void Add(Vector3 position, string text, ShapeColor color)
         {
         }
 
-        public void AddBelow(Vector3 position, string text, ShapeColor color) => Below.Add((position, text));
+        public void AddBelow(Vector3 position, string text, ShapeColor color, LineAccent? accent = null) => Below.Add((position, text, accent));
 
         public void Ring(Vector3 center, float radius, ShapeColor color, object owner)
         {

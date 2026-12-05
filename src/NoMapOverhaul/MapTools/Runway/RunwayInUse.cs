@@ -8,8 +8,8 @@ namespace NoMapOverhaul.MapTools.Runway;
 /// </summary>
 public sealed class RunwayInUse : MapShape
 {
-    /// <summary>The ids count down from just under <see cref="RunwayPick.ShapeId"/>, one per airbase, clear of the store's.</summary>
-    public const int FirstShapeId = RunwayPick.ShapeId - 1;
+    /// <summary>The ids count down from just under <see cref="Track.EmergencyStatus.ShapeId"/>, one per airbase, clear of the store's.</summary>
+    public const int FirstShapeId = Track.EmergencyStatus.ShapeId - 1;
 
     public RunwayInUse(string airbase, int runway, bool reverse, ShapeColor color)
         : base(color)

@@ -7,6 +7,7 @@ using NoMapOverhaul.Drawing;
 using NoMapOverhaul.Hud;
 using NoMapOverhaul.MapTools;
 using NoMapOverhaul.MapTools.Runway;
+using NoMapOverhaul.MapTools.Track;
 using NoMapOverhaul.Runways;
 using NoMapOverhaul.Sharing;
 using BepInEx;
@@ -43,6 +44,7 @@ public sealed class Plugin : BaseUnityPlugin
     private readonly List<Airbase> _airbases = new();
     private readonly List<Airbase.Runway> _runways = new();
     private readonly ApproachRunways _approaches = new();
+    private readonly OwnAircraftEmergency _ownEmergency = new();
     private ModSettings _settings = null!;
     private RunwayMapOverlay _mapOverlay = null!;
     private RunwayHudCallout _hudCallout = null!;
@@ -366,6 +368,7 @@ public sealed class Plugin : BaseUnityPlugin
         ShutdownStep(_boundaryOverlay.Reset);
         ShutdownStep(_labelOverlay.Reset);
         ShutdownStep(_mapTools.Reset);
+        ShutdownStep(_ownEmergency.Reset);
         _approach = null;
         ShutdownStep(() => _perfTest.Shutdown(moveMap: !gameQuitting));
     }
@@ -414,6 +417,7 @@ public sealed class Plugin : BaseUnityPlugin
         _approaches.Vtol = aircraft != null && aircraft.GetControlsFilter() is { } controls && controls.HasAutoHover();
         _approach = SelectApproach(rotary ? null : flying);
         ShareRunwayPick(aircraft, flying);
+        ShareEmergency(aircraft);
         CollectAtcPatterns(map.HQ, aircraft);
         _mapOverlay.Render(map, _runways, _approach, _approaches.Targeted is null ? null : _approaches.PatternLeft, _approaches.TargetedOnShip,
             _approaches.TargetedOnShip && _approaches.Orbit, _approaches.Slot, _approaches.Vtol, flying, _hudCallout.HudStyle, _atcPatterns);
@@ -451,6 +455,39 @@ public sealed class Plugin : BaseUnityPlugin
             _approaches.PatternLeft, orbit, _approaches.Vtol, _mapTools.Context.Color)
         {
             Id = RunwayPick.ShapeId, Channel = MapToolHost.AtcChannelName,
+        });
+    }
+
+    /// <summary>
+    /// Shares the emergency the player's game infers from their own aircraft with every teammate, so anyone tracking
+    /// the aircraft sees it in its data block. The status is kept until the emergency or the aircraft changes, since
+    /// sharing sends again whenever it is a new object.
+    /// </summary>
+    private void ShareEmergency(Aircraft? aircraft)
+    {
+        var emergency = _ownEmergency.Read(aircraft);
+        var kept = _mapTools.OwnEmergency;
+        if (aircraft == null || emergency == Emergency.None)
+        {
+            if (kept != null)
+            {
+                Logger.LogInfo($"Emergency {EmergencyRules.BlockLine(kept.Emergency)} cleared.");
+                _mapTools.SetEmergency(null);
+            }
+
+            return;
+        }
+
+        var id = aircraft.persistentID.Id;
+        if (kept != null && kept.Emergency == emergency && kept.Aircraft.UnitId == id)
+        {
+            return;
+        }
+
+        Logger.LogInfo($"Emergency {EmergencyRules.BlockLine(emergency)} sent for unit {id}.");
+        _mapTools.SetEmergency(new EmergencyStatus(new MapPoint(default, id), emergency, _mapTools.Context.Color)
+        {
+            Id = EmergencyStatus.ShapeId, Channel = EmergencyStatus.ChannelName,
         });
     }
 

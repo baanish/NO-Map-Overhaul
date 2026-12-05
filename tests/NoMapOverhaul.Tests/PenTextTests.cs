@@ -660,7 +660,7 @@ internal static class PenTextTests
         {
         }
 
-        void IMapCanvas.Label(LabelAnchor anchor, string text, ShapeColor color, NoMapOverhaul.Runways.GlideScale? glide)
+        void IMapCanvas.Label(LabelAnchor anchor, string text, ShapeColor color, NoMapOverhaul.Runways.GlideScale? glide, LineAccent? accent)
         {
             Anchor = anchor;
             Label = text;
@@ -680,7 +680,7 @@ internal static class PenTextTests
             Position = position;
         }
 
-        public void AddBelow(Vector3 position, string text, ShapeColor color) => Add(position, text, color);
+        public void AddBelow(Vector3 position, string text, ShapeColor color, LineAccent? accent = null) => Add(position, text, color);
 
         public void Ring(Vector3 center, float radius, ShapeColor color, object owner)
         {

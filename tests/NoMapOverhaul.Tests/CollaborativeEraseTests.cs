@@ -246,9 +246,9 @@ internal static class CollaborativeEraseTests
         public void Arrow(Vector2 from, Vector2 to, ShapeColor color) { }
         public void Circle(Vector2 center, float radius, ShapeColor color) { }
         public void Marker(Vector2 position, ShapeColor color) { }
-        public void Label(LabelAnchor anchor, string text, ShapeColor color, NoMapOverhaul.Runways.GlideScale? glide = null) { }
+        public void Label(LabelAnchor anchor, string text, ShapeColor color, NoMapOverhaul.Runways.GlideScale? glide = null, LineAccent? accent = null) { }
         public void Add(Vector3 position, string text, ShapeColor color) { }
-        public void AddBelow(Vector3 position, string text, ShapeColor color) { }
+        public void AddBelow(Vector3 position, string text, ShapeColor color, LineAccent? accent = null) { }
         public void Ring(Vector3 center, float radius, ShapeColor color, object owner) { }
     }
 }

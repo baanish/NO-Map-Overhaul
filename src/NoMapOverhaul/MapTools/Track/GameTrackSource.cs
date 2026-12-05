@@ -28,6 +28,7 @@ internal sealed class GameTrackSource : ITrackSource
 
     private readonly ModSettings _settings;
     private readonly ApproachRunways _runways;
+    private readonly IReadOnlyDictionary<uint, Emergency> _emergencies;
     private (Airbase.Runway? Runway, bool Reverse, bool Painted) _runwayKey;
     private string _runwayName = string.Empty;
     private readonly ManualLogSource _log = Logger.CreateLogSource("NO Map Overhaul Track");
@@ -43,10 +44,11 @@ internal sealed class GameTrackSource : ITrackSource
     private DateTime _aliasWritten;
     private float _aliasCheckedAt = float.NegativeInfinity;
 
-    public GameTrackSource(ModSettings settings, ApproachRunways runways)
+    public GameTrackSource(ModSettings settings, ApproachRunways runways, IReadOnlyDictionary<uint, Emergency> emergencies)
     {
         _settings = settings;
         _runways = runways;
+        _emergencies = emergencies;
     }
 
     public float Time => UnityEngine.Time.time;
@@ -110,6 +112,8 @@ internal sealed class GameTrackSource : ITrackSource
     /// alone. In ATC mode it's the end that aircraft's pilot shares with ATC instead, marked when it's off the norm, with
     /// the pilot's height off the glide path while on final when the Glide path scale setting is on.
     /// </summary>
+    public Emergency BlockEmergency(uint unitId) => _emergencies.TryGetValue(unitId, out var emergency) ? emergency : Emergency.None;
+
     public RunwayEnd? BlockRunway(uint unitId)
     {
         Airbase.Runway runway;
