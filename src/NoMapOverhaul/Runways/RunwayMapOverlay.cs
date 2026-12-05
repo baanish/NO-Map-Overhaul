@@ -311,6 +311,8 @@ internal sealed class RunwayMapOverlay
         private readonly OutlinedText _endLabel;
         private bool _startTurned;
         private bool _endTurned;
+        private bool? _numbersPainted;
+        private (string Start, string End) _numbers = (string.Empty, string.Empty);
 
         public RunwayGraphic(Transform layer, Airbase.Runway runway)
         {
@@ -342,7 +344,15 @@ internal sealed class RunwayMapOverlay
             UpdateCentreLine(start, end, axis, Mathf.Max(realWidth, settings.RunwayMinWidth.Value * inverseScale), settings, factor, inverseScale);
 
             // A number names the end a pilot lands at, so it sits by that end: past it, or painted on the runway there.
-            var (startNumber, endNumber) = EndNumbers(_runway, settings.RunwayPaintedNumbers.Value);
+            // A land runway never turns (carriers get no runway graphic), so only the paint setting changes its numbers.
+            var painted = settings.RunwayPaintedNumbers.Value;
+            if (_numbersPainted != painted)
+            {
+                _numbers = EndNumbers(_runway, painted);
+                _numbersPainted = painted;
+            }
+
+            var (startNumber, endNumber) = _numbers;
             var width = _runway.GetWidth() * factor;
             _startTurned = PlaceLabel(_startLabel, startNumber, start, axis, width, _startTurned, settings, inverseScale, hudStyle);
             _endTurned = PlaceLabel(_endLabel, endNumber, end, -axis, width, _endTurned, settings, inverseScale, hudStyle);
