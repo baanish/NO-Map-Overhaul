@@ -98,6 +98,10 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements
     /// <summary>The labels' typesetter had woken by the last frame; typesets before it wakes make nothing.</summary>
     private bool _typesetterAwake;
 
+    /// <summary>Meters to icon units for a label's anchor, and the text's world scale, as this redraw's labels read them.</summary>
+    private float _anchorFactor;
+    private float _labelScale;
+
     /// <summary>
     /// The shape drawing now is on a channel other than the one new drawings go to, and draws fainter and darker by the
     /// Other channels settings, so a channel switch shows which drawings it covers. Overlays draw at full unless they
@@ -231,6 +235,9 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements
 
             // A zoom or a new style moves every label, and a shape gone from the store takes its labels with it.
             _labelsChanged |= restyle || synced;
+            // Every label of this redraw hangs and typesets at the same scale, so these are read once, not per label.
+            _anchorFactor = factor / inverseScale;
+            _labelScale = _plateText!.WorldScale(inverseScale);
 
             foreach (var graphics in _graphics.Values)
             {
@@ -625,10 +632,10 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements
     public void Label(LabelAnchor anchor, string text, ShapeColor color, Runways.GlideScale? glide = null, LineAccent? accent = null)
     {
         Local(anchor.Point);
-        var change = _target!.NextLabel().Set(anchor.Scaled(_factor / _inverseScale), text, _settings.MapToolTextSize.Value,
+        var change = _target!.NextLabel().Set(anchor.Scaled(_anchorFactor), text, _settings.MapToolTextSize.Value,
             Shade(color), accent?.Line ?? -1,
             Shade(accent is { } a ? new ShapeColor(a.Color.R, a.Color.G, a.Color.B, color.A) : color),
-            _settings.OutlineColor.Value, _hudStyle, _inverseScale, glide);
+            _settings.OutlineColor.Value, _hudStyle, _inverseScale, _labelScale, glide);
         _labelsChanged |= change == LabelChange.Changed;
         _labelsMoved |= change == LabelChange.Moved;
     }

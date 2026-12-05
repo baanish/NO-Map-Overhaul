@@ -21,6 +21,10 @@ internal sealed class FeatheredRectBatch : ModGraphic
 
     private readonly List<Item> _items = new();
     private readonly (float Offset, Color32 Color)[] _profile = new (float, Color32)[EdgeProfile.MaxRings];
+
+    /// <summary>Each written chunk's ring count this pass, and the ones <see cref="_indices"/> was built for.</summary>
+    private readonly List<int> _chunks = new();
+    private readonly List<int> _builtChunks = new();
     private Vector2 _min;
     private Vector2 _max;
     private bool _wasEmpty = true;
@@ -90,14 +94,16 @@ internal sealed class FeatheredRectBatch : ModGraphic
     private static Mesh? _sharedMesh;
     private static readonly List<Vector3> Vertices = new();
     private static readonly List<Color32> VertexColors = new();
-    private static readonly List<int> Indices = new();
+
+    /// <summary>This batch's own, since the mesh's indices are kept between passes that don't change their shape.</summary>
+    private readonly List<int> _indices = new();
 
     protected override void UpdateGeometry()
     {
         var start = ModTimings.Start();
         Vertices.Clear();
         VertexColors.Clear();
-        Indices.Clear();
+        _chunks.Clear();
         var origin = (Vector2)rectTransform.localPosition;
         if (RimsUnder)
         {
@@ -128,6 +134,17 @@ internal sealed class FeatheredRectBatch : ModGraphic
             Add(item.Center - origin, item.Across, item.Half, fill, 0f, item.Feather);
         }
 
+        if (ChunksChanged())
+        {
+            _indices.Clear();
+            var first = 0;
+            for (var chunk = 0; chunk < _builtChunks.Count; chunk++)
+            {
+                FeatheredRect.AddIndices(_indices, first, _builtChunks[chunk]);
+                first += _builtChunks[chunk] * 4;
+            }
+        }
+
         if (_sharedMesh == null)
         {
             _sharedMesh = new Mesh { hideFlags = HideFlags.HideAndDontSave };
@@ -137,7 +154,7 @@ internal sealed class FeatheredRectBatch : ModGraphic
         _sharedMesh.Clear();
         _sharedMesh.SetVertices(Vertices);
         _sharedMesh.SetColors(VertexColors);
-        _sharedMesh.SetTriangles(Indices, 0, false);
+        _sharedMesh.SetTriangles(_indices, 0, false);
         canvasRenderer.SetMesh(_sharedMesh);
         ModTimings.Stop(ModSection.MeshRebuilds, start);
     }
@@ -148,8 +165,39 @@ internal sealed class FeatheredRectBatch : ModGraphic
         var rings = EdgeProfile.Write(_profile, fill, rimWidth, rim, feather);
         if (Vertices.Count + rings * 4 <= MaxVertices)
         {
-            FeatheredRect.AddTo(Vertices, VertexColors, Indices, center, across, half, _profile, rings);
+            _chunks.Add(rings);
+            FeatheredRect.AddVertices(Vertices, VertexColors, center, across, half, _profile, rings);
         }
+    }
+
+    /// <summary>
+    /// Whether this pass wrote a different sequence of ring counts from the one <see cref="_indices"/> holds, which is all
+    /// the indices depend on: each chunk fans out the same way whatever its rectangles' places, angles and colours.
+    /// </summary>
+    private bool ChunksChanged()
+    {
+        if (_chunks.Count != _builtChunks.Count)
+        {
+            KeepChunks();
+            return true;
+        }
+
+        for (var i = 0; i < _chunks.Count; i++)
+        {
+            if (_chunks[i] != _builtChunks[i])
+            {
+                KeepChunks();
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private void KeepChunks()
+    {
+        _builtChunks.Clear();
+        _builtChunks.AddRange(_chunks);
     }
 
     /// <summary>Unused: <see cref="UpdateGeometry"/> builds the mesh without a <see cref="VertexHelper"/>.</summary>
