@@ -135,7 +135,7 @@ public interface IMapCanvas : IMapView
     /// <summary>
     /// Upright text in the HUD font: a note with a dark rim, anything else on a dark plate that the full map moves clear
     /// of the game's labels and icons (see <see cref="LabelLayout"/>). May hold line breaks. A live shape draws ten times
-    /// a second, so pass a cached string. A <paramref name="glide"/> scale stands inside the plate, right of the text.
+    /// a second, so pass a cached string. A <paramref name="glide"/> scale stands a short gap right of the plate.
     /// </summary>
     void Label(LabelAnchor anchor, string text, ShapeColor color, Runways.GlideScale? glide = null);
 }
