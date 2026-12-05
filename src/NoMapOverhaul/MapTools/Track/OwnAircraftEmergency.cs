@@ -12,6 +12,9 @@ namespace NoMapOverhaul.MapTools.Track;
 /// </summary>
 internal sealed class OwnAircraftEmergency
 {
+    /// <summary>Below this radar altitude the aircraft is on the ground: the game's own landing guide treats touchdown the same way.</summary>
+    private const float AirborneRadarAlt = 1f;
+
     private readonly List<(IEngine Engine, Action Damaged, Action Failed)> _watched = new();
     private readonly HashSet<IEngine> _damaged = new();
     private readonly HashSet<IEngine> _failed = new();
@@ -32,7 +35,7 @@ internal sealed class OwnAircraftEmergency
 
         var fuel = aircraft.GetFuelTanks().Count == 0 ? 1f : aircraft.GetFuelLevel();
         var detached = aircraft.partDamageTracker?.GetDetachedRatio() ?? 0f;
-        return EmergencyRules.Infer(new AircraftCondition(fuel, _watched.Count, _failed.Count, _damaged.Count, detached, aircraft.IsLanded()));
+        return EmergencyRules.Infer(new AircraftCondition(fuel, _watched.Count, _failed.Count, _damaged.Count, detached, aircraft.radarAlt < AirborneRadarAlt));
     }
 
     public void Reset() => Watch(null);

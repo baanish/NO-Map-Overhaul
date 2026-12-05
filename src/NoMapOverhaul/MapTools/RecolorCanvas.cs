@@ -29,5 +29,6 @@ internal sealed class RecolorCanvas : IMapCanvas
     public void Circle(Vector2 center, float radius, ShapeColor color) => _inner.Circle(center, radius, _color);
     public void Marker(Vector2 position, ShapeColor color) => _inner.Marker(position, _color);
 
-    public void Label(LabelAnchor anchor, string text, ShapeColor color, Runways.GlideScale? glide = null) => _inner.Label(anchor, text, _color, glide);
+    public void Label(LabelAnchor anchor, string text, ShapeColor color, Runways.GlideScale? glide = null, LineAccent? accent = null) =>
+        _inner.Label(anchor, text, _color, glide, accent);
 }

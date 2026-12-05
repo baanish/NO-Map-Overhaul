@@ -63,7 +63,8 @@ public interface IWorldLabels
     /// <see cref="Add"/>, but with the text's top a line below the point rather than centred on it, so it clears the
     /// game's own HUD marker on a unit.
     /// </summary>
-    void AddBelow(Vector3 position, string text, ShapeColor color);
+    /// <param name="accent">One line of the text in a colour of its own, or null for the whole text in <paramref name="color"/>.</param>
+    void AddBelow(Vector3 position, string text, ShapeColor color, LineAccent? accent = null);
 
     /// <summary>
     /// Draws a level ring around a point in the 3D view as a thin line, radius in meters, with the centre in the same

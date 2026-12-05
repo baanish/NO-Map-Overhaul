@@ -1,3 +1,4 @@
+using NoMapOverhaul.MapTools;
 using NoMapOverhaul.MapTools.Track;
 using static NoMapOverhaul.Tests.Program;
 
@@ -12,6 +13,7 @@ internal static class EmergencyStatusTests
         ("any part off is pan pan, more than 12% of parts off is mayday", Structure),
         ("mayday outranks pan pan, which outranks min fuel, and landing clears every status", Precedence),
         ("the data block names each status, and none adds no line", BlockLines),
+        ("mayday and pan pan draw red, min fuel amber, and none no colour", LineColors),
     };
 
     private static AircraftCondition Condition(float fuel = 0.5f, int engines = 2, int failed = 0, int damaged = 0, float detached = 0f,
@@ -53,5 +55,14 @@ internal static class EmergencyStatusTests
     {
         Expect(EmergencyRules.BlockLine(Emergency.Mayday) == "MAYDAY" && EmergencyRules.BlockLine(Emergency.PanPan) == "PAN PAN" &&
             EmergencyRules.BlockLine(Emergency.MinFuel) == "MIN FUEL" && EmergencyRules.BlockLine(Emergency.None) == null, "block lines");
+    }
+
+    private static void LineColors()
+    {
+        var red = new ShapeColor(255, 64, 64);
+        var amber = new ShapeColor(255, 191, 0);
+        Expect(EmergencyRules.LineColor(Emergency.Mayday) == red && EmergencyRules.LineColor(Emergency.PanPan) == red, "mayday and pan pan are red");
+        Expect(EmergencyRules.LineColor(Emergency.MinFuel) == amber, "min fuel is amber");
+        Expect(EmergencyRules.LineColor(Emergency.None) == null, "no emergency is no colour");
     }
 }

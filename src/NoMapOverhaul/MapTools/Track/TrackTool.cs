@@ -223,9 +223,10 @@ public sealed class TrackTool : MapTool
         var square = _source.GridSquare(shown);
         var end = _source.BlockRunway(mark.At.UnitId);
         var runway = end is { } picked ? TrackBlock.RunwayLine(picked, shown, Context.Units) : null;
-        var emergency = EmergencyRules.BlockLine(_source.BlockEmergency(mark.At.UnitId));
-        mark.Refresh(reading, _source.Time, Context.Units, Lines(emergency, Lines(square, runway)), end is { OffNorm: true },
-            end?.GlideDeviation);
+        var emergency = _source.BlockEmergency(mark.At.UnitId);
+        var line = EmergencyRules.BlockLine(emergency);
+        mark.Refresh(reading, _source.Time, Context.Units, Lines(line, Lines(square, runway)), end is { OffNorm: true },
+            end?.GlideDeviation, emergency);
     }
 
     private static string? Lines(string? first, string? second) => first == null ? second : second == null ? first : first + "\n" + second;

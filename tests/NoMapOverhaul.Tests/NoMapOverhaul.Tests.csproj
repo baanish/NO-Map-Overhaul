@@ -50,6 +50,7 @@
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\Recolor\RecolorTool.cs" Link="MapTools\Recolor\RecolorTool.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\IMapCanvas.cs" Link="MapTools\IMapCanvas.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\LabelLayout.cs" Link="MapTools\LabelLayout.cs" />
+    <Compile Include="..\..\src\NoMapOverhaul\MapTools\LineAccent.cs" Link="MapTools\LineAccent.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\NoteRuns.cs" Link="MapTools\NoteRuns.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\MapShape.cs" Link="MapTools\MapShape.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\MapTool.cs" Link="MapTools\MapTool.cs" />

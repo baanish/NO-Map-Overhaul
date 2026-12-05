@@ -89,6 +89,20 @@ public static class EmergencyRules
         Emergency.MinFuel => "MIN FUEL",
         _ => null,
     };
+
+    /// <summary>The colour MAYDAY and PAN PAN draw in.</summary>
+    public static readonly ShapeColor DistressColor = new(255, 64, 64);
+
+    /// <summary>The amber MIN FUEL draws in.</summary>
+    public static readonly ShapeColor MinFuelColor = new(255, 191, 0);
+
+    /// <summary>The colour the block's emergency line draws in, or null for no emergency.</summary>
+    public static ShapeColor? LineColor(Emergency emergency) => emergency switch
+    {
+        Emergency.Mayday or Emergency.PanPan => DistressColor,
+        Emergency.MinFuel => MinFuelColor,
+        _ => null,
+    };
 }
 
 /// <summary>
