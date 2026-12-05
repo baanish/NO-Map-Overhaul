@@ -204,7 +204,8 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements
         var layerScale = _layer.lossyScale.x;
         var unit = layerScale * inverseScale;
         var awake = _plateText!.Awake;
-        var woke = awake && !_typesetterAwake;
+        var canvasReturned = _plateText.CanvasReturned();
+        var woke = awake && (!_typesetterAwake || canvasReturned); // labels typeset while it was asleep, or skipped, have no glyphs
         _typesetterAwake = awake;
         var style = (_settings.MapToolLineWidth.Value, _settings.OutlineColor.Value, _settings.MapToolTextSize.Value, Units, store.DrawingChannel, _settings.OtherChannelsOpacity.Value, _settings.OtherChannelsBrightness.Value);
         var restyle = fresh || woke || factor != _factor || inverseScale != _inverseScale || !style.Equals(_style) ||

@@ -57,11 +57,30 @@ internal sealed class PlateText
         _typesetter.alignment = TextAlignmentOptions.Center;
     }
 
+    /// <summary>A typeset made nothing although TextMeshPro was awake: it found no canvas.</summary>
+    private bool _skipped;
+
     /// <summary>
     /// TextMeshPro has woken and can typeset. It wakes with its object, so under a map made inactive, such as a hidden
-    /// minimap, every typeset makes nothing until the map shows.
+    /// minimap, every typeset makes nothing until the map shows. After it skipped a typeset for want of a canvas, it can
+    /// typeset again once it finds one.
     /// </summary>
-    public bool Awake => _typesetter.textInfo != null;
+    public bool Awake => _typesetter.textInfo != null && (!_skipped || _typesetter.GetComponentInParent<Canvas>() != null);
+
+    /// <summary>
+    /// Whether TextMeshPro found a canvas again since it skipped a typeset, so the labels it skipped can be typeset. Answers
+    /// yes once per skip.
+    /// </summary>
+    public bool CanvasReturned()
+    {
+        if (!_skipped || !Awake)
+        {
+            return false;
+        }
+
+        _skipped = false;
+        return true;
+    }
 
     /// <summary>A label's text at the labels' scale of <paramref name="inverseScale"/>, in world units, for telling when it needs typesetting again.</summary>
     public float WorldScale(float inverseScale)
@@ -100,6 +119,7 @@ internal sealed class PlateText
         if (!typeset)
         {
             // Not awake yet, or under a map gone inactive. No glyphs, so the label tries again next draw.
+            _skipped |= info != null;
             return Vector2.zero;
         }
 
