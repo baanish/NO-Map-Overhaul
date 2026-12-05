@@ -101,9 +101,11 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements
 
     /// <summary>The half width and edge fade this redraw's strokes draw with.</summary>
     private (float Half, float Feather) _strokeSize;
-    /// <summary>Meters to icon units for a label's anchor, and the text's world scale, as this redraw's labels read them.</summary>
+    /// <summary>Meters to icon units for a label's anchor, the text's world scale, its size, and its rim, as this redraw's labels read them.</summary>
     private float _anchorFactor;
     private float _labelScale;
+    private float _labelSize;
+    private Color32 _labelRim;
 
     /// <summary>
     /// The shape drawing now is on a channel other than the one new drawings go to, and draws fainter and darker by the
@@ -239,9 +241,11 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements
             // A zoom or a new style moves every label, and a shape gone from the store takes its labels with it.
             _labelsChanged |= restyle || synced;
             _strokeSize = StrokeSize;
-            // Every label of this redraw hangs and typesets at the same scale, so these are read once, not per label.
+            // Every label of this redraw hangs and typesets at the same scale, size, and rim, so these are read once, not per label.
             _anchorFactor = factor / inverseScale;
             _labelScale = _plateText!.WorldScale(inverseScale);
+            _labelSize = _settings.MapToolTextSize.Value;
+            _labelRim = _settings.OutlineColor.Value;
 
             foreach (var graphics in _graphics.Values)
             {
@@ -647,10 +651,11 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements
     public void Label(LabelAnchor anchor, string text, ShapeColor color, Runways.GlideScale? glide = null, LineAccent? accent = null)
     {
         Local(anchor.Point);
-        var change = _target!.NextLabel().Set(anchor.Scaled(_anchorFactor), text, _settings.MapToolTextSize.Value,
-            Shade(color), accent?.Line ?? -1,
-            Shade(accent is { } a ? new ShapeColor(a.Color.R, a.Color.G, a.Color.B, color.A) : color),
-            _settings.OutlineColor.Value, _hudStyle, _inverseScale, _labelScale, glide);
+        var shade = Shade(color);
+        var change = _target!.NextLabel().Set(anchor.Scaled(_anchorFactor), text, _labelSize,
+            shade, accent?.Line ?? -1,
+            accent is { } a ? Shade(new ShapeColor(a.Color.R, a.Color.G, a.Color.B, color.A)) : shade,
+            _labelRim, _hudStyle, _inverseScale, _labelScale, glide);
         _labelsChanged |= change == LabelChange.Changed;
         _labelsMoved |= change == LabelChange.Moved;
     }

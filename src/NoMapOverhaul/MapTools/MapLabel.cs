@@ -82,16 +82,15 @@ internal sealed class MapLabel
     /// Says whether its text or size changed, so the labels need laying out again, or only where it hangs or its colour,
     /// so it keeps its slot and only its plate and text move.
     /// </summary>
-    public LabelChange Set(LabelAnchor anchor, string text, float size, Color32 color, int accentLine, Color32 accentColor, Color rim,
+    public LabelChange Set(LabelAnchor anchor, string text, float size, Color32 color, int accentLine, Color32 accentColor, Color32 rim,
         TextMeshProUGUI? hudStyle, float inverseScale, float scale, GlideScale? glide = null)
     {
         _plated = !LabelLayout.IsNote(anchor.Kind);
         var font = hudStyle != null ? hudStyle.font : null;
         var changed = !ReferenceEquals(text, _measuredText) || size != _measuredSize || !ReferenceEquals(font, _measuredFont) ||
                       _plated != _measuredPlated;
-        Color32 rimColor = rim;
         var caret = glide?.Caret ?? 0f;
-        var moved = !anchor.Equals(_anchor) || !Same(color, _color) || !Same(rimColor, _rim) || caret != _caret || accentLine != _accentLine ||
+        var moved = !anchor.Equals(_anchor) || !Same(color, _color) || !Same(rim, _rim) || caret != _caret || accentLine != _accentLine ||
                     !Same(accentColor, _accentColor);
         if (!_plated)
         {
@@ -120,7 +119,7 @@ internal sealed class MapLabel
         _measuredFont = font;
         _measuredPlated = _plated;
         _color = color;
-        _rim = rimColor;
+        _rim = rim;
         _accentLine = accentLine;
         _accentColor = accentColor;
         _anchor = anchor;
