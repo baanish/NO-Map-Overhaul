@@ -31,6 +31,10 @@ public enum ModSection
 
     /// <summary>The mod's own graphics rebuilding their meshes, inside Unity's canvas update rather than the mod's frame.</summary>
     MeshRebuilds,
+    LabelGather,
+    LabelObstacles,
+    LabelLayout,
+    LabelText,
 }
 
 /// <summary>
@@ -40,7 +44,7 @@ public enum ModSection
 /// </summary>
 public static class ModTimings
 {
-    public const int Count = (int)ModSection.MeshRebuilds + 1;
+    public const int Count = (int)ModSection.LabelText + 1;
 
     private static readonly double MsPerTick = 1000.0 / Stopwatch.Frequency;
     private static readonly long[] Ticks = new long[Count];

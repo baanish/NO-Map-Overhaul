@@ -86,7 +86,7 @@ public static class PerfReport
     }
 
     /// <summary>Column heads of the third table, one per <see cref="ModSection"/>, then the rest of the mod's frame.</summary>
-    internal static readonly string[] SectionHeads = { "Draw", "Labels", "Upright", "3D text", "3D rings", "Input", "Runways", "Sharing", "Meshes", "Other" };
+    internal static readonly string[] SectionHeads = { "Draw", "Labels", "Upright", "3D text", "3D rings", "Input", "Runways", "Sharing", "Meshes", "LGather", "LObstacles", "LLayout", "LText", "Other" };
 
     /// <param name="method">How the phases were measured, for the header.</param>
     /// <param name="drawings">What the typical and heavy phases drew, for the header.</param>

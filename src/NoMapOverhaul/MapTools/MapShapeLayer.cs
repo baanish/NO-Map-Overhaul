@@ -346,6 +346,7 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements
         _placedForRotation = toUpright;
         _placedOnFullMap = fullMap;
         _placedForScreenLayout = screenLayout;
+        var gather = ModTimings.Start();
         _placing.Clear();
         _placements.Clear();
         foreach (var pair in _graphics)
@@ -373,12 +374,16 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements
             _placements.Add(label.Placement);
         }
 
+        ModTimings.Stop(ModSection.LabelGather, gather);
+
         IReadOnlyList<LabelBox>? obstacles = null;
         // Labels that only moved with their units keep their slots (obstacles stay null), so they don't jump about as
         // units move; they're laid out again when one changes, the full map comes to rest, or the minimap turns a step.
         if (fullMap && still && (changed || switchedMap || cameToRest || relaid))
         {
+            var collect = ModTimings.Start();
             _obstacleFinder.Collect(map, _layer, _inverseScale, screenAreas, _obstacles);
+            ModTimings.Stop(ModSection.LabelObstacles, collect);
             obstacles = _obstacles;
             _restPosition = position;
             _restScale = scale;
@@ -390,7 +395,10 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements
             _spacedHeading = toUpright.eulerAngles.z;
         }
 
+        var laying = ModTimings.Start();
         _labelLayout.Place(_placements, obstacles);
+        ModTimings.Stop(ModSection.LabelLayout, laying);
+        var texting = ModTimings.Start();
         var toMap = Quaternion.Inverse(toUpright);
         var plates = _plates!;
         var text = _plateText!;
@@ -407,6 +415,7 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements
         plates.Apply();
         text.Apply();
         notes.Apply(toMap, _inverseScale);
+        ModTimings.Stop(ModSection.LabelText, texting);
     }
 
     /// <summary>
