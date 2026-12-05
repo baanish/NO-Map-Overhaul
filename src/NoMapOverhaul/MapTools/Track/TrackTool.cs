@@ -21,9 +21,16 @@ public interface ITrackSource
     uint FormationUnitId { get; }
 
     /// <summary>
+    /// Whether the aircraft may be tracked now, the check <see cref="TryRead"/> makes before it reads anything. Read
+    /// for every track every frame, so it reads no telemetry.
+    /// </summary>
+    bool CanTrack(uint unitId);
+
+    /// <summary>
     /// The aircraft while it may be tracked: an aircraft whose speed, altitude and heading the game's own map tooltip
     /// shows, so one on the player's side, an enemy while the side's fix on it is accurate, or any aircraft while the
-    /// player has no side. False for anything else, an enemy whose fix is lost included.
+    /// player has no side. False for anything else, an enemy whose fix is lost included. It reads the telemetry the
+    /// block shows, so the tool calls it only on the frames that rebuild one.
     /// </summary>
     bool TryRead(uint unitId, out AircraftReading reading);
 
@@ -127,7 +134,7 @@ public sealed class TrackTool : MapTool
         }
 
         var mark = new TrackMark(unit, Context.Color);
-        Refresh(mark, reading);
+        Refresh(mark, reading, _source.Time);
         if (Count() >= _source.MaxTracks || !Context.Shapes.Add(mark))
         {
             SetStatus(FullStatus, warning: true);
@@ -141,12 +148,14 @@ public sealed class TrackTool : MapTool
     /// <summary>
     /// Every frame, map open or not, before teammates' tracks: forgets this player's tracks whose aircraft can no
     /// longer be tracked, and rebuilds every data block together at each whole <see cref="RefreshSeconds"/> of the
-    /// source's clock or when the units changed, so all blocks change in the same map refresh. No allocations unless
-    /// a block is rebuilt.
+    /// source's clock or when the units changed, so all blocks change in the same map refresh. Each frame reads only
+    /// what decides that and where the aircraft is drawn; the block's telemetry is read on the frames that rebuild it.
+    /// No allocations unless a block is rebuilt.
     /// </summary>
     public override void OnFrame(IWorldLabels labels)
     {
         _shown.Clear();
+        var now = _source.Time;
         var shapes = Context.Shapes.Shapes; // Forget replaces the store's lists and leaves this one as it was
         for (var i = 0; i < shapes.Count; i++)
         {
@@ -155,14 +164,11 @@ public sealed class TrackTool : MapTool
                 continue;
             }
 
-            if (!_source.TryRead(mark.At.UnitId, out var reading))
+            if (!Follow(mark, labels, now))
             {
                 Context.Shapes.Forget(mark);
                 _source.Log($"Track on unit {mark.At.UnitId} lost: the aircraft is gone, off your side, or its fix is lost.");
-                continue;
             }
-
-            Follow(mark, reading, labels);
         }
     }
 
@@ -174,7 +180,7 @@ public sealed class TrackTool : MapTool
     public void FollowReceived(TrackMark mark, IWorldLabels labels)
     {
         var shown = mark.Text.Length > 0;
-        if (_shown.Contains(mark.At.UnitId) || !_source.TryRead(mark.At.UnitId, out var reading))
+        if (_shown.Contains(mark.At.UnitId) || !Follow(mark, labels, _source.Time))
         {
             mark.Lose();
             if (shown)
@@ -185,39 +191,51 @@ public sealed class TrackTool : MapTool
             return;
         }
 
-        Follow(mark, reading, labels);
         if (!shown)
         {
             _source.Log($"Teammate's track on unit {mark.At.UnitId} shown on channel '{mark.Channel}'.");
         }
     }
 
-    private void Follow(TrackMark mark, in AircraftReading reading, IWorldLabels labels)
+    /// <summary>
+    /// Adds the block to the aircraft for this frame, rebuilt when its refresh is due. False while the aircraft can't
+    /// be tracked here, which leaves the caller to forget this player's track or hide a teammate's.
+    /// </summary>
+    private bool Follow(TrackMark mark, IWorldLabels labels, float now)
     {
-        if (!_shown.Add(mark.At.UnitId))
+        var unitId = mark.At.UnitId;
+        var due = MathF.Floor(now / RefreshSeconds) != MathF.Floor(mark.RefreshedAt / RefreshSeconds) || now < mark.RefreshedAt ||
+            Context.Units != mark.Units;
+        AircraftReading reading = default;
+        if (!_source.CanTrack(unitId) || (due && !_source.TryRead(unitId, out reading)))
         {
-            mark.Lose();
-            return;
+            return false;
         }
 
-        var now = _source.Time;
-        if (MathF.Floor(now / RefreshSeconds) != MathF.Floor(mark.RefreshedAt / RefreshSeconds) ||
-            now < mark.RefreshedAt || Context.Units != mark.Units)
+        if (!_shown.Add(unitId))
         {
-            Refresh(mark, reading);
+            mark.Lose();
+            return true;
+        }
+
+        if (due)
+        {
+            Refresh(mark, reading, now);
         }
 
         if (_source.ShowInHud)
         {
-            mark.AddWorldLabel(Context, labels, _source.FormationUnitId == mark.At.UnitId);
+            mark.AddWorldLabel(Context, labels, _source.FormationUnitId == unitId);
         }
+
+        return true;
     }
 
     /// <summary>
     /// Rebuilds the block. Its grid square and runway line are where the map shows the aircraft, so an enemy whose fix
     /// holds after the side lost sight of it doesn't give away where it is now.
     /// </summary>
-    private void Refresh(TrackMark mark, in AircraftReading reading)
+    private void Refresh(TrackMark mark, in AircraftReading reading, float now)
     {
         Context.TryResolveWorld(mark.At, out var shown);
         var square = _source.GridSquare(shown);
@@ -225,7 +243,7 @@ public sealed class TrackTool : MapTool
         var runway = end is { } picked ? TrackBlock.RunwayLine(picked, shown, Context.Units) : null;
         var emergency = _source.BlockEmergency(mark.At.UnitId);
         var line = EmergencyRules.BlockLine(emergency);
-        mark.Refresh(reading, _source.Time, Context.Units, Lines(line, Lines(square, runway)), end is { OffNorm: true },
+        mark.Refresh(reading, now, Context.Units, Lines(line, Lines(square, runway)), end is { OffNorm: true },
             end?.GlideDeviation, emergency);
     }
 

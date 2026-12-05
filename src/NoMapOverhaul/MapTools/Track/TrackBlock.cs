@@ -1,7 +1,6 @@
 using System;
 using System.Globalization;
 using System.Numerics;
-using System.Text;
 
 namespace NoMapOverhaul.MapTools.Track;
 
@@ -100,6 +99,9 @@ public static class TrackBlock
 
     public const string DescentMark = " v";
 
+    /// <summary>Room in the text's buffer past the names and the reference, for the two lines' numbers, marks and spaces.</summary>
+    private const int NumberRoom = 64;
+
     public static TrackTrend TrendOf(float metersPerSecond) =>
         metersPerSecond > TrendMetersPerSecond ? TrackTrend.Climbing
         : metersPerSecond < -TrendMetersPerSecond ? TrackTrend.Descending
@@ -138,18 +140,8 @@ public static class TrackBlock
     /// <summary>"12.4k ft" to the nearest 100 ft at any height, or "3780 m" to the nearest 10 m. Below sea level shows as 0.</summary>
     public static string Altitude(float meters, DistanceUnit unit)
     {
-        if (float.IsNaN(meters) || meters < 0f)
-        {
-            meters = 0f;
-        }
-
-        if (unit == DistanceUnit.Kilometres)
-        {
-            return ((long)Math.Round(meters / 10.0, MidpointRounding.AwayFromZero) * 10).ToString(CultureInfo.InvariantCulture) + " m";
-        }
-
-        var hundreds = (long)Math.Round(meters / NavFormat.MetersPerFoot / 100.0, MidpointRounding.AwayFromZero);
-        return (hundreds / 10).ToString(CultureInfo.InvariantCulture) + "." + (hundreds % 10).ToString(CultureInfo.InvariantCulture) + "k ft";
+        Span<char> chars = stackalloc char[32];
+        return new string(chars.Slice(0, WriteAltitude(chars, meters, unit)));
     }
 
     /// <summary>
@@ -169,41 +161,124 @@ public static class TrackBlock
     /// </param>
     public static string Format(in AircraftReading reading, TrackTrend trend, string? reference, DistanceUnit unit, bool besideFormation = false)
     {
-        var text = new StringBuilder(64);
+        var chars = Array.Empty<char>();
+        var length = Write(ref chars, reading, trend, reference, unit, besideFormation);
+        return new string(chars, 0, length);
+    }
+
+    /// <summary>
+    /// Writes <see cref="Format"/>'s text into <paramref name="chars"/>, growing it to fit, and returns the text's length.
+    /// A caller that keeps its buffer, as <see cref="TrackMark"/> does, keeps the text it already has while the block
+    /// comes out the same again, and allocates nothing for it.
+    /// </summary>
+    internal static int Write(ref char[] chars, in AircraftReading reading, TrackTrend trend, string? reference, DistanceUnit unit, bool besideFormation = false)
+    {
+        var needed = (besideFormation ? 0 : reading.TypeName.Length) + (reading.Callsign?.Length ?? 0) + (reading.Name?.Length ?? 0) +
+            (reference?.Length ?? 0) + NumberRoom;
+        if (chars.Length < needed)
+        {
+            chars = new char[needed];
+        }
+
+        var full = chars.AsSpan();
+        var rest = full;
         if (!besideFormation)
         {
-            text.Append(reading.TypeName);
+            Add(ref rest, reading.TypeName);
         }
 
         if (reading.Callsign != null)
         {
-            text.Append(text.Length > 0 ? " " : string.Empty).Append(Cut(reading.Callsign));
+            if (rest.Length != full.Length)
+            {
+                Add(ref rest, ' ');
+            }
+
+            AddName(ref rest, reading.Callsign);
         }
 
         if (reading.Name != null)
         {
-            text.Append(text.Length > 0 ? " " : string.Empty).Append(Cut(reading.Name));
+            if (rest.Length != full.Length)
+            {
+                Add(ref rest, ' ');
+            }
+
+            AddName(ref rest, reading.Name);
         }
 
-        if (text.Length > 0)
+        if (rest.Length != full.Length)
         {
-            text.Append('\n');
+            Add(ref rest, '\n');
         }
 
         if (!besideFormation)
         {
-            text.Append(Altitude(reading.Position.Y, unit));
-            text.Append(trend == TrackTrend.Climbing ? ClimbMark : trend == TrackTrend.Descending ? DescentMark : string.Empty).Append(' ');
+            rest = rest.Slice(WriteAltitude(rest, reading.Position.Y, unit));
+            Add(ref rest, trend == TrackTrend.Climbing ? ClimbMark : trend == TrackTrend.Descending ? DescentMark : string.Empty);
+            Add(ref rest, ' ');
         }
 
-        text.Append(NavFormat.Speed(reading.Speed, unit)).Append(' ').Append(Heading(reading.Heading));
+        rest = rest.Slice(NavFormat.WriteSpeed(rest, reading.Speed, unit));
+        Add(ref rest, ' ');
+        Add(ref rest, Heading(reading.Heading));
         if (reference != null)
         {
-            text.Append('\n').Append(reference);
+            Add(ref rest, '\n');
+            Add(ref rest, reference);
         }
 
-        return text.ToString();
+        return full.Length - rest.Length;
     }
 
-    private static string Cut(string text) => text.Length > MaxNameLength ? text.Substring(0, MaxNameLength) : text;
+    /// <summary>"12.4k ft", or "3780 m", into <paramref name="into"/>, which must hold 32 characters.</summary>
+    internal static int WriteAltitude(Span<char> into, float meters, DistanceUnit unit)
+    {
+        if (float.IsNaN(meters) || meters < 0f)
+        {
+            meters = 0f;
+        }
+
+        var rest = into;
+        if (unit == DistanceUnit.Kilometres)
+        {
+            Add(ref rest, (long)Math.Round(meters / 10.0, MidpointRounding.AwayFromZero) * 10);
+            Add(ref rest, " m");
+        }
+        else
+        {
+            var hundreds = (long)Math.Round(meters / NavFormat.MetersPerFoot / 100.0, MidpointRounding.AwayFromZero);
+            Add(ref rest, hundreds / 10);
+            Add(ref rest, '.');
+            Add(ref rest, hundreds % 10);
+            Add(ref rest, "k ft");
+        }
+
+        return into.Length - rest.Length;
+    }
+
+    private static void Add(ref Span<char> rest, string text)
+    {
+        text.AsSpan().CopyTo(rest);
+        rest = rest.Slice(text.Length);
+    }
+
+    private static void Add(ref Span<char> rest, long value)
+    {
+        value.TryFormat(rest, out var length, default, CultureInfo.InvariantCulture);
+        rest = rest.Slice(length);
+    }
+
+    private static void Add(ref Span<char> rest, char value)
+    {
+        rest[0] = value;
+        rest = rest.Slice(1);
+    }
+
+    private static void AddName(ref Span<char> rest, string name)
+    {
+        var shown = name.Length > MaxNameLength ? name.AsSpan(0, MaxNameLength) : name.AsSpan();
+        shown.CopyTo(rest);
+        rest = rest.Slice(shown.Length);
+    }
 }
