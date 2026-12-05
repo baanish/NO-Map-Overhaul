@@ -1071,6 +1071,7 @@ internal sealed class MapToolMenu
     private void BuildTag()
     {
         _tag = NewRect("Tag", _rail);
+        _tag.pivot = new Vector2(0f, 1f);
         var plate = NewGraphic<FeatheredRect>("Plate", _tag, raycast: false);
         plate.color = Ground;
         plate.SetEdges(Px, Rim, Feather);
@@ -1079,6 +1080,9 @@ internal sealed class MapToolMenu
         _tagName.characterSpacing = NameTracking;
         _tagName.color = Green;
         _tagKeyBox = NewGraphic<StrokeGraphic>("KeyBox", _tag, raycast: false);
+        // Anchored at the tag's pivot from the start, so sizing the tag after the box is drawn doesn't move the box off
+        // its key.
+        _tagKeyBox.rectTransform.anchorMin = _tagKeyBox.rectTransform.anchorMax = new Vector2(0f, 1f);
         _tagKey = NewText(_tag, string.Empty, NameSize, FontStyles.Normal, TextAlignmentOptions.Left);
         _tagKey.color = Fade(Green, 0.8f);
         SetActive(_tag.gameObject, false);
