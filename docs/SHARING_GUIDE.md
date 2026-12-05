@@ -9,11 +9,11 @@ This guide is for players. [Sharing](SHARING.md) is the technical reference: the
 Everyone in the flight does this:
 
 1. Install NO Map Overhaul 0.6.0, and join the same side in a Steam multiplayer game.
-2. Open the full map and press `H` to open the tool rail. A bar reading **Draw to: Local** appears in the map's bottom-right corner. Click its **Channels** button.
+2. Open the full map and press `H` to open the tools menu. The band along its top reads **Draw to Local**. Click **Channels**, near the bottom of the menu.
 3. In **Broadcast**, type the flight's channel name, such as `viper`. Click **Sharing: Off** so it reads **Sharing: On**, then click **Apply**.
-4. The bar now reads **Draw to: viper** and **Sharing: On**. Draw something, and it shows on your flight's maps once your games pair. To check, click **Channels** again: the line at the bottom of the panel reads `Broadcast: viper. Sharing with 3 teammate(s).`
+4. The band now reads **Draw to viper** and **Sharing on**. Draw something, and it shows on your flight's maps once your games pair. To check, read the status under **Sharing** in the menu: `Broadcast: viper. Sharing with 3 teammate(s).`
 
-![The Channels panel with viper and command under Broadcast, Sharing: On, and the status line reading Sharing with 1 teammate(s)](images/sharing-channels.jpg)
+![The Channels page with alpha, bravo and charlie under Broadcast, command under Receive only, Sharing: On, and the status line reading Waiting for a Steam team session](images/sharing-channels.jpg)
 
 Your settings are saved, so next time you only need to join the same side.
 
@@ -53,16 +53,16 @@ A teammate's drawing reaches you when its channel is in their Broadcast list and
 
 - Separate names with commas. Each list takes up to 10 names, 32 characters each.
 - Names use letters, digits, spaces, dots, underscores, and hyphens. Capitals turn lowercase as you type, so `Viper` and `viper` are the same channel.
-- **Apply** saves both lists and the Sharing button. If a name isn't allowed, the panel shows why in amber and keeps your old lists.
+- **Apply** saves both lists and the Sharing button. If a name isn't allowed, the page shows why in amber and keeps your old lists.
 - **Cancel**, Escape, or closing the map throws away changes you haven't applied.
 
 ## Choosing where new drawings go
 
-**Draw to** on the bar names the channel your next drawing goes to. It starts on your first Broadcast channel, and reads **Local** while your Broadcast list is empty.
+**Draw to** on the menu's band names the channel your next drawing goes to. It starts on your first Broadcast channel, and reads **Local** while your Broadcast list is empty.
 
 To change it, use either of these:
 
-- In the Channels panel, click a Broadcast channel's button. Each button shows its key and name, such as `Shift+2  viper`.
+- With two or more Broadcast channels, the band shows your place in the list, such as `2/3`, and two arrows. Click an arrow, or roll the mouse wheel with the pointer on the band, to step to the next or previous channel. Stepping past either end goes round to the other.
 - With the full map open, press `Shift+1` to `Shift+9` for Broadcast channels 1 to 9, and `Shift+0` for channel 10. Either Shift key works.
 
 To rebind those keys, tick **Advanced settings** in F1 and change **Channel 1 key** to **Channel 10 key** under **Map Tools / Keys and Limits**. Clear a binding to turn its shortcut off. Receive only channels have no keys, since you can't draw on them.
@@ -77,7 +77,7 @@ You fly one route, whatever Draw to says. New waypoints, **Skip**, and **Restart
 
 ## Seeing who drew what
 
-On the full map, point at a teammate's drawing. Their in-game name shows beside the cursor, such as `Maverick`. It works with the tool rail open or closed. The name comes from the game's player list, so nobody can pass a drawing off as someone else's.
+On the full map, point at a teammate's drawing. Their in-game name shows beside the cursor, such as `Maverick`. It works with the tools menu open or closed. The name comes from the game's player list, so nobody can pass a drawing off as someone else's.
 
 Your own drawings show no name. A drawing reads `Teammate` when the game can't name its owner yet, usually because Steam hasn't sent the name or the player has just left.
 
@@ -123,17 +123,17 @@ Everyone who shares needs 0.6.0. Players still on a 0.6.0 beta pair with it too:
 
 ### What the status line means
 
-The status line sits at the bottom of the Channels panel. It starts with where your drawings go (`Broadcast: viper.`, `Receive only.`, or `Local.` with an error), then one of these:
+The status line sits under **Sharing** in the tools menu, and on the Channels page. It starts with where your drawings go (`Broadcast: viper.`, `Receive only.`, or `Local.` with an error), then one of these:
 
 | Status | What it means |
 | --- | --- |
-| `Sharing off.` | Click **Sharing: Off** in the Channels panel, then **Apply**. |
+| `Sharing off.` | Click the switch beside **Sharing** in the menu so it reads **On**. |
 | `Waiting for a Steam team session.` | You're not yet on a side in a Steam multiplayer mission, the mission is still loading, or the server runs in UDP mode. It also shows while both your channel lists are empty. |
 | `Waiting for teammates with sharing enabled.` | Your game is looking, but no teammate has answered yet. |
 | `Sharing with 3 teammate(s).` | Your game has paired with three teammates. Whether you see their drawings depends on your channels. |
 | `2 teammate(s) on another NO Map Overhaul version.` | Those two run a version that can't pair with yours. |
 | `Sharing limit reached: ...` | You have more than 100 drawings. Erase some to share the newest. |
-| `Sharing unavailable; toggle sharing to retry.` | Sharing hit an error. Turn it off and on in the Channels panel. |
+| `Sharing unavailable; toggle sharing to retry.` | Sharing hit an error. Turn it off and on with the menu's sharing switch. |
 | `Sharing unavailable on this game build.` | A game update changed something the mod relies on. Report it with your log. |
 
 ### Nobody pairs
@@ -142,9 +142,9 @@ Work down this list with the teammate who doesn't pair:
 
 1. Both of you are on the same side, in the same Steam multiplayer mission.
 2. Both of you have 0.6.0 installed. Check that the mod loaded (see the [install guide](INSTALL.md)).
-3. Both of you show **Sharing: On** on the bar, and pressed **Apply** after turning it on.
+3. Both of you show **Sharing on** on the band.
 4. Both of you have at least one channel listed. A player with both lists empty doesn't share at all.
-5. Pairing starts when the second of you applies. Check the status line again after a few seconds.
+5. Pairing starts when the second of you turns sharing on. Check the status line again after a few seconds.
 
 If the status line says you're sharing with them but their drawings don't show, compare channels. Their drawing's channel must be in their Broadcast list and in one of yours. Also check what their drawing is on: a drawing on a unit your side has never seen stays hidden.
 

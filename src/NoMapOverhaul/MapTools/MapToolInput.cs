@@ -49,6 +49,7 @@ internal sealed class MapToolInput
 
     private ControllerMapSuspension _mouse = new(ControllerType.Mouse);
     private readonly ControllerMapSuspension _keyboard = new(ControllerType.Keyboard);
+    private readonly ControllerMapSuspension _wheel = new(ControllerType.Mouse);
     private bool _holdingPauseKey;
     private bool _pressed;
     private bool _panned;
@@ -147,6 +148,7 @@ internal sealed class MapToolInput
         EndPress();
         ReleaseKeyboard(immediately: true);
         ReleasePauseKey(immediately: true);
+        _wheel.Resume();
     }
 
     private void UpdatePointer(DynamicMap map, MapPointerCatcher catcher, MapTool tool)
@@ -338,6 +340,24 @@ internal sealed class MapToolInput
         if (!CursorManager.GetFlag(PauseKeyOwners))
         {
             GameplayUI.AllowPauseKeybind = true;
+        }
+    }
+
+    /// <summary>
+    /// The game zooms the map with the wheel wherever the pointer is (<c>DynamicMap.MapControls</c>), so the mouse maps
+    /// are off while the pointer is on a menu part that takes the wheel itself. They stay off through a press that
+    /// began there, so dragging off it doesn't pan the map.
+    /// </summary>
+    public void HoldWheel(bool menuTakesWheel)
+    {
+        if (menuTakesWheel)
+        {
+            _wheel.Suspend();
+            _wheel.KeepSuspended();
+        }
+        else if (!Input.GetMouseButton(0))
+        {
+            _wheel.Resume();
         }
     }
 

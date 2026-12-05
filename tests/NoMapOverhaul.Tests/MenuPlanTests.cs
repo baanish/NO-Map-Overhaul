@@ -1,0 +1,291 @@
+using NoMapOverhaul.MapTools;
+using static NoMapOverhaul.Tests.Program;
+
+namespace NoMapOverhaul.Tests;
+
+/// <summary>
+/// The map tools menu's layout: its wrapping, where it sits, its panel outline, its cells, the band's name and the open
+/// body's downward flow. Text is measured at 0.6 of the size per character, so every number is exact.
+/// </summary>
+internal static class MenuPlanTests
+{
+    public static readonly (string Name, Action Test)[] All =
+    {
+        ("a short text is one line", WrapShort),
+        ("a long text wraps at the right words", WrapLong),
+        ("past the line limit the last line ends in two dots", WrapTruncates),
+        ("a word wider than the width breaks where it fits", WrapBreaksWord),
+        ("empty text gives no lines", WrapEmpty),
+        ("a hyphenated name breaks after a hyphen", WrapNameAtHyphen),
+        ("a short name is one line", WrapNameShort),
+        ("a name with no break characters breaks anywhere", WrapNameAnywhere),
+        ("the menu sits outside the map at 1440p", PlaceOutside1440),
+        ("the menu still sits outside at 5:4", PlaceOutside5x4),
+        ("on a narrow screen the menu sits inside the map", PlaceInsideNarrow),
+        ("the panel outline follows its shape", Outlines),
+        ("the tool, action and swatch cells sit on their grid", Cells),
+        ("the band's name takes the room before the sharing label", BandShort),
+        ("the band's name wraps to two lines past the step buttons", BandTwoLines),
+        ("with no hint or buttons the body starts at 282", MainMinimal),
+        ("the buttons wrap to a third row below a three-line hint", MainButtons),
+        ("four or more channel names fold into a count", MainManyChannels),
+        ("sharing follows what the drawing does", ShareStates),
+    };
+
+    /// <summary>A fixed-width measure, 0.6 of the size per character.</summary>
+    private static readonly MeasureText Measure = (text, size) => text.Length * size * 0.6f;
+
+    private static void WrapShort()
+    {
+        var lines = MenuPlan.Wrap("Draw to", MenuPlan.NameSize, MenuPlan.InnerWidth, 5, Measure);
+        Expect(lines.Count == 1, $"expected one line, got {lines.Count}");
+        Expect(lines[0] == "Draw to", $"got {lines[0]}");
+    }
+
+    /// <summary>Each 12-character word is wider than 25 characters, so each takes a line.</summary>
+    private static void WrapLong()
+    {
+        var lines = MenuPlan.Wrap("aaaaaaaaaaaa bbbbbbbbbbbb cccccccccccc", MenuPlan.NameSize, MenuPlan.InnerWidth, 5, Measure);
+        Expect(lines.Count == 3, $"expected three lines, got {lines.Count}");
+        Expect(lines[0] == "aaaaaaaaaaaa", $"first line {lines[0]}");
+        Expect(lines[1] == "bbbbbbbbbbbb", $"second line {lines[1]}");
+        Expect(lines[2] == "cccccccccccc", $"third line {lines[2]}");
+    }
+
+    private static void WrapTruncates()
+    {
+        var lines = MenuPlan.Wrap("aaaaaaaaaaaa bbbbbbbbbbbb cccccccccccc", MenuPlan.NameSize, MenuPlan.InnerWidth, 2, Measure);
+        Expect(lines.Count == 2, $"expected two lines, got {lines.Count}");
+        Expect(lines[1] == "bbbbbbbbbbbb..", $"got {lines[1]}");
+    }
+
+    /// <summary>12 characters fit in 100 dp at size 13, so the 20-character word splits 12 and 8.</summary>
+    private static void WrapBreaksWord()
+    {
+        var lines = MenuPlan.Wrap("abcdefghijklmnopqrst", MenuPlan.NameSize, 100f, 5, Measure);
+        Expect(lines.Count == 2, $"expected two lines, got {lines.Count}");
+        Expect(lines[0] == "abcdefghijkl", $"first line {lines[0]}");
+        Expect(lines[1] == "mnopqrst", $"second line {lines[1]}");
+    }
+
+    private static void WrapEmpty()
+    {
+        Expect(MenuPlan.Wrap(string.Empty, MenuPlan.NameSize, MenuPlan.InnerWidth, 5, Measure).Count == 0, "expected no lines");
+        Expect(MenuPlan.Wrap("   ", MenuPlan.NameSize, MenuPlan.InnerWidth, 5, Measure).Count == 0, "expected no lines");
+    }
+
+    /// <summary>24 characters fit in 192 dp at size 13, and the last hyphen inside them closes the first line.</summary>
+    private static void WrapNameAtHyphen()
+    {
+        const string Name = "squadron-alpha-strike-package-01";
+        var lines = MenuPlan.WrapName(Name, MenuPlan.NameSize, MenuPlan.InnerWidth, 5, Measure);
+        Expect(lines.Count == 2, $"expected two lines, got {lines.Count}");
+        Expect(lines[0] == "squadron-alpha-strike-", $"first line {lines[0]}");
+        Expect(lines[1] == "package-01", $"second line {lines[1]}");
+        Expect(lines[0] + lines[1] == Name, "the lines should join back to the name");
+    }
+
+    private static void WrapNameShort()
+    {
+        var lines = MenuPlan.WrapName("viper", MenuPlan.NameSize, MenuPlan.InnerWidth, 2, Measure);
+        Expect(lines.Count == 1, $"expected one line, got {lines.Count}");
+        Expect(lines[0] == "viper", $"got {lines[0]}");
+    }
+
+    private static void WrapNameAnywhere()
+    {
+        var lines = MenuPlan.WrapName("abcdefghijklmnopqrstuvwxyzabcd", MenuPlan.NameSize, MenuPlan.InnerWidth, 5, Measure);
+        Expect(lines.Count == 2, $"expected two lines, got {lines.Count}");
+        Expect(lines[0] == "abcdefghijklmnopqrstuvwx", $"first line {lines[0]}");
+        Expect(lines[1] == "yzabcd", $"second line {lines[1]}");
+    }
+
+    private static void PlaceOutside1440()
+    {
+        var place = MenuPlan.Place(new PixelBox(680f, 120f, 1200f, 1200f), 1f);
+        Expect(place.Outside, "expected the menu outside");
+        ExpectNear(place.X, 0f, "x");
+        ExpectNear(place.Y, 0f, "y");
+    }
+
+    private static void PlaceOutside5x4()
+    {
+        var place = MenuPlan.Place(CentredMap(1280f, 1024f), 1024f / 1440f);
+        Expect(place.Outside, "expected the menu outside");
+        ExpectNear(place.X, 0f, "x");
+        ExpectNear(place.Y, 0f, "y");
+    }
+
+    private static void PlaceInsideNarrow()
+    {
+        var place = MenuPlan.Place(CentredMap(1100f, 1024f), 1024f / 1440f);
+        Expect(!place.Outside, "expected the menu inside");
+        ExpectNear(place.X, MenuPlan.InsideX, "x");
+        ExpectNear(place.Y, MenuPlan.InsideY, "y");
+    }
+
+    private static void Outlines()
+    {
+        var head = MenuPlan.Outline(MenuShape.Head, 700f);
+        Expect(head.Length == 5, $"head: expected five points, got {head.Length}");
+        ExpectPoint(head[0], -56f, 0f, "head top left");
+        ExpectPoint(head[1], -14f, 0f, "head top right");
+        ExpectPoint(head[2], -8f, 6f, "head chamfer");
+        ExpectPoint(head[3], -8f, 48f, "head right bottom");
+        ExpectPoint(head[4], -56f, 48f, "head left bottom");
+
+        var band = MenuPlan.Outline(MenuShape.Band, 700f);
+        Expect(band.Length == 5, $"band: expected five points, got {band.Length}");
+        ExpectPoint(band[0], -290f, 0f, "band top left");
+        ExpectPoint(band[1], -14f, 0f, "band top right");
+        ExpectPoint(band[2], -8f, 6f, "band chamfer");
+        ExpectPoint(band[3], -8f, 48f, "band right bottom");
+        ExpectPoint(band[4], -290f, 48f, "band left bottom");
+
+        var open = MenuPlan.Outline(MenuShape.Open, 454f);
+        Expect(open.Length == 7, $"open: expected seven points, got {open.Length}");
+        ExpectPoint(open[0], -290f, 0f, "open top left");
+        ExpectPoint(open[1], -14f, 0f, "open top right");
+        ExpectPoint(open[2], -8f, 6f, "open chamfer");
+        ExpectPoint(open[3], -8f, 48f, "open body top");
+        ExpectPoint(open[4], -82f, 48f, "open body top right");
+        ExpectPoint(open[5], -82f, 454f, "open right bottom");
+        ExpectPoint(open[6], -290f, 454f, "open left bottom");
+    }
+
+    private static void Cells()
+    {
+        ExpectBox(MenuPlan.ToolCell(0), -282f, 54f, 64f, 34f, "first tool");
+        ExpectBox(MenuPlan.ToolCell(4), -218f, 88f, 64f, 34f, "fifth tool");
+        ExpectBox(MenuPlan.ToolCell(8), -154f, 122f, 64f, 34f, "ninth tool");
+        ExpectBox(MenuPlan.ActionCell(2), -154f, 164f, 64f, 32f, "clear");
+        ExpectBox(MenuPlan.SwatchCell(1, 6), -150f, 228f, 22f, 22f, "last custom swatch");
+    }
+
+    private static void BandShort()
+    {
+        var band = MenuPlan.Band(false, false, "Alpha", Measure);
+        ExpectNear(band.TextX, -282f, "text x");
+        ExpectNear(band.NameWidth, 216f, "name width");
+        Expect(band.Name.Count == 1, $"expected one line, got {band.Name.Count}");
+        ExpectLine(band.Name[0], "Alpha", -282f, 23f, 13f, false, "name");
+    }
+
+    private static void BandTwoLines()
+    {
+        var band = MenuPlan.Band(true, true, "squadron-alpha-strike-package-01", Measure);
+        ExpectNear(band.TextX, -246f, "text x");
+        ExpectNear(band.NameWidth, 132f, "name width");
+        Expect(band.Name.Count == 2, $"expected two lines, got {band.Name.Count}");
+        ExpectLine(band.Name[0], "squadron-alpha-", -246f, 19f, 13f, false, "first");
+        ExpectLine(band.Name[1], "strike-package..", -246f, 32f, 13f, false, "second");
+    }
+
+    private static void MainMinimal()
+    {
+        var plan = MenuPlan.Body(string.Empty, Array.Empty<string>(), "Sharing with 3 teammates.", Channels("viper", "flight", "squadron"),
+            Channels("guard"), Measure);
+        Expect(plan.Hint.Count == 0, $"expected no hint lines, got {plan.Hint.Count}");
+        Expect(plan.Options.Count == 0, "expected no options");
+        ExpectNear(plan.SuffixX, 0f, "suffix x");
+        ExpectNear(plan.SuffixY, 0f, "suffix y");
+        ExpectNear(plan.SharingTop, 282f, "sharing top");
+        Expect(plan.Status.Count == 1, $"expected one status line, got {plan.Status.Count}");
+        ExpectLine(plan.Status[0], "Sharing with 3 teammates.", -282f, 332f, 11f, false, "status");
+        ExpectNear(plan.BroadcastLabelY, 352f, "broadcast label");
+        Expect(plan.Broadcast.Count == 3, $"expected three broadcast lines, got {plan.Broadcast.Count}");
+        ExpectLine(plan.Broadcast[0], "viper", -282f, 365f, 13f, false, "first broadcast");
+        ExpectLine(plan.Broadcast[1], "flight", -282f, 380f, 13f, false, "second broadcast");
+        ExpectLine(plan.Broadcast[2], "squadron", -282f, 395f, 13f, false, "third broadcast");
+        ExpectNear(plan.ReceiveLabelY, 416f, "receive label");
+        Expect(plan.Receive.Count == 1, $"expected one receive line, got {plan.Receive.Count}");
+        ExpectLine(plan.Receive[0], "guard", -282f, 429f, 13f, false, "receive");
+        ExpectNear(plan.Bottom, 454f, "bottom");
+    }
+
+    /// <summary>
+    /// The three-line hint ends at 339; Flip, Slot 1 and Slot 2 fit on the first row ending at -97.2, Slot 3 and Slot 4
+    /// on a second row at 371, and Clear target alone on a third at 403.
+    /// </summary>
+    private static void MainButtons()
+    {
+        var options = new[] { "Flip", "Slot 1", "Slot 2", "Slot 3", "Slot 4", "Clear target" };
+        var plan = MenuPlan.Body("Click the map to add points, then press Finish to close.", options, string.Empty,
+            Array.Empty<string>(), Array.Empty<string>(), Measure);
+        Expect(plan.Hint.Count == 3, $"expected three hint lines, got {plan.Hint.Count}");
+        ExpectLine(plan.Hint[0], "Click the map to add", -282f, 282f, 13f, false, "first hint");
+        ExpectLine(plan.Hint[1], "points, then press", -282f, 299f, 13f, false, "second hint");
+        ExpectLine(plan.Hint[2], "Finish to close.", -282f, 316f, 13f, false, "third hint");
+        Expect(plan.Options.Count == 6, $"expected six buttons, got {plan.Options.Count}");
+        ExpectBox(plan.Options[0], -282f, 339f, 47.2f, 28f, "Flip");
+        ExpectBox(plan.Options[1], -228.8f, 339f, 62.8f, 28f, "Slot 1");
+        ExpectBox(plan.Options[2], -160f, 339f, 62.8f, 28f, "Slot 2");
+        ExpectBox(plan.Options[3], -282f, 371f, 62.8f, 28f, "Slot 3");
+        ExpectBox(plan.Options[4], -213.2f, 371f, 62.8f, 28f, "Slot 4");
+        ExpectBox(plan.Options[5], -282f, 403f, 109.6f, 28f, "Clear target");
+        ExpectNear(plan.SuffixX, -164.4f, "suffix x");
+        ExpectNear(plan.SuffixY, 417f, "suffix y");
+        ExpectNear(plan.SharingTop, 439f, "sharing top");
+    }
+
+    /// <summary>Ten broadcast names show their first two, then a count; an empty receive list says "none".</summary>
+    private static void MainManyChannels()
+    {
+        var broadcast = Channels("viper", "flight", "squadron", "raven", "hawk", "osprey", "talon", "kestrel", "merlin", "harrier");
+        var plan = MenuPlan.Body(string.Empty, Array.Empty<string>(), string.Empty, broadcast, Array.Empty<string>(), Measure);
+        ExpectNear(plan.BroadcastLabelY, 338f, "broadcast label");
+        Expect(plan.Broadcast.Count == 3, $"expected three broadcast lines, got {plan.Broadcast.Count}");
+        ExpectLine(plan.Broadcast[0], "viper", -282f, 351f, 13f, false, "first name");
+        ExpectLine(plan.Broadcast[1], "flight", -282f, 366f, 13f, false, "second name");
+        ExpectLine(plan.Broadcast[2], "+8 more", -282f, 381f, 11f, true, "count");
+        ExpectNear(plan.ReceiveLabelY, 402f, "receive label");
+        Expect(plan.Receive.Count == 1, $"expected one receive line, got {plan.Receive.Count}");
+        ExpectLine(plan.Receive[0], "none", -282f, 415f, 13f, false, "receive");
+        ExpectNear(plan.Bottom, 440f, "bottom");
+    }
+
+    private static void ShareStates()
+    {
+        Expect(MenuPlan.Share(false, true, true, true) == ShareState.Off, "disabled is off");
+        Expect(MenuPlan.Share(true, false, true, true) == ShareState.ReceiveOnly, "receiving only is receive only");
+        Expect(MenuPlan.Share(true, false, false, true) == ShareState.Off, "no channel and no receive is off");
+        Expect(MenuPlan.Share(true, true, false, false) == ShareState.Waiting, "drawing without a connection waits");
+        Expect(MenuPlan.Share(true, true, false, true) == ShareState.On, "drawing and connected is on");
+    }
+
+    /// <summary>The map's box on a screen where the game draws it 853.33 pixels square in the centre.</summary>
+    private static PixelBox CentredMap(float width, float height)
+    {
+        var pixelsPerDesign = height / 1440f;
+        var size = 1200f * pixelsPerDesign;
+        return new PixelBox((width - size) * 0.5f, (height - size) * 0.5f, size, size);
+    }
+
+    private static IReadOnlyList<string> Channels(params string[] names) => names;
+
+    private static void ExpectPoint(System.Numerics.Vector2 point, float x, float y, string what)
+    {
+        ExpectNear(point.X, x, what + " x");
+        ExpectNear(point.Y, y, what + " y");
+    }
+
+    private static void ExpectLine(PlanLine line, string text, float x, float y, float size, bool dim, string what)
+    {
+        Expect(line.Text == text, $"expected {what} \"{text}\", got \"{line.Text}\"");
+        ExpectNear(line.X, x, what + " x");
+        ExpectNear(line.Y, y, what + " y");
+        ExpectNear(line.Size, size, what + " size");
+        Expect(line.Dim == dim, $"expected {what} {(dim ? "dim" : "in the text colour")}");
+    }
+
+    private static void ExpectBox(PixelBox box, float x, float y, float width, float height, string what)
+    {
+        ExpectNear(box.X, x, what + " x");
+        ExpectNear(box.Y, y, what + " y");
+        ExpectNear(box.Width, width, what + " width");
+        ExpectNear(box.Height, height, what + " height");
+    }
+
+    private static void ExpectNear(float actual, float expected, string what) =>
+        Expect(MathF.Abs(actual - expected) < 0.01f, $"expected {what} {expected}, got {actual}");
+}

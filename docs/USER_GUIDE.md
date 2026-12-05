@@ -30,7 +30,7 @@ The corners are drawn as turns, the way a jet flies them: 180 kt at 45 degrees o
 
 On a targeted carrier deck, **Orbit** above the map swaps the circuit for the orbit flown before landing, and **Circuit**, in its place, swaps back. With the orbit on, the map shows the orbit, the turn in onto final, and the approach line; the circuit's legs are hidden. A new target starts with the circuit. The orbit is a circle round the ship as wide as the circuit, flown the way the circuit turns, with an arrow at four points round it. A turn in leaves the orbit astern of the ship, on the circuit's side of the deck, and turns onto final. An aeroplane flies a left-hand circuit 2.5 nm wide, so the orbit runs counter-clockwise and the turn in turns left onto final about 2 nm out. A VTOL aircraft, one with auto hover such as the Vortex, the Vagrant, or the Tarantula, flies a right-hand circuit 1 nm wide with tighter turns, so the orbit runs clockwise and the turn in turns right onto final about 0.76 nm out.
 
-The pattern is on the left, the usual circuit, with two exceptions. On a carrier, a VTOL aircraft flies a right-hand pattern. On parallel runways each pattern goes on the side away from the other runway, so the two circuits don't cross: 06L's on the left, 06R's on the right. While an end is targeted, **Flip** above the map moves its pattern to the other side. Targeting another end starts it on its usual side again.
+The pattern is on the left, the usual circuit, with two exceptions. On a carrier, a VTOL aircraft flies a right-hand pattern. On parallel runways each pattern goes on the side away from the other runway, so the two circuits don't cross: 06L's on the left, 06R's on the right. While an end is targeted, **Flip** in the tools menu moves its pattern to the other side. Targeting another end starts it on its usual side again.
 
 Landing as a flight, **Slot** above the map sets your place in line, from Slot 1 to Slot 4. Each click moves to the next, and the button names the slot you're in. Slot 1 is the pattern above. Each later slot extends downwind and turns base 1800 m further out, 10 seconds at 350 kt, so final is that much longer too, and each pilot turns base about 10 seconds after the one ahead. On a carrier's 1 nm circuit for VTOL aircraft the step is about 617 m (0.33 nm), 10 seconds at 120 kt. The step is fixed and never follows your speed. The orbit and its turn in have no base turn to move, so **Slot** is hidden while the orbit shows, and your place comes back with the circuit. Slot is yours alone: teammates don't see it. A new target or **Clear** goes back to Slot 1.
 
@@ -106,7 +106,7 @@ By default the labels are pale green with a black outline. They don't show on th
 
 ### Map tools
 
-On the full map, the **Tools** button just outside the map's top-left corner, or the `H` key, opens a rail of planning tools beside the map. Keys `1` to `9` pick bearing and range measurements, range circles, text notes that can tag a contact, a pen, a waypoint route with markers in the 3D view, an eraser, a recolour tool, an ATC track tool that puts a data block on an aircraft, and the Runway tool, which targets a runway end (see [Targeting a runway](#targeting-a-runway)). `Z` and `Y` undo and redo. Drawings start local and clear when you leave the mission. The [map tools guide](MAP_TOOLS.md) covers every tool, the mouse and keys, and planning ideas.
+On the full map, the **Tools** button just outside the map's top-left corner, or the `H` key, opens a menu of planning tools beside the map. Keys `1` to `9` pick bearing and range measurements, range circles, text notes that can tag a contact, a pen, a waypoint route with markers in the 3D view, an eraser, a recolour tool, an ATC track tool that puts a data block on an aircraft, and the Runway tool, which targets a runway end (see [Targeting a runway](#targeting-a-runway)). `Z` and `Y` undo and redo. Drawings start local and clear when you leave the mission. The [map tools guide](MAP_TOOLS.md) covers every tool, the mouse and keys, and planning ideas.
 
 ## How the runway end is chosen
 
@@ -177,7 +177,7 @@ When a release changes a default, its first start moves a setting still at the o
 | Map Tools / General | Show on minimap | ShowOnMinimap | `true` | Show drawings on the minimap as well as the full map. Off keeps the minimap clear. The full map and the 3D labels still show them. |
 | Map Tools / General | Circles in 3D view | ShowCirclesIn3D | `true` | Draw each circle in the 3D view as well, as a thin ring level with its centre. |
 | Map Tools / General | Distance units | DistanceUnits | `Game` | **Game setting** follows the game's unit setting. Nautical miles, kilometres, or statute miles always use that unit. Altitudes show in metres with kilometres and in feet with miles. In the file: `Game`, `NauticalMiles`, `Kilometres`, or `StatuteMiles`. |
-| Map Tools / Drawing | Drawing colour, *advanced* | Color | `33FF33FF` | Colour of new lines, arrows, and text. The rail's swatches set it, and any colour works here. |
+| Map Tools / Drawing | Drawing colour, *advanced* | Color | `33FF33FF` | Colour of new lines, arrows, and text. The menu's swatches set it, and any colour works here. |
 | Map Tools / Drawing | Other channels opacity | OtherChannelsOpacity | `0.5` | How opaque drawings on a channel other than the one you're drawing to show, as a share of their own. `1` shows them like the rest. |
 | Map Tools / Drawing | Other channels brightness | OtherChannelsBrightness | `0.6` | How bright those drawings show, as a share of their own colour. `1` keeps their colour. |
 | Map Tools / Drawing | Line width, *advanced* | LineWidth | `1.5` | Width of drawn lines. Arrowheads grow with it. |
@@ -187,10 +187,10 @@ When a release changes a default, its first start moves a setting still at the o
 | Map Tools / Tracks | Tracks in HUD | ShowInHud | `true` | Show each track's data block in the 3D view too, under the aircraft, without the type and altitude while formation info shows on it under the game's name label. Off keeps tracks to the maps. |
 | Map Tools / Tracks | Glide path scale | GlideScale | `true` | In ATC mode, while a tracked pilot is on final for the runway end they picked, show a scale beside their data block with a caret above centre when they're high and below when low, and their height off the game's glide path, such as `+120ft`. |
 | Map Tools / Tracks | Most tracks, *advanced* | MaxTracks | `32` | Most aircraft you track at once, from `1` to `64`. Teammates' tracks don't count. In ATC mode it also caps the automatic tracks, counted apart from yours. |
-| Map Tools / Keys and Limits | Tools key | ToolsKey | `H` | Open or close the tools rail while the full map is open, like clicking Tools. |
+| Map Tools / Keys and Limits | Tools key | ToolsKey | `H` | Open or close the tools menu while the full map is open, like clicking Tools. |
 | Map Tools / Keys and Limits | Undo key | UndoKey | `Z` | Undo while the full map is open. |
 | Map Tools / Keys and Limits | Redo key | RedoKey | `Y` | Redo while the full map is open. |
-| Map Tools / Keys and Limits | Bearing/range key, *advanced* | BearingRangeKey | `Alpha1` | Pick Bearing/range while the full map is open, opening the rail if it's closed. |
+| Map Tools / Keys and Limits | Bearing/range key, *advanced* | BearingRangeKey | `Alpha1` | Pick Bearing/range while the full map is open, opening the menu if it's closed. |
 | Map Tools / Keys and Limits | Circle key, *advanced* | CircleKey | `Alpha2` | Pick Circle, the same way. |
 | Map Tools / Keys and Limits | Text key, *advanced* | TextKey | `Alpha3` | Pick Text, the same way. |
 | Map Tools / Keys and Limits | Pen key, *advanced* | PenKey | `Alpha4` | Pick Pen, the same way. |
@@ -222,9 +222,9 @@ Both logs start off. The 0.6.0 betas switched them on to find what slowed some m
 
 Widths and sizes use the same units as the game's own map icons, so they look the same at every zoom level.
 
-The **+** under the rail's swatches adds up to six colours of your own. Right click one to remove it (see [the rail](MAP_TOOLS.md#the-rail)). The file keeps them under the key `CustomColors` in `[Map Tools / Drawing]` as comma-separated `#RRGGBB`, such as `#FF8000,#8040FF`. F1 doesn't show this key. The mod ignores entries that aren't `#RRGGBB`.
+The **+** beside the menu's swatches adds up to six colours of your own. Right click one to remove it (see [the menu](MAP_TOOLS.md#the-menu)). The file keeps them under the key `CustomColors` in `[Map Tools / Drawing]` as comma-separated `#RRGGBB`, such as `#FF8000,#8040FF`. F1 doesn't show this key. The mod ignores entries that aren't `#RRGGBB`.
 
-Sharing's channels aren't in F1. On the full map, open the tool rail, click **Channels**, edit **Broadcast** and **Receive only**, turn sharing on, and press **Apply**. The [sharing guide](SHARING_GUIDE.md) covers setting it up with your flight, picking a channel with the channel keys, erasing a teammate's drawing, and troubleshooting. [Sharing](SHARING.md) is the technical reference.
+Sharing's channels aren't in F1. On the full map, open the tools menu, click **Channels**, edit **Broadcast** and **Receive only**, turn sharing on, and press **Apply**. The [sharing guide](SHARING_GUIDE.md) covers setting it up with your flight, picking a channel with the channel keys, erasing a teammate's drawing, and troubleshooting. [Sharing](SHARING.md) is the technical reference.
 
 The config file keeps the keys `Enabled`, `BroadcastChannels`, and `ReceiveChannels` in `[Map Tools / Sharing]`, hidden from F1. Sharing starts off, with both lists empty. Invalid channel names in the file turn sharing off until you correct them.
 
@@ -344,7 +344,7 @@ The third table splits the mod's own time per frame:
 - **Upright** is turning markers and notes upright on the minimap.
 - **3D text** is the tools' per-frame work and 3D labels.
 - **3D rings** is the circles in the 3D view.
-- **Input** is the tools rail and strip and their input.
+- **Input** is the tools menu and its input.
 - **Runways** is the HUD callout and runway numbers.
 - **Sharing** is sending and receiving teammates' drawings.
 - **Meshes** is rebuilding the mod's own meshes. Unity does that in its canvas update, so it counts in Canvas ms, not Mod ms.

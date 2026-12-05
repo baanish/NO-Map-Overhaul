@@ -132,4 +132,28 @@ public sealed class DrawingChannels
         Selected = _names[index];
         return true;
     }
+
+    /// <summary>
+    /// Selects the channel <paramref name="steps"/> after the selected one, going round from the last to the first and
+    /// back. False with fewer than two channels, where there is nothing to step to.
+    /// </summary>
+    public bool TryStep(int steps)
+    {
+        var count = _names.Count;
+        if (count < 2)
+        {
+            return false;
+        }
+
+        var index = 0;
+        for (var i = 0; i < count; i++)
+        {
+            if (_names[i] == Selected)
+            {
+                index = i;
+            }
+        }
+
+        return TrySelect(((index + steps) % count + count) % count);
+    }
 }

@@ -16,7 +16,6 @@ internal enum RailIcon
     Recolor,
     Track,
     Runway,
-    ComingSoon,
     Undo,
     Redo,
     Clear,
@@ -100,11 +99,6 @@ internal static class RailIcons
                 pen.Open(12, 9.5f, 12, 7.5f);
                 pen.Open(12, 4, 12, 2);
                 pen.Open(8, 5.75f, 16, 5.75f);
-                break;
-            case RailIcon.ComingSoon:
-                pen.Dot(6, 12, 2f);
-                pen.Dot(12, 12, 2f);
-                pen.Dot(18, 12, 2f);
                 break;
             case RailIcon.Undo:
                 pen.Point(8, 9);
