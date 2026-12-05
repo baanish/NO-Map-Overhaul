@@ -268,7 +268,8 @@ internal sealed class MapSharingPanel
         var panelHeight = contentBottom + 64f;
         var height = Open ? panelHeight + 8f + BarHeight : BarHeight;
         var mapSize = _parent.rect.size;
-        if (_height != height || _mapSize != mapSize) LayoutVersion++;
+        if (_height == height && _mapSize == mapSize) return;
+        LayoutVersion++;
         _height = height;
         _mapSize = mapSize;
         var scale = Mathf.Max(0.01f, Mathf.Min(1f, Mathf.Min(
