@@ -24,8 +24,16 @@ internal sealed class StrokeGraphic : ModGraphic
     /// <summary>How far a join's corner may reach, as a multiple of the half width, before it is clipped.</summary>
     private const float MiterLimit = 3f;
 
-    private readonly List<Vector2> _points = new();
-    private readonly List<Stroke> _strokes = new();
+    private List<Vector2> _points = new();
+    private List<Stroke> _strokes = new();
+
+    /// <summary>
+    /// The lines the mesh holds, kept apart from the ones being added so a rebuild Unity asks for itself (on enable, say)
+    /// builds them again, and <see cref="Move"/>'s shift since: the points stay where they were added.
+    /// </summary>
+    private List<Vector2> _shownPoints = new();
+    private List<Stroke> _shownStrokes = new();
+    private Vector2 _shownShift;
     private readonly (float Offset, Color32 Color)[] _rings = new (float, Color32)[EdgeProfile.MaxRings];
     private readonly float[] _lateral = new float[EdgeProfile.MaxRings * 2];
     private readonly Color32[] _colors = new Color32[EdgeProfile.MaxRings * 2];
@@ -35,8 +43,14 @@ internal sealed class StrokeGraphic : ModGraphic
     private float _reach;
     private bool _wasEmpty = true;
 
+    /// <summary>The size the rect was fitted to, which a line that only moves keeps.</summary>
+    private Vector2 _fitted;
+
     /// <summary>No line since the last <see cref="Clear"/>.</summary>
     public bool IsEmpty => _strokes.Count == 0;
+
+    /// <summary>The mesh it last built holds a line, which <see cref="Move"/> keeps.</summary>
+    public bool HasLines => !_wasEmpty;
 
     public void Clear()
     {
@@ -44,6 +58,22 @@ internal sealed class StrokeGraphic : ModGraphic
         _strokes.Clear();
         _strokeStart = 0;
         _reach = 0f;
+    }
+
+    /// <summary>
+    /// Moves the line the mesh already holds, without building it again: its points keep their shape about the rect,
+    /// and the rect moves with them.
+    /// </summary>
+    public void Move(Vector2 delta)
+    {
+        if (_wasEmpty)
+        {
+            return;
+        }
+
+        _shownShift += delta;
+        var rect = rectTransform;
+        FitRect((Vector2)rect.localPosition + delta, _fitted);
     }
 
     /// <summary>Adds a point to the line being built. A repeat of the previous point is skipped.</summary>
@@ -105,11 +135,16 @@ internal sealed class StrokeGraphic : ModGraphic
         }
 
         _wasEmpty = empty;
+        (_shownPoints, _points) = (_points, _shownPoints);
+        (_shownStrokes, _strokes) = (_strokes, _shownStrokes);
+        _shownShift = Vector2.zero;
         if (!empty)
         {
-            FitRect((_min + _max) * 0.5f, _max - _min + Vector2.one * (2f * _reach));
+            _fitted = _max - _min + Vector2.one * (2f * _reach);
+            FitRect((_min + _max) * 0.5f, _fitted);
         }
 
+        Clear();
         SetVerticesDirty();
     }
 
@@ -149,8 +184,8 @@ internal sealed class StrokeGraphic : ModGraphic
 
     private void Fill()
     {
-        var origin = (Vector2)rectTransform.localPosition;
-        foreach (var stroke in _strokes)
+        var origin = (Vector2)rectTransform.localPosition - _shownShift;
+        foreach (var stroke in _shownStrokes)
         {
             var rings = EdgeProfile.Write(_rings, stroke.Fill, stroke.RimWidth, stroke.Rim, stroke.Feather);
             var lanes = rings * 2;
@@ -173,21 +208,21 @@ internal sealed class StrokeGraphic : ModGraphic
             var cap = stroke.RimWidth + stroke.Feather;
             if (!stroke.Closed)
             {
-                var start = _points[stroke.Start];
-                var along = (_points[stroke.Start + 1] - start).normalized;
+                var start = _shownPoints[stroke.Start];
+                var along = (_shownPoints[stroke.Start + 1] - start).normalized;
                 AddSection(start - along * cap - origin, Normal(along), 1f, lanes, transparent: true);
             }
 
             for (var i = 0; i < stroke.Count; i++)
             {
                 var (normal, scale) = Join(stroke, i);
-                AddSection(_points[stroke.Start + i] - origin, normal, scale, lanes, transparent: false);
+                AddSection(_shownPoints[stroke.Start + i] - origin, normal, scale, lanes, transparent: false);
             }
 
             if (!stroke.Closed)
             {
-                var end = _points[stroke.Start + stroke.Count - 1];
-                var along = (end - _points[stroke.Start + stroke.Count - 2]).normalized;
+                var end = _shownPoints[stroke.Start + stroke.Count - 1];
+                var along = (end - _shownPoints[stroke.Start + stroke.Count - 2]).normalized;
                 AddSection(end + along * cap - origin, Normal(along), 1f, lanes, transparent: true);
             }
 
@@ -207,15 +242,15 @@ internal sealed class StrokeGraphic : ModGraphic
     private (Vector2 Normal, float Scale) Join(Stroke stroke, int i)
     {
         var last = stroke.Count - 1;
-        var point = _points[stroke.Start + i];
+        var point = _shownPoints[stroke.Start + i];
         if (!stroke.Closed && (i == 0 || i == last))
         {
-            var other = _points[stroke.Start + (i == 0 ? 1 : last - 1)];
+            var other = _shownPoints[stroke.Start + (i == 0 ? 1 : last - 1)];
             return (Normal(i == 0 ? (other - point).normalized : (point - other).normalized), 1f);
         }
 
-        var previous = _points[stroke.Start + (i == 0 ? last : i - 1)];
-        var next = _points[stroke.Start + (i == last ? 0 : i + 1)];
+        var previous = _shownPoints[stroke.Start + (i == 0 ? last : i - 1)];
+        var next = _shownPoints[stroke.Start + (i == last ? 0 : i + 1)];
         var inbound = Normal((point - previous).normalized);
         var miter = inbound + Normal((next - point).normalized);
         if (miter.sqrMagnitude < 1e-6f)
