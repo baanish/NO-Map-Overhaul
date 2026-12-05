@@ -44,6 +44,12 @@ internal sealed class StrokeGraphic : ModGraphic
     private Vector2 _meshSize;
     private Vector2 _meshCenter;
 
+    /// <summary>
+    /// How far <see cref="Move"/> and a moved drawing have taken the rect from <see cref="_meshCenter"/>, kept exactly:
+    /// the rect's own position can also shift when a centre-anchored rect's parent resizes, and that shift isn't one.
+    /// </summary>
+    private Vector2 _meshShift;
+
     /// <summary>No line since the last <see cref="Clear"/>.</summary>
     public bool IsEmpty => _strokes.Count == 0;
 
@@ -69,7 +75,8 @@ internal sealed class StrokeGraphic : ModGraphic
             return;
         }
 
-        FitRect((Vector2)rectTransform.localPosition + delta, _meshSize);
+        _meshShift += delta;
+        FitRect(_meshCenter + _meshShift, _meshSize);
     }
 
     /// <summary>Adds a point to the line being built. A repeat of the previous point is skipped.</summary>
@@ -151,6 +158,7 @@ internal sealed class StrokeGraphic : ModGraphic
                 rectTransform.localPosition = center;
             }
 
+            _meshShift = center - _meshCenter;
             return;
         }
 
@@ -239,6 +247,7 @@ internal sealed class StrokeGraphic : ModGraphic
         _meshStrokes.AddRange(_strokes);
         _meshSize = size;
         _meshCenter = center;
+        _meshShift = Vector2.zero;
     }
 
     private static bool SameStroke(Stroke stroke, Stroke other) =>
@@ -293,7 +302,9 @@ internal sealed class StrokeGraphic : ModGraphic
 
     private void Fill()
     {
-        var origin = _meshCenter;
+        // Vertices sit about the rect's position now, less the shifts the kept points don't hold yet, so a parent
+        // resize that has moved the rect since Apply leaves the line where it was drawn in its parent.
+        var origin = (Vector2)rectTransform.localPosition - _meshShift;
         foreach (var stroke in _meshStrokes)
         {
             var rings = EdgeProfile.Write(_rings, stroke.Fill, stroke.RimWidth, stroke.Rim, stroke.Feather);
