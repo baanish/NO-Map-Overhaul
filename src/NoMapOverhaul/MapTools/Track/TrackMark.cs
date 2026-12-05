@@ -41,8 +41,12 @@ public sealed class TrackMark : MapShape
 
     private ShapeColor Shown => OffNorm ? AtcView.OffNormColor : Color;
 
-    /// <summary>The block for the 3D view while formation info shows on the aircraft, built with <see cref="Text"/>.</summary>
-    public string TextBesideFormation { get; private set; } = string.Empty;
+    /// <summary>The block for the 3D view while formation info shows on the aircraft, built with <see cref="Text"/> the first time it is read after a refresh.</summary>
+    public string TextBesideFormation => _textBesideFormation ??= Text.Length == 0 ? string.Empty : TrackBlock.Format(_reading, Trend, _reference, Units, besideFormation: true);
+
+    private AircraftReading _reading;
+    private string? _reference;
+    private string? _textBesideFormation;
 
     private int _revision;
 
@@ -50,7 +54,7 @@ public sealed class TrackMark : MapShape
 
     public override MapShape WithColor(ShapeColor color) => new TrackMark(At, color)
     {
-        Text = Text, TextBesideFormation = TextBesideFormation, RefreshedAt = RefreshedAt, Altitude = Altitude, Units = Units, Trend = Trend,
+        Text = Text, _reading = _reading, _reference = _reference, RefreshedAt = RefreshedAt, Altitude = Altitude, Units = Units, Trend = Trend,
         OffNorm = OffNorm, Glide = Glide,
     };
 
@@ -72,7 +76,9 @@ public sealed class TrackMark : MapShape
         Altitude = reading.Position.Y;
         RefreshedAt = now;
         Units = units;
-        TextBesideFormation = TrackBlock.Format(reading, Trend, reference, units, besideFormation: true);
+        _reading = reading;
+        _reference = reference;
+        _textBesideFormation = null;
         var text = TrackBlock.Format(reading, Trend, reference, units);
         GlideScale? glide = glideDeviation is { } deviation ? GlidePath.Scale(deviation, units) : null;
         if (glide is { } scale && Glide is { } shown && scale.Text == shown.Text)
@@ -101,6 +107,7 @@ public sealed class TrackMark : MapShape
     {
         _revision += Text.Length > 0 ? 1 : 0;
         Text = string.Empty;
+        _textBesideFormation = null;
         RefreshedAt = float.NegativeInfinity;
         Altitude = float.NaN;
         Trend = TrackTrend.Level;

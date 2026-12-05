@@ -45,6 +45,7 @@ internal static class TrackToolTests
         ("past the track or drawing limit a click says so and tracks nothing", ClickPastCapWarns),
         ("a track goes when its aircraft dies, despawns, or changes side, and undo can't bring it back", TrackGoesWithAircraft),
         ("the block refreshes once a second and shows the trend since the last refresh", RefreshesOnceASecond),
+        ("every block refreshes on the same second, whenever its track was placed", EveryBlockRefreshesOnTheSameSecond),
         ("changing units rebuilds the block at once", UnitsRebuildAtOnce),
         ("each track draws a ring and its block in its own colour, and keeps its block when recoloured", DrawsRingAndBlock),
         ("the block shows under the aircraft in the 3D view unless turned off", BlockInHud),
@@ -360,6 +361,29 @@ internal static class TrackToolTests
         source.Time = 13f;
         tool.OnFrame(labels);
         Expect(mark.Text.Contains("12.4k ft v", StringComparison.Ordinal), $"expected a descent, got {mark.Text}");
+    }
+
+    private static void EveryBlockRefreshesOnTheSameSecond()
+    {
+        var (tool, source, context) = Setup();
+        source.Time = 10.2f;
+        tool.OnClick(OnUnit(Viper));
+        source.Time = 10.7f;
+        tool.OnClick(OnUnit(Tanker));
+        var viper = Marks(context).Single(mark => mark.At.UnitId == Viper);
+        var tanker = Marks(context).Single(mark => mark.At.UnitId == Tanker);
+        var viperText = viper.Text;
+        var tankerText = tanker.Text;
+        source.Climb(Viper, 300f);
+        source.Climb(Tanker, 300f);
+        source.Time = 10.9f;
+        tool.OnFrame(new RecordingLabels());
+        Expect(ReferenceEquals(viper.Text, viperText) && ReferenceEquals(tanker.Text, tankerText),
+            "expected both blocks to wait for the next second");
+        source.Time = 11.05f;
+        tool.OnFrame(new RecordingLabels());
+        Expect(!ReferenceEquals(viper.Text, viperText) && !ReferenceEquals(tanker.Text, tankerText),
+            "expected both blocks to rebuild on the same second");
     }
 
     private static void UnitsRebuildAtOnce()

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Numerics;
@@ -53,7 +54,7 @@ public interface ITrackSource
 /// </summary>
 public sealed class TrackTool : MapTool
 {
-    /// <summary>How often a data block is rebuilt, in seconds.</summary>
+    /// <summary>Every data block is rebuilt together at each whole <c>RefreshSeconds</c> of the source's clock, so all blocks change in the same map refresh.</summary>
     public const float RefreshSeconds = 1f;
 
     private const string IdleStatus = "Click an aircraft to track it. Click it again to drop it.";
@@ -136,8 +137,9 @@ public sealed class TrackTool : MapTool
 
     /// <summary>
     /// Every frame, map open or not, before teammates' tracks: forgets this player's tracks whose aircraft can no
-    /// longer be tracked, and rebuilds each data block once <see cref="RefreshSeconds"/> have passed or the units
-    /// changed. No allocations unless a block is rebuilt.
+    /// longer be tracked, and rebuilds every data block together at each whole <see cref="RefreshSeconds"/> of the
+    /// source's clock or when the units changed, so all blocks change in the same map refresh. No allocations unless
+    /// a block is rebuilt.
     /// </summary>
     public override void OnFrame(IWorldLabels labels)
     {
@@ -196,7 +198,8 @@ public sealed class TrackTool : MapTool
         }
 
         var now = _source.Time;
-        if (now - mark.RefreshedAt >= RefreshSeconds || now < mark.RefreshedAt || Context.Units != mark.Units)
+        if (MathF.Floor(now / RefreshSeconds) != MathF.Floor(mark.RefreshedAt / RefreshSeconds) ||
+            now < mark.RefreshedAt || Context.Units != mark.Units)
         {
             Refresh(mark, reading);
         }
