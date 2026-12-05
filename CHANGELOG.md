@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.7.0 - Unreleased
+## 0.7.0 beta 4
 
 ### Added
 
@@ -9,6 +9,8 @@
 - A Runway tool, the rail's ninth, on key `9`. Click a runway or carrier deck end to target it: its approach line and traffic pattern show at any range, with upwind beside the runway and the turns drawn as flown and dashes from your aircraft to the way in. On a carrier deck, **Orbit** swaps the circuit for its orbit and the turn in from astern: a left-hand circuit 2.5 nm wide for aeroplanes, and a right-hand one 1 nm wide, orbited clockwise, for VTOL aircraft. **Flip** moves the pattern to the other side, **Slot** sets your place in line for a flight landing together, turning base 10 seconds later per slot, and **Clear** or a right click on the target goes back to the nearest runway. The HUD callout for a targeted end adds your distance to its threshold, such as `AGRPL RWY 32 4.2nm`. The lines draw under the runway numbers and airbase names. **Map / Approach Pattern** sets its size.
 - ATC mode, on the full map while you broadcast on a channel named `ATC` outside an aircraft. Each friendly airbase gets its own colour, the Runway tool sets each airbase's runway in use and shows its pattern, and aircraft within 10 nm of an airbase are tracked automatically. The controller sees the runway end any tracked pilot targets, whatever channel the pilot is on, as a pattern and on the pilot's data block, and one off the runway in use turns white.
 - A tracked pilot's data block reads `MAYDAY`, `PAN PAN` or `MIN FUEL` when their own game finds an engine out or damaged, parts gone, or 15% fuel or less, in red for `MAYDAY` and `PAN PAN` and amber for `MIN FUEL`. It reaches every teammate on any channel. Sharing moves to protocol version 10, so both players need this version.
+- A glide path scale beside a tracked pilot's data block in ATC mode, while the pilot is on final for the runway end they picked. A caret above or below the centre tick shows them high or low against the game's glide path, beside their height off it, such as `+120ft`. **Map Tools / Tracks → Glide path scale** turns it off.
+- Pilots see each runway in use that ATC sets, whatever channels they list: its traffic pattern shows on their map in their drawing colour, and turns a contrasting colour, red or green, while they target another end at that airbase.
 
 ### Changed
 
@@ -18,6 +20,8 @@
 
 ### Fixed
 
+- Formation info no longer causes a hitch every second while you're out of an aircraft.
+- The full map costs less per frame with many tracks: every data block refreshes on the same second.
 - A drawing put on a unit your side has lost sight of sits on the unit's map icon. If your side had seen the unit again somewhere else since an earlier drawing on it, the new drawing could land at the older spot.
 
 ## 0.6.1 - 2026-11-12
