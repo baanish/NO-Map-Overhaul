@@ -32,6 +32,7 @@ internal static class TrackToolTests
         ("an AI aircraft off the map grid gives a two-line block", DataBlockOffGrid),
         ("beside formation info the block leaves out the type and altitude, and drops an empty first line", DataBlockBesideFormation),
         ("a block changes its grid square only when the square does", GridSquareChangesWithSquare),
+        ("a block that reads the same again keeps the string it has", UnchangedBlockKeepsItsText),
         ("the runway line reads the targeted end's name and the range from its threshold", RunwayLinePinned),
         ("a targeted runway adds its line under the grid square, and clearing it takes the line away", RunwayLineWhileTargeted),
         ("a pilot's emergency adds its line over the grid square on own and teammates' tracks, and clearing it takes the line away", EmergencyLine),
@@ -47,6 +48,7 @@ internal static class TrackToolTests
         ("past the track or drawing limit a click says so and tracks nothing", ClickPastCapWarns),
         ("a track goes when its aircraft dies, despawns, or changes side, and undo can't bring it back", TrackGoesWithAircraft),
         ("the block refreshes once a second and shows the trend since the last refresh", RefreshesOnceASecond),
+        ("the aircraft's telemetry is read on the frames a block refreshes, not on every frame", ReadsOnRefreshFramesOnly),
         ("every block refreshes on the same second, whenever its track was placed", EveryBlockRefreshesOnTheSameSecond),
         ("changing units rebuilds the block at once", UnitsRebuildAtOnce),
         ("each track draws a ring and its block in its own colour, and keeps its block when recoloured", DrawsRingAndBlock),
@@ -153,6 +155,20 @@ internal static class TrackToolTests
         Expect(mark.Revision == built, "expected the same square to leave the block alone");
         mark.Refresh(reading, 12f, DistanceUnit.NauticalMiles, "Jh123");
         Expect(mark.Revision != built && mark.Text.EndsWith("\nJh123", StringComparison.Ordinal), $"expected the new square, got {mark.Text}");
+    }
+
+    private static void UnchangedBlockKeepsItsText()
+    {
+        var mark = new TrackMark(new MapPoint(Vector2.Zero, Viper), Yellow);
+        var reading = Reading("FA-26", "Viper 1-1", "Baanish", new Vector2(0, 18 * 1852f), 3780f, 420 * Knot, 270f);
+        mark.Refresh(reading, 10f, DistanceUnit.NauticalMiles, "Jh122");
+        var text = mark.Text;
+        mark.Refresh(reading, 11f, DistanceUnit.NauticalMiles, "Jh122");
+        Expect(ReferenceEquals(mark.Text, text), "expected a block whose values read the same to keep its string");
+        mark.Refresh(Reading("FA-26", "Viper 1-1", "Baanish", new Vector2(0, 18 * 1852f), 3780f, 420 * Knot, 268f), 12f,
+            DistanceUnit.NauticalMiles, "Jh122");
+        Expect(!ReferenceEquals(mark.Text, text) && mark.Text.EndsWith("268°\nJh122", StringComparison.Ordinal),
+            $"expected a new block once the heading reads differently, got {mark.Text}");
     }
 
     private static void RunwayLinePinned()
@@ -419,6 +435,25 @@ internal static class TrackToolTests
         source.Time = 13f;
         tool.OnFrame(labels);
         Expect(mark.Text.Contains("12.4k ft v", StringComparison.Ordinal), $"expected a descent, got {mark.Text}");
+    }
+
+    private static void ReadsOnRefreshFramesOnly()
+    {
+        var (tool, source, context) = Setup();
+        tool.OnClick(OnUnit(Viper));
+        var placed = source.Reads;
+        var labels = new RecordingLabels();
+        for (var frame = 1; frame < 60; frame++)
+        {
+            source.Time = 10f + frame / 60f;
+            tool.OnFrame(labels);
+        }
+
+        Expect(source.Reads == placed, $"expected no telemetry read between refreshes, got {source.Reads - placed}");
+        source.Time = 11f;
+        tool.OnFrame(labels);
+        Expect(source.Reads == placed + 1, $"expected one telemetry read on the refresh, got {source.Reads - placed}");
+        Expect(Marks(context).Count == 1 && Marks(context)[0].Text.Length > 0, "expected the track to stay with its block");
     }
 
     private static void EveryBlockRefreshesOnTheSameSecond()
@@ -694,7 +729,16 @@ internal static class TrackToolTests
 
         public List<string> Lines { get; } = new();
 
-        public bool TryRead(uint unitId, out AircraftReading reading) => Aircraft.TryGetValue(unitId, out reading);
+        /// <summary>How many times the block's telemetry was read.</summary>
+        public int Reads { get; private set; }
+
+        public bool CanTrack(uint unitId) => Aircraft.ContainsKey(unitId);
+
+        public bool TryRead(uint unitId, out AircraftReading reading)
+        {
+            Reads++;
+            return Aircraft.TryGetValue(unitId, out reading);
+        }
 
         /// <summary>A stand-in for the game's grid: one square per 10 km north.</summary>
         public string? GridSquare(Vector3 position) => $"Z{(int)MathF.Floor(position.Z / 10000f)}";
