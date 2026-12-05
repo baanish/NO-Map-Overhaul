@@ -434,6 +434,7 @@ internal sealed class MapToolHost
     {
         _pick = null;
         _inUse = System.Array.Empty<RunwayInUse>();
+        _receivedInUse.Clear();
         _editingChannels = false;
         _pickingColor = false;
         _input.Reset();
