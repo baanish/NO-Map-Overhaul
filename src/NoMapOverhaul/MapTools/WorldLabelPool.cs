@@ -51,13 +51,15 @@ internal sealed class WorldLabelPool : IWorldLabels
     private readonly float[] _stackBottoms = new float[MaxLabels];
 
     /// <summary>
-    /// Each slot drew a line in a colour of its own last frame. A label that loses its accent is typeset again, which
-    /// puts every glyph back in the label's own colour.
+    /// What each slot's label already shows, so a frame that asks for the same text, size and colour only moves it
+    /// rather than retyping it. The accent is kept with the content it colours.
     /// </summary>
-    private readonly bool[] _accented = new bool[MaxLabels];
+    private readonly ShownLabel[] _shown = new ShownLabel[MaxLabels];
     private readonly WorldRingPool _rings;
     private TextMeshProUGUI? _source;
     private Camera? _camera;
+    private Vector3 _scale;
+    private int _fontSize;
     private int _used;
 
     public WorldLabelPool(ModSettings settings) => _rings = new WorldRingPool(settings);
@@ -76,6 +78,12 @@ internal sealed class WorldLabelPool : IWorldLabels
 
         var camera = SceneSingleton<CameraStateManager>.i?.mainCamera;
         _camera = _source != null && camera != null ? camera : null;
+        if (_camera != null)
+        {
+            _fontSize = (int)PlayerSettings.overlayTextSize;
+            _scale = _source!.transform.lossyScale;
+        }
+
         _used = 0;
         var rings = ModTimings.Start();
         _rings.Begin(_source != null ? _source.transform.parent : null, _camera);
@@ -97,20 +105,52 @@ internal sealed class WorldLabelPool : IWorldLabels
         // Behind the camera, or far enough off screen that none of the text shows. The text is centred on the point, so
         // a long note reaches half its width past it: at most an em per character, in pixels at the HUD canvas's scale.
         var screen = _camera.WorldToScreenPoint(new GlobalPosition(position.X, position.Y, position.Z).ToLocalPosition());
-        var fontSize = (int)PlayerSettings.overlayTextSize;
-        var margin = OffScreenPixels + 0.5f * text.Length * fontSize * _source!.transform.lossyScale.x;
+        var margin = OffScreenPixels + 0.5f * text.Length * _fontSize * _scale.x;
         if (screen.z <= 0f || screen.x < -margin || screen.x > Screen.width + margin ||
             screen.y < -margin || screen.y > Screen.height + margin)
         {
             return;
         }
 
-        var lineHeight = fontSize * LineSpacing * _source.transform.lossyScale.y;
-        var height = LineCount(text) * lineHeight;
+        var slot = _used;
+        var label = Label(slot);
+        var shown = _shown[slot];
+        var fresh = shown.Source is null;
+        var regenerated = false;
+        if (fresh || shown.Source != text || !ReferenceEquals(shown.Font, label.font))
+        {
+            shown.Source = text;
+            shown.Font = label.font;
+            shown.Lines = LineCount(text);
+            var filtered = NoteFont.Filter(text, label.font);
+            regenerated = shown.Text != filtered;
+            shown.Text = filtered;
+            if (regenerated)
+            {
+                label.text = filtered;
+            }
+        }
+
+        if (fresh || shown.FontSize != _fontSize)
+        {
+            shown.FontSize = _fontSize;
+            label.fontSize = _fontSize;
+            regenerated = true;
+        }
+
+        if (fresh || shown.Color != color)
+        {
+            shown.Color = color;
+            label.color = color.ToColor32();
+            regenerated = true;
+        }
+
+        var lineHeight = _fontSize * LineSpacing * _scale.y;
+        var height = shown.Lines * lineHeight;
         var point = new Vector2(screen.x, screen.y);
         var centerY = below ? screen.y - lineHeight - 0.5f * height : screen.y;
-        var stack = _used;
-        for (var i = 0; i < _used; i++)
+        var stack = slot;
+        for (var i = 0; i < slot; i++)
         {
             if ((_points[i] - point).sqrMagnitude < SamePointPixels * SamePointPixels)
             {
@@ -120,50 +160,62 @@ internal sealed class WorldLabelPool : IWorldLabels
             }
         }
 
-        _points[_used] = point;
-        _stacks[_used] = stack;
+        _points[slot] = point;
+        _stacks[slot] = stack;
         _stackBottoms[stack] = centerY - 0.5f * height;
-        var label = Label(_used++);
+        if (fresh)
+        {
+            shown.AccentLine = -1;
+        }
+
+        _shown[slot] = shown;
+        _used = slot + 1;
         label.transform.position = new Vector3(screen.x, centerY, 0f);
-        label.text = NoteFont.Filter(text, label.font);
-        label.fontSize = fontSize;
-        label.color = color.ToColor32();
         label.enabled = true;
-        Accent(label, _used - 1, accent);
+        Accent(label, slot, accent, regenerated);
     }
 
     /// <summary>
-    /// Puts one line of <paramref name="label"/>'s text in <paramref name="accent"/>'s colour, or puts every glyph back
-    /// in the label's own colour when the slot had an accent last frame and has none now. Never touches the text, which
-    /// is typeset from lines rather than marked up with rich text.
+    /// Records the accent a slot's label shows, and regenerates the label when its text, size and colour did not change:
+    /// those regenerate it anyway, and <see cref="PaintAccent"/> colours the new mesh as it is generated.
     /// </summary>
-    private void Accent(TextMeshProUGUI label, int slot, LineAccent? accent)
+    private void Accent(TextMeshProUGUI label, int slot, LineAccent? accent, bool regenerated)
     {
-        if (accent is not { } line)
+        var shown = _shown[slot];
+        var line = accent?.Line ?? -1;
+        var color = accent?.Color ?? default;
+        if (shown.AccentLine == line && shown.AccentColor == color)
         {
-            if (_accented[slot])
-            {
-                label.ForceMeshUpdate();
-            }
-
-            _accented[slot] = false;
             return;
         }
 
-        label.ForceMeshUpdate();
-        var info = label.textInfo;
-        if (info is null)
+        shown.AccentLine = line;
+        shown.AccentColor = color;
+        _shown[slot] = shown;
+        if (!regenerated)
         {
-            _accented[slot] = false;
+            label.ForceMeshUpdate();
+        }
+    }
+
+    /// <summary>
+    /// Colours one line of a label's text in its accent, on every typeset: a label regenerated or shown again would
+    /// otherwise put every glyph back in the label's own colour.
+    /// </summary>
+    private void PaintAccent(TextMeshProUGUI label, TMP_TextInfo info, int slot)
+    {
+        var shown = _shown[slot];
+        if (shown.Source is null || shown.AccentLine < 0)
+        {
             return;
         }
 
-        var accentColor = line.Color.ToColor32();
+        var accentColor = shown.AccentColor.ToColor32();
         accentColor.a = ((Color32)label.color).a;
         for (var i = 0; i < info.characterCount; i++)
         {
             var character = info.characterInfo[i];
-            if (!character.isVisible || character.lineNumber != line.Line)
+            if (!character.isVisible || character.lineNumber != shown.AccentLine)
             {
                 continue;
             }
@@ -174,9 +226,6 @@ internal sealed class WorldLabelPool : IWorldLabels
                 mesh.colors32[character.vertexIndex + corner] = accentColor;
             }
         }
-
-        label.UpdateVertexData(TMP_VertexDataUpdateFlags.Colors32);
-        _accented[slot] = true;
     }
 
     public void Ring(NumericsVector3 center, float radius, ShapeColor color, object owner)
@@ -208,7 +257,7 @@ internal sealed class WorldLabelPool : IWorldLabels
 
         _layer = null;
         _labels.Clear();
-        System.Array.Clear(_accented, 0, _accented.Length);
+        System.Array.Clear(_shown, 0, _shown.Length);
         _rings.Reset();
         _source = null;
         _camera = null;
@@ -259,7 +308,28 @@ internal sealed class WorldLabelPool : IWorldLabels
         label.alignment = TextAlignmentOptions.Center;
         label.enableWordWrapping = false;
         label.overflowMode = TextOverflowModes.Overflow;
+        var slot = _labels.Count;
+        label.OnPreRenderText += info => PaintAccent(label, info, slot);
         _labels.Add(label);
         return label;
+    }
+
+    /// <summary>
+    /// What a slot's label last showed: the text it was asked for, the text it was given after filtering, the font
+    /// that filtering used, its line count, size and colour, and the accent line and colour painted into its mesh.
+    /// </summary>
+    private struct ShownLabel
+    {
+        public string? Source;
+        public string? Text;
+        public TMP_FontAsset? Font;
+        public int Lines;
+        public int FontSize;
+        public ShapeColor Color;
+
+        /// <summary>The accented line's index, or -1 for no accent.</summary>
+        public int AccentLine;
+
+        public ShapeColor AccentColor;
     }
 }
