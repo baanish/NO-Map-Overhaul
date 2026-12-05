@@ -36,25 +36,42 @@ internal sealed class FeatheredRect : ModGraphic
     public static void AddTo(List<Vector3> vertices, List<Color32> colors, List<int> indices, Vector2 center, Vector2 across,
         Vector2 half, (float Offset, Color32 Color)[] profile, int rings)
     {
-        var up = new Vector2(-across.y, across.x);
-        var maxInset = Mathf.Min(half.x, half.y);
         var first = vertices.Count;
+        AddVertices(vertices, colors, center, across, half, profile, rings);
+        AddIndices(indices, first, rings);
+    }
+
+    /// <summary>The corners of one rectangle's rings, four per ring from the end of <paramref name="vertices"/>.</summary>
+    public static void AddVertices(List<Vector3> vertices, List<Color32> colors, Vector2 center, Vector2 across, Vector2 half,
+        (float Offset, Color32 Color)[] profile, int rings)
+    {
+        var upX = -across.y;
+        var upY = across.x;
+        var maxInset = Mathf.Min(half.x, half.y);
         for (var ring = 0; ring < rings; ring++)
         {
             var offset = Mathf.Max(profile[ring].Offset, -maxInset);
-            var x = across * (half.x + offset);
-            var y = up * (half.y + offset);
+            var wide = half.x + offset;
+            var tall = half.y + offset;
+            var acrossX = across.x * wide;
+            var acrossY = across.y * wide;
+            var upEdgeX = upX * tall;
+            var upEdgeY = upY * tall;
             var c = profile[ring].Color;
-            vertices.Add(center - x - y);
-            vertices.Add(center - x + y);
-            vertices.Add(center + x + y);
-            vertices.Add(center + x - y);
+            vertices.Add(new Vector3((center.x - acrossX) - upEdgeX, (center.y - acrossY) - upEdgeY, 0f));
+            vertices.Add(new Vector3((center.x - acrossX) + upEdgeX, (center.y - acrossY) + upEdgeY, 0f));
+            vertices.Add(new Vector3((center.x + acrossX) + upEdgeX, (center.y + acrossY) + upEdgeY, 0f));
+            vertices.Add(new Vector3((center.x + acrossX) - upEdgeX, (center.y + acrossY) - upEdgeY, 0f));
             colors.Add(c);
             colors.Add(c);
             colors.Add(c);
             colors.Add(c);
         }
+    }
 
+    /// <summary>The triangles joining <paramref name="rings"/> rings of corners, the first of them at <paramref name="first"/>.</summary>
+    public static void AddIndices(List<int> indices, int first, int rings)
+    {
         AddTriangle(indices, first, first + 1, first + 2);
         AddTriangle(indices, first + 2, first + 3, first);
         for (var ring = 1; ring < rings; ring++)
