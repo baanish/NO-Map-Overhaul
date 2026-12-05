@@ -42,6 +42,7 @@ internal sealed class StrokeGraphic : ModGraphic
     private readonly List<Vector2> _meshPoints = new();
     private readonly List<Stroke> _meshStrokes = new();
     private Vector2 _meshSize;
+    private Vector2 _meshCenter;
 
     /// <summary>No line since the last <see cref="Clear"/>.</summary>
     public bool IsEmpty => _strokes.Count == 0;
@@ -174,7 +175,7 @@ internal sealed class StrokeGraphic : ModGraphic
 
         for (var i = 0; i < _points.Count; i++)
         {
-            if ((_points[i] - center - _meshPoints[i]).sqrMagnitude > tolerance * tolerance)
+            if ((_points[i] - center - (_meshPoints[i] - _meshCenter)).sqrMagnitude > tolerance * tolerance)
             {
                 return false;
             }
@@ -204,12 +205,13 @@ internal sealed class StrokeGraphic : ModGraphic
         _meshPoints.Clear();
         foreach (var point in _points)
         {
-            _meshPoints.Add(point - center);
+            _meshPoints.Add(point);
         }
 
         _meshStrokes.Clear();
         _meshStrokes.AddRange(_strokes);
         _meshSize = size;
+        _meshCenter = center;
     }
 
     private static bool SameStroke(Stroke stroke, Stroke other) =>
