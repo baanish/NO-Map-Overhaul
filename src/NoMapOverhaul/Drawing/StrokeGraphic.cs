@@ -144,7 +144,8 @@ internal sealed class StrokeGraphic : ModGraphic
 
     /// <summary>
     /// True when these strokes and points are the uploaded mesh moved: each point to a hundredth of the thinnest half
-    /// width, and each segment to a hundredth of its length (<see cref="StrokeReuse"/>).
+    /// width, and each segment to a hundredth of its length, with no point where the line doubles back
+    /// (<see cref="StrokeReuse"/>).
     /// </summary>
     private bool OnlyMoved(Vector2 center, Vector2 size)
     {
@@ -193,6 +194,15 @@ internal sealed class StrokeGraphic : ModGraphic
                 if (!StrokeReuse.SegmentHeld(now.x, now.y, then.x, then.y))
                 {
                     return false;
+                }
+
+                if (k + 1 < segments || stroke.Closed)
+                {
+                    var after = _points[stroke.Start + (k + 2) % stroke.Count] - _points[to];
+                    if (StrokeReuse.NearReversal(now.x, now.y, after.x, after.y))
+                    {
+                        return false;
+                    }
                 }
             }
         }
