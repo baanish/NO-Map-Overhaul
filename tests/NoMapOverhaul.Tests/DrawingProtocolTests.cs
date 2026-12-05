@@ -23,6 +23,7 @@ internal static class DrawingProtocolTests
         ("shared BRA wire keeps unit IDs and fixed geometry while rejecting sender track data", BearingWire),
         ("drawing protocol shares single-click pen dots and rejects empty strokes", PenDots),
         ("a shared runway pick keeps its airbase, runway end, slot, side and pilot", PickWire),
+        ("a shared runway in use keeps its airbase and runway end", InUseWire),
         ("drawing protocol preserves handshake subscriptions and sessions", Handshakes),
         ("drawing protocol rejects other versions on every packet kind and tells them from malformed data", PreviousVersion),
         ("native drawing header reads only the fixed prefix before version filtering", NativeHeader),
@@ -267,6 +268,22 @@ internal static class DrawingProtocolTests
         Reject(Packet(Pick(slot: 0)));
     }
 
+    private static RunwayInUse InUse(string airbase = "Sandrift", int runway = 2, bool reverse = true) =>
+        Stamp(new RunwayInUse(airbase, runway, reverse, Color), RunwayInUse.FirstShapeId);
+
+    private static void InUseWire()
+    {
+        var copy = (RunwayInUse)Decode(Encode(Packet(InUse(), Note()))).Shapes[0];
+        Expect(copy.Id == RunwayInUse.FirstShapeId && copy.Airbase == "Sandrift" && copy.Runway == 2 && copy.Reverse, "runway in use fields preserved");
+        var near = Encode(Packet(InUse(reverse: false)));
+        var far = Encode(Packet(InUse()));
+        var flag = Enumerable.Range(0, near.Length).First(i => near[i] != far[i]);
+        Expect(!((RunwayInUse)Decode(near).Shapes[0]).Reverse, "the near end decodes as the near end");
+        Reject(Replace(near, flag, new byte[] { 2 }));
+        Reject(Packet(InUse(airbase: "")));
+        Reject(Packet(InUse(runway: 256)));
+    }
+
     private static void AnchoredWire()
     {
         var anchored = Encode(Packet(Note()));
@@ -388,10 +405,11 @@ internal static class DrawingProtocolTests
         foreach (var packet in packets)
         {
             var bytes = Encode(packet);
-            Expect(bytes[4] == 9, "runway picks sent to ATC from any channel need protocol version nine");
+            Expect(bytes[4] == 10, "runways in use sent to pilots need protocol version ten");
             Expect(BitConverter.ToUInt32(bytes, DrawingProtocol.SequenceOffset) == packet.Sequence,
                 "the receiver reads a snapshot's sequence before decoding it");
             Decode(bytes);
+            Reject(Replace(bytes, 4, new byte[] { 9 }));
             Reject(Replace(bytes, 4, new byte[] { 8 }));
             Reject(Replace(bytes, 4, new byte[] { 7 }));
             Reject(Replace(bytes, 4, new byte[] { 6 }));
@@ -401,7 +419,8 @@ internal static class DrawingProtocolTests
             Reject(Replace(bytes, 4, new byte[] { 2 }));
             Expect(!DrawingProtocol.IsOtherVersion(bytes) && DrawingProtocol.IsOtherVersion(Replace(bytes, 4, new byte[] { 3 })) &&
                 DrawingProtocol.IsOtherVersion(Replace(bytes, 4, new byte[] { 8 })) &&
-                DrawingProtocol.IsOtherVersion(Replace(bytes, 4, new byte[] { 10 })), "another release's frames are told apart from malformed data");
+                DrawingProtocol.IsOtherVersion(Replace(bytes, 4, new byte[] { 9 })) &&
+                DrawingProtocol.IsOtherVersion(Replace(bytes, 4, new byte[] { 11 })), "another release's frames are told apart from malformed data");
             Expect(!DrawingProtocol.IsOtherVersion(Replace(bytes, 0, new byte[] { 0 })), "a frame without the magic is malformed, not another version");
         }
     }

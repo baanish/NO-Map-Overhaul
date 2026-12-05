@@ -43,7 +43,7 @@ internal static class ChannelTests
         ("broadcast channels receive drawings without receive-only subscriptions", BroadcastReceives),
         ("receive-only channels accept drawings but cannot send or collaborate", ReceiveOnly),
         ("unsubscribed channels cannot send receive or collaborate", UnauthorizedChannels),
-        ("a runway pick reaches a teammate on ATC whatever channel the pilot broadcasts on, and drawings still need their channel", RunwayPickAnyChannel),
+        ("a runway pick reaches a teammate on ATC whatever channel the pilot broadcasts on, a runway in use reaches every teammate, and drawings still need their channel", RunwayPickAnyChannel),
         ("collaborative edits require both players to broadcast the channel", CollaborativeDirections),
         ("ten broadcast and ten disjoint receive-only channels keep their separate permissions", DisjointLists),
         ("new drawings keep their chosen channels through undo and redo", AddHistory),
@@ -275,6 +275,10 @@ internal static class ChannelTests
         var note = new TextNote(new MapPoint(Vector2.Zero), 0, "hold short", green) { Channel = "atc" };
         Expect(!ChannelRouting.CanSend(note, viper, atc, empty), "a drawing on atc still needs its sender to broadcast atc");
         Expect(ChannelRouting.CanSend(note, atc, atc, empty), "a drawing on atc reaches ATC from a sender broadcasting it");
+        var inUse = new RunwayInUse("Sandrift", 0, false, green) { Channel = "atc" };
+        Expect(ChannelRouting.CanSend(inUse, atc, viper, empty), "a runway in use reaches a pilot broadcasting viper");
+        Expect(ChannelRouting.CanSend(inUse, atc, empty, empty), "a runway in use reaches a pilot listing no channels");
+        Expect(!ChannelRouting.CanSend(inUse, viper, viper, empty), "a runway in use needs its sender to broadcast atc");
     }
 
     private static void UnauthorizedChannels()
