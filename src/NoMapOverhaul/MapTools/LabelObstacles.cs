@@ -25,13 +25,14 @@ internal sealed class LabelObstacles
     public void Collect(DynamicMap map, RectTransform layer, float inverseScale, IReadOnlyList<RectTransform> screenAreas, List<LabelBox> into)
     {
         into.Clear();
+        var toLayer = new WorldToLayer(layer);
         var icons = map.mapIcons;
         for (var i = 0; i < icons.Count; i++)
         {
             var icon = icons[i];
             if (icon != null && icon.isActiveAndEnabled && icon.iconImage != null && icon.iconImage.enabled)
             {
-                into.Add(Corners(icon.iconImage.rectTransform, layer, inverseScale).Grown(LabelLayout.IconMargin));
+                into.Add(Corners(icon.iconImage.rectTransform, toLayer, inverseScale).Grown(LabelLayout.IconMargin));
             }
         }
 
@@ -64,7 +65,7 @@ internal sealed class LabelObstacles
                     var bounds = text.textBounds;
                     if (bounds.size.x > 0f)
                     {
-                        into.Add(Box(text.transform, bounds.min, bounds.max, layer, inverseScale));
+                        into.Add(Box(text.transform, bounds.min, bounds.max, toLayer, inverseScale));
                     }
                 }
             }
@@ -78,7 +79,7 @@ internal sealed class LabelObstacles
                 // The game sizes each grid label's rect at the default 100 units, far wider than its one or two letters.
                 var center = text.rectTransform.rect.center;
                 var half = new Vector2((text.text.Length * 0.6f + 0.4f) * text.fontSize, 1.2f * text.fontSize) * 0.5f;
-                into.Add(Box(text.transform, center - half, center + half, layer, inverseScale));
+                into.Add(Box(text.transform, center - half, center + half, toLayer, inverseScale));
             }
         }
 
@@ -87,19 +88,19 @@ internal sealed class LabelObstacles
             var area = screenAreas[i];
             if (area != null && area.gameObject.activeInHierarchy)
             {
-                into.Add(Corners(area, layer, inverseScale));
+                into.Add(Corners(area, toLayer, inverseScale));
             }
         }
     }
 
-    private LabelBox Corners(RectTransform rect, RectTransform layer, float inverseScale)
+    private LabelBox Corners(RectTransform rect, in WorldToLayer toLayer, float inverseScale)
     {
         rect.GetWorldCorners(_corners);
         var min = new Vector2(float.MaxValue, float.MaxValue);
         var max = new Vector2(float.MinValue, float.MinValue);
         foreach (var corner in _corners)
         {
-            Vector2 local = layer.InverseTransformPoint(corner);
+            var local = toLayer.Point(corner);
             min = Vector2.Min(min, local);
             max = Vector2.Max(max, local);
         }
@@ -107,13 +108,30 @@ internal sealed class LabelObstacles
         return ToIconUnits(min, max, inverseScale);
     }
 
-    private static LabelBox Box(Transform space, Vector2 min, Vector2 max, RectTransform layer, float inverseScale)
+    private static LabelBox Box(Transform space, Vector2 min, Vector2 max, in WorldToLayer toLayer, float inverseScale)
     {
-        Vector2 a = layer.InverseTransformPoint(space.TransformPoint(min));
-        Vector2 b = layer.InverseTransformPoint(space.TransformPoint(max));
+        var a = toLayer.Point(space.TransformPoint(min));
+        var b = toLayer.Point(space.TransformPoint(max));
         return ToIconUnits(Vector2.Min(a, b), Vector2.Max(a, b), inverseScale);
     }
 
     private static LabelBox ToIconUnits(Vector2 min, Vector2 max, float inverseScale) =>
         new(new FlatVector(min.x, min.y) / inverseScale, new FlatVector(max.x, max.y) / inverseScale);
+
+    private readonly struct WorldToLayer
+    {
+        private readonly Vector3 _x, _y, _z, _origin;
+
+        public WorldToLayer(Transform layer)
+        {
+            _x = layer.InverseTransformVector(Vector3.right);
+            _y = layer.InverseTransformVector(Vector3.up);
+            _z = layer.InverseTransformVector(Vector3.forward);
+            _origin = layer.InverseTransformPoint(Vector3.zero);
+        }
+
+        public Vector2 Point(Vector3 point) => new(
+            _x.x * point.x + _y.x * point.y + _z.x * point.z + _origin.x,
+            _x.y * point.x + _y.y * point.y + _z.y * point.z + _origin.y);
+    }
 }
