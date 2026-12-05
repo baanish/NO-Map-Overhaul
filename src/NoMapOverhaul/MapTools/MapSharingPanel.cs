@@ -63,7 +63,6 @@ internal sealed class MapSharingPanel
     private (SharingPanelCommand Command, int Index) _command;
     private float _height;
     private Vector2 _mapSize;
-    private float _contentBottom;
     private bool _visible;
 
     public MapSharingPanel(RectTransform parent, ConfigEntry<KeyboardShortcut>[] channelKeys)
@@ -269,11 +268,10 @@ internal sealed class MapSharingPanel
         var panelHeight = contentBottom + 64f;
         var height = Open ? panelHeight + 8f + BarHeight : BarHeight;
         var mapSize = _parent.rect.size;
-        if (_height == height && _mapSize == mapSize && _contentBottom == contentBottom) return;
+        if (_height == height && _mapSize == mapSize) return;
         LayoutVersion++;
         _height = height;
         _mapSize = mapSize;
-        _contentBottom = contentBottom;
         var scale = Mathf.Max(0.01f, Mathf.Min(1f, Mathf.Min(
             (mapSize.x - Margin * 2f * Px) / (Width * Px),
             (mapSize.y - (Margin * 2f + GridLabelsTop) * Px) / (height * Px))));
