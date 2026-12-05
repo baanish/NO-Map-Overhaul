@@ -103,22 +103,38 @@ public static class NavFormat
 
     /// <summary>
     /// "420kt", "780km/h", "480mph": whole numbers in knots beside nautical miles, as the game's imperial speed readout,
-    /// kilometres an hour beside kilometres, as its metric one, and miles an hour beside statute miles. Allocates.
+    /// kilometres an hour beside kilometres, as its metric one, and miles an hour beside statute miles.
     /// </summary>
     public static string Speed(float metersPerSecond, DistanceUnit unit)
+    {
+        Span<char> chars = stackalloc char[32];
+        return new string(chars.Slice(0, WriteSpeed(chars, metersPerSecond, unit)));
+    }
+
+    /// <summary><see cref="Speed"/>'s text into <paramref name="into"/>, which must hold 32 characters.</summary>
+    internal static int WriteSpeed(Span<char> into, float metersPerSecond, DistanceUnit unit)
     {
         if (float.IsNaN(metersPerSecond) || metersPerSecond < 0f)
         {
             metersPerSecond = 0f;
         }
 
-        var (perHour, suffix) = unit switch
+        var metersPerHour = unit switch
         {
-            DistanceUnit.Kilometres => (1000.0, "km/h"),
-            DistanceUnit.StatuteMiles => ((double)MetersPerStatuteMile, "mph"),
-            _ => ((double)MetersPerNauticalMile, "kt"),
+            DistanceUnit.Kilometres => 1000.0,
+            DistanceUnit.StatuteMiles => (double)MetersPerStatuteMile,
+            _ => (double)MetersPerNauticalMile,
         };
-        return Number((long)Math.Round(metersPerSecond * 3600.0 / perHour, MidpointRounding.AwayFromZero), Precision.Whole, suffix);
+        var suffix = unit switch
+        {
+            DistanceUnit.Kilometres => "km/h",
+            DistanceUnit.StatuteMiles => "mph",
+            _ => "kt",
+        };
+        var whole = (long)Math.Round(metersPerSecond * 3600.0 / metersPerHour, MidpointRounding.AwayFromZero);
+        whole.TryFormat(into, out var length, default, CultureInfo.InvariantCulture);
+        suffix.AsSpan().CopyTo(into.Slice(length));
+        return length + suffix.Length;
     }
 
     /// <summary>A shown value and its suffix as one string, with no partial strings on the way: 42 in tenths is "4.2".</summary>
