@@ -77,12 +77,13 @@ internal sealed class MapLabel
     public PlacedLabel Placement { get; } = new();
 
     /// <summary>
-    /// The label's text and look, and its anchor in icon units. Measures and typesets the text only when it changes.
+    /// The label's text and look, and its anchor in icon units. Measures and typesets the text only when it changes, or
+    /// when <paramref name="scale"/>, the text's world scale, has moved far enough for its glyphs' SDF edge to blur.
     /// Says whether its text or size changed, so the labels need laying out again, or only where it hangs or its colour,
     /// so it keeps its slot and only its plate and text move.
     /// </summary>
     public LabelChange Set(LabelAnchor anchor, string text, float size, Color32 color, int accentLine, Color32 accentColor, Color rim,
-        TextMeshProUGUI? hudStyle, float inverseScale, GlideScale? glide = null)
+        TextMeshProUGUI? hudStyle, float inverseScale, float scale, GlideScale? glide = null)
     {
         _plated = !LabelLayout.IsNote(anchor.Kind);
         var font = hudStyle != null ? hudStyle.font : null;
@@ -97,7 +98,6 @@ internal sealed class MapLabel
             _note ??= _noteText.NewNote();
         }
 
-        var scale = _plateText.WorldScale(inverseScale);
         if (changed || Mathf.Abs(scale - _typesetScale) > RetypesetScaleChange * Mathf.Abs(_typesetScale))
         {
             _textSize = _plateText.Typeset(text, size, hudStyle, inverseScale, _glyphs);

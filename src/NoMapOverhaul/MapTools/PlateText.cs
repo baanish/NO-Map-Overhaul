@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using NoMapOverhaul.Drawing;
 using TMPro;
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace NoMapOverhaul.MapTools;
 
@@ -31,6 +30,10 @@ internal sealed class PlateText
     private readonly RectTransform _scale;
     private readonly TextMeshProUGUI _typesetter;
     private readonly List<GlyphBatch> _batches = new();
+
+    /// <summary>The material <see cref="Batch"/> found last, since a label's glyphs nearly all come from the one font.</summary>
+    private Material? _lastMaterial;
+    private GlyphBatch? _lastBatch;
 
     /// <param name="labels">The label canvas; the batches go at its end, so put them after the plates.</param>
     public PlateText(RectTransform labels)
@@ -84,7 +87,7 @@ internal sealed class PlateText
         _typesetter.text = NoteFont.Filter(text, _typesetter.font);
         _typesetter.fontSize = size;
         _typesetter.ForceMeshUpdate(ignoreActiveState: true);
-        glyphs.Vertices.Clear();
+        glyphs.Corners = 0;
         glyphs.Materials.Clear();
         glyphs.Font = _typesetter.font;
         glyphs.MaterialIndices.Clear();
@@ -99,38 +102,41 @@ internal sealed class PlateText
             return Vector2.zero;
         }
 
+        var characters = info.characterInfo;
+        var runMesh = -1;
+        var runFirst = 0;
+        var runCorners = 0;
         for (var i = 0; i < info.characterCount; i++)
         {
-            var character = info.characterInfo[i];
+            var character = characters[i];
             if (!character.isVisible)
             {
                 continue;
             }
 
-            var mesh = info.meshInfo[character.materialReferenceIndex];
-            for (var corner = 0; corner < 4; corner++)
+            // One mesh keeps consecutive glyphs together in its own vertices, so a run of them copies as it lies.
+            if (runMesh != character.materialReferenceIndex || character.vertexIndex != runFirst + runCorners)
             {
-                var index = character.vertexIndex + corner;
-                glyphs.Vertices.Add(new UIVertex
-                {
-                    position = mesh.vertices[index],
-                    normal = mesh.normals[index],
-                    tangent = mesh.tangents[index],
-                    uv0 = mesh.uvs0[index],
-                    uv1 = mesh.uvs2[index],
-                });
+                glyphs.Append(info, runMesh, runFirst, runCorners);
+                runMesh = character.materialReferenceIndex;
+                runFirst = character.vertexIndex;
+                runCorners = 0;
             }
 
-            if (character.materialReferenceIndex > 0 && Pinned.Add(mesh.material))
+            runCorners += 4;
+            var material = info.meshInfo[character.materialReferenceIndex].material;
+            if (character.materialReferenceIndex > 0 && Pinned.Add(material))
             {
-                TMP_MaterialManager.AddFallbackMaterialReference(mesh.material); // does nothing for a material that isn't a fallback
+                TMP_MaterialManager.AddFallbackMaterialReference(material); // does nothing for a material that isn't a fallback
             }
 
-            glyphs.Materials.Add(mesh.material);
+            glyphs.Materials.Add(material);
             glyphs.MaterialIndices.Add(character.materialReferenceIndex);
             glyphs.Sprites.Add(character.elementType == TMP_TextElementType.Sprite);
             glyphs.Lines.Add(character.lineNumber);
         }
+
+        glyphs.Append(info, runMesh, runFirst, runCorners);
 
         return new Vector2(_typesetter.preferredWidth, _typesetter.preferredHeight);
     }
@@ -149,7 +155,8 @@ internal sealed class PlateText
     /// </summary>
     public void Add(Glyphs glyphs, Color32 color, int accentLine, Color32 accentColor, Quaternion toMap, Vector2 center, float inverseScale)
     {
-        var at = (Vector3)center;
+        var typeset = glyphs.Quads;
+        var place = new GlyphBatch.Place(toMap, center, inverseScale);
         for (var quad = 0; quad < glyphs.Materials.Count; quad++)
         {
             var batch = Batch(glyphs.Materials[quad]);
@@ -159,13 +166,7 @@ internal sealed class PlateText
             }
 
             var glyphColor = glyphs.Lines[quad] == accentLine ? accentColor : color;
-            for (var corner = 0; corner < 4; corner++)
-            {
-                var vertex = glyphs.Vertices[quad * 4 + corner];
-                vertex.position = toMap * ((at + vertex.position) * inverseScale);
-                vertex.color = glyphColor;
-                batch.Add(vertex);
-            }
+            batch.Add(typeset, quad, glyphColor, place);
         }
     }
 
@@ -189,10 +190,17 @@ internal sealed class PlateText
     /// <summary>The batch for a font material: nearly always the HUD font's own, plus one per fallback font a label uses.</summary>
     private GlyphBatch Batch(Material material)
     {
+        if (ReferenceEquals(material, _lastMaterial))
+        {
+            return _lastBatch!;
+        }
+
         foreach (var batch in _batches)
         {
             if (ReferenceEquals(batch.material, material))
             {
+                _lastMaterial = material;
+                _lastBatch = batch;
                 return batch;
             }
         }
@@ -201,6 +209,8 @@ internal sealed class PlateText
         created.raycastTarget = false;
         created.material = material;
         _batches.Add(created);
+        _lastMaterial = material;
+        _lastBatch = created;
         return created;
     }
 
@@ -214,7 +224,48 @@ internal sealed class PlateText
     /// <summary>One label's typeset text: four vertices per glyph, and each glyph's font material.</summary>
     public sealed class Glyphs
     {
-        public List<UIVertex> Vertices { get; } = new();
+        private Vector3[] _positions = System.Array.Empty<Vector3>();
+        private Vector3[] _normals = System.Array.Empty<Vector3>();
+        private Vector4[] _tangents = System.Array.Empty<Vector4>();
+        private Vector2[] _uvs0 = System.Array.Empty<Vector2>();
+        private Vector2[] _uvs1 = System.Array.Empty<Vector2>();
+
+        /// <summary>Corners the typeset wrote, four per visible glyph.</summary>
+        internal int Corners { get; set; }
+
+        /// <summary>These glyphs as a batch adds them, readable while <see cref="Corners"/> stays put.</summary>
+        public GlyphBatch.Typeset Quads => new(_positions, _normals, _tangents, _uvs0, _uvs1, Corners, Version);
+
+        /// <summary>
+        /// Appends <paramref name="corners"/> corners from <paramref name="first"/> in <paramref name="mesh"/>'s vertices.
+        /// Each channel lies together in the typesetter's mesh, so a run of corners is one copy.
+        /// </summary>
+        internal void Append(TMP_TextInfo info, int mesh, int first, int corners)
+        {
+            if (corners == 0)
+            {
+                return;
+            }
+
+            var end = Corners + corners;
+            if (end > _positions.Length)
+            {
+                var room = Mathf.Max(end, _positions.Length * 2);
+                System.Array.Resize(ref _positions, room);
+                System.Array.Resize(ref _normals, room);
+                System.Array.Resize(ref _tangents, room);
+                System.Array.Resize(ref _uvs0, room);
+                System.Array.Resize(ref _uvs1, room);
+            }
+
+            var meshInfo = info.meshInfo[mesh];
+            System.Array.Copy(meshInfo.vertices, first, _positions, Corners, corners);
+            System.Array.Copy(meshInfo.normals, first, _normals, Corners, corners);
+            System.Array.Copy(meshInfo.tangents, first, _tangents, Corners, corners);
+            System.Array.Copy(meshInfo.uvs0, first, _uvs0, Corners, corners);
+            System.Array.Copy(meshInfo.uvs2, first, _uvs1, Corners, corners);
+            Corners = end;
+        }
 
         public List<Material> Materials { get; } = new();
 

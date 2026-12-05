@@ -284,6 +284,7 @@ internal sealed class NoteText
         {
             // TextMeshPro draws a sprite white at the text's opacity, unless told to tint every sprite.
             var sprite = new Color32(255, 255, 255, color.a);
+            var quads = glyphs.Quads;
             for (var quad = 0; quad < glyphs.MaterialIndices.Count; quad++)
             {
                 if (glyphs.MaterialIndices[quad] != materialIndex)
@@ -295,9 +296,16 @@ internal sealed class NoteText
                 var quadColor = glyphs.Sprites[quad] ? sprite : color;
                 for (var corner = 0; corner < 4; corner++)
                 {
-                    var vertex = glyphs.Vertices[quad * 4 + corner];
-                    vertex.position = toMap * ((at + vertex.position) * inverseScale);
-                    vertex.color = quadColor;
+                    var index = quad * 4 + corner;
+                    var vertex = new UIVertex
+                    {
+                        position = toMap * ((at + quads.Positions[index]) * inverseScale),
+                        normal = quads.Normals[index],
+                        tangent = quads.Tangents[index],
+                        uv0 = quads.Uvs0[index],
+                        uv1 = quads.Uvs1[index],
+                        color = quadColor,
+                    };
                     Vector2 position = vertex.position;
                     _min = Vector2.Min(_min, position);
                     _max = Vector2.Max(_max, position);
