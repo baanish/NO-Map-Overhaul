@@ -114,11 +114,13 @@ internal sealed class MapToolHost
     private IReadOnlyList<MapShape>? _heldShapes;
     private bool _sendsStore;
     private List<MapShape>? _outgoing;
-    private (object? Held, int Store, object? Pick, object? InUse) _outgoingKey = (null, -1, null, null);
+    private (object? Held, int Store, object? Pick, object? InUse, object? Emergency) _outgoingKey = (null, -1, null, null, null);
     private RunwayPick? _pick;
+    private EmergencyStatus? _emergency;
     private readonly List<RunwayPick> _receivedPicks = new();
     private IReadOnlyList<RunwayInUse> _inUse = System.Array.Empty<RunwayInUse>();
     private readonly List<RunwayInUse> _receivedInUse = new();
+    private readonly Dictionary<uint, Emergency> _receivedEmergencies = new();
 
     /// <summary>Has sharing send <paramref name="pick"/> ahead of the player's drawings, or stop sending one when null.</summary>
     public void SetRunwayPick(RunwayPick? pick) => _pick = pick;
@@ -132,6 +134,10 @@ internal sealed class MapToolHost
 
     /// <summary>The runways in use controllers send, gathered each frame.</summary>
     public IReadOnlyList<RunwayInUse> ReceivedRunwaysInUse => _receivedInUse;
+    /// <summary>Has sharing send <paramref name="status"/> ahead of the player's drawings, or stop sending one when null.</summary>
+    public void SetEmergency(EmergencyStatus? status) => _emergency = status;
+
+    public EmergencyStatus? OwnEmergency => _emergency;
 
     /// <summary>The channel ATC mode and runway picks run on, matched in any case.</summary>
     public const string AtcChannelName = "atc";
@@ -199,23 +205,29 @@ internal sealed class MapToolHost
 
     private void RefreshOutgoing()
     {
-        var key = (_heldShapes as object, _heldShapes == null || _sendsStore ? _store.Version : -1, _pick as object, _inUse as object);
+        var key = (_heldShapes as object, _heldShapes == null || _sendsStore ? _store.Version : -1, _pick as object, _inUse as object,
+            _emergency as object);
         if (ReferenceEquals(key.Item1, _outgoingKey.Held) && key.Item2 == _outgoingKey.Store && ReferenceEquals(key.Item3, _outgoingKey.Pick) &&
-            ReferenceEquals(key.Item4, _outgoingKey.InUse))
+            ReferenceEquals(key.Item4, _outgoingKey.InUse) && ReferenceEquals(key.Item5, _outgoingKey.Emergency))
         {
             return;
         }
 
         _outgoingKey = key;
         _outgoingVersion++;
-        if (_heldShapes == null && _pick == null && _inUse.Count == 0)
+        if (_heldShapes == null && _pick == null && _inUse.Count == 0 && _emergency == null)
         {
             _outgoing = null;
             return;
         }
 
-        // The pick and the runways in use first, so a snapshot cut at the wire limits still carries them.
-        _outgoing = new List<MapShape>(1 + _inUse.Count + (_heldShapes?.Count ?? 0) + (_heldShapes == null || _sendsStore ? _store.Shapes.Count : 0));
+        // The emergency, the pick and the runways in use first, so a snapshot cut at the wire limits still carries them.
+        _outgoing = new List<MapShape>(2 + _inUse.Count + (_heldShapes?.Count ?? 0) + (_heldShapes == null || _sendsStore ? _store.Shapes.Count : 0));
+        if (_emergency != null)
+        {
+            _outgoing.Add(_emergency);
+        }
+
         if (_pick != null)
         {
             _outgoing.Add(_pick);
@@ -264,7 +276,7 @@ internal sealed class MapToolHost
         _layer = new MapShapeLayer(settings, _context);
         _eraser = new EraserTool(_context, _layer, () => _erasableReceived, CanEraseReceived,
             shape => RequestSharedErase?.Invoke(shape) ?? false);
-        _track = new TrackTool(_context, new GameTrackSource(settings, runways));
+        _track = new TrackTool(_context, new GameTrackSource(settings, runways, _receivedEmergencies));
         // Rail order, each with its icon and the key that picks it, 1 to 9 by default. Each tool lives in its own folder under MapTools.
         var tools = new (MapTool Tool, RailIcon Icon, ConfigEntry<KeyboardShortcut> Key)[]
         {
@@ -399,6 +411,15 @@ internal sealed class MapToolHost
         ModTimings.Stop(ModSection.InputAndMenu, input);
         var world = ModTimings.Start();
         _worldLabels.Begin(hudStyle);
+        _receivedEmergencies.Clear();
+        foreach (var shape in _visibleReceived)
+        {
+            if (shape is EmergencyStatus status)
+            {
+                _receivedEmergencies[status.Aircraft.UnitId] = status.Emergency;
+            }
+        }
+
         foreach (var tool in _tools)
         {
             tool.OnFrame(_worldLabels);
@@ -435,6 +456,7 @@ internal sealed class MapToolHost
         _pick = null;
         _inUse = System.Array.Empty<RunwayInUse>();
         _receivedInUse.Clear();
+        _emergency = null;
         _editingChannels = false;
         _pickingColor = false;
         _input.Reset();

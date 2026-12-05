@@ -2,6 +2,7 @@ using System.Numerics;
 using NoMapOverhaul.MapTools;
 using NoMapOverhaul.MapTools.Runway;
 using NoMapOverhaul.MapTools.Text;
+using NoMapOverhaul.MapTools.Track;
 using static NoMapOverhaul.Tests.Program;
 
 namespace NoMapOverhaul.Tests;
@@ -44,6 +45,7 @@ internal static class ChannelTests
         ("receive-only channels accept drawings but cannot send or collaborate", ReceiveOnly),
         ("unsubscribed channels cannot send receive or collaborate", UnauthorizedChannels),
         ("a runway pick reaches a teammate on ATC whatever channel the pilot broadcasts on, a runway in use reaches every teammate, and drawings still need their channel", RunwayPickAnyChannel),
+        ("an emergency reaches every teammate whatever channels either side lists", EmergencyAnyChannel),
         ("collaborative edits require both players to broadcast the channel", CollaborativeDirections),
         ("ten broadcast and ten disjoint receive-only channels keep their separate permissions", DisjointLists),
         ("new drawings keep their chosen channels through undo and redo", AddHistory),
@@ -279,6 +281,16 @@ internal static class ChannelTests
         Expect(ChannelRouting.CanSend(inUse, atc, viper, empty), "a runway in use reaches a pilot broadcasting viper");
         Expect(ChannelRouting.CanSend(inUse, atc, empty, empty), "a runway in use reaches a pilot listing no channels");
         Expect(!ChannelRouting.CanSend(inUse, viper, viper, empty), "a runway in use needs its sender to broadcast atc");
+    }
+
+    private static void EmergencyAnyChannel()
+    {
+        var viper = new[] { "viper" };
+        var atc = new[] { "atc" };
+        var empty = Array.Empty<string>();
+        var status = new EmergencyStatus(new MapPoint(Vector2.Zero, 55), Emergency.PanPan, ShapeColor.Palette[0]) { Channel = EmergencyStatus.ChannelName };
+        Expect(ChannelRouting.CanSend(status, viper, atc, empty) && ChannelRouting.CanSend(status, empty, empty, empty) &&
+            ChannelRouting.CanSend(status, viper, empty, viper), "an emergency reaches teammates on any channel or none");
     }
 
     private static void UnauthorizedChannels()

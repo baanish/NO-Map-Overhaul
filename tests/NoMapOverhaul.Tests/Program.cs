@@ -48,6 +48,7 @@ internal static class Program
         tests.AddRange(WaypointTests.All);
         tests.AddRange(TrackToolTests.All);
         tests.AddRange(GlidePathTests.All);
+        tests.AddRange(EmergencyStatusTests.All);
         tests.AddRange(RenamerAliasesTests.All);
         tests.AddRange(PenTextTests.All);
         tests.AddRange(CollaborativeEraseTests.All);

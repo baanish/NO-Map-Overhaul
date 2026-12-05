@@ -357,6 +357,7 @@ public static class DrawingProtocol
         {
             BearingRangeShape => 1, CircleShape => 2, PenStroke => 3, TextNote => 4, WaypointRoute => 5, TrackMark => 6, RunwayPick => 7,
             RunwayInUse => 8,
+            EmergencyStatus => 9,
             _ => throw new InvalidDataException()
         };
         writer.Write(kind); writer.Write(shape.Id); WriteText(writer, shape.Channel, DrawingChannels.MaxNameLength);
@@ -407,6 +408,10 @@ public static class DrawingProtocol
                 Require(inUse.Runway is >= 0 and <= byte.MaxValue);
                 writer.Write((byte)inUse.Runway); writer.Write(inUse.Reverse);
                 break;
+            case EmergencyStatus status:
+                Require(status.Aircraft.IsAnchored); WritePoint(writer, status.Aircraft, ref points);
+                Require(status.Emergency is > Emergency.None and <= Emergency.Mayday); writer.Write((byte)status.Emergency);
+                break;
         }
     }
 
@@ -441,7 +446,7 @@ public static class DrawingProtocol
     private static MapShape ReadShape(BinaryReader reader, ref int points)
     {
         var kind = reader.ReadByte();
-        Require(kind >= 1 && kind <= 8);
+        Require(kind >= 1 && kind <= 9);
         var id = reader.ReadInt32(); Require(id > 0);
         var channel = ReadText(reader, DrawingChannels.MaxNameLength); Require(CanonicalChannel(channel));
         var color = new ShapeColor(reader.ReadByte(), reader.ReadByte(), reader.ReadByte(), reader.ReadByte());
@@ -500,6 +505,11 @@ public static class DrawingProtocol
                 var inUseRunway = reader.ReadByte(); var reverse = reader.ReadByte(); Require(reverse <= 1);
                 shape = new RunwayInUse(inUseAirbase, inUseRunway, reverse == 1, color);
                 break;
+            case 9:
+                var distressed = ReadPoint(reader, ref points); Require(distressed.IsAnchored);
+                var emergency = (Emergency)reader.ReadByte(); Require(emergency is > Emergency.None and <= Emergency.Mayday);
+                shape = new EmergencyStatus(distressed, emergency, color);
+                break;
             default: throw new InvalidDataException();
         }
         shape.Id = id; shape.Channel = channel;
@@ -517,6 +527,7 @@ public static class DrawingProtocol
         TrackMark => 1,
         RunwayPick => 1,
         RunwayInUse => 1,
+        EmergencyStatus => 1,
         _ => throw new ArgumentException("Unknown drawing shape.", nameof(shape))
     };
 

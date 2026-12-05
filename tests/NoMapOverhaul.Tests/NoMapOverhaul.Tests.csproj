@@ -71,6 +71,7 @@
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\Text\TextTool.cs" Link="MapTools\Text\TextTool.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\Runway\RunwayPick.cs" Link="MapTools\Runway\RunwayPick.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\Runway\RunwayInUse.cs" Link="MapTools\Runway\RunwayInUse.cs" />
+    <Compile Include="..\..\src\NoMapOverhaul\MapTools\Track\EmergencyStatus.cs" Link="MapTools\Track\EmergencyStatus.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\Track\TrackBlock.cs" Link="MapTools\Track\TrackBlock.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\Track\RenamerAliases.cs" Link="MapTools\Track\RenamerAliases.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\Track\TrackMark.cs" Link="MapTools\Track\TrackMark.cs" />

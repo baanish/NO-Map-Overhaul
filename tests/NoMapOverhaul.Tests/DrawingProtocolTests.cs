@@ -7,6 +7,7 @@ using NoMapOverhaul.MapTools.Circle;
 using NoMapOverhaul.MapTools.Pen;
 using NoMapOverhaul.MapTools.Runway;
 using NoMapOverhaul.MapTools.Text;
+using NoMapOverhaul.MapTools.Track;
 using NoMapOverhaul.MapTools.Waypoint;
 using NoMapOverhaul.Sharing;
 using static NoMapOverhaul.Tests.Program;
@@ -24,6 +25,7 @@ internal static class DrawingProtocolTests
         ("drawing protocol shares single-click pen dots and rejects empty strokes", PenDots),
         ("a shared runway pick keeps its airbase, runway end, slot, side and pilot", PickWire),
         ("a shared runway in use keeps its airbase and runway end, and counts one point like the received store", InUseWire),
+        ("a shared emergency carries the pilot and the status alone", EmergencyWire),
         ("drawing protocol preserves handshake subscriptions and sessions", Handshakes),
         ("drawing protocol rejects other versions on every packet kind and tells them from malformed data", PreviousVersion),
         ("native drawing header reads only the fixed prefix before version filtering", NativeHeader),
@@ -287,6 +289,25 @@ internal static class DrawingProtocolTests
         Reject(Packet(InUse(), Pen(DrawingProtocol.MaxGeometryPoints)));
     }
 
+    private static EmergencyStatus Distress(uint pilot = 55, Emergency emergency = Emergency.Mayday) =>
+        Stamp(new EmergencyStatus(new MapPoint(new Vector2(3, 4), pilot), emergency, Color), EmergencyStatus.ShapeId);
+
+    private static void EmergencyWire()
+    {
+        foreach (var emergency in new[] { Emergency.MinFuel, Emergency.PanPan, Emergency.Mayday })
+        {
+            var copy = (EmergencyStatus)Decode(Encode(Packet(Distress(emergency: emergency), Note()))).Shapes[0];
+            Point(copy.Aircraft, Vector2.Zero, 55);
+            Expect(copy.Id == EmergencyStatus.ShapeId && copy.Emergency == emergency, $"{emergency} preserved");
+        }
+
+        var bytes = Encode(Packet(Distress()));
+        Reject(Replace(bytes, bytes.Length - 1, new byte[] { 0 }));
+        Reject(Replace(bytes, bytes.Length - 1, new byte[] { 4 }));
+        Reject(Packet(Distress(pilot: 0)));
+        Reject(Packet(Distress(emergency: Emergency.None)));
+    }
+
     private static void AnchoredWire()
     {
         var anchored = Encode(Packet(Note()));
@@ -408,7 +429,7 @@ internal static class DrawingProtocolTests
         foreach (var packet in packets)
         {
             var bytes = Encode(packet);
-            Expect(bytes[4] == 10, "runways in use sent to pilots need protocol version ten");
+            Expect(bytes[4] == 10, "runways in use and emergencies sent to every teammate need protocol version ten");
             Expect(BitConverter.ToUInt32(bytes, DrawingProtocol.SequenceOffset) == packet.Sequence,
                 "the receiver reads a snapshot's sequence before decoding it");
             Decode(bytes);

@@ -34,6 +34,7 @@ internal static class TrackToolTests
         ("a block changes its grid square only when the square does", GridSquareChangesWithSquare),
         ("the runway line reads the targeted end's name and the range from its threshold", RunwayLinePinned),
         ("a targeted runway adds its line under the grid square, and clearing it takes the line away", RunwayLineWhileTargeted),
+        ("a pilot's emergency adds its line over the grid square on own and teammates' tracks, and clearing it takes the line away", EmergencyLine),
         ("a track whose fix holds without a live sighting measures its runway line from its last known position", StaleFixRunwayFromShown),
         ("a pilot's off-norm pick turns their track the off-norm colour, and a pick back in the norm turns it back", OffNormPickRecoloursTrack),
         ("an off-norm track gets a second ring on every palette colour, white included, and keeps its runway line", OffNormShowsInEveryPaletteColour),
@@ -176,6 +177,26 @@ internal static class TrackToolTests
         source.Time += 1f;
         tool.OnFrame(new RecordingLabels());
         Expect(mark.Text.EndsWith("270°\nZ3", StringComparison.Ordinal), $"expected clearing the target to take the line away, got {mark.Text}");
+    }
+
+    private static void EmergencyLine()
+    {
+        var (tool, source, context) = Setup();
+        tool.OnClick(OnUnit(Viper));
+        var mark = Marks(context)[0];
+        var received = new TrackMark(new MapPoint(Vector2.Zero, Tanker), Cyan);
+        source.Emergencies[Viper] = Emergency.Mayday;
+        source.Emergencies[Tanker] = Emergency.MinFuel;
+        source.TargetedRunway = new RunwayEnd("AGRPL 32", Vector2.Zero);
+        source.Time += 1f;
+        tool.OnFrame(new RecordingLabels());
+        tool.FollowReceived(received, new RecordingLabels());
+        Expect(mark.Text.EndsWith("270°\nMAYDAY\nZ3\nAGRPL 32 18nm", StringComparison.Ordinal), $"expected the emergency over the square, got {mark.Text}");
+        Expect(received.Text.EndsWith("090°\nMIN FUEL\nZ0\nAGRPL 32 0.0nm", StringComparison.Ordinal), $"expected a teammate's track to show it too, got {received.Text}");
+        source.Emergencies.Clear();
+        source.Time += 1f;
+        tool.OnFrame(new RecordingLabels());
+        Expect(mark.Text.EndsWith("270°\nZ3\nAGRPL 32 18nm", StringComparison.Ordinal), $"expected the line gone once cleared, got {mark.Text}");
     }
 
     private static void OffNormPickRecoloursTrack()
@@ -644,6 +665,10 @@ internal static class TrackToolTests
         public RunwayEnd? TargetedRunway { get; set; }
 
         public RunwayEnd? BlockRunway(uint unitId) => TargetedRunway;
+
+        public Dictionary<uint, Emergency> Emergencies { get; } = new();
+
+        public Emergency BlockEmergency(uint unitId) => Emergencies.TryGetValue(unitId, out var emergency) ? emergency : Emergency.None;
 
         public void Log(string message) => Lines.Add(message);
 
