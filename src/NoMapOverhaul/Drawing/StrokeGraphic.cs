@@ -44,8 +44,17 @@ internal sealed class StrokeGraphic : ModGraphic
     private Vector2 _meshSize;
     private Vector2 _meshCenter;
 
+    /// <summary>
+    /// How far <see cref="Move"/> and a moved drawing have taken the rect from <see cref="_meshCenter"/>, kept exactly:
+    /// the rect's own position can also shift when a centre-anchored rect's parent resizes, and that shift isn't one.
+    /// </summary>
+    private Vector2 _meshShift;
+
     /// <summary>No line since the last <see cref="Clear"/>.</summary>
     public bool IsEmpty => _strokes.Count == 0;
+
+    /// <summary>The mesh it last built holds a line, which <see cref="Move"/> keeps.</summary>
+    public bool HasLines => !_wasEmpty;
 
     public void Clear()
     {
@@ -53,6 +62,21 @@ internal sealed class StrokeGraphic : ModGraphic
         _strokes.Clear();
         _strokeStart = 0;
         _reach = 0f;
+    }
+
+    /// <summary>
+    /// Moves the line the mesh already holds, without building it again: the mesh keeps its shape about the rect, and
+    /// the rect moves.
+    /// </summary>
+    public void Move(Vector2 delta)
+    {
+        if (_wasEmpty)
+        {
+            return;
+        }
+
+        _meshShift += delta;
+        FitRect(_meshCenter + _meshShift, _meshSize);
     }
 
     /// <summary>Adds a point to the line being built. A repeat of the previous point is skipped.</summary>
@@ -134,6 +158,7 @@ internal sealed class StrokeGraphic : ModGraphic
                 rectTransform.localPosition = center;
             }
 
+            _meshShift = center - _meshCenter;
             return;
         }
 
@@ -222,6 +247,7 @@ internal sealed class StrokeGraphic : ModGraphic
         _meshStrokes.AddRange(_strokes);
         _meshSize = size;
         _meshCenter = center;
+        _meshShift = Vector2.zero;
     }
 
     private static bool SameStroke(Stroke stroke, Stroke other) =>
@@ -276,8 +302,10 @@ internal sealed class StrokeGraphic : ModGraphic
 
     private void Fill()
     {
-        var origin = (Vector2)rectTransform.localPosition;
-        foreach (var stroke in _strokes)
+        // Vertices sit about the rect's position now, less the shifts the kept points don't hold yet, so a parent
+        // resize that has moved the rect since Apply leaves the line where it was drawn in its parent.
+        var origin = (Vector2)rectTransform.localPosition - _meshShift;
+        foreach (var stroke in _meshStrokes)
         {
             var rings = EdgeProfile.Write(_rings, stroke.Fill, stroke.RimWidth, stroke.Rim, stroke.Feather);
             var lanes = rings * 2;
@@ -300,21 +328,21 @@ internal sealed class StrokeGraphic : ModGraphic
             var cap = stroke.RimWidth + stroke.Feather;
             if (!stroke.Closed)
             {
-                var start = _points[stroke.Start];
-                var along = (_points[stroke.Start + 1] - start).normalized;
+                var start = _meshPoints[stroke.Start];
+                var along = (_meshPoints[stroke.Start + 1] - start).normalized;
                 AddSection(start - along * cap - origin, Normal(along), 1f, lanes, transparent: true);
             }
 
             for (var i = 0; i < stroke.Count; i++)
             {
                 var (normal, scale) = Join(stroke, i);
-                AddSection(_points[stroke.Start + i] - origin, normal, scale, lanes, transparent: false);
+                AddSection(_meshPoints[stroke.Start + i] - origin, normal, scale, lanes, transparent: false);
             }
 
             if (!stroke.Closed)
             {
-                var end = _points[stroke.Start + stroke.Count - 1];
-                var along = (end - _points[stroke.Start + stroke.Count - 2]).normalized;
+                var end = _meshPoints[stroke.Start + stroke.Count - 1];
+                var along = (end - _meshPoints[stroke.Start + stroke.Count - 2]).normalized;
                 AddSection(end + along * cap - origin, Normal(along), 1f, lanes, transparent: true);
             }
 
@@ -334,15 +362,15 @@ internal sealed class StrokeGraphic : ModGraphic
     private (Vector2 Normal, float Scale) Join(Stroke stroke, int i)
     {
         var last = stroke.Count - 1;
-        var point = _points[stroke.Start + i];
+        var point = _meshPoints[stroke.Start + i];
         if (!stroke.Closed && (i == 0 || i == last))
         {
-            var other = _points[stroke.Start + (i == 0 ? 1 : last - 1)];
+            var other = _meshPoints[stroke.Start + (i == 0 ? 1 : last - 1)];
             return (Normal(i == 0 ? (other - point).normalized : (point - other).normalized), 1f);
         }
 
-        var previous = _points[stroke.Start + (i == 0 ? last : i - 1)];
-        var next = _points[stroke.Start + (i == last ? 0 : i + 1)];
+        var previous = _meshPoints[stroke.Start + (i == 0 ? last : i - 1)];
+        var next = _meshPoints[stroke.Start + (i == last ? 0 : i + 1)];
         var inbound = Normal((point - previous).normalized);
         var miter = inbound + Normal((next - point).normalized);
         if (miter.sqrMagnitude < 1e-6f)
