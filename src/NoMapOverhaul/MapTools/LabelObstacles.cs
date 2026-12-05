@@ -20,7 +20,7 @@ internal sealed class LabelObstacles
     private readonly List<TextMeshProUGUI> _modTexts = new();
     private readonly List<UnityEngine.UI.Text> _gridTexts = new();
 
-    /// <param name="layer">The drawings layer; its parent holds the other map layers and the icons.</param>
+    /// <param name="layer">The drawings layer; its parent holds the other map layers first, then the icons.</param>
     /// <param name="screenAreas">Rects fixed on screen, such as the rail. Inactive ones are skipped.</param>
     public void Collect(DynamicMap map, RectTransform layer, float inverseScale, IReadOnlyList<RectTransform> screenAreas, List<LabelBox> into)
     {
@@ -39,7 +39,19 @@ internal sealed class LabelObstacles
         for (var i = 0; i < parent.childCount; i++)
         {
             var child = parent.GetChild(i);
-            if (child == layer || !child.gameObject.activeInHierarchy || !child.name.StartsWith(ModLayerPrefix, System.StringComparison.Ordinal))
+            if (child == layer)
+            {
+                continue;
+            }
+
+            // The mod's layers keep the first slots, before the game's icons. Stopping at the first icon matters: reading
+            // a name allocates a new string, and the busiest maps hold hundreds of icons.
+            if (!child.name.StartsWith(ModLayerPrefix, System.StringComparison.Ordinal))
+            {
+                break;
+            }
+
+            if (!child.gameObject.activeInHierarchy)
             {
                 continue;
             }
