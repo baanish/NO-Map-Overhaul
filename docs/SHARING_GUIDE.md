@@ -71,7 +71,7 @@ A drawing stays on the channel you drew it on. Changing Draw to later, or editin
 
 Drawings on any other channel, yours and teammates', show fainter and darker, so you can see at a glance what the current channel holds. **Other channels opacity** and **Other channels brightness** in **F1 → Map Tools / Drawing** set how faint. Set both to `1` to turn the dimming off.
 
-![The full map with a route on viper drawn normally and a command circle dimmed, and Draw to: viper on the bar](images/sharing-dimmed.jpg)
+![The full map with a route on viper drawn normally, a command circle dimmed, and the menu's band reading DRAW TO viper](images/sharing-dimmed.jpg)
 
 You fly one route, whatever Draw to says. New waypoints, **Skip**, and **Restart** always act on it, and the route stays on the channel it started on.
 
