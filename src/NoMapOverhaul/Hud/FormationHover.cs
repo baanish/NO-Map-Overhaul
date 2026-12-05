@@ -63,13 +63,13 @@ internal sealed class FormationHover
             return;
         }
 
-        if (!EnsureReadout())
+        var hud = SceneSingleton<CombatHUD>.i;
+        var own = hud != null ? hud.aircraft : null;
+        if (!EnsureReadout(own != null))
         {
             return;
         }
 
-        var hud = SceneSingleton<CombatHUD>.i;
-        var own = hud != null ? hud.aircraft : null;
         Aircraft? ally = null;
         if (hud != null && own != null && own.NetworkHQ != null)
         {
@@ -228,16 +228,21 @@ internal sealed class FormationHover
         }
     }
 
-    /// <summary>A new mission destroys the HUD, and the <see cref="AllyInfo"/> on it, taking the readout with it, so a lost one is looked for again at most once a second.</summary>
-    private bool EnsureReadout()
+    /// <summary>Only look for the readout while in an aircraft. Retry at most once a second until leaving the aircraft.</summary>
+    private bool EnsureReadout(bool hasAircraft)
     {
+        if (!hasAircraft)
+        {
+            _nextSearchTime = 0f;
+        }
+
         if (_allyInfo != null && _label != null && _holder != null && _left != null && _right != null)
         {
             return true;
         }
 
         Reset();
-        if (Time.unscaledTime < _nextSearchTime)
+        if (!hasAircraft || Time.unscaledTime < _nextSearchTime)
         {
             return false;
         }
