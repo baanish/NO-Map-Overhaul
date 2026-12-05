@@ -142,7 +142,7 @@ Work down this list with the teammate who doesn't pair:
 
 1. Both of you are on the same side, in the same Steam multiplayer mission.
 2. Both of you have 0.6.0 installed. Check that the mod loaded (see the [install guide](INSTALL.md)).
-3. Both of your bands read `SHARING ON`.
+3. Both of you have the switch beside **Sharing** in the menu set to **On**.
 4. Both of you have at least one channel listed. A player with both lists empty doesn't share at all.
 5. Pairing starts when the second of you turns sharing on. Check the status line again after a few seconds.
 
