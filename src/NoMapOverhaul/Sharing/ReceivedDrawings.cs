@@ -187,6 +187,8 @@ public sealed class ReceivedDrawings
                 return SamePoint(a.At, b.At);
             case RunwayPick a when right is RunwayPick b:
                 return a.Matches(b.Aircraft.UnitId, b.Airbase, b.Runway, b.Reverse, b.Slot, b.PatternLeft, b.Orbit, b.Vtol);
+            case RunwayInUse a when right is RunwayInUse b:
+                return a.Matches(b.Airbase, b.Runway, b.Reverse);
             default:
                 return false;
         }
@@ -236,7 +238,7 @@ public static class SharedShapeVisibility
     /// zero position and elevation, and each recipient places it from its own tracks.
     /// </summary>
     public static bool CanShare(MapShape shape) =>
-        shape is BearingRangeShape or CircleShape or PenStroke or TextNote or WaypointRoute or TrackMark or RunwayPick;
+        shape is BearingRangeShape or CircleShape or PenStroke or TextNote or WaypointRoute or TrackMark or RunwayPick or RunwayInUse;
 
     /// <summary>Every anchor must pass the recipient's visibility check; sender fallback data cannot establish visibility.</summary>
     public static bool HasKnownAnchors(MapShape shape, Func<uint, bool> known)
@@ -260,6 +262,8 @@ public static class SharedShapeVisibility
                 return Visible(track.At);
             case RunwayPick pick:
                 return Visible(pick.Aircraft);
+            case RunwayInUse:
+                return true;
             default:
                 return false;
         }

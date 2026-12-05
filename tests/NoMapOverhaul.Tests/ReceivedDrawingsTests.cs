@@ -4,6 +4,7 @@ using NoMapOverhaul.MapTools.BearingRange;
 using NoMapOverhaul.MapTools.Circle;
 using NoMapOverhaul.MapTools.Eraser;
 using NoMapOverhaul.MapTools.Pen;
+using NoMapOverhaul.MapTools.Runway;
 using NoMapOverhaul.MapTools.Text;
 using NoMapOverhaul.MapTools.Waypoint;
 using NoMapOverhaul.Sharing;
@@ -34,6 +35,7 @@ internal static class ReceivedDrawingsTests
         ("shared shapes require every anchor to pass recipient visibility", Visibility),
         ("shared fixed shapes need no unit lookup", FixedVisibility),
         ("shared snapshots include every drawing kind, unit-linked or fixed", ShareableSnapshot),
+        ("a controller's runway in use is kept like a drawing", ReceivedRunwayInUse),
         ("a decoded drawing the store keeps is never decoded into a later snapshot", KeptDecodedShapes),
         ("received BRA map and HUD numbers use recipient tracks instead of sender fallbacks", ReceiverBearing),
         ("received unit circles and notes sit on recipient tracks instead of sender fallbacks", ReceiverAnchoredShapes),
@@ -365,6 +367,14 @@ internal static class ReceivedDrawingsTests
         };
         foreach (var shape in shapes)
             Expect(SharedShapeVisibility.HasKnownAnchors(shape, _ => throw new Exception("fixed point lookup")), "fixed geometry visible");
+    }
+
+    private static void ReceivedRunwayInUse()
+    {
+        var store = new ReceivedDrawings();
+        var inUse = Stamp(new RunwayInUse("Sandrift", 0, true, Color), RunwayInUse.FirstShapeId);
+        Expect(store.TryReplace(7, new MapShape[] { inUse }) && store.Shapes.Count == 1 && store.Shapes[0] is RunwayInUse,
+            "expected the runway in use to be accepted and shown");
     }
 
     private static void ShareableSnapshot()

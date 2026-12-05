@@ -114,14 +114,24 @@ internal sealed class MapToolHost
     private IReadOnlyList<MapShape>? _heldShapes;
     private bool _sendsStore;
     private List<MapShape>? _outgoing;
-    private (object? Held, int Store, object? Pick) _outgoingKey = (null, -1, null);
+    private (object? Held, int Store, object? Pick, object? InUse) _outgoingKey = (null, -1, null, null);
     private RunwayPick? _pick;
     private readonly List<RunwayPick> _receivedPicks = new();
+    private IReadOnlyList<RunwayInUse> _inUse = System.Array.Empty<RunwayInUse>();
+    private readonly List<RunwayInUse> _receivedInUse = new();
 
     /// <summary>Has sharing send <paramref name="pick"/> ahead of the player's drawings, or stop sending one when null.</summary>
     public void SetRunwayPick(RunwayPick? pick) => _pick = pick;
 
     public RunwayPick? RunwayPick => _pick;
+
+    /// <summary>Has sharing send ATC's runways in use ahead of the player's drawings; a new list is sent again, an empty one stops them.</summary>
+    public void SetRunwaysInUse(IReadOnlyList<RunwayInUse> inUse) => _inUse = inUse;
+
+    public IReadOnlyList<RunwayInUse> RunwaysInUse => _inUse;
+
+    /// <summary>The runways in use controllers send, gathered each frame.</summary>
+    public IReadOnlyList<RunwayInUse> ReceivedRunwaysInUse => _receivedInUse;
 
     /// <summary>The channel ATC mode and runway picks run on, matched in any case.</summary>
     public const string AtcChannelName = "atc";
@@ -189,26 +199,29 @@ internal sealed class MapToolHost
 
     private void RefreshOutgoing()
     {
-        var key = (_heldShapes as object, _heldShapes == null || _sendsStore ? _store.Version : -1, _pick as object);
-        if (ReferenceEquals(key.Item1, _outgoingKey.Held) && key.Item2 == _outgoingKey.Store && ReferenceEquals(key.Item3, _outgoingKey.Pick))
+        var key = (_heldShapes as object, _heldShapes == null || _sendsStore ? _store.Version : -1, _pick as object, _inUse as object);
+        if (ReferenceEquals(key.Item1, _outgoingKey.Held) && key.Item2 == _outgoingKey.Store && ReferenceEquals(key.Item3, _outgoingKey.Pick) &&
+            ReferenceEquals(key.Item4, _outgoingKey.InUse))
         {
             return;
         }
 
         _outgoingKey = key;
         _outgoingVersion++;
-        if (_heldShapes == null && _pick == null)
+        if (_heldShapes == null && _pick == null && _inUse.Count == 0)
         {
             _outgoing = null;
             return;
         }
 
-        // The pick first, so a snapshot cut at the wire limits still carries it.
-        _outgoing = new List<MapShape>(1 + (_heldShapes?.Count ?? 0) + (_heldShapes == null || _sendsStore ? _store.Shapes.Count : 0));
+        // The pick and the runways in use first, so a snapshot cut at the wire limits still carries them.
+        _outgoing = new List<MapShape>(1 + _inUse.Count + (_heldShapes?.Count ?? 0) + (_heldShapes == null || _sendsStore ? _store.Shapes.Count : 0));
         if (_pick != null)
         {
             _outgoing.Add(_pick);
         }
+
+        _outgoing.AddRange(_inUse);
 
         if (_heldShapes == null)
         {
@@ -392,11 +405,13 @@ internal sealed class MapToolHost
         }
 
         _receivedPicks.Clear();
+        _receivedInUse.Clear();
         foreach (var shape in _visibleReceived)
         {
             switch (shape)
             {
                 case RunwayPick pick: _receivedPicks.Add(pick); break;
+                case RunwayInUse inUse: _receivedInUse.Add(inUse); break;
                 case BearingRangeShape bearing: bearing.AddWorldLabel(_context, _worldLabels); break;
                 case TextNote note: note.AddWorldLabel(_context, _worldLabels); break;
                 case CircleShape circle: circle.AddWorldRing(_context, _worldLabels); break;
@@ -418,6 +433,8 @@ internal sealed class MapToolHost
     public void Reset()
     {
         _pick = null;
+        _inUse = System.Array.Empty<RunwayInUse>();
+        _receivedInUse.Clear();
         _editingChannels = false;
         _pickingColor = false;
         _input.Reset();

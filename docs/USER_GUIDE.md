@@ -59,6 +59,8 @@ A player working as air traffic control gets ATC mode on the full map while they
 - A pilot who targets an end other than the runway in use at that airbase, as in a mayday or pan pan, stands out: their pattern and their track turn white, at full strength on any channel, and their track gets a second white ring round the first, so it stands out even when the pilot draws in white. At an airbase with no runway in use, every pick shows in the pilot's colour.
 - While a tracked pilot is on final for the end they picked, a scale stands a short gap right of their data block, like an ILS glide slope needle: a triangle points at it above the centre tick when they're high and below when low, beside their height off the glide path, such as `+120ft` or `-80ft`, or `+35m` with metric units. It measures against the game's own glide path, about 3.4 degrees down to the end's touchdown point, the one the game's AI pilots fly. On final means at least 10 m above the touchdown point, heading within 30 degrees of the runway, and within 10 nm of the touchdown point and 10 degrees of the extended centre line, or 150 m of it close in. The triangle reaches the end of the scale at about 330 ft (100 m) off; the number keeps counting. **Glide path scale** turns it off.
 
+- Every teammate with sharing on, whatever channels they list, sees each runway in use you set: its traffic pattern shows on their map in their drawing colour. A pilot who targets another end at that airbase sees it turn red, or green if they draw in red or a colour nearer red than green, such as white, orange or magenta. It goes from their map when you clear it or leave ATC mode.
+
 Your own runway target is set aside while ATC mode is on.
 
 ### The HUD callout

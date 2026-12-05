@@ -64,4 +64,22 @@ internal static class AtcView
     /// </summary>
     public static bool IsOffNorm((int Runway, bool Reverse)? inUse, int runway, bool reverse) =>
         inUse is { } end && (end.Runway != runway || end.Reverse != reverse);
+
+    /// <summary>
+    /// The colour a pilot's map turns ATC's runway in use when the pilot targets another end at that airbase: the
+    /// palette's red or green, whichever is further from the pilot's drawing colour, so the warning never reads as the
+    /// pilot's own colour. Red means the wrong end for most colours; for red and the colours near it green does.
+    /// </summary>
+    public static ShapeColor ContrastColor(ShapeColor drawing)
+    {
+        var red = ShapeColor.Palette[3];
+        var green = ShapeColor.Palette[0];
+        return DistanceSquared(drawing, red) >= DistanceSquared(drawing, green) ? red : green;
+    }
+
+    private static int DistanceSquared(ShapeColor a, ShapeColor b)
+    {
+        int r = a.R - b.R, g = a.G - b.G, bl = a.B - b.B;
+        return r * r + g * g + bl * bl;
+    }
 }

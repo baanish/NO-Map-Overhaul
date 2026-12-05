@@ -59,7 +59,7 @@ public sealed class DrawingPacket
 public static class DrawingProtocol
 {
     public const uint Magic = 0x444F4D4E;
-    public const byte Version = 9;
+    public const byte Version = 10;
     public const int MaxPacketBytes = 65536;
     /// <summary>Per owner snapshot. The local drawing and pen-point settings top out at 100 and 2,500, so they fit.</summary>
     public const int MaxShapes = 100;
@@ -356,6 +356,7 @@ public static class DrawingProtocol
         byte kind = shape switch
         {
             BearingRangeShape => 1, CircleShape => 2, PenStroke => 3, TextNote => 4, WaypointRoute => 5, TrackMark => 6, RunwayPick => 7,
+            RunwayInUse => 8,
             _ => throw new InvalidDataException()
         };
         writer.Write(kind); writer.Write(shape.Id); WriteText(writer, shape.Channel, DrawingChannels.MaxNameLength);
@@ -400,6 +401,12 @@ public static class DrawingProtocol
                 writer.Write((byte)pick.Runway); writer.Write((byte)pick.Slot);
                 writer.Write((byte)((pick.Reverse ? 1 : 0) | (pick.PatternLeft ? 2 : 0) | (pick.Orbit ? 4 : 0) | (pick.Vtol ? 8 : 0)));
                 break;
+            case RunwayInUse inUse:
+                Require(++points <= MaxGeometryPoints);
+                Require(inUse.Airbase.Length > 0); WriteText(writer, inUse.Airbase, RunwayPick.MaxAirbaseLength);
+                Require(inUse.Runway is >= 0 and <= byte.MaxValue);
+                writer.Write((byte)inUse.Runway); writer.Write(inUse.Reverse);
+                break;
         }
     }
 
@@ -434,7 +441,7 @@ public static class DrawingProtocol
     private static MapShape ReadShape(BinaryReader reader, ref int points)
     {
         var kind = reader.ReadByte();
-        Require(kind >= 1 && kind <= 7);
+        Require(kind >= 1 && kind <= 8);
         var id = reader.ReadInt32(); Require(id > 0);
         var channel = ReadText(reader, DrawingChannels.MaxNameLength); Require(CanonicalChannel(channel));
         var color = new ShapeColor(reader.ReadByte(), reader.ReadByte(), reader.ReadByte(), reader.ReadByte());
@@ -487,6 +494,12 @@ public static class DrawingProtocol
                 shape = new RunwayPick(pilot, airbase, runway, (flags & 1) != 0, slot, (flags & 2) != 0, (flags & 4) != 0, (flags & 8) != 0,
                     color);
                 break;
+            case 8:
+                Require(++points <= MaxGeometryPoints);
+                var inUseAirbase = ReadText(reader, RunwayPick.MaxAirbaseLength); Require(inUseAirbase.Length > 0);
+                var inUseRunway = reader.ReadByte(); var reverse = reader.ReadByte(); Require(reverse <= 1);
+                shape = new RunwayInUse(inUseAirbase, inUseRunway, reverse == 1, color);
+                break;
             default: throw new InvalidDataException();
         }
         shape.Id = id; shape.Channel = channel;
@@ -503,6 +516,7 @@ public static class DrawingProtocol
         WaypointRoute route => route.Count,
         TrackMark => 1,
         RunwayPick => 1,
+        RunwayInUse => 1,
         _ => throw new ArgumentException("Unknown drawing shape.", nameof(shape))
     };
 

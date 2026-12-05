@@ -37,6 +37,7 @@ internal static class ApproachLineTests
         ("ATC tracks an aircraft inside 10 nm of an airbase, by the nearest one, and drops it outside", AtcTrackRadius),
         ("ATC counts a pilot as tracked by any track on its map, its own, a teammate's or an automatic one", AtcTrackedPilots),
         ("a pick is off the norm only when another end is in use at its airbase, and the off-norm colour is no airbase's", AtcOffNorm),
+        ("a pilot's map turns the runway in use red for another end, or green for a red-like drawing colour", InUseContrastColor),
         ("clicking a one-way runway targets its landing end", ClickOneWayTargetsLandingEnd),
         ("a click away from every runway keeps the target", ClickAwayKeepsTarget),
         ("clicking another end moves the target", ClickAnotherEndMovesTarget),
@@ -235,6 +236,19 @@ internal static class ApproachLineTests
             var color = AtcView.AirbaseColor(i);
             Expect(Math.Min(color.R, Math.Min(color.G, color.B)) <= 64, $"expected airbase {i}'s colour to be far from the off-norm white");
         }
+    }
+
+    private static void InUseContrastColor()
+    {
+        var (green, white, orange, red, magenta, cyan) = (ShapeColor.Palette[0], ShapeColor.Palette[1], ShapeColor.Palette[2],
+            ShapeColor.Palette[3], ShapeColor.Palette[4], ShapeColor.Palette[5]);
+        Expect(AtcView.ContrastColor(green) == red, "expected red for the default green");
+        Expect(AtcView.ContrastColor(cyan) == red, "expected red for cyan");
+        Expect(AtcView.ContrastColor(white) == green, "expected green for white");
+        Expect(AtcView.ContrastColor(orange) == green, "expected green for orange");
+        Expect(AtcView.ContrastColor(red) == green, "expected green for red");
+        Expect(AtcView.ContrastColor(magenta) == green, "expected green for magenta");
+        Expect(AtcView.ContrastColor(new ShapeColor(40, 40, 255)) == green, "expected green for a custom blue, which is a little nearer red");
     }
 
     private static void ClickOneWayTargetsLandingEnd()
