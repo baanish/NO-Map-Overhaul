@@ -67,6 +67,7 @@ internal sealed class PerformanceLog
         }
 
         _monoAtStart = Profiler.GetMonoUsedSizeLong();
+        ModTimings.UsedBytes = Profiler.GetMonoUsedSizeLong;
         return Stopwatch.GetTimestamp();
     }
 
@@ -112,6 +113,7 @@ internal sealed class PerformanceLog
             {
                 ModTimings.TakeMs(_sectionMs); // from before the window, dropped
                 ModTimings.TakeWorstMs(_sectionMs);
+                ModTimings.TakeBytes(_sectionMs);
             }
 
             ModActivity.Take();
@@ -223,8 +225,19 @@ internal sealed class PerformanceLog
                 .Append(_worstMs[i].ToString("0.00", CultureInfo.InvariantCulture));
         }
 
+        System.Array.Clear(_sectionBytes, 0, _sectionBytes.Length);
+        ModTimings.TakeBytes(_sectionBytes);
+        text.Append(". Mod bytes allocated per frame by part:");
+        for (var i = 0; i < _sectionBytes.Length; i++)
+        {
+            text.Append(i == 0 ? " " : ", ").Append(PerfReport.SectionHeads[i]).Append(' ')
+                .Append((_sectionBytes[i] / frames).ToString("0", CultureInfo.InvariantCulture));
+        }
+
         return text.Append('.').ToString();
     }
+
+    private readonly double[] _sectionBytes = new double[ModTimings.Count];
 
     /// <summary>After each of the game's map refreshes, which it raises from its own update, outside the plugin's frame.</summary>
     public void AddRefresh(long start)

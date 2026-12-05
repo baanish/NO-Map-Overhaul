@@ -51,6 +51,22 @@ public static class ModTimings
     /// <summary>Each section's costliest frame since the last <see cref="TakeWorstMs"/>: one slow frame drags the 1% low.</summary>
     private static readonly long[] WorstTicks = new long[Count];
 
+    /// <summary>Managed heap bytes in use, read around each section to split allocation by part; null leaves it unsplit.</summary>
+    public static System.Func<long>? UsedBytes { get; set; }
+
+    private static readonly long[] Bytes = new long[Count];
+    private static long _recordedBytes;
+
+    /// <summary>Adds each section's allocated bytes since the last call to <paramref name="bytes"/> and starts over.</summary>
+    public static void TakeBytes(double[] bytes)
+    {
+        for (var i = 0; i < Count; i++)
+        {
+            bytes[i] += Bytes[i];
+            Bytes[i] = 0L;
+        }
+    }
+
     /// <summary>Every tick recorded so far, nested sections included once, for the section enclosing them to leave out.</summary>
     private static long _recorded;
 
@@ -107,23 +123,36 @@ public static class ModTimings
         }
     }
 
-    internal static SectionStart Start(long now) => new(now, _recorded);
+    internal static SectionStart Start(long now) => new(now, _recorded, UsedBytes?.Invoke() ?? 0L, _recordedBytes);
 
     internal static void Stop(ModSection section, SectionStart start, long now)
     {
         var elapsed = now - start.At;
         FrameTicks[(int)section] += elapsed - (_recorded - start.Recorded);
         _recorded = start.Recorded + elapsed;
+        if (UsedBytes != null)
+        {
+            // A collection inside the section shrinks the heap: that section's growth is lost, not counted negative.
+            var grown = System.Math.Max(0L, UsedBytes() - start.Used);
+            Bytes[(int)section] += System.Math.Max(0L, grown - (_recordedBytes - start.RecordedBytes));
+            _recordedBytes = start.RecordedBytes + grown;
+        }
     }
 
     /// <summary>When a section started, and how much was recorded by then.</summary>
     public readonly struct SectionStart
     {
-        internal SectionStart(long at, long recorded)
+        internal SectionStart(long at, long recorded, long used = 0L, long recordedBytes = 0L)
         {
             At = at;
             Recorded = recorded;
+            Used = used;
+            RecordedBytes = recordedBytes;
         }
+
+        internal long Used { get; }
+
+        internal long RecordedBytes { get; }
 
         internal long At { get; }
 
