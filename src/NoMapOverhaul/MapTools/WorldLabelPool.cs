@@ -69,7 +69,7 @@ internal sealed class WorldLabelPool : IWorldLabels
         }
 
         var camera = SceneSingleton<CameraStateManager>.i?.mainCamera;
-        _camera = _source != null && camera != null ? camera : null;
+        _camera = _source != null && camera != null && _source.transform.parent.gameObject.activeInHierarchy ? camera : null;
         _used = 0;
         var rings = ModTimings.Start();
         _rings.Begin(_source != null ? _source.transform.parent : null, _camera);
