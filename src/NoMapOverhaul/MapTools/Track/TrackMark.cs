@@ -48,6 +48,9 @@ public sealed class TrackMark : MapShape
     private string? _reference;
     private string? _textBesideFormation;
 
+    /// <summary>The buffer the block's text is written into, kept so a block that comes out the same costs no string.</summary>
+    private char[] _chars = Array.Empty<char>();
+
     /// <summary>The emergency line of <see cref="Text"/>, drawn in a colour of its own, or null for no emergency.</summary>
     public LineAccent? Accent { get; private set; }
 
@@ -90,10 +93,14 @@ public sealed class TrackMark : MapShape
         _reading = reading;
         _reference = reference;
         _textBesideFormation = null;
-        var text = TrackBlock.Format(reading, Trend, reference, units);
-        var line = EmergencyRules.BlockLine(emergency);
-        var color = EmergencyRules.LineColor(emergency);
-        Accent = LineAccent.Find(text, line, color);
+        var length = TrackBlock.Write(ref _chars, reading, Trend, reference, units);
+        var text = Text;
+        if (!_chars.AsSpan(0, length).SequenceEqual(text))
+        {
+            text = new string(_chars, 0, length);
+            Accent = LineAccent.Find(text, EmergencyRules.BlockLine(emergency), EmergencyRules.LineColor(emergency));
+        }
+
         _emergency = emergency;
         GlideScale? glide = glideDeviation is { } deviation ? GlidePath.Scale(deviation, units) : null;
         if (glide is { } scale && Glide is { } shown && scale.Text == shown.Text)
@@ -103,7 +110,7 @@ public sealed class TrackMark : MapShape
 
         if (text != Text || offNorm != OffNorm || !Nullable.Equals(glide, Glide))
         {
-            Text = text == Text ? Text : text;
+            Text = text;
             OffNorm = offNorm;
             Glide = glide;
             _revision++;

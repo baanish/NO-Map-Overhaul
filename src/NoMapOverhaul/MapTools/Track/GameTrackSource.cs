@@ -61,18 +61,12 @@ internal sealed class GameTrackSource : ITrackSource
 
     public void Log(string message) => _log.LogInfo(message);
 
+    public bool CanTrack(uint unitId) => Trackable(unitId) != null;
+
     public bool TryRead(uint unitId, out AircraftReading reading)
     {
         reading = default;
-        if (!UnitRegistry.TryGetUnit(new PersistentID { Id = unitId }, out var unit) || unit == null || unit.disabled ||
-            unit is not Aircraft aircraft || aircraft.definition == null)
-        {
-            return false;
-        }
-
-        var map = SceneSingleton<DynamicMap>.i;
-        var hq = map != null ? map.HQ : null;
-        if (hq != null && aircraft.NetworkHQ != null && aircraft.NetworkHQ != hq && !hq.IsTargetPositionAccurate(aircraft, 20f))
+        if (Trackable(unitId) is not { } aircraft)
         {
             return false;
         }
@@ -88,6 +82,26 @@ internal sealed class GameTrackSource : ITrackSource
         reading = new AircraftReading(aircraft.definition.unitName ?? string.Empty, callsign, name,
             new WorldVector(global.x, global.y, global.z), aircraft.speed, aircraft.transform.eulerAngles.y);
         return true;
+    }
+
+    /// <summary>
+    /// The aircraft while it may be tracked: one whose speed, altitude and heading the tooltip shows, from the same
+    /// check <see cref="TryRead"/> makes before it reads any of them. Null for anything else, an enemy whose fix is
+    /// lost included.
+    /// </summary>
+    private static Aircraft? Trackable(uint unitId)
+    {
+        if (!UnitRegistry.TryGetUnit(new PersistentID { Id = unitId }, out var unit) || unit == null || unit.disabled ||
+            unit is not Aircraft aircraft || aircraft.definition == null)
+        {
+            return null;
+        }
+
+        var map = SceneSingleton<DynamicMap>.i;
+        var hq = map != null ? map.HQ : null;
+        return hq != null && aircraft.NetworkHQ != null && aircraft.NetworkHQ != hq && !hq.IsTargetPositionAccurate(aircraft, 20f)
+            ? null
+            : aircraft;
     }
 
     /// <summary>
