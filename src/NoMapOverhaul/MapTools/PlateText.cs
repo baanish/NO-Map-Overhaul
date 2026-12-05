@@ -86,7 +86,7 @@ internal sealed class PlateText
 
         _typesetter.text = NoteFont.Filter(text, _typesetter.font);
         _typesetter.fontSize = size;
-        _typesetter.ForceMeshUpdate(ignoreActiveState: true);
+        var typeset = TextTypesetting.TypesetNow(_typesetter);
         glyphs.Corners = 0;
         glyphs.Materials.Clear();
         glyphs.Font = _typesetter.font;
@@ -96,10 +96,10 @@ internal sealed class PlateText
         ranges.Clear();
         glyphs.Version++;
         var info = _typesetter.textInfo;
-        glyphs.Ready = info != null;
-        if (info == null)
+        glyphs.Ready = typeset;
+        if (!typeset)
         {
-            // Not awake yet: the layer was made under an inactive map. No glyphs, so the label tries again next draw.
+            // Not awake yet, or under a map gone inactive. No glyphs, so the label tries again next draw.
             return Vector2.zero;
         }
 
