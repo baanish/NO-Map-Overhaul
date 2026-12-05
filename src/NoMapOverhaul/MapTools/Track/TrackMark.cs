@@ -75,9 +75,14 @@ public sealed class TrackMark : MapShape
         TextBesideFormation = TrackBlock.Format(reading, Trend, reference, units, besideFormation: true);
         var text = TrackBlock.Format(reading, Trend, reference, units);
         GlideScale? glide = glideDeviation is { } deviation ? GlidePath.Scale(deviation, units) : null;
+        if (glide is { } scale && Glide is { } shown && scale.Text == shown.Text)
+        {
+            glide = new GlideScale(scale.Caret, shown.Text);
+        }
+
         if (text != Text || offNorm != OffNorm || !Nullable.Equals(glide, Glide))
         {
-            Text = text;
+            Text = text == Text ? Text : text;
             OffNorm = offNorm;
             Glide = glide;
             _revision++;
