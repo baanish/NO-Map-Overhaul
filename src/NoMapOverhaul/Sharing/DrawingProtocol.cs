@@ -402,6 +402,7 @@ public static class DrawingProtocol
                 writer.Write((byte)((pick.Reverse ? 1 : 0) | (pick.PatternLeft ? 2 : 0) | (pick.Orbit ? 4 : 0) | (pick.Vtol ? 8 : 0)));
                 break;
             case RunwayInUse inUse:
+                Require(++points <= MaxGeometryPoints);
                 Require(inUse.Airbase.Length > 0); WriteText(writer, inUse.Airbase, RunwayPick.MaxAirbaseLength);
                 Require(inUse.Runway is >= 0 and <= byte.MaxValue);
                 writer.Write((byte)inUse.Runway); writer.Write(inUse.Reverse);
@@ -494,6 +495,7 @@ public static class DrawingProtocol
                     color);
                 break;
             case 8:
+                Require(++points <= MaxGeometryPoints);
                 var inUseAirbase = ReadText(reader, RunwayPick.MaxAirbaseLength); Require(inUseAirbase.Length > 0);
                 var inUseRunway = reader.ReadByte(); var reverse = reader.ReadByte(); Require(reverse <= 1);
                 shape = new RunwayInUse(inUseAirbase, inUseRunway, reverse == 1, color);

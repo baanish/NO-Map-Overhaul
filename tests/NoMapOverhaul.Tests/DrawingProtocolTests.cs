@@ -23,7 +23,7 @@ internal static class DrawingProtocolTests
         ("shared BRA wire keeps unit IDs and fixed geometry while rejecting sender track data", BearingWire),
         ("drawing protocol shares single-click pen dots and rejects empty strokes", PenDots),
         ("a shared runway pick keeps its airbase, runway end, slot, side and pilot", PickWire),
-        ("a shared runway in use keeps its airbase and runway end", InUseWire),
+        ("a shared runway in use keeps its airbase and runway end, and counts one point like the received store", InUseWire),
         ("drawing protocol preserves handshake subscriptions and sessions", Handshakes),
         ("drawing protocol rejects other versions on every packet kind and tells them from malformed data", PreviousVersion),
         ("native drawing header reads only the fixed prefix before version filtering", NativeHeader),
@@ -282,6 +282,9 @@ internal static class DrawingProtocolTests
         Reject(Replace(near, flag, new byte[] { 2 }));
         Reject(Packet(InUse(airbase: "")));
         Reject(Packet(InUse(runway: 256)));
+        PenStroke Pen(int points) => Stamp(new PenStroke(Enumerable.Repeat(Vector2.One, points).ToArray(), Color), 2);
+        Decode(Encode(Packet(InUse(), Pen(DrawingProtocol.MaxGeometryPoints - 1))));
+        Reject(Packet(InUse(), Pen(DrawingProtocol.MaxGeometryPoints)));
     }
 
     private static void AnchoredWire()
