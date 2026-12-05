@@ -9,9 +9,9 @@ This guide is for players. [Sharing](SHARING.md) is the technical reference: the
 Everyone in the flight does this:
 
 1. Install NO Map Overhaul 0.6.0, and join the same side in a Steam multiplayer game.
-2. Open the full map and press `H` to open the tools menu. The band along its top reads **Draw to Local**. Click **Channels**, near the bottom of the menu.
+2. Open the full map and press `H` to open the tools menu. The band along its top reads `DRAW TO Local`. Click **Channels**, near the bottom of the menu.
 3. In **Broadcast**, type the flight's channel name, such as `viper`. Click **Sharing: Off** so it reads **Sharing: On**, then click **Apply**.
-4. The band now reads **Draw to viper** and **Sharing on**. Draw something, and it shows on your flight's maps once your games pair. To check, read the status under **Sharing** in the menu: `Broadcast: viper. Sharing with 3 teammate(s).`
+4. The band now reads `DRAW TO viper` and `SHARING ON`. Draw something, and it shows on your flight's maps once your games pair. To check, read the status under **Sharing** in the menu: `Broadcast: viper. Sharing with 3 teammate(s).`
 
 ![The Channels page with alpha, bravo and charlie under Broadcast, command under Receive only, Sharing: On, and the status line reading Waiting for a Steam team session](images/sharing-channels.jpg)
 
@@ -142,7 +142,7 @@ Work down this list with the teammate who doesn't pair:
 
 1. Both of you are on the same side, in the same Steam multiplayer mission.
 2. Both of you have 0.6.0 installed. Check that the mod loaded (see the [install guide](INSTALL.md)).
-3. Both of you show **Sharing on** on the band.
+3. Both of your bands read `SHARING ON`.
 4. Both of you have at least one channel listed. A player with both lists empty doesn't share at all.
 5. Pairing starts when the second of you turns sharing on. Check the status line again after a few seconds.
 

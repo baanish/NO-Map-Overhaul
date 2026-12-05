@@ -45,7 +45,7 @@ Under the swatches is a row for up to six colours of your own. Click **+** to op
 
 Under the colours, the menu names the picked tool and says what your next click does. It also holds that tool's buttons, such as **Skip** and **Restart** for a route, or the preset circle sizes. When something can't be done, such as when a limit is reached, the name and hint turn amber and say why. Sharing's switch, its status, and your channels come last.
 
-When the screen leaves no room left of the map, as on a screen about as tall as it is wide, the menu moves inside the map's top-left corner instead.
+When the screen leaves no room left of the map, as on a 5:4 or squarer screen, the menu moves inside the map's top-left corner instead.
 
 ## Waypoint
 
@@ -147,7 +147,7 @@ In [ATC mode](USER_GUIDE.md#atc-mode), every aircraft within 10 nm of a friendly
 
 ## Runway
 
-The Runway tool targets one end of a friendly runway or carrier deck, so its approach line and traffic pattern show wherever you are. Point near a runway end and a bar across its threshold, with a short stub of centre line, marks the end a click picks. Click to target it. **Flip** in the menu moves the targeted end's traffic pattern to the other side. Click the targeted end again, right click it, or click **Clear** to go back to the nearest runway's line. The target isn't a drawing: undo and the rail's **Clear** leave it alone, and it's shared only on a Broadcast channel named `ATC`. In [ATC mode](USER_GUIDE.md#atc-mode), a click puts an end in use at its airbase instead of targeting it, and teammates see that end's pattern in their drawing colour, turning red while they target another end there. The [user guide](USER_GUIDE.md#targeting-a-runway) covers what the line and the pattern show.
+The Runway tool targets one end of a friendly runway or carrier deck, so its approach line and traffic pattern show wherever you are. Point near a runway end and a bar across its threshold, with a short stub of centre line, marks the end a click picks. Click to target it. **Flip** in the menu moves the targeted end's traffic pattern to the other side. Click the targeted end again, right click it, or click **Clear** to go back to the nearest runway's line. The target isn't a drawing: undo and the **Clear** under the tools leave it alone, and it's shared only on a Broadcast channel named `ATC`. In [ATC mode](USER_GUIDE.md#atc-mode), a click puts an end in use at its airbase instead of targeting it, and teammates see that end's pattern in their drawing colour, turning red while they target another end there. The [user guide](USER_GUIDE.md#targeting-a-runway) covers what the line and the pattern show.
 
 ## Planning ideas
 
