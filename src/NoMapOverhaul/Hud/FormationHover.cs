@@ -65,7 +65,7 @@ internal sealed class FormationHover
 
         var hud = SceneSingleton<CombatHUD>.i;
         var own = hud != null ? hud.aircraft : null;
-        if (!EnsureReadout(own != null))
+        if (!EnsureReadout(hud))
         {
             return;
         }
@@ -228,10 +228,15 @@ internal sealed class FormationHover
         }
     }
 
-    /// <summary>Only look for the readout while in an aircraft. Retry at most once a second until leaving the aircraft.</summary>
-    private bool EnsureReadout(bool hasAircraft)
+    /// <summary>
+    /// Only look for the readout while in an aircraft, and then on the HUD's icon layer, where the game keeps it, rather
+    /// than across the whole scene, which costs milliseconds in a busy mission. Retry at most once a second until
+    /// leaving the aircraft.
+    /// </summary>
+    private bool EnsureReadout(CombatHUD? hud)
     {
-        if (!hasAircraft)
+        var inAircraft = hud != null && hud.aircraft != null;
+        if (!inAircraft)
         {
             _nextSearchTime = 0f;
         }
@@ -242,13 +247,13 @@ internal sealed class FormationHover
         }
 
         Reset();
-        if (!hasAircraft || Time.unscaledTime < _nextSearchTime)
+        if (!inAircraft || Time.unscaledTime < _nextSearchTime)
         {
             return false;
         }
 
         _nextSearchTime = Time.unscaledTime + 1f;
-        var allyInfo = Object.FindObjectOfType<AllyInfo>();
+        var allyInfo = FindAllyInfo(hud!);
         if (allyInfo == null || LabelField!.GetValue(allyInfo) is not TextMeshProUGUI label)
         {
             return false;
@@ -262,6 +267,13 @@ internal sealed class FormationHover
         _right = CreateText(_holder, label, "BaanishFormationRight", 0f, BesideMarker, TextAlignmentOptions.MidlineLeft);
         return true;
     }
+
+    /// <summary>
+    /// The game's hover label, which sits on the HUD's icon layer among the markers: looked for there and among the HUD's
+    /// own children rather than through every object in the scene.
+    /// </summary>
+    private static AllyInfo? FindAllyInfo(CombatHUD hud) =>
+        (hud.iconLayer != null ? hud.iconLayer.GetComponentInChildren<AllyInfo>() : null) ?? hud.GetComponentInChildren<AllyInfo>();
 
     /// <summary>A hidden text in the label's font, its near edge <paramref name="x"/> units from the holder's centre.</summary>
     private static TextMeshProUGUI CreateText(RectTransform holder, TextMeshProUGUI label, string name, float pivotX, float x, TextAlignmentOptions alignment)
