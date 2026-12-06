@@ -97,6 +97,7 @@ public sealed class Plugin : BaseUnityPlugin
         _mapTools.RequestSharedErase = _sharing.RequestErase;
         _mapTools.CanRequestSharedErase = _sharing.CanRequestErase;
         _mapTools.OwnerName = _sharing.OwnerName;
+        _mapTools.BroadcastersOn = _sharing.BroadcastersOn;
         _performance.Counts = PerformanceCounts;
         _performance.Context = PerformanceContext;
         _performance.Teammates = _sharing.TakeTeammates;

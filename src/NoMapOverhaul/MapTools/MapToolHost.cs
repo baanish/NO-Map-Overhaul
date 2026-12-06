@@ -70,6 +70,9 @@ internal sealed class MapToolHost
     private PerfSharing? _configuredPerf;
     private (string Channel, string Error, bool Enabled, string Transport, bool Atc) _sharingStatusKey;
     private string _sharingStatus = string.Empty;
+    private List<string>? _broadcasters;
+    private string _broadcastersChannel = string.Empty;
+    private float _nextBroadcasters;
     private bool _editingChannels;
 
     /// <summary>How long the closed menu shows its band after a channel key picks a channel.</summary>
@@ -297,6 +300,9 @@ internal sealed class MapToolHost
     /// <summary>A received drawing's owner's name on the game's roster, or null; see <see cref="DrawingAuthor"/>.</summary>
     public System.Func<ulong, string?>? OwnerName { private get; set; }
 
+    /// <summary>The teammates broadcasting on a channel now; see <see cref="ChannelBroadcasters"/>.</summary>
+    public System.Func<string, List<string>>? BroadcastersOn { private get; set; }
+
     public MapToolHost(ModSettings settings, ApproachRunways runways)
     {
         _settings = settings;
@@ -405,7 +411,8 @@ internal sealed class MapToolHost
 
             _menu.Render(map, _tools, _icons, _keys, _active, _store, _context.Color, _customColors, hudStyle, ChannelStatus(), Channels,
                 ReceiveChannels, MenuPlan.Share(_settings.MapSharingEnabled.Value && ChannelsValid, _store.DrawingChannel.Length > 0,
-                    ReceiveChannels.Names.Count > 0, SharingConnected), AtcMode, _settings.MapToolAtcMode.Value, UnityEngine.Time.unscaledTime < _bandFlashUntil);
+                    ReceiveChannels.Names.Count > 0, SharingConnected), AtcMode, _settings.MapToolAtcMode.Value, UnityEngine.Time.unscaledTime < _bandFlashUntil,
+                Broadcasters());
         }
         else
         {
@@ -702,6 +709,36 @@ internal sealed class MapToolHost
         var held = BepInEx.UnityInput.Current.SupportedKeyCodes.Where(key => key != shortcut.MainKey && key != KeyCode.None &&
             (key < KeyCode.Mouse0 || key > KeyCode.Mouse6 || shortcut.Modifiers.Contains(key)) && Input.GetKey(key));
         return ChannelKeyModifiers.Match(shortcut.Modifiers, held, KeyCode.LeftShift, KeyCode.RightShift);
+    }
+
+    /// <summary>
+    /// The teammates on the drawing channel for the menu, or null with the setting off or no channel to draw to. Asked
+    /// for again twice a second and when the channel changes, and the same list while the names stay the same, so the
+    /// menu lays out again only when they change.
+    /// </summary>
+    private List<string>? Broadcasters()
+    {
+        var channel = _store.DrawingChannel;
+        if (!_settings.ShowChannelBroadcasters.Value || BroadcastersOn == null || channel.Length == 0)
+        {
+            return _broadcasters = null;
+        }
+
+        var now = UnityEngine.Time.unscaledTime;
+        if (_broadcasters != null && channel == _broadcastersChannel && now < _nextBroadcasters)
+        {
+            return _broadcasters;
+        }
+
+        _broadcastersChannel = channel;
+        _nextBroadcasters = now + 0.5f;
+        var names = BroadcastersOn(channel);
+        if (_broadcasters == null || !names.SequenceEqual(_broadcasters))
+        {
+            _broadcasters = names;
+        }
+
+        return _broadcasters;
     }
 
     private string ChannelStatus()
