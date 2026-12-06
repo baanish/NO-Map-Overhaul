@@ -4,14 +4,14 @@ using BepInEx.Configuration;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
-using static NoMapOverhaul.MapTools.MenuLayout;
-using static NoMapOverhaul.MapTools.RailGrid;
+using static NoMapOverhaul.MapTools.MenuPlan;
 
 namespace NoMapOverhaul.MapTools;
 
 /// <summary>
 /// What a click in the menu asked for. Tool, Option, Swatch, and the custom swatch commands carry an index; a custom
-/// swatch's is its slot, where the slot just past the custom colours is the + that opens the colour picker.
+/// swatch's is its slot, where the slot just past the custom colours opens the colour picker. StepChannel carries the
+/// number of channels to step by, negative for back.
 /// </summary>
 internal enum MenuCommand
 {
@@ -25,174 +25,169 @@ internal enum MenuCommand
     Undo,
     Redo,
     Clear,
+    StepChannel,
+    ToggleSharing,
+    EditChannels,
 }
 
 /// <summary>
-/// The map tools' menu on the full map: a slim rail of line icons, and a strip that names the picked tool, says
-/// what a click does, and holds the tool's option buttons, in the game's MFD green on dark. The rail holds the Tools head,
-/// which opens and closes it, a cell per tool, Undo, Redo, and Clear, and the colour swatches: the built-in six, then a
-/// row of the player's own colours with a + in the first free slot (<see cref="MapColorPanel"/>). Hovering a cell names it,
-/// with its key. A warning turns the strip amber and badges the tool that raised it.
-/// Where there's room, the rail stands left of the map in columns and the strip above it, so the map stays clear; each
-/// falls back to the map's top-left corner, where together they frame the corner as an L (<see cref="MenuLayout"/>).
-/// Sizes are the design's pixels at 2560x1440 (see docs/DESIGN.md), turned into map canvas units by <see cref="Px"/>, so
-/// the menu scales with the game's UI. Text is in the HUD label's font, as the runway numbers are.
-/// Inside the map it is built on the map's own canvas, after the map, so it takes clicks before the map under it.
-/// Outside, the map's <c>RectMask2D</c> would clip it, so it sits beside the map on the map's parent canvas, last, which
-/// draws over the game's HUD canvas. It hides whenever the map isn't the full map. Under the menu lies the
-/// <see cref="MapPointerCatcher"/> that covers the map while a tool is active. Clicks only record a
-/// <see cref="MenuCommand"/>; the host applies it in the plugin's guarded update, so nothing the menu starts can throw
-/// inside Unity's event system.
+/// The map tools' menu on the full map, in the game's MFD green on dark. Closed, it is the Tools button alone, just left
+/// of the map's top-left corner. Open, a band beside the button names the channel being drawn to, with two arrows (and the
+/// mouse wheel over the band) that step through the broadcast channels, and says how sharing stands. Below the band hangs
+/// one column: the tool grid with its keys, Undo, Redo and Clear, the colour swatches (the built-in six and a + in the
+/// first row, the player's own in the second, see <see cref="MapColorPanel"/>), the picked tool's name, hint and options,
+/// then sharing: its switch, the Channels button, the status, and the broadcast and receive lists. Channels swaps the
+/// column for the channel editor (<see cref="MapChannelsPage"/>). A warning turns the tool's name and hint amber. While
+/// the menu is closed, <c>flash</c> shows the band alone, so a channel picked by its key is seen.
+/// <see cref="MenuPlan"/> holds the layout, in the design's pixels at 2560x1440 from the menu's origin, turned into map
+/// canvas units by <see cref="Px"/>, so the menu scales with the game's UI. Text is in the HUD label's font.
+/// Where the screen has room left of the map the menu stands there, on the map's parent canvas, since the map's
+/// <c>RectMask2D</c> would clip it; otherwise it sits a little inside the map's corner, on the map's own canvas. It hides
+/// whenever the map isn't the full map. Under the menu lies the <see cref="MapPointerCatcher"/> that covers the map while
+/// a tool is active. Clicks only record a <see cref="MenuCommand"/>; the host applies it in the plugin's guarded update,
+/// so nothing the menu starts can throw inside Unity's event system.
 /// </summary>
 internal sealed class MapToolMenu
 {
-    /// <summary>Canvas units per design pixel: the design is drawn at 2560x1440, where the map canvas scales by 4/3.</summary>
+    /// <summary>Map canvas units per design pixel.</summary>
     private const float Px = 0.75f;
-
     private const float SwatchChip = 14f;
     private const float SwatchRing = 20f;
-    private const float Chamfer = 6f;
-
-    /// <summary>Above and below a wrapped hint, inside the strip it makes taller than the head.</summary>
-    private const float StripTextPad = 4f;
-
-    private const float ButtonHeight = 28f;
-
-    /// <summary>A second row holds the buttons with the margin below them that one row has.</summary>
-    private const float SecondRowHeight = ButtonHeight + (HeadHeight - ButtonHeight) * 0.5f;
-
-    private const float CounterGap = 18f;
-    private const float ButtonMinWidth = 32f;
-    private const float TagHeight = 28f;
-    private const float TagPad = 12f;
-    private const float WarnIconWidth = 24f;
-
-    /// <summary>Between the colour picker and the map's edge, or the rail or strip inside the map.</summary>
     private const float PanelMargin = 8f;
-
-    private const float NameSize = 13f;
-    private const float HintSize = 15f;
     private const float AuthorSize = 15f;
-    private const float HeadLabelSize = 10f;
-
-    /// <summary>Letter spacing in TextMeshPro's hundredths of an em: 1.5 px on 13 px caps, 1 px on buttons, 0.5 px on the head label.</summary>
-    private const float NameTracking = 1.5f / NameSize * 100f;
-
-    private const float ButtonTracking = 1f / NameSize * 100f;
-    private const float HeadTracking = 0.5f / HeadLabelSize * 100f;
-
-    /// <summary>Edges fade over one design pixel.</summary>
     private const float Feather = Px;
-
-    private const float RestOpacity = 0.72f;
-    private const float DisabledOpacity = 0.22f;
+    private const float DimOpacity = 0.6f;
+    private const float DisabledOpacity = 0.35f;
     private const int MaxOptions = 6;
     private const string FullStatus = "Drawing limit reached: erase or undo to draw more.";
 
     private static readonly Color Ground = Rgb(0x050E07, 0.78f);
     private static readonly Color Rim = Rgb(0x2BE127, 0.32f);
     private static readonly Color Green = Rgb(0x41FF52, 1f);
+    private static readonly Color Dim = Rgb(0x41FF52, DimOpacity);
     private static readonly Color HudGreen = Rgb(0x2BE127, 1f);
     private static readonly Color Ink = Rgb(0x03140A, 1f);
     private static readonly Color HintColor = Rgb(0xC8F5CD, 1f);
     private static readonly Color WarnColor = Rgb(0xFFB23E, 1f);
     private static readonly Color RingColor = Rgb(0xE8FFE8, 1f);
 
-    /// <summary>Cell and button fills: the HUD green at 0% at rest, 16% under the cursor, 32% pressed.</summary>
+    /// <summary>A cell's fill is the HUD green, faded by the button: clear at rest, a wash under the pointer.</summary>
     private static readonly ColorBlock CellLook = Look(0f, 0.16f, 0.32f);
 
-    /// <summary>The picked tool or option: a solid fill, with its icon or text in <see cref="Ink"/>.</summary>
+    /// <summary>A picked cell's fill stays solid.</summary>
     private static readonly ColorBlock PickedLook = Look(0.9f, 0.9f, 0.9f);
 
     private readonly ModSettings _settings;
-    private readonly List<RailCell> _cells = new();
-
-    /// <summary>The "coming soon" cells after the tools, up to <see cref="RailGrid.ToolSlots"/>. They take no clicks but show their tag.</summary>
-    private readonly List<RailCell> _comingSoon = new();
-    private readonly List<StripButton> _options = new();
+    private readonly MeasureText _measureText;
+    private readonly List<Cell> _toolCells = new();
+    private readonly List<OptionButton> _options = new();
+    private readonly List<string> _optionTexts = new();
     private readonly List<(TextMeshProUGUI Text, FontStyles Extra)> _texts = new();
-    private readonly List<RectTransform> _swatches = new();
-    private readonly List<CustomSwatch> _customSwatches = new();
-    private readonly List<RectTransform> _areas = new(2);
-    private readonly List<Vector2> _outline = new();
+    private readonly List<GameObject> _customSwatches = new();
+    private readonly List<Image> _customChips = new();
+    private readonly List<RectTransform> _areas = new(3);
     private readonly Vector3[] _corners = new Vector3[4];
     private RectTransform? _root;
     private RectTransform? _outside;
-    private RectTransform _rail = null!;
-    private RectTransform _strip = null!;
-    private GameObject _open = null!;
-    private PolygonGraphic _railFill = null!;
-    private PolygonGraphic _stripFill = null!;
-    private StrokeGraphic _frameRim = null!;
-    private StrokeGraphic _stripRim = null!;
+    private RectTransform _panel = null!;
+    private PolygonGraphic _bandFill = null!;
+    private Image _bodyFill = null!;
+    private StrokeGraphic _rim = null!;
     private StrokeGraphic _dividers = null!;
-    private RailCell _head = null!;
-    private TextMeshProUGUI _headLabel = null!;
-    private RailCell _undo = null!;
-    private RailCell _redo = null!;
-    private RailCell _clear = null!;
-    private TextMeshProUGUI _name = null!;
-    private StrokeGraphic _nameDivider = null!;
-    private Image _warnBar = null!;
+    private Cell _head = null!;
+    private Image _headLine = null!;
+    private GameObject _band = null!;
+    private MenuHover _bandHover = null!;
+    private Image _bandTool = null!;
+    private StrokeGraphic _bandIcon = null!;
     private StrokeGraphic _warnIcon = null!;
-    private TextMeshProUGUI _hint = null!;
-    private TextMeshProUGUI _suffix = null!;
-    private TextMeshProUGUI _counter = null!;
+    private TextMeshProUGUI _drawToLabel = null!;
+    private TextMeshProUGUI _posText = null!;
+    private TextMeshProUGUI _shareText = null!;
+    private Image _atcBadge = null!;
+    private StepButton _previous = null!;
+    private StepButton _next = null!;
+    private TextMeshProUGUI[] _nameLines = null!;
+    private GameObject _main = null!;
+    private Cell _undo = null!;
+    private Cell _redo = null!;
+    private Cell _clear = null!;
+    private GameObject _plus = null!;
     private StrokeGraphic _swatchRing = null!;
-    private RectTransform _tag = null!;
-    private TextMeshProUGUI _tagName = null!;
-    private TextMeshProUGUI _tagKey = null!;
-    private StrokeGraphic _tagKeyBox = null!;
+    private TextMeshProUGUI _toolName = null!;
+    private TextMeshProUGUI _counter = null!;
+    private TextMeshProUGUI[] _hintLines = null!;
+    private TextMeshProUGUI _suffix = null!;
+    private TextMeshProUGUI _sharingLabel = null!;
+    private OptionButton _sharingSwitch = null!;
+    private OptionButton _channelsButton = null!;
+    private TextMeshProUGUI[] _statusLines = null!;
+    private TextMeshProUGUI _broadcastLabel = null!;
+    private TextMeshProUGUI[] _broadcastLines = null!;
+    private TextMeshProUGUI _receiveLabel = null!;
+    private TextMeshProUGUI[] _receiveLines = null!;
+    private TextMeshProUGUI _measure = null!;
     private OutlinedText _authorLabel = null!;
     private string? _shownAuthor;
     private TextMeshProUGUI? _authorFont;
     private Vector2 _authorSize;
     private Vector2 _authorAt;
     private readonly List<PixelBox> _authorObstacles = new();
-
-    /// <summary>The map's rect on screen in pixels, Y down, the screen pixels per design pixel, and the game's HUD, as last placed.</summary>
     private PixelBox _mapBox;
     private float _pixelsPerDesign;
     private PixelBox[] _hud = System.Array.Empty<PixelBox>();
     private TextMeshProUGUI? _fontSource;
     private (MenuCommand Command, int Index) _command;
-    private RailGrid _grid = null!;
-    private RailPlacement _railPlace;
-    private StripPlacement _stripPlace;
+    private MenuPlace _place;
 
-    /// <summary>The map's rect on screen and the screen's size when the menu was last placed; null once the map closes.</summary>
+    /// <summary>The map's screen rectangle and the screen size the menu was last placed for.</summary>
     private (Rect Map, int Width, int Height)? _placedFor;
 
+    /// <summary>What the last layout showed; a difference in any of them lays the menu out again.</summary>
+    private int _shape = -1;
+    private bool _page;
     private int _shownTool = -2;
-    private int _shownSwatch = -2;
-    private IReadOnlyList<ShapeColor>? _shownCustom;
-    private bool _plusBright;
-    private RailCell? _shownTag;
-    private bool _stripDirty;
-    private int _panelLayoutVersion;
-    private string _status = string.Empty;
-    private string _toolStatus = string.Empty;
-    private string _sharingStatus = string.Empty;
+    private string _hint = string.Empty;
     private bool _warning;
-    private IReadOnlyList<string>? _optionLabels;
-    private int _optionCount;
     private int _pickedOption;
     private string _optionSuffix = string.Empty;
     private string _count = string.Empty;
+    private string _status = string.Empty;
+    private string _drawTo = string.Empty;
+    private IReadOnlyList<string>? _broadcastNames;
+    private IReadOnlyList<string>? _receiveNames;
+    private string _pos = string.Empty;
+    private int _share = -1;
+    private bool _atc;
+    private bool _sharingOn;
+    private bool _dirty;
 
-    public MapToolMenu(ModSettings settings) => _settings = settings;
+    /// <summary>Frames left to lay out again after a build or a font change, while TextMeshPro wakes and measures.</summary>
+    private int _settle;
+    private int _shownSwatch = -2;
+    private IReadOnlyList<ShapeColor>? _shownCustom;
+    private int _colorPanelVersion;
+
+    public MapToolMenu(ModSettings settings)
+    {
+        _settings = settings;
+        _measureText = (text, size) => _measure.GetPreferredValues(text).x / Px * (size / NameSize);
+    }
 
     public MapPointerCatcher? Catcher { get; private set; }
-    public MapSharingPanel? Sharing { get; private set; }
+
+    /// <summary>The channel editor that replaces the column, or null before the menu is built.</summary>
+    public MapChannelsPage? Channels { get; private set; }
+
     public MapColorPanel? ColorPanel { get; private set; }
 
-    /// <summary>The rail and the strip while they sit inside the map, for map labels to keep clear of. Inactive ones aren't showing.</summary>
+    /// <summary>The parts of the menu over the map, which drawn labels keep clear of.</summary>
     public IReadOnlyList<RectTransform> Areas => _areas;
 
-    /// <summary>Goes up whenever <see cref="Areas"/> open, close, or change size.</summary>
+    /// <summary>Goes up whenever an area moves, resizes, shows or hides.</summary>
     public int LayoutVersion { get; private set; }
 
-    /// <summary>The click recorded since the last call, if any.</summary>
+    /// <summary>The command recorded since the last call, and forgets it.</summary>
     public (MenuCommand Command, int Index) TakeCommand()
     {
         var command = _command;
@@ -201,33 +196,37 @@ internal sealed class MapToolMenu
     }
 
     /// <summary>
-    /// Per frame while the full map is open. <paramref name="activeTool"/> is -1 while the rail is closed, and
-    /// <paramref name="customColors"/> are the player's own swatches, a new list whenever they change.
+    /// Shows the menu on the full map: open with the tool at <paramref name="activeTool"/>, or closed for -1, when
+    /// <paramref name="flash"/> shows the band alone.
     /// </summary>
     public void Render(DynamicMap map, IReadOnlyList<MapTool> tools, IReadOnlyList<RailIcon> icons,
         IReadOnlyList<ConfigEntry<KeyboardShortcut>> keys, int activeTool, ShapeStore store, ShapeColor color, IReadOnlyList<ShapeColor> customColors,
-        TextMeshProUGUI? hudStyle, string sharingStatus, DrawingChannels broadcast, DrawingChannels receive)
+        TextMeshProUGUI? hudStyle, string sharingStatus, DrawingChannels broadcast, DrawingChannels receive, ShareState share, bool atc, bool flash)
     {
-        EnsureBuilt(map, tools, icons, keys);
-        Place(map, tools.Count);
+        EnsureBuilt(map, tools, icons);
+        PlaceMenu(map);
         var open = activeTool >= 0;
         SetActive(_root!.gameObject, true);
         SetActive(_outside!.gameObject, true);
         SetActive(Catcher!.gameObject, open);
-        Sharing!.Render(broadcast, receive, _settings.MapSharingEnabled.Value, sharingStatus, hudStyle);
-        Sharing.SetVisible(open);
+        var sharingOn = _settings.MapSharingEnabled.Value;
+        Channels!.Render(broadcast, receive, sharingOn, sharingStatus, hudStyle);
         if (!open)
         {
             ColorPanel!.Close();
+            if (Channels.Open)
+            {
+                Channels.Close();
+            }
         }
 
         ColorPanel!.Render(hudStyle);
-        var panels = Sharing.LayoutVersion + ColorPanel.LayoutVersion; // each only goes up
-        if (_panelLayoutVersion != panels)
+        if (_colorPanelVersion != ColorPanel.LayoutVersion)
         {
-            _panelLayoutVersion = panels;
+            _colorPanelVersion = ColorPanel.LayoutVersion;
             LayoutVersion++;
         }
+
         if (!ReferenceEquals(hudStyle, _fontSource) && hudStyle != null)
         {
             _fontSource = hudStyle;
@@ -238,76 +237,138 @@ internal sealed class MapToolMenu
                 text.fontStyle = hudStyle.fontStyle | extra;
             }
 
-            _stripDirty = true;
-            _shownTag = null; // measured in the old font
+            _settle = 2;
         }
 
-        if (activeTool != _shownTool)
-        {
-            _shownTool = activeTool;
-            SetActive(_open, open);
-            SetActive(_strip.gameObject, open);
-            _stripDirty = true;
-        }
-
+        var hint = string.Empty;
+        var warning = false;
         if (open)
         {
-            ReadStrip(tools[activeTool], store, sharingStatus);
+            var tool = tools[activeTool];
+            hint = tool.Status;
+            warning = tool.Warning;
+            if (hint.Length == 0 && store.IsFull)
+            {
+                hint = FullStatus;
+                warning = true;
+            }
+
+            var labels = tool.Options;
+            var count = Mathf.Min(labels.Count, MaxOptions);
+            var same = count == _optionTexts.Count;
+            for (var i = 0; same && i < count; i++)
+            {
+                same = ReferenceEquals(labels[i], _optionTexts[i]);
+            }
+
+            if (!same)
+            {
+                _optionTexts.Clear();
+                for (var i = 0; i < count; i++)
+                {
+                    _optionTexts.Add(labels[i]);
+                }
+
+                _dirty = true;
+            }
+
+            _dirty |= Set(ref _pickedOption, tool.PickedOption) | Set(ref _optionSuffix, tool.OptionSuffix) | Set(ref _count, tool.Counter);
         }
 
-        if (_stripDirty)
+        var drawTo = store.DrawingChannel.Length == 0 ? "Local" : store.DrawingChannel;
+        if (Set(ref _drawTo, drawTo) | Set(ref _broadcastNames, broadcast.Names))
         {
-            _stripDirty = false;
-            LayoutStrip(open ? tools[activeTool].Name : string.Empty, open);
+            var index = -1;
+            for (var i = 0; i < broadcast.Names.Count && index < 0; i++)
+            {
+                if (broadcast.Names[i] == store.DrawingChannel)
+                {
+                    index = i;
+                }
+            }
+
+            _pos = index >= 0 && broadcast.Names.Count > 1 ? (index + 1) + "/" + broadcast.Names.Count : string.Empty;
+            _dirty = true;
         }
 
-        _head.Show(picked: false, interactable: true, bright: open || _head.Hover.Hovered);
-        _headLabel.color = Fade(Green, open || _head.Hover.Hovered ? 1f : RestOpacity);
-        // Right of the head, joined to it, is the open strip, which its tag would cover.
-        var hovered = _head.Hover.Hovered && !(open && !_railPlace.Outside && !_stripPlace.Outside) ? _head : null;
-        if (!open)
+        var shape = open ? MenuShape.Open : flash ? MenuShape.Band : MenuShape.Head;
+        _dirty |= Set(ref _shape, (int)shape) | Set(ref _page, open && Channels.Open) | Set(ref _shownTool, activeTool) | Set(ref _hint, hint) |
+            Set(ref _warning, warning) | Set(ref _status, sharingStatus) | Set(ref _receiveNames, receive.Names) | Set(ref _share, (int)share) |
+            Set(ref _atc, atc) | Set(ref _sharingOn, sharingOn);
+        if (_settle > 0)
         {
-            ShowTag(hovered);
+            _settle--;
+            _dirty = true;
+        }
+
+        if (_dirty)
+        {
+            _dirty = false;
+            Layout(shape, open ? tools[activeTool].Name : string.Empty, open ? icons[activeTool] : RailIcon.Tools);
+            if (open)
+            {
+                for (var i = 0; i < _toolCells.Count; i++)
+                {
+                    _toolCells[i].SetKey(KeyText(keys[i].Value));
+                }
+
+                _undo.SetKey(KeyText(_settings.MapToolUndoKey.Value));
+                _redo.SetKey(KeyText(_settings.MapToolRedoKey.Value));
+            }
+        }
+
+        _head.Show(picked: false, interactable: true);
+        if (shape != MenuShape.Head && _pos.Length > 0)
+        {
+            _previous.Show();
+            _next.Show();
+            var wheel = Input.mouseScrollDelta.y;
+            if (wheel != 0f && _bandHover.Hovered)
+            {
+                Record(MenuCommand.StepChannel, wheel > 0f ? -1 : 1);
+            }
+        }
+
+        if (!open || _page)
+        {
+            SyncInkText();
             return;
         }
 
-        for (var i = 0; i < tools.Count; i++)
+        for (var i = 0; i < _toolCells.Count; i++)
         {
-            var cell = _cells[i];
-            cell.Show(i == activeTool, interactable: true, cell.Hover.Hovered);
-            cell.Badge!.enabled = i == activeTool && _warning;
+            _toolCells[i].Show(i == activeTool, interactable: true);
         }
 
-        _undo.Show(false, store.CanUndo, _undo.Hover.Hovered);
-        _redo.Show(false, store.CanRedo, _redo.Hover.Hovered);
-        _clear.Show(false, store.Shapes.Count > 0, _clear.Hover.Hovered);
+        _undo.Show(false, store.CanUndo);
+        _redo.Show(false, store.CanRedo);
+        _clear.Show(false, store.Shapes.Count > 0);
         ShowCustomSwatches(customColors);
         ShowSwatch(IndexOf(color, customColors));
-
-        foreach (var cell in _cells)
-        {
-            if (cell.Hover.Hovered && cell.Button.interactable)
-            {
-                hovered = cell;
-            }
-        }
-
-        foreach (var cell in _comingSoon)
-        {
-            cell.Show(false, interactable: false, false);
-            if (cell.Hover.Hovered)
-            {
-                hovered = cell;
-            }
-        }
-
-        ShowTag(hovered);
+        SyncInkText();
     }
 
-    /// <summary>The map closed or went back to the minimap. A click from the frame it closed is dropped, not replayed on reopening.</summary>
+    private void SyncInkText()
+    {
+        if (_fontSource == null)
+        {
+            return;
+        }
+
+        foreach (var (text, _) in _texts)
+        {
+            InkText.Sync(text, Ink, _fontSource);
+        }
+    }
+
+    /// <summary>Hides the menu and forgets a pending click, when the map is no longer the full map.</summary>
     public void Hide()
     {
-        Sharing?.SetVisible(false);
+        if (Channels is { Open: true })
+        {
+            Channels.Close();
+        }
+
         ColorPanel?.Close();
         _command = default;
         _placedFor = null;
@@ -322,9 +383,10 @@ internal sealed class MapToolMenu
         }
     }
 
+    /// <summary>Destroys the menu, so the next render builds it again.</summary>
     public void Reset()
     {
-        Sharing = null;
+        Channels = null;
         ColorPanel = null;
         if (_root != null)
         {
@@ -339,35 +401,36 @@ internal sealed class MapToolMenu
         _root = null;
         _outside = null;
         Catcher = null;
-        _cells.Clear();
-        _comingSoon.Clear();
+        _toolCells.Clear();
         _options.Clear();
+        _optionTexts.Clear();
         _texts.Clear();
-        _swatches.Clear();
         _customSwatches.Clear();
+        _customChips.Clear();
         _areas.Clear();
-        _panelLayoutVersion = 0;
+        _colorPanelVersion = 0;
         _placedFor = null;
         _fontSource = null;
         _command = default;
+        _shape = -1;
         _shownTool = -2;
         _shownSwatch = -2;
         _shownCustom = null;
-        _shownTag = null;
         _shownAuthor = null;
-        _optionLabels = null;
+        _broadcastNames = null;
+        _receiveNames = null;
         LayoutVersion++;
     }
 
-    /// <summary>The cursor is on the Tools button, which with the rail closed is all of the menu there is.</summary>
-    public bool HeadHovered => _head != null && _head.Hover.Hovered;
+    /// <summary>Whether the pointer is over the Tools button.</summary>
+    public bool HeadHovered => _root != null && _head.Hover.Hovered;
+
+    /// <summary>The pointer is on a band whose channel the wheel steps, so the wheel isn't the map's to zoom with.</summary>
+    public bool WheelSteps => _root != null && _pos.Length > 0 && _bandHover.Hovered;
 
     /// <summary>
-    /// Per frame while the full map is open, after <see cref="Render"/>: the name of whoever drew the drawing under the
-    /// cursor beside it, or nothing for an empty <paramref name="author"/>. The text is set only when the name changes
-    /// (<see cref="DrawingAuthor"/> keeps the same string per drawing), and the label moves with the cursor, placed by
-    /// <see cref="MenuLayout.AuthorLabel"/> clear of the menu inside the map and the game's HUD. Its rich text is off, so
-    /// a name shows as written.
+    /// Shows who drew the teammate's drawing under the cursor, beside the cursor and clear of the menu and the game's HUD,
+    /// or hides the label for an empty name.
     /// </summary>
     public void ShowAuthor(string author, TextMeshProUGUI? hudStyle)
     {
@@ -410,378 +473,201 @@ internal sealed class MapToolMenu
         }
     }
 
-    /// <summary>Reads what the strip shows. Compares by reference, so a tool that keeps returning the same strings costs nothing per frame.</summary>
-    private void ReadStrip(MapTool tool, ShapeStore store, string sharingStatus)
+    /// <summary>Lays out everything that depends on what the menu shows: its outline, the band and the column's flow.</summary>
+    private void Layout(MenuShape shape, string toolName, RailIcon toolIcon)
     {
-        var status = tool.Status;
-        var warning = tool.Warning;
-        if (status.Length == 0 && store.IsFull)
+        var band = shape != MenuShape.Head;
+        var open = shape == MenuShape.Open;
+        var main = open && !_page;
+        var plan = main
+            ? Body(_hint, _optionTexts, _status, _broadcastNames!, _receiveNames!, _measureText)
+            : null;
+        var bottom = plan != null ? plan.Bottom : open ? ChannelsBottom : BandHeight;
+        SetActive(_band, band);
+        SetActive(_bodyFill.gameObject, open);
+        SetActive(_main, main);
+        SetActive(_headLine.gameObject, open);
+
+        var left = band ? X0 : HL;
+        var width = HR - left;
+        Box(_bandFill.rectTransform, left, 0f, width, BandHeight);
+        _bandFill.SetPoints(P(0f, 0f), P(width - 6f, 0f), P(width, 6f), P(width, BandHeight), P(0f, BandHeight));
+        Box(_bodyFill.rectTransform, X0, BandHeight, XR - X0, bottom - BandHeight);
+        _rim.Clear();
+        foreach (var point in Outline(shape, bottom))
         {
-            status = FullStatus;
-            warning = true;
+            _rim.AddPoint(P(point.X, point.Y));
         }
 
-        var labels = tool.Options;
-        var count = Mathf.Min(labels.Count, MaxOptions);
-        var changed = !ReferenceEquals(status, _toolStatus) || sharingStatus != _sharingStatus || warning != _warning || !ReferenceEquals(labels, _optionLabels) ||
-            count != _optionCount || tool.PickedOption != _pickedOption || !ReferenceEquals(tool.OptionSuffix, _optionSuffix) ||
-            !ReferenceEquals(tool.Counter, _count);
-        for (var i = 0; !changed && i < count; i++)
+        _rim.EndStroke(true, 0.5f * Px, Rim, 0f, Rim, Feather);
+        _rim.Apply();
+
+        _dividers.Clear();
+        if (band)
         {
-            changed = !ReferenceEquals(labels[i], _options[i].Label.text);
+            _dividers.AddPoint(P(HL, 6f));
+            _dividers.AddPoint(P(HL, 42f));
+            EndLine(_dividers, Rim);
         }
 
-        if (!changed)
-        {
-            return;
-        }
-
-        if (status != _toolStatus || sharingStatus != _sharingStatus)
-        {
-            _status = status.Length == 0 ? sharingStatus : status + " " + sharingStatus;
-        }
-
-        _toolStatus = status;
-        _sharingStatus = sharingStatus;
-        _warning = warning;
-        _optionLabels = labels;
-        _optionCount = count;
-        _pickedOption = tool.PickedOption;
-        _optionSuffix = tool.OptionSuffix;
-        _count = tool.Counter;
-        for (var i = 0; i < count; i++)
-        {
-            _options[i].Label.text = labels[i];
-        }
-
-        _stripDirty = true;
-    }
-
-    /// <summary>
-    /// Lays the strip out left to right in design pixels: the tool name, a divider, the hint, then any option buttons,
-    /// their unit, and a count. A warning replaces the name with an amber sign, since the badge on the rail names the
-    /// tool. The strip grows to fit, up to its placement's width, past which the buttons, unit, and count take a second
-    /// row under the hint, and a hint too long for its row wraps (<see cref="MenuLayout.FitStrip"/>). A second row or a
-    /// wrapped hint makes the strip taller: down inside the map, up outside it.
-    /// </summary>
-    private void LayoutStrip(string toolName, bool open)
-    {
-        if (!open)
-        {
-            SetFrame(open: false, 0f, 0f);
-            return;
-        }
-
-        var hasHint = _status.Length > 0;
-        SetActive(_warnBar.gameObject, _warning);
-        SetActive(_warnIcon.gameObject, _warning);
-        SetActive(_name.gameObject, !_warning);
-        SetActive(_nameDivider.gameObject, hasHint && !_warning);
-        SetActive(_hint.gameObject, hasHint);
-        SetActive(_suffix.gameObject, _optionCount > 0 && _optionSuffix.Length > 0);
-        SetActive(_counter.gameObject, _count.Length > 0);
-        for (var i = 0; i < _options.Count; i++)
-        {
-            SetActive(_options[i].Rect.gameObject, i < _optionCount);
-        }
-
-        _name.text = toolName;
-        var lead = StripPad + (_warning ? WarnIconWidth : Measure(_name) + StripGap) + (hasHint && !_warning ? StripGap : 0f);
-        _hint.text = _status;
-        _hint.color = _warning ? WarnColor : HintColor;
-        _hint.enableWordWrapping = false;
-        var hintWidth = hasHint ? Measure(_hint) : 0f;
-
-        var tail = 0f;
-        for (var i = 0; i < _optionCount; i++)
-        {
-            tail += StripGap + ButtonWidth(_options[i]);
-        }
-
-        if (_suffix.gameObject.activeSelf)
-        {
-            _suffix.text = _optionSuffix;
-            tail += 8f + Measure(_suffix);
-        }
-
-        if (_counter.gameObject.activeSelf)
-        {
-            _counter.text = _count;
-            tail += CounterGap + Measure(_counter);
-        }
-
-        var fit = FitStrip(lead, hintWidth, tail, _stripPlace.MaxWidth);
-        hintWidth = fit.HintWidth;
-        _hint.enableWordWrapping = fit.Wraps;
-        var below = fit.SecondRow ? SecondRowHeight : 0f;
-        var rowHeight = fit.Wraps
-            ? Mathf.Clamp(_hint.GetPreferredValues(_status, hintWidth * Px, 0f).y / Px + 2f * StripTextPad, HeadHeight,
-                _stripPlace.MaxHeight - below)
-            : HeadHeight;
-        var height = rowHeight + below;
-        var middle = rowHeight * 0.5f;
-        var x = StripPad;
-        if (_warning)
-        {
-            Box(_warnBar.rectTransform, 0f, 1f, 2f, height - 2f);
-            RailIcons.DrawWarning(_warnIcon, P(x + 8f, middle - 8f), Px, Feather, WarnColor, Ground);
-            x += WarnIconWidth;
-        }
-        else
-        {
-            var width = Measure(_name);
-            Box(_name.rectTransform, x, 0f, width, rowHeight);
-            x += width + StripGap;
-        }
-
-        if (hasHint && !_warning)
-        {
-            DrawLine(_nameDivider, P(x, middle - 11f), P(x, middle + 11f), Fade(Green, 0.3f));
-            x += StripGap;
-        }
-
-        Box(_hint.rectTransform, x, 0f, hintWidth, rowHeight);
-        var hintX = x;
-        x += hintWidth;
-        var rowEnd = x;
-
-        // The buttons, unit, and count go beside the hint, or on the second row starting under it.
-        var top = 0f;
-        var band = rowHeight;
-        if (fit.SecondRow)
-        {
-            x = hintX - (_optionCount > 0 ? StripGap : CounterGap);
-            top = rowHeight;
-            band = ButtonHeight;
-        }
-
-        for (var i = 0; i < _optionCount; i++)
-        {
-            var button = _options[i];
-            x += StripGap;
-            var width = ButtonWidth(button);
-            Box(button.Rect, x, top + band * 0.5f - ButtonHeight * 0.5f, width, ButtonHeight);
-            button.Show(i == _pickedOption, width);
-            x += width;
-        }
-
-        if (_suffix.gameObject.activeSelf)
-        {
-            x += 8f;
-            var width = Measure(_suffix);
-            Box(_suffix.rectTransform, x, top, width, band);
-            x += width;
-        }
-
-        if (_counter.gameObject.activeSelf)
-        {
-            x += CounterGap;
-            var width = Measure(_counter);
-            Box(_counter.rectTransform, x, top, width, band);
-            x += width;
-        }
-
-        Box(_strip, _stripPlace.X, _stripPlace.Outside ? _stripPlace.Y - height : _stripPlace.Y, 0f, 0f);
-        SetFrame(open: true, Mathf.Max(rowEnd, x) + StripPad, height);
-    }
-
-    /// <summary>
-    /// The ground and rim of the rail, with one chamfer on its head's outer corner, and while open of the strip. With both
-    /// inside the map the strip sits beside the head and one rim goes round the L they make; apart, each has its own rim
-    /// and chamfer. Outside the map in columns, the head stands at the top right with an empty notch left of it.
-    /// </summary>
-    private void SetFrame(bool open, float stripWidth, float stripHeight)
-    {
-        var joined = !_railPlace.Outside && !_stripPlace.Outside;
-        var width = _grid.Width;
-        var height = open ? _grid.Height : HeadHeight;
-        var head = _grid.Head.X;
-        _outline.Clear();
-        if (!open)
-        {
-            AddOutline(head + Chamfer, 0f, head + RailWidth, 0f, head + RailWidth, HeadHeight, head, HeadHeight);
-            _outline.Add(new Vector2(head, Chamfer));
-            SetFill(_railFill, head, RailWidth, HeadHeight, 0);
-        }
-        else if (head == 0f)
-        {
-            AddOutline(Chamfer, 0f, width, 0f, width, height, 0f, height);
-            _outline.Add(new Vector2(0f, Chamfer));
-            SetFill(_railFill, 0f, width, height, 0);
-        }
-        else
-        {
-            AddOutline(head + Chamfer, 0f, width, 0f, width, height, 0f, height);
-            AddOutline(0f, HeadHeight, head, HeadHeight, head, Chamfer);
-            SetFill(_railFill, 0f, width, height, 5); // a fan from the notch's inner corner covers the whole shape
-        }
-
-        if (open && joined)
-        {
-            // Round the strip on the way from the head's top edge down to the rail's right edge.
-            _outline.RemoveAt(1);
-            _outline.InsertRange(1, new[]
-            {
-                new Vector2(RailWidth + stripWidth, 0f), new Vector2(RailWidth + stripWidth, stripHeight), new Vector2(RailWidth, stripHeight),
-            });
-        }
-
-        DrawOutline(_frameRim);
         if (open)
         {
-            _outline.Clear();
-            AddOutline(joined ? 0f : Chamfer, 0f, stripWidth, 0f, stripWidth, stripHeight, 0f, stripHeight);
-            if (!joined)
-            {
-                _outline.Add(new Vector2(0f, Chamfer));
-            }
+            AddDivider(BandHeight);
+        }
 
-            SetFill(_stripFill, 0f, stripWidth, stripHeight, 0);
-            _outline.Clear(); // joined, the rail's rim goes round the strip
-            if (!joined)
-            {
-                AddOutline(Chamfer, 0f, stripWidth, 0f, stripWidth, stripHeight, 0f, stripHeight);
-                _outline.Add(new Vector2(0f, Chamfer));
-            }
+        if (plan != null)
+        {
+            AddDivider(160f);
+            AddDivider(200f);
+            AddDivider(256f);
+            AddDivider(plan.SharingTop);
+        }
 
-            DrawOutline(_stripRim);
+        _dividers.Apply();
+        if (band)
+        {
+            LayoutBand(toolIcon);
+        }
+
+        if (plan != null)
+        {
+            LayoutMain(plan, toolName);
         }
 
         LayoutVersion++;
     }
 
-    private void AddOutline(params float[] xy)
+    private void AddDivider(float y)
     {
-        for (var i = 0; i < xy.Length; i += 2)
-        {
-            _outline.Add(new Vector2(xy[i], xy[i + 1]));
-        }
+        _dividers.AddPoint(P(IL, y));
+        _dividers.AddPoint(P(IR, y));
+        EndLine(_dividers, Rim);
     }
 
-    /// <summary>
-    /// Fills <see cref="_outline"/>, in design pixels from the parent's top-left, as a fan from point <paramref name="from"/>,
-    /// in a rect from <paramref name="x"/> sized to the shape, which is also its click area.
-    /// </summary>
-    private void SetFill(PolygonGraphic fill, float x, float width, float height, int from)
+    /// <summary>The band: the armed tool's icon, Draw to with the channel's place in the list, the sharing state, the step buttons.</summary>
+    private void LayoutBand(RailIcon toolIcon)
     {
-        Box(fill.rectTransform, x, 0f, width, height);
-        var points = new Vector2[_outline.Count];
-        for (var i = 0; i < points.Length; i++)
+        var armed = _shownTool >= 0;
+        var steps = _pos.Length > 0;
+        SetActive(_bandTool.gameObject, armed);
+        SetActive(_warnIcon.gameObject, armed && _warning);
+        if (armed)
         {
-            var point = _outline[(from + i) % points.Length];
-            points[i] = P(point.x - x, point.y);
-        }
-
-        fill.SetPoints(points);
-    }
-
-    /// <summary>Strokes <see cref="_outline"/> as a closed rim, or clears the rim for an empty outline.</summary>
-    private void DrawOutline(StrokeGraphic rim)
-    {
-        rim.Clear();
-        foreach (var point in _outline)
-        {
-            rim.AddPoint(P(point.x, point.y));
-        }
-
-        if (_outline.Count > 0)
-        {
-            rim.EndStroke(true, 0.5f * Px, Rim, 0f, Rim, Feather);
-        }
-
-        rim.Apply();
-    }
-
-    /// <summary>The name tag beside a hovered cell: its name, plus its key in a box, placed by <see cref="MenuLayout.HoverTag"/>.</summary>
-    private void ShowTag(RailCell? cell)
-    {
-        if (ReferenceEquals(cell, _shownTag))
-        {
-            return;
-        }
-
-        _shownTag = cell;
-        SetActive(_tag.gameObject, cell != null);
-        if (cell == null)
-        {
-            return;
-        }
-
-        _tagName.text = cell.Name;
-        var nameWidth = Measure(_tagName);
-        var key = cell.Key == null ? string.Empty : KeyText(cell.Key.Value);
-        SetActive(_tagKey.gameObject, key.Length > 0);
-        SetActive(_tagKeyBox.gameObject, key.Length > 0);
-        var width = nameWidth + 2f * TagPad;
-        if (key.Length > 0)
-        {
-            _tagKey.text = key;
-            var keyWidth = Measure(_tagKey);
-            var keyX = TagPad + nameWidth + 10f;
-            Box(_tagKey.rectTransform, keyX + 2f, 0f, keyWidth, TagHeight);
-            DrawBox(_tagKeyBox, keyX - 2f, 5f, keyWidth + 8f, 18f, Fade(Green, 0.45f));
-            width += keyWidth + 16f;
-        }
-
-        Box(_tagName.rectTransform, TagPad, 0f, nameWidth, TagHeight);
-        var (x, y) = HoverTag(_railPlace, cell.Slot, width, TagHeight);
-        Box(_tag, x, y, width, TagHeight);
-    }
-
-    /// <summary>
-    /// The custom row: a chip per colour, the + in the first free slot, brighter under the cursor, and nothing in the
-    /// slots after it. Redrawn only when the colours change or the + is hovered or left.
-    /// </summary>
-    private void ShowCustomSwatches(IReadOnlyList<ShapeColor> colors)
-    {
-        var plus = colors.Count < _customSwatches.Count ? _customSwatches[colors.Count] : null;
-        var bright = plus != null && plus.Hover.Hovered;
-        if (ReferenceEquals(colors, _shownCustom) && bright == _plusBright)
-        {
-            return;
-        }
-
-        _plusBright = bright;
-        if (!ReferenceEquals(colors, _shownCustom))
-        {
-            _shownCustom = colors;
-            for (var i = 0; i < _customSwatches.Count; i++)
+            RailIcons.Draw(_bandIcon, toolIcon, P(16f, 16f), 22f / 24f * Px, Feather, Ink);
+            if (_warning)
             {
-                var slot = _customSwatches[i];
-                SetActive(slot.Rect.gameObject, i <= colors.Count);
-                SetActive(slot.Chip.gameObject, i < colors.Count);
-                SetActive(slot.Plus.gameObject, i == colors.Count);
-                if (i < colors.Count)
-                {
-                    slot.Chip.color = colors[i].ToColor32();
-                }
+                RailIcons.DrawWarning(_warnIcon, P(IL + 32f, 2f), 0.75f * Px, Feather, WarnColor, Ground);
             }
         }
 
-        if (plus != null)
+        var plan = Band(armed, steps, _drawTo, _measureText);
+        var labelWidth = _measureText(_drawToLabel.text, LabelSize);
+        PlaceLine(_drawToLabel, plan.TextX, 8f, labelWidth, LabelSize);
+        SetActive(_posText.gameObject, steps);
+        _posText.text = _pos;
+        PlaceLine(_posText, plan.TextX + labelWidth + 8f, 8f, 40f, LabelSize);
+
+        var share = (ShareState)_share;
+        _shareText.text = share == ShareState.On ? "SHARING ON" : share == ShareState.Waiting ? "WAITING"
+            : share == ShareState.ReceiveOnly ? "RECEIVE ONLY" : "SHARING OFF";
+        _shareText.color = share == ShareState.On ? Green : share == ShareState.Off ? Dim : HintColor;
+        var shareWidth = _measureText(_shareText.text, LabelSize);
+        PlaceLine(_shareText, HL - 10f - shareWidth, 8f, shareWidth, LabelSize);
+        SetActive(_atcBadge.gameObject, _atc);
+        if (_atc)
         {
-            // A dim outline where a chip would be, round a plus in the icons' green.
-            const float inset = (SwatchCell - SwatchChip) * 0.5f;
-            const float middle = SwatchCell * 0.5f;
-            const float arm = 4f;
-            var graphic = plus.Plus;
-            graphic.Clear();
-            graphic.AddPoint(P(inset, inset));
-            graphic.AddPoint(P(inset + SwatchChip, inset));
-            graphic.AddPoint(P(inset + SwatchChip, inset + SwatchChip));
-            graphic.AddPoint(P(inset, inset + SwatchChip));
-            graphic.EndStroke(true, 0.5f * Px, Fade(Green, 0.45f), 0f, Fade(Green, 0.45f), Feather);
-            var color = Fade(Green, bright ? 1f : RestOpacity);
-            graphic.AddPoint(P(middle - arm, middle));
-            graphic.AddPoint(P(middle + arm, middle));
-            graphic.EndStroke(false, 0.75f * Px, color, 0f, color, Feather);
-            graphic.AddPoint(P(middle, middle - arm));
-            graphic.AddPoint(P(middle, middle + arm));
-            graphic.EndStroke(false, 0.75f * Px, color, 0f, color, Feather);
-            graphic.Apply();
+            var atcWidth = _measureText("ATC", LabelSize) + 6f;
+            Box(_atcBadge.rectTransform, HL - 10f - shareWidth - 8f - atcWidth, 7f, atcWidth, LabelSize + 6f);
+        }
+
+        SetActive(_previous.Rect.gameObject, steps);
+        SetActive(_next.Rect.gameObject, steps);
+        ShowLines(_nameLines, plan.Name, HintColor);
+    }
+
+    /// <summary>The column below the swatches: the tool's name, hint and options, then sharing and the channel lists.</summary>
+    private void LayoutMain(MainPlan plan, string toolName)
+    {
+        _toolName.text = toolName;
+        _toolName.color = _warning ? WarnColor : Green;
+        _counter.text = _count;
+        ShowLines(_hintLines, plan.Hint, _warning ? WarnColor : HintColor);
+        for (var i = 0; i < _options.Count; i++)
+        {
+            var shown = i < plan.Options.Count;
+            SetActive(_options[i].Rect.gameObject, shown);
+            if (shown)
+            {
+                var box = plan.Options[i];
+                _options[i].Label.text = _optionTexts[i];
+                Box(_options[i].Rect, box.X, box.Y, box.Width, box.Height);
+                _options[i].Show(i == _pickedOption, box.Width, box.Height);
+            }
+        }
+
+        var suffix = plan.Options.Count > 0 && _optionSuffix.Length > 0;
+        SetActive(_suffix.gameObject, suffix);
+        if (suffix)
+        {
+            _suffix.text = _optionSuffix;
+            PlaceLine(_suffix, plan.SuffixX, plan.SuffixY - (NameSize + 4f) * 0.5f, InnerWidth, NameSize);
+        }
+
+        var top = plan.SharingTop;
+        PlaceLine(_sharingLabel, IL, top + 6f, InnerWidth, LabelSize);
+        Box(_sharingSwitch.Rect, IL, top + 20f, 64f, 24f);
+        _sharingSwitch.Label.text = _sharingOn ? "On" : "Off";
+        _sharingSwitch.Show(_sharingOn, 64f, 24f);
+        Box(_channelsButton.Rect, IR - 76f, top + 20f, 76f, 24f);
+        _channelsButton.Show(false, 76f, 24f);
+        ShowLines(_statusLines, plan.Status, HintColor);
+        _broadcastLabel.text = "BROADCAST  " + _broadcastNames!.Count;
+        PlaceLine(_broadcastLabel, IL, plan.BroadcastLabelY, InnerWidth, LabelSize);
+        ShowLines(_broadcastLines, plan.Broadcast, HintColor);
+        _receiveLabel.text = "RECEIVE ONLY  " + _receiveNames!.Count;
+        PlaceLine(_receiveLabel, IL, plan.ReceiveLabelY, InnerWidth, LabelSize);
+        ShowLines(_receiveLines, plan.Receive, HintColor);
+    }
+
+    /// <summary>Shows the planned lines in a pool of texts and hides the pool's rest.</summary>
+    private static void ShowLines(TextMeshProUGUI[] pool, IReadOnlyList<PlanLine> lines, Color color)
+    {
+        for (var i = 0; i < pool.Length; i++)
+        {
+            var shown = i < lines.Count;
+            SetActive(pool[i].gameObject, shown);
+            if (shown)
+            {
+                var line = lines[i];
+                pool[i].text = line.Text;
+                pool[i].fontSize = line.Size * Px;
+                pool[i].color = line.Dim ? Dim : color;
+                PlaceLine(pool[i], line.X, line.Y, InnerWidth, line.Size);
+            }
         }
     }
 
+    /// <summary>The player's own colours fill the second row; the + stays while a slot is free.</summary>
+    private void ShowCustomSwatches(IReadOnlyList<ShapeColor> colors)
+    {
+        if (ReferenceEquals(colors, _shownCustom))
+        {
+            return;
+        }
+
+        _shownCustom = colors;
+        SetActive(_plus, colors.Count < _customSwatches.Count);
+        for (var i = 0; i < _customSwatches.Count; i++)
+        {
+            SetActive(_customSwatches[i], i < colors.Count);
+            if (i < colors.Count)
+            {
+                _customChips[i].color = colors[i].ToColor32();
+            }
+        }
+    }
+
+    /// <summary>Rings the swatch being drawn with, counting the built-in ones then the custom ones, or none for -1.</summary>
     private void ShowSwatch(int index)
     {
         if (index == _shownSwatch)
@@ -793,17 +679,18 @@ internal sealed class MapToolMenu
         SetActive(_swatchRing.gameObject, index >= 0);
         if (index >= 0)
         {
-            var center = _grid.SwatchCenters[index];
-            DrawBox(_swatchRing, center.X - SwatchRing * 0.5f, center.Y - SwatchRing * 0.5f, SwatchRing, SwatchRing, RingColor, strokeWidth: 2f);
+            var presets = ShapeColor.Palette.Count;
+            var cell = index < presets ? SwatchCell(0, index) : SwatchCell(1, index - presets);
+            var inset = (cell.Width - SwatchRing) * 0.5f;
+            DrawBox(_swatchRing, cell.X + inset, cell.Y + inset, SwatchRing, SwatchRing, RingColor);
         }
     }
 
     /// <summary>
-    /// Places the rail and the strip (<see cref="MenuLayout.Place"/>) when the map opens, and again if the map's rect on
-    /// screen or the screen's size changes. The outside parent is made to match the map's rect, so the menu's design
-    /// pixels count from the map's top-left corner inside the map and out.
+    /// Puts the menu left of the map or inside its corner, for the map's rectangle on this screen, and works out how far
+    /// down the column may reach.
     /// </summary>
-    private void Place(DynamicMap map, int toolCount)
+    private void PlaceMenu(DynamicMap map)
     {
         var mapRect = (RectTransform)map.transform;
         mapRect.GetWorldCorners(_corners);
@@ -828,96 +715,29 @@ internal sealed class MapToolMenu
         outside.localRotation = mapRect.localRotation;
         outside.localScale = mapRect.localScale;
 
-        // A screen-space overlay canvas's world units are screen pixels, Y up.
         var scale = mapRect.lossyScale.x;
         _mapBox = new PixelBox(key.Map.xMin, key.Height - key.Map.yMax, key.Map.width, key.Map.height);
         _pixelsPerDesign = scale * Px;
         _hud = MenuLayout.GameHud(key.Width, key.Height, scale);
-        var slots = toolCount + _comingSoon.Count;
-        (_railPlace, _stripPlace) = MenuLayout.Place(key.Width, key.Height, _mapBox, _pixelsPerDesign, _hud, slots, ShapeColor.Palette.Count,
-            CustomColors.Max);
-
-        _strip.SetParent(_stripPlace.Outside ? outside : _root, false);
-        _rail.SetParent(_railPlace.Outside ? outside : _root, false);
-        _strip.SetAsLastSibling();
-        _rail.SetAsLastSibling(); // over the strip, for the joined rim and the hover tag
+        _place = Place(_mapBox, _pixelsPerDesign);
+        _panel.SetParent(_place.Outside ? outside : _root, false);
+        _panel.SetAsLastSibling();
         _authorLabel.Rect.SetAsLastSibling();
         _shownAuthor = null; // the rim is baked at the canvas's scale
-        Box(_rail, _railPlace.X, _railPlace.Y, 0f, 0f);
-        _grid = new RailGrid(_railPlace.Columns, slots, ShapeColor.Palette.Count, CustomColors.Max);
-        _head.Place(_grid.Head);
-        for (var i = 0; i < toolCount; i++)
-        {
-            _cells[i].Place(_grid.Tools[i]);
-        }
-
-        for (var i = 0; i < _comingSoon.Count; i++)
-        {
-            _comingSoon[i].Place(_grid.Tools[toolCount + i]);
-        }
-
-        _undo.Place(_grid.Actions[0]);
-        _redo.Place(_grid.Actions[1]);
-        _clear.Place(_grid.Actions[2]);
-        for (var i = 0; i < _swatches.Count; i++)
-        {
-            var center = _grid.SwatchCenters[i];
-            Box(_swatches[i], center.X - SwatchCell * 0.5f, center.Y - SwatchCell * 0.5f, SwatchCell, SwatchCell);
-        }
-
-        DrawDividers(joined: !_railPlace.Outside && !_stripPlace.Outside);
-        // The colour picker opens in the map's top-left corner, right of the rail and under the strip where they're inside.
-        ColorPanel!.Place(_railPlace.Outside ? PanelMargin : _railPlace.X + _grid.Width + PanelMargin,
-            _stripPlace.Outside ? PanelMargin : _stripPlace.Y + InsideStripMaxHeight + PanelMargin);
+        Box(_panel, _place.X, _place.Y, 0f, 0f);
+        ColorPanel!.Place(_place.Outside ? PanelMargin : _place.X, _place.Outside ? PanelMargin : _place.Y);
         _areas.Clear();
-        _areas.Add(Sharing!.Area);
         _areas.Add(ColorPanel.Area);
-        if (!_railPlace.Outside)
+        if (!_place.Outside)
         {
-            _areas.Add(_railFill.rectTransform);
+            _areas.Add(_bandFill.rectTransform);
+            _areas.Add(_bodyFill.rectTransform);
         }
 
-        if (!_stripPlace.Outside)
-        {
-            _areas.Add(_stripFill.rectTransform);
-        }
-
-        _shownSwatch = -2;
-        _shownTag = null;
-        _stripDirty = true;
+        _dirty = true;
     }
 
-    /// <summary>Lines between the rail's groups, and while the strip is joined to the head, between the two.</summary>
-    private void DrawDividers(bool joined)
-    {
-        _dividers.Clear();
-        var head = _grid.Head.X;
-        if (joined)
-        {
-            _dividers.AddPoint(P(RailWidth, 8f));
-            _dividers.AddPoint(P(RailWidth, HeadHeight - 8f));
-            EndLine(_dividers, Fade(Green, 0.3f));
-        }
-
-        _dividers.AddPoint(P(head + 8f, HeadHeight));
-        _dividers.AddPoint(P(head + RailWidth - 8f, HeadHeight));
-        EndLine(_dividers, Fade(Green, 0.3f));
-        foreach (var y in new[] { _grid.ActionTop - GroupGap * 0.5f, _grid.SwatchTop - GroupGap * 0.5f })
-        {
-            _dividers.AddPoint(P(10f, y));
-            _dividers.AddPoint(P(_grid.Width - 10f, y));
-            EndLine(_dividers, Fade(Green, 0.25f));
-        }
-
-        _dividers.Apply();
-    }
-
-    /// <summary>
-    /// A scene change destroys the map and the menu with it; a missing root means everything here is gone. The game
-    /// parents the map anew each time it opens, which puts it last, so the outside part moves back after it.
-    /// </summary>
-    private void EnsureBuilt(DynamicMap map, IReadOnlyList<MapTool> tools, IReadOnlyList<RailIcon> icons,
-        IReadOnlyList<ConfigEntry<KeyboardShortcut>> keys)
+    private void EnsureBuilt(DynamicMap map, IReadOnlyList<MapTool> tools, IReadOnlyList<RailIcon> icons)
     {
         if (_root != null && _root.parent == map.transform && _outside != null)
         {
@@ -943,166 +763,248 @@ internal sealed class MapToolMenu
         catcher.GetComponent<CanvasRenderer>().cullTransparentMesh = true; // takes clicks, draws nothing over the map
         Catcher = catcher.gameObject.AddComponent<MapPointerCatcher>();
 
-        _strip = NewRect("Strip", _root);
-        BuildStrip(_strip);
-        SetActive(_strip.gameObject, false);
+        _panel = NewRect("Menu", _root);
+        _bodyFill = NewGraphic<Image>("BodyGround", _panel, raycast: true);
+        _bodyFill.color = Ground;
 
-        _rail = NewRect("Rail", _root);
-        _railFill = NewGraphic<PolygonGraphic>("RailGround", _rail, raycast: true);
-        _railFill.color = Ground;
-        _frameRim = NewGraphic<StrokeGraphic>("Rim", _rail, raycast: false);
+        var band = NewRect("Band", _panel);
+        Box(band, 0f, 0f, 0f, 0f);
+        _bandHover = band.gameObject.AddComponent<MenuHover>();
+        _bandFill = NewGraphic<PolygonGraphic>("BandGround", band, raycast: true);
+        _bandFill.color = Ground;
+        _rim = NewGraphic<StrokeGraphic>("Rim", _panel, raycast: false);
+        _dividers = NewGraphic<StrokeGraphic>("Dividers", _panel, raycast: false);
+        _measure = NewText(_panel, string.Empty, NameSize, FontStyles.Normal, TextAlignmentOptions.Left);
+        _measure.color = Color.clear;
 
-        _head = NewCell(_rail, "Tools", RailIcon.Tools, _settings.MapToolsKey, HeadHeight, iconY: 18f, iconScale: 0.8f, insetY: 3f,
+        _head = NewCell(_panel, "Tools", RailIcon.Tools, new PixelBox(HL, 0f, HR - HL, BandHeight), 18f, 19f, 3f, 3f, hasKey: false,
             () => Record(MenuCommand.Toggle, 0));
-        _headLabel = NewText(_head.Rect, "Tools", HeadLabelSize, FontStyles.Bold | FontStyles.UpperCase, TextAlignmentOptions.Center);
-        _headLabel.characterSpacing = HeadTracking;
-        Box(_headLabel.rectTransform, 0f, 31f, RailWidth, 14f);
+        var headLabel = NewText(_head.Rect, "TOOLS", LabelSize, FontStyles.Bold, TextAlignmentOptions.Center);
+        headLabel.color = Green;
+        PlaceLine(headLabel, 0f, 30f, HR - HL, LabelSize);
+        _headLine = NewGraphic<Image>("OpenLine", _panel, raycast: false);
+        _headLine.color = Green;
+        Box(_headLine.rectTransform, HL + 6f, 44f, HR - HL - 12f, 2f);
 
-        var open = NewRect("Open", _rail);
-        Box(open, 0f, 0f, 0f, 0f);
-        _open = open.gameObject;
+        var bandParts = NewRect("Parts", band);
+        Box(bandParts, 0f, 0f, 0f, 0f);
+        _band = bandParts.gameObject;
+        BuildBand(bandParts);
 
-        for (var i = 0; i < tools.Count; i++)
-        {
-            var index = i;
-            var cell = NewCell(open, tools[i].Name, icons[i], keys[i], ToolHeight, ToolHeight * 0.5f, 1f, 2f, () => Record(MenuCommand.Tool, index));
-            var badge = NewGraphic<FeatheredRect>("Badge", cell.Rect, raycast: false);
-            badge.color = WarnColor;
-            badge.SetEdges(0.75f * Px, Ground, Feather);
-            Box(badge.rectTransform, RailWidth - 13f, 6f, 7f, 7f);
-            cell.Badge = badge;
-            _cells.Add(cell);
-        }
+        var main = NewRect("Main", _panel);
+        Box(main, 0f, 0f, 0f, 0f);
+        _main = main.gameObject;
+        BuildMain(main, tools, icons);
 
-        for (var i = tools.Count; i < ToolSlots; i++)
-        {
-            _comingSoon.Add(NewCell(open, "Coming soon", RailIcon.ComingSoon, null, ToolHeight, ToolHeight * 0.5f, 1f, 2f, () => { }));
-        }
-
-        _undo = NewCell(open, "Undo", RailIcon.Undo, _settings.MapToolUndoKey, ActionHeight, ActionHeight * 0.5f, 1f, 2f,
-            () => Record(MenuCommand.Undo, 0));
-        _redo = NewCell(open, "Redo", RailIcon.Redo, _settings.MapToolRedoKey, ActionHeight, ActionHeight * 0.5f, 1f, 2f,
-            () => Record(MenuCommand.Redo, 0));
-        _clear = NewCell(open, "Clear", RailIcon.Clear, null, ActionHeight, ActionHeight * 0.5f, 1f, 2f, () => Record(MenuCommand.Clear, 0));
-        _cells.Add(_undo);
-        _cells.Add(_redo);
-        _cells.Add(_clear);
-        _dividers = NewGraphic<StrokeGraphic>("Dividers", open, raycast: false);
-
-        for (var i = 0; i < ShapeColor.Palette.Count; i++)
-        {
-            var index = i;
-            var cell = NewGraphic<PolygonGraphic>("Swatch", open, raycast: true);
-            var button = cell.gameObject.AddComponent<Button>();
-            button.transition = Selectable.Transition.None;
-            button.navigation = new Navigation { mode = Navigation.Mode.None };
-            button.onClick.AddListener(() => Record(MenuCommand.Swatch, index));
-            var chip = NewGraphic<Image>("Chip", cell.rectTransform, raycast: false);
-            chip.color = ShapeColor.Palette[i].ToColor32();
-            Box(chip.rectTransform, (SwatchCell - SwatchChip) * 0.5f, (SwatchCell - SwatchChip) * 0.5f, SwatchChip, SwatchChip);
-            _swatches.Add(cell.rectTransform);
-        }
-
-        // The custom row, placed after the built-in swatches. A left click picks a colour or opens the picker, a right click removes one.
-        for (var i = 0; i < CustomColors.Max; i++)
-        {
-            var index = i;
-            var cell = NewGraphic<PolygonGraphic>("CustomSwatch", open, raycast: true);
-            var button = cell.gameObject.AddComponent<Button>();
-            button.transition = Selectable.Transition.None;
-            button.navigation = new Navigation { mode = Navigation.Mode.None };
-            button.onClick.AddListener(() => Record(MenuCommand.CustomSwatch, index));
-            cell.gameObject.AddComponent<MenuRightClick>().Clicked = () => Record(MenuCommand.RemoveCustomSwatch, index);
-            var chip = NewGraphic<Image>("Chip", cell.rectTransform, raycast: false);
-            Box(chip.rectTransform, (SwatchCell - SwatchChip) * 0.5f, (SwatchCell - SwatchChip) * 0.5f, SwatchChip, SwatchChip);
-            var plus = NewGraphic<StrokeGraphic>("Add", cell.rectTransform, raycast: false);
-            _customSwatches.Add(new CustomSwatch(cell.rectTransform, chip, plus, cell.gameObject.AddComponent<MenuHover>()));
-            _swatches.Add(cell.rectTransform);
-        }
-
-        _swatchRing = NewGraphic<StrokeGraphic>("SwatchRing", open, raycast: false);
-        BuildTag();
-        Sharing = new MapSharingPanel(_root, _settings.MapChannelKeys);
+        var page = NewRect("Channels", _panel);
+        Box(page, X0, BandHeight, 0f, 0f);
+        Channels = new MapChannelsPage(page);
         ColorPanel = new MapColorPanel(_root);
         _authorLabel = new OutlinedText("AuthorLabel", _root, new Vector2(0f, 1f), TextAlignmentOptions.TopLeft);
         Box(_authorLabel.Rect, 0f, 0f, 0f, 0f);
         _authorAt = Vector2.zero;
         _authorLabel.Visible = false;
+        _settle = 2;
     }
 
-    /// <summary>The strip's ground, rim, and contents, in design pixels from the strip's top-left corner.</summary>
-    private void BuildStrip(RectTransform strip)
+    private void BuildBand(RectTransform band)
     {
-        _stripFill = NewGraphic<PolygonGraphic>("StripGround", strip, raycast: true);
-        _stripFill.color = Ground;
-        _stripRim = NewGraphic<StrokeGraphic>("Rim", strip, raycast: false);
-        _warnBar = NewGraphic<Image>("WarnBar", strip, raycast: false);
-        _warnBar.color = WarnColor;
-        _warnIcon = NewGraphic<StrokeGraphic>("WarnIcon", strip, raycast: false);
-        _name = NewText(strip, string.Empty, NameSize, FontStyles.Bold | FontStyles.UpperCase, TextAlignmentOptions.Left);
-        _name.characterSpacing = NameTracking;
-        _name.color = Green;
-        _nameDivider = NewGraphic<StrokeGraphic>("Divider", strip, raycast: false);
-        _hint = NewText(strip, string.Empty, HintSize, FontStyles.Normal, TextAlignmentOptions.Left);
+        _bandTool = NewGraphic<Image>("Tool", band, raycast: false);
+        _bandTool.color = Fade(HudGreen, 0.9f);
+        Box(_bandTool.rectTransform, IL, 8f, 32f, 32f);
+        _bandIcon = NewGraphic<StrokeGraphic>("Icon", _bandTool.rectTransform, raycast: false);
+        _warnIcon = NewGraphic<StrokeGraphic>("WarnIcon", band, raycast: false);
+        _drawToLabel = NewText(band, "DRAW TO", LabelSize, FontStyles.Normal, TextAlignmentOptions.Left);
+        _drawToLabel.color = Dim;
+        _posText = NewText(band, string.Empty, LabelSize, FontStyles.Normal, TextAlignmentOptions.Left);
+        _shareText = NewText(band, string.Empty, LabelSize, FontStyles.Normal, TextAlignmentOptions.Left);
+        _atcBadge = NewGraphic<Image>("Atc", band, raycast: false);
+        _atcBadge.color = Fade(HudGreen, 0.9f);
+        var atc = NewText(_atcBadge.rectTransform, "ATC", LabelSize, FontStyles.Normal, TextAlignmentOptions.Center);
+        atc.color = Ink;
+        Stretch(atc.rectTransform);
+        _previous = NewStep(band, "Previous", HL - 52f, -1);
+        _next = NewStep(band, "Next", HL - 30f, 1);
+        _nameLines = NewLines(band, 2);
+    }
+
+    private void BuildMain(RectTransform main, IReadOnlyList<MapTool> tools, IReadOnlyList<RailIcon> icons)
+    {
+        for (var i = 0; i < tools.Count; i++)
+        {
+            var index = i;
+            var box = ToolCell(i);
+            _toolCells.Add(NewCell(main, tools[i].Name, icons[i], box, box.Height * 0.5f, 24f, 3f, 2f, hasKey: true,
+                () => Record(MenuCommand.Tool, index)));
+        }
+
+        _undo = NewAction(main, "Undo", RailIcon.Undo, 0, hasKey: true, MenuCommand.Undo);
+        _redo = NewAction(main, "Redo", RailIcon.Redo, 1, hasKey: true, MenuCommand.Redo);
+        _clear = NewAction(main, "Clear", RailIcon.Clear, 2, hasKey: false, MenuCommand.Clear);
+
+        for (var i = 0; i < ShapeColor.Palette.Count; i++)
+        {
+            var index = i;
+            NewSwatch(main, "Swatch", SwatchCell(0, i), () => Record(MenuCommand.Swatch, index)).color = ShapeColor.Palette[i].ToColor32();
+        }
+
+        // The + stands after the built-in colours and opens the picker for the first free slot.
+        var plusCell = SwatchCell(0, ShapeColor.Palette.Count);
+        var plus = NewGraphic<PolygonGraphic>("Add", main, raycast: true);
+        Box(plus.rectTransform, plusCell.X, plusCell.Y, plusCell.Width, plusCell.Height);
+        var plusButton = plus.gameObject.AddComponent<Button>();
+        plusButton.transition = Selectable.Transition.None;
+        plusButton.navigation = new Navigation { mode = Navigation.Mode.None };
+        plusButton.onClick.AddListener(() => Record(MenuCommand.CustomSwatch, _shownCustom?.Count ?? 0));
+        var cross = NewGraphic<StrokeGraphic>("Cross", plus.rectTransform, raycast: false);
+        var middle = plusCell.Width * 0.5f;
+        cross.AddPoint(P(middle - 5f, middle));
+        cross.AddPoint(P(middle + 5f, middle));
+        cross.EndStroke(false, 0.75f * Px, Green, 0f, Green, Feather);
+        cross.AddPoint(P(middle, middle - 5f));
+        cross.AddPoint(P(middle, middle + 5f));
+        cross.EndStroke(false, 0.75f * Px, Green, 0f, Green, Feather);
+        cross.Apply();
+        _plus = plus.gameObject;
+
+        for (var i = 0; i < CustomColors.Max; i++)
+        {
+            var index = i;
+            var chip = NewSwatch(main, "CustomSwatch", SwatchCell(1, i), () => Record(MenuCommand.CustomSwatch, index));
+            var cell = chip.transform.parent.gameObject;
+            cell.AddComponent<MenuRightClick>().Clicked = () => Record(MenuCommand.RemoveCustomSwatch, index);
+            _customSwatches.Add(cell);
+            _customChips.Add(chip);
+        }
+
+        _swatchRing = NewGraphic<StrokeGraphic>("SwatchRing", main, raycast: false);
+
+        _toolName = NewText(main, string.Empty, NameSize, FontStyles.UpperCase, TextAlignmentOptions.Left);
+        PlaceLine(_toolName, IL, 262f, InnerWidth, NameSize);
+        _counter = NewText(main, string.Empty, NameSize, FontStyles.Normal, TextAlignmentOptions.Right);
+        _counter.color = Dim;
+        PlaceLine(_counter, IL, 262f, InnerWidth, NameSize);
+        _hintLines = NewLines(main, 5);
         for (var i = 0; i < MaxOptions; i++)
         {
             var index = i;
-            var rect = NewRect("Option", strip);
-            var fill = rect.gameObject.AddComponent<Image>();
-            fill.color = HudGreen;
-            var button = rect.gameObject.AddComponent<Button>();
-            button.targetGraphic = fill;
-            button.navigation = new Navigation { mode = Navigation.Mode.None }; // a selected button would take Enter and Space
-            button.onClick.AddListener(() => Record(MenuCommand.Option, index));
-            var border = NewGraphic<StrokeGraphic>("Border", rect, raycast: false);
-            var label = NewText(rect, string.Empty, NameSize, FontStyles.Bold | FontStyles.UpperCase, TextAlignmentOptions.Center);
-            label.characterSpacing = ButtonTracking;
-            Stretch(label.rectTransform);
-            _options.Add(new StripButton(rect, button, border, label));
+            _options.Add(NewButton(main, "Option", string.Empty, () => Record(MenuCommand.Option, index)));
         }
 
-        _suffix = NewText(strip, string.Empty, NameSize, FontStyles.Normal, TextAlignmentOptions.Left);
-        _suffix.color = Fade(Green, 0.7f);
-        _counter = NewText(strip, string.Empty, NameSize, FontStyles.Normal, TextAlignmentOptions.Left);
-        _counter.color = Fade(Green, 0.6f);
+        _suffix = NewText(main, string.Empty, NameSize, FontStyles.Normal, TextAlignmentOptions.Left);
+        _suffix.color = Green;
+
+        _sharingLabel = NewText(main, "SHARING", LabelSize, FontStyles.Normal, TextAlignmentOptions.Left);
+        _sharingLabel.color = Dim;
+        _sharingSwitch = NewButton(main, "Sharing", "Off", () => Record(MenuCommand.ToggleSharing, 0));
+        _channelsButton = NewButton(main, "EditChannels", "Channels", () => Record(MenuCommand.EditChannels, 0));
+        _statusLines = NewLines(main, 2);
+        _broadcastLabel = NewText(main, string.Empty, LabelSize, FontStyles.Normal, TextAlignmentOptions.Left);
+        _broadcastLabel.color = Dim;
+        _broadcastLines = NewLines(main, MaxChannelLines);
+        _receiveLabel = NewText(main, string.Empty, LabelSize, FontStyles.Normal, TextAlignmentOptions.Left);
+        _receiveLabel.color = Dim;
+        _receiveLines = NewLines(main, MaxChannelLines);
     }
 
-    /// <summary>Last child of the rail, so it draws over everything; it takes no clicks, so moving onto it leaves the cell and hides it.</summary>
-    private void BuildTag()
+    private Cell NewAction(Transform parent, string name, RailIcon icon, int index, bool hasKey, MenuCommand command)
     {
-        _tag = NewRect("Tag", _rail);
-        var plate = NewGraphic<FeatheredRect>("Plate", _tag, raycast: false);
-        plate.color = Ground;
-        plate.SetEdges(Px, Rim, Feather);
-        Stretch(plate.rectTransform);
-        _tagName = NewText(_tag, string.Empty, NameSize, FontStyles.Bold | FontStyles.UpperCase, TextAlignmentOptions.Left);
-        _tagName.characterSpacing = NameTracking;
-        _tagName.color = Green;
-        _tagKeyBox = NewGraphic<StrokeGraphic>("KeyBox", _tag, raycast: false);
-        _tagKey = NewText(_tag, string.Empty, NameSize, FontStyles.Normal, TextAlignmentOptions.Left);
-        _tagKey.color = Fade(Green, 0.8f);
-        SetActive(_tag.gameObject, false);
+        var box = ActionCell(index);
+        return NewCell(parent, name, icon, box, box.Height * 0.5f, 22f, 3f, 2f, hasKey, () => Record(command, 0));
     }
 
     /// <summary>
-    /// A rail cell: a hit area the full size of the cell, a fill inset from its edges that the button tints, and a line
-    /// icon. <paramref name="iconY"/> is the icon's centre from the cell's top, in design pixels. The layout places it.
+    /// A cell: an invisible hit area the size of its box, a fill inset from it that the button fades, a line icon
+    /// <paramref name="iconSize"/> design pixels across centred <paramref name="iconY"/> below the box's top, and its key
+    /// in the top-left corner.
     /// </summary>
-    private RailCell NewCell(Transform parent, string name, RailIcon icon, ConfigEntry<KeyboardShortcut>? key, float height, float iconY,
-        float iconScale, float insetY, UnityEngine.Events.UnityAction onClick)
+    private Cell NewCell(Transform parent, string name, RailIcon icon, PixelBox box, float iconY, float iconSize, float insetX, float insetY,
+        bool hasKey, UnityEngine.Events.UnityAction onClick)
     {
         var hit = NewGraphic<PolygonGraphic>(name, parent, raycast: true);
         var rect = hit.rectTransform;
+        Box(rect, box.X, box.Y, box.Width, box.Height);
         var fill = NewGraphic<Image>("Fill", rect, raycast: false);
         fill.color = HudGreen;
-        Box(fill.rectTransform, 3f, insetY, RailWidth - 6f, height - 2f * insetY);
+        Box(fill.rectTransform, insetX, insetY, box.Width - 2f * insetX, box.Height - 2f * insetY);
         var button = rect.gameObject.AddComponent<Button>();
         button.targetGraphic = fill;
         button.navigation = new Navigation { mode = Navigation.Mode.None }; // a selected button would take Enter and Space
         button.onClick.AddListener(onClick);
         var strokes = NewGraphic<StrokeGraphic>("Icon", rect, raycast: false);
-        var hover = rect.gameObject.AddComponent<MenuHover>();
-        return new RailCell(rect, button, hover, strokes, icon, P(RailWidth * 0.5f, iconY), iconScale * Px, name, key, height);
+        TextMeshProUGUI? keyText = null;
+        if (hasKey)
+        {
+            keyText = NewText(rect, string.Empty, LabelSize, FontStyles.Normal, TextAlignmentOptions.Left);
+            PlaceLine(keyText, 6f, 3f, box.Width - 6f, LabelSize);
+        }
+
+        return new Cell(rect, button, rect.gameObject.AddComponent<MenuHover>(), strokes, icon, P(box.Width * 0.5f, iconY), iconSize / 24f * Px,
+            keyText);
+    }
+
+    /// <summary>A colour's cell with its chip, which the caller colours.</summary>
+    private static Image NewSwatch(Transform parent, string name, PixelBox box, UnityEngine.Events.UnityAction onClick)
+    {
+        var cell = NewGraphic<PolygonGraphic>(name, parent, raycast: true);
+        Box(cell.rectTransform, box.X, box.Y, box.Width, box.Height);
+        var button = cell.gameObject.AddComponent<Button>();
+        button.transition = Selectable.Transition.None;
+        button.navigation = new Navigation { mode = Navigation.Mode.None };
+        button.onClick.AddListener(onClick);
+        var chip = NewGraphic<Image>("Chip", cell.rectTransform, raycast: false);
+        Box(chip.rectTransform, (box.Width - SwatchChip) * 0.5f, (box.Height - SwatchChip) * 0.5f, SwatchChip, SwatchChip);
+        return chip;
+    }
+
+    /// <summary>A text button: outlined, or filled when it shows what is picked.</summary>
+    private OptionButton NewButton(Transform parent, string name, string text, UnityEngine.Events.UnityAction onClick)
+    {
+        var rect = NewRect(name, parent);
+        var fill = rect.gameObject.AddComponent<Image>();
+        fill.color = HudGreen;
+        var button = rect.gameObject.AddComponent<Button>();
+        button.targetGraphic = fill;
+        button.navigation = new Navigation { mode = Navigation.Mode.None }; // a selected button would take Enter and Space
+        button.onClick.AddListener(onClick);
+        var border = NewGraphic<StrokeGraphic>("Border", rect, raycast: false);
+        var label = NewText(rect, text, NameSize, FontStyles.Normal, TextAlignmentOptions.Center);
+        Stretch(label.rectTransform);
+        return new OptionButton(rect, button, border, label);
+    }
+
+    /// <summary>A step button of the band: a 20 pixel box with a triangle pointing the way it steps.</summary>
+    private StepButton NewStep(Transform parent, string name, float x, int steps)
+    {
+        var hit = NewGraphic<PolygonGraphic>(name, parent, raycast: true);
+        var rect = hit.rectTransform;
+        Box(rect, x, 22f, 20f, 20f);
+        var button = rect.gameObject.AddComponent<Button>();
+        button.transition = Selectable.Transition.None;
+        button.navigation = new Navigation { mode = Navigation.Mode.None };
+        button.onClick.AddListener(() => Record(MenuCommand.StepChannel, steps));
+        var fill = NewGraphic<Image>("Fill", rect, raycast: false);
+        fill.color = Fade(HudGreen, 0.9f);
+        Stretch(fill.rectTransform);
+        var outline = NewGraphic<StrokeGraphic>("Outline", rect, raycast: false);
+        DrawBox(outline, 0f, 0f, 20f, 20f, Rim);
+        var triangle = NewGraphic<PolygonGraphic>("Triangle", rect, raycast: false);
+        Box(triangle.rectTransform, 0f, 0f, 20f, 20f);
+        var tip = 10f + 3.5f * steps;
+        var back = 10f - 3.5f * steps;
+        triangle.SetPoints(P(back, 5.5f), P(tip, 10f), P(back, 14.5f));
+        return new StepButton(rect, rect.gameObject.AddComponent<MenuHover>(), fill, outline, triangle);
+    }
+
+    private TextMeshProUGUI[] NewLines(Transform parent, int count)
+    {
+        var lines = new TextMeshProUGUI[count];
+        for (var i = 0; i < count; i++)
+        {
+            lines[i] = NewText(parent, string.Empty, NameSize, FontStyles.Normal, TextAlignmentOptions.Left);
+        }
+
+        return lines;
     }
 
     private TextMeshProUGUI NewText(Transform parent, string text, float size, FontStyles extra, TextAlignmentOptions alignment)
@@ -1144,20 +1046,26 @@ internal sealed class MapToolMenu
         return -1;
     }
 
-    /// <summary>At least <see cref="ButtonMinWidth"/>, else the label with 10 px either side.</summary>
-    private static float ButtonWidth(StripButton button) => Mathf.Max(ButtonMinWidth, Measure(button.Label) + 20f);
+    /// <summary>Stores a value and says whether it differed from what was there.</summary>
+    private static bool Set<T>(ref T field, T value)
+    {
+        if (EqualityComparer<T>.Default.Equals(field, value))
+        {
+            return false;
+        }
 
-    /// <summary>The text's natural width in design pixels. TextMeshProUGUI caches it until the text or style changes.</summary>
-    private static float Measure(TextMeshProUGUI text) => text.preferredWidth / Px;
+        field = value;
+        return true;
+    }
 
-    /// <summary>"Z", "1" for the number row's Alpha1, or empty for an unbound key.</summary>
+    /// <summary>The key as the cell shows it: "3", not "Alpha3", and nothing for an unbound key.</summary>
     private static string KeyText(KeyboardShortcut shortcut) =>
         shortcut.MainKey == KeyCode.None ? string.Empty : shortcut.ToString().Replace("Alpha", string.Empty);
 
-    /// <summary>A point in design pixels from the rail's top-left corner, Y down, as local units from a top-left pivot.</summary>
+    /// <summary>A design-pixel point, measured right and down from the parent's top-left corner, in canvas units.</summary>
     private static Vector2 P(float x, float y) => new(x * Px, -y * Px);
 
-    /// <summary>Places a rect by its top-left corner in design pixels within a parent whose pivot is its top-left corner.</summary>
+    /// <summary>Places a rect by its top-left corner and size, in design pixels.</summary>
     private static void Box(RectTransform rect, float x, float y, float width, float height)
     {
         rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0f, 1f);
@@ -1165,24 +1073,19 @@ internal sealed class MapToolMenu
         rect.sizeDelta = new Vector2(width * Px, height * Px);
     }
 
-    private static void DrawLine(StrokeGraphic graphic, Vector2 from, Vector2 to, Color color)
-    {
-        graphic.Clear();
-        graphic.AddPoint(from);
-        graphic.AddPoint(to);
-        EndLine(graphic, color);
-        graphic.Apply();
-    }
+    /// <summary>Places a line of text by its left edge and top; its box is 4 design pixels taller than its size.</summary>
+    private static void PlaceLine(TextMeshProUGUI text, float x, float y, float width, float size) =>
+        Box(text.rectTransform, x, y, width, size + 4f);
 
-    /// <summary>A rectangle outline, centred on its edges like an SVG stroke. Design pixels from the parent's top-left.</summary>
-    private static void DrawBox(StrokeGraphic graphic, float x, float y, float width, float height, Color color, float strokeWidth = 1f)
+    /// <summary>A 1 pixel rectangle outline; the points are its centreline.</summary>
+    private static void DrawBox(StrokeGraphic graphic, float x, float y, float width, float height, Color color)
     {
         graphic.Clear();
         graphic.AddPoint(P(x, y));
         graphic.AddPoint(P(x + width, y));
         graphic.AddPoint(P(x + width, y + height));
         graphic.AddPoint(P(x, y + height));
-        graphic.EndStroke(true, strokeWidth * 0.5f * Px, color, 0f, color, Feather);
+        graphic.EndStroke(true, 0.5f * Px, color, 0f, color, Feather);
         graphic.Apply();
     }
 
@@ -1224,7 +1127,7 @@ internal sealed class MapToolMenu
 
     private static Color Fade(Color color, float alpha) => new(color.r, color.g, color.b, alpha);
 
-    /// <summary>Tints a white-based fill: the HUD green at these opacities at rest, under the cursor, and pressed. Disabled hides it.</summary>
+    /// <summary>A button's tint over its fill, as opacities at rest, under the pointer and pressed.</summary>
     private static ColorBlock Look(float normal, float highlighted, float pressed) => new()
     {
         normalColor = new Color(1f, 1f, 1f, normal),
@@ -1236,127 +1139,116 @@ internal sealed class MapToolMenu
         fadeDuration = 0.05f,
     };
 
-    /// <summary>One cell of the rail. Its icon is redrawn only when its look changes.</summary>
-    private sealed class RailCell
+    /// <summary>A cell with a line icon: the Tools button, a tool, or an action.</summary>
+    private sealed class Cell
     {
+        private readonly Button _button;
         private readonly StrokeGraphic _icon;
         private readonly RailIcon _kind;
         private readonly Vector2 _iconCenter;
         private readonly float _iconScale;
+        private readonly TextMeshProUGUI? _key;
         private int _look = -1;
 
-        public RailCell(RectTransform rect, Button button, MenuHover hover, StrokeGraphic icon, RailIcon kind, Vector2 iconCenter,
-            float iconScale, string name, ConfigEntry<KeyboardShortcut>? key, float height)
+        public Cell(RectTransform rect, Button button, MenuHover hover, StrokeGraphic icon, RailIcon kind, Vector2 iconCenter, float iconScale,
+            TextMeshProUGUI? key)
         {
             Rect = rect;
-            Button = button;
+            _button = button;
             Hover = hover;
             _icon = icon;
             _kind = kind;
             _iconCenter = iconCenter;
             _iconScale = iconScale;
-            Name = name;
-            Key = key;
-            Height = height;
+            _key = key;
         }
 
         public RectTransform Rect { get; }
 
-        public Button Button { get; }
-
         public MenuHover Hover { get; }
 
-        public string Name { get; }
+        /// <summary>Shows the key bound to the cell now, which the player can change while the game runs.</summary>
+        public void SetKey(string key) => _key!.text = key;
 
-        /// <summary>The key its hover tag shows, if it has one.</summary>
-        public ConfigEntry<KeyboardShortcut>? Key { get; }
-
-        /// <summary>Where the layout last put it.</summary>
-        public RailSlot Slot { get; private set; }
-
-        public float Height { get; }
-
-        /// <summary>The amber square a tool's cell shows while its status is a warning.</summary>
-        public FeatheredRect? Badge { get; set; }
-
-        public void Place(RailSlot slot)
+        /// <summary>Draws the cell picked (ink on a solid fill), ready, or switched off and faint. Redraws only on a change.</summary>
+        public void Show(bool picked, bool interactable)
         {
-            Slot = slot;
-            Box(Rect, slot.X, slot.Y, slot.Width, Height);
-        }
-
-        /// <summary>
-        /// Picked: a solid fill with a dark icon. Otherwise the icon is green at 72%, full while <paramref name="bright"/>
-        /// (hovered), and 22% while not interactable, when the cell ignores hover.
-        /// </summary>
-        public void Show(bool picked, bool interactable, bool bright)
-        {
-            var look = picked ? 0 : !interactable ? 1 : bright ? 2 : 3;
+            var look = picked ? 0 : interactable ? 1 : 2;
             if (look == _look)
             {
                 return;
             }
 
-            if (Button.interactable != interactable)
-            {
-                Button.interactable = interactable;
-            }
-
-            if (picked != (_look == 0) || _look < 0)
-            {
-                Button.colors = picked ? PickedLook : CellLook;
-            }
-
             _look = look;
-            var color = picked ? Ink : Fade(Green, look == 1 ? DisabledOpacity : look == 2 ? 1f : RestOpacity);
-            RailIcons.Draw(_icon, _kind, _iconCenter, _iconScale, Feather, color);
+            _button.interactable = interactable;
+            _button.colors = picked ? PickedLook : CellLook;
+            var opacity = interactable ? 1f : DisabledOpacity;
+            RailIcons.Draw(_icon, _kind, _iconCenter, _iconScale, Feather, picked ? Ink : Fade(Green, opacity));
+            if (_key != null)
+            {
+                _key.color = picked ? Ink : Fade(Green, DimOpacity * opacity);
+            }
         }
     }
 
-    /// <summary>A slot in the custom row: a chip for a colour, or the + outline in the first free slot.</summary>
-    private sealed class CustomSwatch
+    /// <summary>A text button, drawn at the size its layout gave it.</summary>
+    private sealed class OptionButton
     {
-        public CustomSwatch(RectTransform rect, Image chip, StrokeGraphic plus, MenuHover hover)
-        {
-            Rect = rect;
-            Chip = chip;
-            Plus = plus;
-            Hover = hover;
-        }
-
-        public RectTransform Rect { get; }
-
-        public Image Chip { get; }
-
-        public StrokeGraphic Plus { get; }
-
-        public MenuHover Hover { get; }
-    }
-
-    /// <summary>An option button in the strip: a 1 px border, a fill the button tints, and a caps label.</summary>
-    private sealed class StripButton
-    {
+        private readonly Button _button;
         private readonly StrokeGraphic _border;
 
-        public StripButton(RectTransform rect, Button button, StrokeGraphic border, TextMeshProUGUI label)
+        public OptionButton(RectTransform rect, Button button, StrokeGraphic border, TextMeshProUGUI label)
         {
             Rect = rect;
-            Button = button;
+            _button = button;
             _border = border;
             Label = label;
         }
 
         public RectTransform Rect { get; }
 
-        public Button Button { get; }
-
         public TextMeshProUGUI Label { get; }
 
-        public void Show(bool picked, float width)
+        public void Show(bool picked, float width, float height)
         {
-            Button.colors = picked ? PickedLook : CellLook;
+            _button.colors = picked ? PickedLook : CellLook;
             Label.color = picked ? Ink : Green;
-            DrawBox(_border, 0f, 0f, width, ButtonHeight, Fade(Green, picked ? 0.9f : 0.45f));
+            DrawBox(_border, 0f, 0f, width, height, Fade(Green, picked ? 0.9f : 0.45f));
+        }
+    }
+
+    /// <summary>A step button, which fills and turns its triangle to ink under the pointer.</summary>
+    private sealed class StepButton
+    {
+        private readonly MenuHover _hover;
+        private readonly Image _fill;
+        private readonly StrokeGraphic _outline;
+        private readonly PolygonGraphic _triangle;
+        private int _look = -1;
+
+        public StepButton(RectTransform rect, MenuHover hover, Image fill, StrokeGraphic outline, PolygonGraphic triangle)
+        {
+            Rect = rect;
+            _hover = hover;
+            _fill = fill;
+            _outline = outline;
+            _triangle = triangle;
+        }
+
+        public RectTransform Rect { get; }
+
+        public void Show()
+        {
+            var look = _hover.Hovered ? 1 : 0;
+            if (look == _look)
+            {
+                return;
+            }
+
+            _look = look;
+            _fill.enabled = look == 1;
+            _outline.enabled = look == 0;
+            _triangle.color = look == 1 ? Ink : Green;
         }
     }
 }

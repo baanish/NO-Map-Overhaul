@@ -2,7 +2,7 @@
 
 My map mod for Nuclear Option: numbered runways with an approach line and a runway callout for ATC, planning tools on the full map that you can share with your flight, and airbase names.
 
-![A seven-waypoint route on the full map, with the Waypoint tool's strip above the map](docs/images/waypoint-route.jpg)
+![A seven-waypoint route on the full map](docs/images/waypoint-route.jpg)
 
 **To install it, add NO Map Overhaul in Nuclear Option Mod Manager, or follow the [install guide](docs/INSTALL.md).**
 
@@ -25,7 +25,7 @@ It doesn't guess which way you'll land. It always shows the end you're closest t
 
 ## Map tools
 
-On the full map, click **Tools** or press `H` to open a rail of planning tools beside the map. The number keys pick a tool:
+On the full map, click **Tools** or press `H` to open a menu of planning tools beside the map. The number keys pick a tool:
 
 1. **Bearing/range** draws an arrow labelled with its bearing and range. End it on a contact and the label adds the contact's altitude, like a BRA call, and follows it.
 2. **Circle** draws a range ring, which also shows as a ring in the 3D view.
@@ -38,13 +38,13 @@ On the full map, click **Tools** or press `H` to open a rail of planning tools b
 
 Key `9` picks **Runway**, which targets a runway end for its approach line and traffic pattern.
 
-![The tool rail left of the map with Bearing/range picked, and the strip above the map naming the tool](docs/images/tool-rail.jpg)
+![The tools menu left of the map with Bearing/range picked: the band naming the channel alpha, the tool cells, the colours, the hint and the sharing rows](docs/images/tools-menu.jpg)
 
 ![A BRA arrow to an enemy reading 189° 2.4nm 1.5k ft; two 2 nm range circles; a BRA label with a note stacked under it in the 3D view; and a range circle drawn as a ring on the ground](docs/images/gallery-map-tools.jpg)
 
 Drawings clear when you leave the mission. A drawing on another unit uses only what your side knows. When your side loses the contact, the drawing stops where it was last seen and reads `lost`. When the unit is destroyed, the arrows, circles, notes, and route waypoints on it go. A shared drawing on a unit works the same way from the recipient's own tracks, and stays hidden only while the recipient's side has never known the unit.
 
-The tools work alongside [NOAutopilot](https://github.com/qwerty1423/no-autopilot-mod). Its right-click waypoints work as usual while the rail is closed. While the rail is open, an optional NOAutopilot patch holds them back, so a right click that deletes a drawing doesn't also move your autopilot route.
+The tools work alongside [NOAutopilot](https://github.com/qwerty1423/no-autopilot-mod). Its right-click waypoints work as usual while the tools menu is closed. While it is open, an optional NOAutopilot patch holds them back, so a right click that deletes a drawing doesn't also move your autopilot route.
 
 See the [map tools guide](docs/MAP_TOOLS.md) for every tool, the keys, and planning ideas.
 

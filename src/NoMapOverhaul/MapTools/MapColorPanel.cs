@@ -10,7 +10,7 @@ namespace NoMapOverhaul.MapTools;
 /// <summary>
 /// The custom colour picker the rail's + swatch opens: a wheel with hue around it and saturation from its centre out
 /// (<see cref="ColorWheel"/>), a brightness slider, a preview, and Add and Cancel. It sits on the map's own canvas, after
-/// the map, as <see cref="MapSharingPanel"/> does, so its plate takes clicks before the map. A press on it is only
+/// the map, as <see cref="MapChannelsPage"/> does, so its plate takes clicks before the map. A press on it is only
 /// recorded; <see cref="Render"/> follows the cursor in the plugin's guarded update while the button is held, and Add
 /// is the host's to apply. Closed, it costs nothing per frame. The wheel and the slider's ramp are textures built once
 /// and kept for the session, and brightness tints them rather than rebuilding them.

@@ -58,6 +58,7 @@ internal static class Program
         tests.AddRange(LabelLayoutTests.All);
         tests.AddRange(NoteRunsTests.All);
         tests.AddRange(MenuLayoutTests.All);
+        tests.AddRange(MenuPlanTests.All);
         tests.AddRange(ColorWheelTests.All);
         tests.AddRange(CustomColorsTests.All);
         tests.AddRange(FrameStatsTests.All);

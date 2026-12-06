@@ -71,6 +71,10 @@ internal sealed class MapToolHost
     private (string Channel, string Error, bool Enabled, string Transport, bool Atc) _sharingStatusKey;
     private string _sharingStatus = string.Empty;
     private bool _editingChannels;
+
+    /// <summary>How long the closed menu shows its band after a channel key picks a channel.</summary>
+    private const float BandFlashSeconds = 1.5f;
+    private float _bandFlashUntil;
     private bool _pickingColor;
     private string? _customConfiguration;
     private IReadOnlyList<ShapeColor> _customColors = CustomColors.None;
@@ -258,6 +262,9 @@ internal sealed class MapToolHost
     /// </summary>
     public bool PerfShowsReceived { get; set; }
     public string SharingStatus { get; set; } = "waiting for session";
+
+    /// <summary>Whether sharing has a team session to send to and receive from.</summary>
+    public bool SharingConnected { get; set; }
     public ReceivedDrawings Received { get; } = new();
     public IReadOnlyList<MapShape> VisibleReceived => _visibleReceived;
     public int MissionVersion { get; private set; }
@@ -374,7 +381,8 @@ internal sealed class MapToolHost
             }
 
             _menu.Render(map, _tools, _icons, _keys, _active, _store, _context.Color, _customColors, hudStyle, ChannelStatus(), Channels,
-                ReceiveChannels);
+                ReceiveChannels, MenuPlan.Share(_settings.MapSharingEnabled.Value && ChannelsValid, _store.DrawingChannel.Length > 0,
+                    ReceiveChannels.Names.Count > 0, SharingConnected), AtcMode, UnityEngine.Time.unscaledTime < _bandFlashUntil);
         }
         else
         {
@@ -383,6 +391,8 @@ internal sealed class MapToolHost
             _editingChannels = false;
             _pickingColor = false;
         }
+
+        _input.HoldWheel(_menu.WheelSteps);
 
         var receivedVersion = _visibleReceivedVersion;
         RefreshReceived(map);
@@ -508,15 +518,14 @@ internal sealed class MapToolHost
 
     private void ApplySharingMenu()
     {
-        var panel = _menu.Sharing;
+        var panel = _menu.Channels;
         if (panel == null)
         {
             _editingChannels = false;
             return;
         }
 
-        var command = panel.TakeCommand();
-        if (command.Command == SharingPanelCommand.Apply)
+        if (panel.TakeApply())
         {
             if (!DrawingChannels.TryConfigurePair(Channels, ReceiveChannels, panel.DraftBroadcast, panel.DraftReceive, out var error))
             {
@@ -530,10 +539,6 @@ internal sealed class MapToolHost
                 RefreshChannels();
                 panel.Close();
             }
-        }
-        else if (command.Command == SharingPanelCommand.SelectChannel && ChannelsValid && Channels.TrySelect(command.Index))
-        {
-            SetDrawingChannel(Channels.Selected);
         }
 
         if (panel.Open && !_editingChannels && _active >= 0)
@@ -565,7 +570,7 @@ internal sealed class MapToolHost
             return;
         }
 
-        if (panel.Open && _menu.Sharing is { Open: true })
+        if (panel.Open && _menu.Channels is { Open: true })
         {
             panel.Close();
         }
@@ -656,6 +661,7 @@ internal sealed class MapToolHost
             if (ChannelsValid && Channels.TrySelect(index))
             {
                 SetDrawingChannel(Channels.Selected);
+                _bandFlashUntil = UnityEngine.Time.unscaledTime + BandFlashSeconds;
             }
 
             return true;
@@ -851,7 +857,6 @@ internal sealed class MapToolHost
                 SetDrawingColor(_customColors[command.Index]);
                 break;
             case MenuCommand.CustomSwatch when command.Index == _customColors.Count && _menu.ColorPanel != null:
-                _menu.Sharing?.Close();
                 _menu.ColorPanel.Show(_context.Color);
                 break;
             case MenuCommand.RemoveCustomSwatch when _map != null && !GameOrdersRightClick(_map):
@@ -866,6 +871,17 @@ internal sealed class MapToolHost
                 break;
             case MenuCommand.Clear:
                 _store.Clear();
+                break;
+            case MenuCommand.StepChannel when ChannelsValid && Channels.TryStep(command.Index):
+                SetDrawingChannel(Channels.Selected);
+                break;
+            case MenuCommand.ToggleSharing:
+                _settings.MapSharingEnabled.Value = !_settings.MapSharingEnabled.Value;
+                RefreshChannels();
+                break;
+            case MenuCommand.EditChannels:
+                _menu.ColorPanel?.Close();
+                _menu.Channels?.OpenDraft();
                 break;
         }
     }

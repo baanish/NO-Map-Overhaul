@@ -99,7 +99,7 @@ internal sealed class ModSettings
         MapToolGlideScale = Bind(SettingSections.MapToolsTracks, "GlideScale", true, "Glide path scale", "In ATC mode, while a tracked pilot is on final for the runway end they picked, show a scale beside their data block with a caret above centre when they're high and below when low, and their height off the game's glide path, such as +120ft.");
         MapToolMaxTracks = Bind(SettingSections.MapToolsTracks, "MaxTracks", 32, "Most tracks", "Most aircraft you track at once. Click a tracked aircraft to drop its track and make room. Teammates' tracks don't count.", new AcceptableValueRange<int>(1, 64), advanced: true);
 
-        MapToolsKey = Bind(SettingSections.MapToolsKeysAndLimits, "ToolsKey", new KeyboardShortcut(KeyCode.H), "Tools key", "Open or close the tools rail while the full map is open, like clicking Tools. H isn't bound in the game's default controls.");
+        MapToolsKey = Bind(SettingSections.MapToolsKeysAndLimits, "ToolsKey", new KeyboardShortcut(KeyCode.H), "Tools key", "Open or close the tools menu while the full map is open, like clicking Tools. H isn't bound in the game's default controls.");
         MapToolUndoKey = Bind(SettingSections.MapToolsKeysAndLimits, "UndoKey", new KeyboardShortcut(KeyCode.Z), "Undo key", "Undo the last drawing change while the full map is open. Z isn't bound in the game's default controls.");
         MapToolRedoKey = Bind(SettingSections.MapToolsKeysAndLimits, "RedoKey", new KeyboardShortcut(KeyCode.Y), "Redo key", "Redo while the full map is open. Y isn't bound in the game's default controls.");
         MapToolBearingRangeKey = BindToolKey("BearingRangeKey", "Bearing/range", KeyCode.Alpha1);
@@ -282,5 +282,5 @@ internal sealed class ModSettings
     /// <summary>A key that picks one map tool. The number row, where they start, isn't bound in the game's default controls.</summary>
     private ConfigEntry<KeyboardShortcut> BindToolKey(string key, string tool, KeyCode defaultKey) =>
         Bind(SettingSections.MapToolsKeysAndLimits, key, new KeyboardShortcut(defaultKey), tool + " key",
-            $"Pick the {tool} tool while the full map is open, opening the tools rail if it's closed.", advanced: true);
+            $"Pick the {tool} tool while the full map is open, opening the tools menu if it's closed.", advanced: true);
 }

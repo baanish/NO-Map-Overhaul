@@ -116,7 +116,7 @@ Two-PC sessions so far have checked host and client joining in both orders, a te
 - The cause of the rare client freeze recorded in [testing](TESTING.md). Watch for `No frame for` and `blocked the game` warnings in LogOutput.log.
 - Aircraft-to-unit, unit-to-unit, and fixed-to-unit BRA, including different recipient tracks, track loss, reacquisition, and unit destruction.
 - Receive-only refusal, delayed owner updates, and labels replaced by a snapshot while hovered.
-- The Channels panel with empty lists, ten maximum-length names, invalid input, Apply, Cancel, Escape, and closing and reopening the map. Typing must never trigger drawing shortcuts or flight controls, and controls must resume afterward.
+- The Channels page with empty lists, ten maximum-length names, invalid input, Apply, Cancel, Escape, and closing and reopening the map. Typing must never trigger drawing shortcuts or flight controls, and controls must resume afterward.
 - Ordinary chat, game controls, and NOAutopilot input stay usable.
 
 Compilation alone doesn't justify a public release.

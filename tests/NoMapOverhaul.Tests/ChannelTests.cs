@@ -36,6 +36,7 @@ internal static class ChannelTests
         ("channel settings accept 512 characters and reject 513", ConfigurationLimit),
         ("invalid channel characters reject the whole configuration", InvalidCharacters),
         ("channel selection follows its name across reorder and falls back on removal", Selection),
+        ("stepping the channel goes round both ways and needs two channels", Stepping),
         ("unchanged canonical channel lists preserve peer session identity", NoOpConfiguration),
         ("invalid receive settings preserve both channel lists and selections", InvalidReceivePair),
         ("invalid broadcast settings preserve both channel lists and selections", InvalidBroadcastPair),
@@ -139,6 +140,21 @@ internal static class ChannelTests
         Expect(channels.TrySelect(9), "index nine selects channel ten");
         ExpectText(channels.Selected, "10");
         Expect(!channels.TrySelect(10), "index ten is out of range");
+    }
+
+    private static void Stepping()
+    {
+        var channels = new DrawingChannels();
+        Configure(channels, "one,two,three");
+        Expect(channels.TryStep(1), "expected a step forward");
+        ExpectText(channels.Selected, "two");
+        Expect(channels.TryStep(2), "expected a step past the last");
+        ExpectText(channels.Selected, "one");
+        Expect(channels.TryStep(-1), "expected a step back past the first");
+        ExpectText(channels.Selected, "three");
+        Configure(channels, "only");
+        Expect(!channels.TryStep(1), "one channel has nowhere to step");
+        ExpectText(channels.Selected, "only");
     }
 
     private static void InvalidReceivePair()
