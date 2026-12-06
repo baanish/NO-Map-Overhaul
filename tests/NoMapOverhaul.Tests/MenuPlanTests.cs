@@ -250,11 +250,11 @@ internal static class MenuPlanTests
     private static void MainBroadcasters()
     {
         var plan = MenuPlan.Body(string.Empty, Array.Empty<string>(), "Sharing with 3 teammates.", Channels("viper", "flight", "squadron"),
-            Channels("guard"), Measure, new[] { "Goose", "Maverick" });
+            Channels("guard"), Measure, new[] { "Goose", "Hollywood", "Iceman", "Maverick", "Viper" });
         ExpectNear(plan.BroadcastersLabelY, 352f, "teammates label");
         Expect(plan.Broadcasters.Count == 2, $"expected two teammate lines, got {plan.Broadcasters.Count}");
-        ExpectLine(plan.Broadcasters[0], "Goose", -282f, 365f, 13f, false, "first teammate");
-        ExpectLine(plan.Broadcasters[1], "Maverick", -282f, 380f, 13f, false, "second teammate");
+        ExpectLine(plan.Broadcasters[0], "Goose, Hollywood,", -282f, 365f, 13f, false, "first teammates");
+        ExpectLine(plan.Broadcasters[1], "Iceman, Maverick, Viper", -282f, 380f, 13f, false, "last teammates");
         ExpectNear(plan.BroadcastLabelY, 401f, "broadcast label");
         ExpectNear(plan.ReceiveLabelY, 465f, "receive label");
         ExpectNear(plan.AtcTop, 499f, "ATC mode row");

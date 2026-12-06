@@ -369,7 +369,7 @@ internal static class MenuPlan
         {
             broadcastersLabelY = y;
             y += 13f;
-            broadcastersLines = ChannelLines(broadcasters, y, measure);
+            broadcastersLines = NameRun(broadcasters, y, measure);
             y += 15f * broadcastersLines.Count + 6f;
         }
 
@@ -507,6 +507,22 @@ internal static class MenuPlan
     /// A channel block's lines from its first line's top edge: "none", or one per wrapped name with a count of the rest
     /// past three names, <see cref="MaxChannelLines"/> at most.
     /// </summary>
+    /// <summary>
+    /// Every name, joined by commas and wrapped to the column, <see cref="MaxChannelLines"/> at most, or "none". Unlike
+    /// <see cref="ChannelLines"/> it folds no names into a count, since the menu has no other place that lists them.
+    /// </summary>
+    private static List<PlanLine> NameRun(IReadOnlyList<string> names, float top, MeasureText measure)
+    {
+        var text = names.Count == 0 ? "none" : string.Join(", ", names);
+        var lines = new List<PlanLine>();
+        foreach (var line in Wrap(text, NameSize, InnerWidth, MaxChannelLines, measure))
+        {
+            lines.Add(new PlanLine(line, IL, top + 15f * lines.Count, NameSize, false));
+        }
+
+        return lines;
+    }
+
     private static List<PlanLine> ChannelLines(IReadOnlyList<string> names, float top, MeasureText measure)
     {
         var lines = new List<PlanLine>();
