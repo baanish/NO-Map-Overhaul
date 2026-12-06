@@ -397,6 +397,22 @@ internal sealed class SteamDrawingSharing : IDisposable
             ? name.GetDisplayName(PlayerNameContext.Other).Replace("<<i></i>", "<") : null;
     }
 
+    /// <summary>The teammates broadcasting on a channel now (<see cref="ChannelBroadcasters"/>); none while sharing is off.</summary>
+    public List<string> BroadcastersOn(string channel)
+    {
+        var peers = new List<(ulong, bool, IReadOnlyList<string>)>(_peers.Count);
+        if (_active)
+        {
+            foreach (var entry in _peers)
+            {
+                var protocol = entry.Value.Protocol;
+                peers.Add((entry.Key, protocol.IsReady && _quarantine.Allows(entry.Key), protocol.RemoteBroadcastChannels));
+            }
+        }
+
+        return ChannelBroadcasters.On(channel, peers, OwnerName);
+    }
+
     private void OnSessionRequest(ulong id)
     {
         try

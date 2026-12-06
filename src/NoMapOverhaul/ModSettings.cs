@@ -130,6 +130,7 @@ internal sealed class ModSettings
         PerfTestCycles = Bind(SettingSections.Diagnostics, "PerfTestCycles", 4, "Perf test cycles", "How many times the perf test measures each condition. 4 takes about 85 seconds; more measures sustained performance, and the log gets a line per cycle to show any drift.", new AcceptableValueList<int>(4, 8, 16, 32, 64, 128), advanced: true);
         LogPerformance = Bind(SettingSections.Diagnostics, "LogPerformance", false, "Log performance", "Every 5 seconds, log the game's frame rate and the mod's own time per frame and per map refresh to BepInEx/LogOutput.log. Flip Enabled while it's on to compare with and without the mod.", advanced: true);
         LogNetwork = Bind(SettingSections.Diagnostics, "LogNetwork", false, "Log network", "Log drawing-sharing connections, handshakes, channel changes, packet counts and rejection reasons to BepInEx/LogOutput.log. No Steam IDs, IPs, note text or coordinates. Enable when troubleshooting sharing.");
+        ShowChannelBroadcasters = Bind(SettingSections.Diagnostics, "ShowChannelBroadcasters", false, "Show teammates on channel", "Under the sharing status in the full map's Tools menu, list the teammates connected to you through sharing who broadcast on the channel you're drawing to. For checking who's on a channel when troubleshooting sharing.", advanced: true);
         RingsOnCpu = Bind(SettingSections.Diagnostics, "RingsOnCpu", false, "Draw 3D rings on the CPU", "Build the circles' rings in the 3D view on the CPU, as the mod does when its shader file is missing, instead of drawing them with the shader. For comparing the two, or if the rings look wrong on your graphics card.", advanced: true);
 
         // 0.6.0 beta 4 and later betas switched both logs on once to find a multiplayer slowdown, and saved this marker.
@@ -165,6 +166,7 @@ internal sealed class ModSettings
     public ConfigEntry<bool> Enabled { get; }
     public ConfigEntry<bool> LogPerformance { get; }
     public ConfigEntry<bool> LogNetwork { get; }
+    public ConfigEntry<bool> ShowChannelBroadcasters { get; }
     public ConfigEntry<bool> RingsOnCpu { get; }
 
     /// <summary>Drawn as a button in F1, which starts or cancels the test; set true any other way, it does the same and resets.</summary>

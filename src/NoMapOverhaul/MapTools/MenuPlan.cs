@@ -109,8 +109,11 @@ internal sealed class MainPlan
 {
     public MainPlan(IReadOnlyList<PlanLine> hint, IReadOnlyList<PixelBox> options, float suffixX, float suffixY, float sharingTop,
         IReadOnlyList<PlanLine> status, float broadcastLabelY, IReadOnlyList<PlanLine> broadcast, float receiveLabelY,
-        IReadOnlyList<PlanLine> receive, float atcTop, float bottom)
+        IReadOnlyList<PlanLine> receive, float atcTop, float bottom, float broadcastersLabelY,
+        IReadOnlyList<PlanLine> broadcasters)
     {
+        BroadcastersLabelY = broadcastersLabelY;
+        Broadcasters = broadcasters;
         Hint = hint;
         Options = options;
         SuffixX = suffixX;
@@ -142,6 +145,12 @@ internal sealed class MainPlan
 
     /// <summary>The sharing status, wrapped to at most two lines.</summary>
     public IReadOnlyList<PlanLine> Status { get; }
+
+    /// <summary>The top edge of the label over the teammates on the drawing channel.</summary>
+    public float BroadcastersLabelY { get; }
+
+    /// <summary>The teammates on the drawing channel, or "none"; no lines when the menu doesn't list them.</summary>
+    public IReadOnlyList<PlanLine> Broadcasters { get; }
 
     /// <summary>The top edge of the broadcast label.</summary>
     public float BroadcastLabelY { get; }
@@ -300,10 +309,11 @@ internal static class MenuPlan
 
     /// <summary>
     /// The open body's flow below the swatches: the hint, the tool's buttons and their suffix text, the sharing status,
-    /// then the broadcast and receive lists, then the ATC mode switch.
+    /// then the teammates on the drawing channel when <paramref name="broadcasters"/> isn't null, then the broadcast and
+    /// receive lists, then the ATC mode switch.
     /// </summary>
     public static MainPlan Body(string hint, IReadOnlyList<string> options, string status, IReadOnlyList<string> broadcast,
-        IReadOnlyList<string> receive, MeasureText measure)
+        IReadOnlyList<string> receive, MeasureText measure, IReadOnlyList<string>? broadcasters = null)
     {
         var hintLines = Wrap(hint, NameSize, InnerWidth, 5, measure);
         var planHint = new List<PlanLine>(hintLines.Count);
@@ -353,6 +363,16 @@ internal static class MenuPlan
 
         y = sharingTop + 50f + 14f * statusLines.Count + 6f;
 
+        var broadcastersLabelY = 0f;
+        var broadcastersLines = new List<PlanLine>();
+        if (broadcasters != null)
+        {
+            broadcastersLabelY = y;
+            y += 13f;
+            broadcastersLines = ChannelLines(broadcasters, y, measure);
+            y += 15f * broadcastersLines.Count + 6f;
+        }
+
         var broadcastLabelY = y;
         y += 13f;
         var broadcastLines = ChannelLines(broadcast, y, measure);
@@ -367,7 +387,7 @@ internal static class MenuPlan
         y += 44f;
 
         return new MainPlan(planHint, optionBoxes, suffixX, suffixY, sharingTop, planStatus, broadcastLabelY, broadcastLines,
-            receiveLabelY, receiveLines, atcTop, y + 4f);
+            receiveLabelY, receiveLines, atcTop, y + 4f, broadcastersLabelY, broadcastersLines);
     }
 
     /// <summary>What the sharing row says about the local drawing's reach.</summary>

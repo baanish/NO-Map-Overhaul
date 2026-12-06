@@ -29,6 +29,7 @@ internal static class MenuPlanTests
         ("with no hint or buttons the body starts at 282", MainMinimal),
         ("the buttons wrap to a third row below a three-line hint", MainButtons),
         ("four or more channel names fold into a count", MainManyChannels),
+        ("the teammates on the channel sit between the status and the broadcast list", MainBroadcasters),
         ("sharing follows what the drawing does", ShareStates),
     };
 
@@ -244,6 +245,31 @@ internal static class MenuPlanTests
         ExpectLine(plan.Receive[0], "none", -282f, 415f, 13f, false, "receive");
         ExpectNear(plan.AtcTop, 436f, "ATC mode row");
         ExpectNear(plan.Bottom, 484f, "bottom");
+    }
+
+    private static void MainBroadcasters()
+    {
+        var plan = MenuPlan.Body(string.Empty, Array.Empty<string>(), "Sharing with 3 teammates.", Channels("viper", "flight", "squadron"),
+            Channels("guard"), Measure, new[] { "Goose", "Maverick" });
+        ExpectNear(plan.BroadcastersLabelY, 352f, "teammates label");
+        Expect(plan.Broadcasters.Count == 2, $"expected two teammate lines, got {plan.Broadcasters.Count}");
+        ExpectLine(plan.Broadcasters[0], "Goose", -282f, 365f, 13f, false, "first teammate");
+        ExpectLine(plan.Broadcasters[1], "Maverick", -282f, 380f, 13f, false, "second teammate");
+        ExpectNear(plan.BroadcastLabelY, 401f, "broadcast label");
+        ExpectNear(plan.ReceiveLabelY, 465f, "receive label");
+        ExpectNear(plan.AtcTop, 499f, "ATC mode row");
+        ExpectNear(plan.Bottom, 547f, "bottom");
+
+        var nobody = MenuPlan.Body(string.Empty, Array.Empty<string>(), "Sharing with 3 teammates.", Channels("viper", "flight", "squadron"),
+            Channels("guard"), Measure, Array.Empty<string>());
+        Expect(nobody.Broadcasters.Count == 1, $"expected one teammate line, got {nobody.Broadcasters.Count}");
+        ExpectLine(nobody.Broadcasters[0], "none", -282f, 365f, 13f, false, "nobody");
+        ExpectNear(nobody.BroadcastLabelY, 386f, "broadcast label with nobody");
+
+        var off = MenuPlan.Body(string.Empty, Array.Empty<string>(), "Sharing with 3 teammates.", Channels("viper", "flight", "squadron"),
+            Channels("guard"), Measure);
+        Expect(off.Broadcasters.Count == 0, "expected no teammate lines with the list off");
+        ExpectNear(off.BroadcastLabelY, 352f, "broadcast label with the list off");
     }
 
     private static void ShareStates()

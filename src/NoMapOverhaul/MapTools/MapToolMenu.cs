@@ -125,6 +125,8 @@ internal sealed class MapToolMenu
     private TextMeshProUGUI _atcLabel = null!;
     private OptionButton _atcSwitch = null!;
     private TextMeshProUGUI[] _statusLines = null!;
+    private TextMeshProUGUI _broadcastersLabel = null!;
+    private TextMeshProUGUI[] _broadcastersLines = null!;
     private TextMeshProUGUI _broadcastLabel = null!;
     private TextMeshProUGUI[] _broadcastLines = null!;
     private TextMeshProUGUI _receiveLabel = null!;
@@ -159,6 +161,7 @@ internal sealed class MapToolMenu
     private string _drawTo = string.Empty;
     private IReadOnlyList<string>? _broadcastNames;
     private IReadOnlyList<string>? _receiveNames;
+    private IReadOnlyList<string>? _broadcasters;
     private string _pos = string.Empty;
     private int _share = -1;
     private bool _atc;
@@ -205,7 +208,8 @@ internal sealed class MapToolMenu
     /// </summary>
     public void Render(DynamicMap map, IReadOnlyList<MapTool> tools, IReadOnlyList<RailIcon> icons,
         IReadOnlyList<ConfigEntry<KeyboardShortcut>> keys, int activeTool, ShapeStore store, ShapeColor color, IReadOnlyList<ShapeColor> customColors,
-        TextMeshProUGUI? hudStyle, string sharingStatus, DrawingChannels broadcast, DrawingChannels receive, ShareState share, bool atc, bool atcOn, bool flash)
+        TextMeshProUGUI? hudStyle, string sharingStatus, DrawingChannels broadcast, DrawingChannels receive, ShareState share, bool atc, bool atcOn, bool flash,
+        IReadOnlyList<string>? broadcasters)
     {
         EnsureBuilt(map, tools, icons);
         PlaceMenu(map);
@@ -298,7 +302,7 @@ internal sealed class MapToolMenu
         var shape = open ? MenuShape.Open : flash ? MenuShape.Band : MenuShape.Head;
         _dirty |= Set(ref _shape, (int)shape) | Set(ref _page, open && Channels.Open) | Set(ref _shownTool, activeTool) | Set(ref _hint, hint) |
             Set(ref _warning, warning) | Set(ref _status, sharingStatus) | Set(ref _receiveNames, receive.Names) | Set(ref _share, (int)share) |
-            Set(ref _atc, atc) | Set(ref _atcOn, atcOn) | Set(ref _sharingOn, sharingOn);
+            Set(ref _atc, atc) | Set(ref _atcOn, atcOn) | Set(ref _sharingOn, sharingOn) | Set(ref _broadcasters, broadcasters);
         if (_settle > 0)
         {
             _settle--;
@@ -484,7 +488,7 @@ internal sealed class MapToolMenu
         var open = shape == MenuShape.Open;
         var main = open && !_page;
         var plan = main
-            ? Body(_hint, _optionTexts, _status, _broadcastNames!, _receiveNames!, _measureText)
+            ? Body(_hint, _optionTexts, _status, _broadcastNames!, _receiveNames!, _measureText, _broadcasters)
             : null;
         var bottom = plan != null ? plan.Bottom : open ? ChannelsBottom : BandHeight;
         SetActive(_band, band);
@@ -625,6 +629,14 @@ internal sealed class MapToolMenu
         Box(_channelsButton.Rect, IR - 76f, top + 20f, 76f, 24f);
         _channelsButton.Show(false, 76f, 24f);
         ShowLines(_statusLines, plan.Status, HintColor);
+        SetActive(_broadcastersLabel.gameObject, plan.Broadcasters.Count > 0);
+        if (plan.Broadcasters.Count > 0)
+        {
+            _broadcastersLabel.text = "TEAMMATES ON CHANNEL  " + _broadcasters!.Count;
+            PlaceLine(_broadcastersLabel, IL, plan.BroadcastersLabelY, InnerWidth, LabelSize);
+        }
+
+        ShowLines(_broadcastersLines, plan.Broadcasters, HintColor);
         _broadcastLabel.text = "BROADCAST  " + _broadcastNames!.Count;
         PlaceLine(_broadcastLabel, IL, plan.BroadcastLabelY, InnerWidth, LabelSize);
         ShowLines(_broadcastLines, plan.Broadcast, HintColor);
@@ -907,6 +919,14 @@ internal sealed class MapToolMenu
         _sharingSwitch = NewButton(main, "Sharing", "Off", () => Record(MenuCommand.ToggleSharing, 0));
         _channelsButton = NewButton(main, "EditChannels", "Channels", () => Record(MenuCommand.EditChannels, 0));
         _statusLines = NewLines(main, 2);
+        _broadcastersLabel = NewText(main, string.Empty, LabelSize, FontStyles.Normal, TextAlignmentOptions.Left);
+        _broadcastersLabel.color = Dim;
+        _broadcastersLines = NewLines(main, MaxChannelLines);
+        foreach (var line in _broadcastersLines)
+        {
+            line.richText = false; // a player's name shows as written
+        }
+
         _broadcastLabel = NewText(main, string.Empty, LabelSize, FontStyles.Normal, TextAlignmentOptions.Left);
         _broadcastLabel.color = Dim;
         _broadcastLines = NewLines(main, MaxChannelLines);
