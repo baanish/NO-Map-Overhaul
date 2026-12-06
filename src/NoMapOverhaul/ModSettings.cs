@@ -74,7 +74,7 @@ internal sealed class ModSettings
         HudColor = Bind(SettingSections.HudRunwayCallout, "CalloutColor", new Color(0.2f, 1f, 0.2f, 1f), "Callout colour", "Colour of the HUD runway callout.");
 
         FormationInfo = Bind(SettingSections.HudFormationInfo, "ShowOnFriendlyHover", true, "Show formation info", "When the HUD names a friendly aircraft near your aim, add its range, closure rate, height above or below you, and a rough time to reach it. Never shown for enemy or neutral aircraft.");
-        TargetEta = Bind(SettingSections.HudFormationInfo, "ShowTargetEta", true, "Show target ETA", "Beside the game's range under your target on the HUD, and beside an enemy aircraft near your aim that your side is tracking, add a rough time to reach it. A ground target, or a target your side has lost track of, reads a dash.");
+        TargetEta = Bind(SettingSections.HudFormationInfo, "ShowTargetEta", true, "Show target ETA", "Beside the game's range under your target on the HUD, add a rough time to reach it. A ground target, or a target your side has lost track of, reads a dash.");
 
         ShowMapTools = Bind(SettingSections.MapToolsGeneral, "ShowTools", true, "Show map tools", "Show the Tools button on the full map and everything drawn with it. Off hides both; drawings come back when it's on again, until you leave the mission.");
         MapToolShowOnMinimap = Bind(SettingSections.MapToolsGeneral, "ShowOnMinimap", true, "Show on minimap", "Show drawings on the minimap as well as the full map. Off keeps the minimap clear; the full map and the 3D labels still show them.");
