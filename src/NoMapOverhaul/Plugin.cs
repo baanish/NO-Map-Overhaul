@@ -510,7 +510,7 @@ public sealed class Plugin : BaseUnityPlugin
         _atcAirbaseColors.Clear();
         _approaches.PilotPicks.Clear();
         _autoTracks.Clear();
-        var atc = hq != null && _settings.MapToolAtcMode.Value;
+        var atc = hq != null && _settings.MapToolAtcMode.Value && _approaches.ToolsShown;
         _approaches.Atc = atc;
         _mapTools.AtcMode = atc;
         ShareRunwaysInUse(atc && _mapTools.SharingEligible ? MapToolHost.AtcChannelName : null);

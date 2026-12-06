@@ -106,22 +106,27 @@ internal sealed class MapToolHost
     private bool PerfOnlyLists => PerfSharing != null && !_settings.MapSharingEnabled.Value;
 
     /// <summary>
-    /// The Broadcast channels sharing advertises and sends on: the player's, with the ATC channel added while ATC mode's
-    /// switch is on, or during a test with Sharing off, the test's.
+    /// The Broadcast channels sharing advertises and sends on: the player's, with the ATC channel added once ATC mode's
+    /// switch has been on since the lists last changed, or during a test with Sharing off, the test's.
     /// </summary>
     public IReadOnlyList<string> SharingBroadcast => PerfOnlyLists ? (PerfSharing!.Sends ? PerfChannelOnly : NoChannels) : PlayerBroadcast;
 
     private IReadOnlyList<string> _playerBroadcast = NoChannels;
     private (IReadOnlyList<string>? Broadcast, IReadOnlyList<string>? Receive, bool Atc) _playerBroadcastKey;
 
-    /// <summary>Rebuilt only when a list or the switch changes, since sharing restarts its session on a new list object.</summary>
+    /// <summary>
+    /// Rebuilt only when a list changes or the switch first goes on, since sharing restarts its peer sessions on a new
+    /// list object and a teammate accepts only a few restarts in a short time. Turning the switch off keeps the ATC
+    /// channel advertised until the lists next change, so flicking it on and off restarts sessions once.
+    /// </summary>
     private IReadOnlyList<string> PlayerBroadcast
     {
         get
         {
-            var key = (Channels.Names, ReceiveChannels.Names, _settings.MapToolAtcMode.Value);
-            if (!ReferenceEquals(key.Item1, _playerBroadcastKey.Broadcast) || !ReferenceEquals(key.Item2, _playerBroadcastKey.Receive) ||
-                key.Item3 != _playerBroadcastKey.Atc)
+            var listsChanged = !ReferenceEquals(Channels.Names, _playerBroadcastKey.Broadcast) ||
+                !ReferenceEquals(ReceiveChannels.Names, _playerBroadcastKey.Receive);
+            var key = (Channels.Names, ReceiveChannels.Names, _settings.MapToolAtcMode.Value || (!listsChanged && _playerBroadcastKey.Atc));
+            if (listsChanged || key.Item3 != _playerBroadcastKey.Atc)
             {
                 _playerBroadcastKey = key;
                 _playerBroadcast = key.Item3 ? DrawingChannels.WithAtc(key.Item1, key.Item2, AtcChannelName) : key.Item1;
