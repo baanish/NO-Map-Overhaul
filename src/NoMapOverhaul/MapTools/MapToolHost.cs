@@ -113,11 +113,13 @@ internal sealed class MapToolHost
 
     private IReadOnlyList<string> _playerBroadcast = NoChannels;
     private (IReadOnlyList<string>? Broadcast, IReadOnlyList<string>? Receive, bool Atc) _playerBroadcastKey;
+    private float _atcOffAt = -1f;
+    private const float AtcKeptSeconds = 60f;
 
     /// <summary>
-    /// Rebuilt only when a list changes or the switch first goes on, since sharing restarts its peer sessions on a new
-    /// list object and a teammate accepts only a few restarts in a short time. Turning the switch off keeps the ATC
-    /// channel advertised until the lists next change, so flicking it on and off restarts sessions once.
+    /// Rebuilt only when a list changes or the switch goes on, or a minute after it goes off, since sharing restarts its
+    /// peer sessions on a new list object and a teammate accepts only a few restarts in a short time. Flicking the
+    /// switch on and off within that minute keeps the ATC channel advertised, so it restarts sessions once.
     /// </summary>
     private IReadOnlyList<string> PlayerBroadcast
     {
@@ -125,7 +127,18 @@ internal sealed class MapToolHost
         {
             var listsChanged = !ReferenceEquals(Channels.Names, _playerBroadcastKey.Broadcast) ||
                 !ReferenceEquals(ReceiveChannels.Names, _playerBroadcastKey.Receive);
-            var key = (Channels.Names, ReceiveChannels.Names, _settings.MapToolAtcMode.Value || (!listsChanged && _playerBroadcastKey.Atc));
+            var now = UnityEngine.Time.unscaledTime;
+            if (_settings.MapToolAtcMode.Value || !_playerBroadcastKey.Atc)
+            {
+                _atcOffAt = -1f;
+            }
+            else if (_atcOffAt < 0f)
+            {
+                _atcOffAt = now;
+            }
+
+            var keep = !listsChanged && _playerBroadcastKey.Atc && _atcOffAt >= 0f && now - _atcOffAt < AtcKeptSeconds;
+            var key = (Channels.Names, ReceiveChannels.Names, _settings.MapToolAtcMode.Value || keep);
             if (listsChanged || key.Item3 != _playerBroadcastKey.Atc)
             {
                 _playerBroadcastKey = key;
