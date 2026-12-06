@@ -26,8 +26,27 @@ internal static class ChannelTests
         Expect(!DrawingChannels.IsCanonicalName(null), "null is not a name");
     }
 
+    /// <summary>ATC mode adds the ATC channel to the advertised Broadcast list only where it's missing and fits.</summary>
+    private static void AtcAdvertised()
+    {
+        var none = new List<string>();
+        var added = DrawingChannels.WithAtc(new List<string> { "viper" }, none, "atc");
+        Expect(added.Count == 2 && added[0] == "viper" && added[1] == "atc", $"expected viper then atc, got {string.Join(",", added)}");
+        Expect(DrawingChannels.WithAtc(none, none, "atc") is { Count: 1 } alone && alone[0] == "atc", "an empty list gets atc alone");
+
+        var listed = new List<string> { "atc", "viper" };
+        Expect(ReferenceEquals(DrawingChannels.WithAtc(listed, none, "atc"), listed), "a list with atc comes back as it is");
+        var plain = new List<string> { "viper" };
+        Expect(ReferenceEquals(DrawingChannels.WithAtc(plain, new List<string> { "atc" }, "atc"), plain),
+            "atc in Receive only leaves Broadcast as it is");
+        var full = new List<string>();
+        for (var i = 0; i < DrawingChannels.MaxChannels; i++) full.Add("c" + i);
+        Expect(ReferenceEquals(DrawingChannels.WithAtc(full, none, "atc"), full), "a full list comes back as it is");
+    }
+
     public static readonly (string Name, Action Test)[] All =
     {
+        ("ATC mode advertises the ATC channel only where it's missing and fits", AtcAdvertised),
         ("channels normalize names and deduplicate in first occurrence order", Normalize),
         ("a canonical channel name is exactly what configuring it keeps", CanonicalNames),
         ("empty channel settings select local drawings", Empty),

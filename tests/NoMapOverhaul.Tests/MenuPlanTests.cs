@@ -200,7 +200,8 @@ internal static class MenuPlanTests
         ExpectNear(plan.ReceiveLabelY, 416f, "receive label");
         Expect(plan.Receive.Count == 1, $"expected one receive line, got {plan.Receive.Count}");
         ExpectLine(plan.Receive[0], "guard", -282f, 429f, 13f, false, "receive");
-        ExpectNear(plan.Bottom, 454f, "bottom");
+        ExpectNear(plan.AtcTop, 450f, "ATC mode row");
+        ExpectNear(plan.Bottom, 498f, "bottom");
     }
 
     /// <summary>
@@ -241,7 +242,8 @@ internal static class MenuPlanTests
         ExpectNear(plan.ReceiveLabelY, 402f, "receive label");
         Expect(plan.Receive.Count == 1, $"expected one receive line, got {plan.Receive.Count}");
         ExpectLine(plan.Receive[0], "none", -282f, 415f, 13f, false, "receive");
-        ExpectNear(plan.Bottom, 440f, "bottom");
+        ExpectNear(plan.AtcTop, 436f, "ATC mode row");
+        ExpectNear(plan.Bottom, 484f, "bottom");
     }
 
     private static void ShareStates()

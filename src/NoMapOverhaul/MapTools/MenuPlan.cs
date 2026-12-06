@@ -109,7 +109,7 @@ internal sealed class MainPlan
 {
     public MainPlan(IReadOnlyList<PlanLine> hint, IReadOnlyList<PixelBox> options, float suffixX, float suffixY, float sharingTop,
         IReadOnlyList<PlanLine> status, float broadcastLabelY, IReadOnlyList<PlanLine> broadcast, float receiveLabelY,
-        IReadOnlyList<PlanLine> receive, float bottom)
+        IReadOnlyList<PlanLine> receive, float atcTop, float bottom)
     {
         Hint = hint;
         Options = options;
@@ -121,6 +121,7 @@ internal sealed class MainPlan
         Broadcast = broadcast;
         ReceiveLabelY = receiveLabelY;
         Receive = receive;
+        AtcTop = atcTop;
         Bottom = bottom;
     }
 
@@ -154,7 +155,10 @@ internal sealed class MainPlan
     /// <summary>The receiving channels' names, or "none".</summary>
     public IReadOnlyList<PlanLine> Receive { get; }
 
-    /// <summary>The bottom edge of the panel, below the last channel list.</summary>
+    /// <summary>The top edge of the ATC mode row, under the channel lists.</summary>
+    public float AtcTop { get; }
+
+    /// <summary>The bottom edge of the panel, below the ATC mode row.</summary>
     public float Bottom { get; }
 }
 
@@ -296,7 +300,7 @@ internal static class MenuPlan
 
     /// <summary>
     /// The open body's flow below the swatches: the hint, the tool's buttons and their suffix text, the sharing status,
-    /// then the broadcast and receive lists.
+    /// then the broadcast and receive lists, then the ATC mode switch.
     /// </summary>
     public static MainPlan Body(string hint, IReadOnlyList<string> options, string status, IReadOnlyList<string> broadcast,
         IReadOnlyList<string> receive, MeasureText measure)
@@ -359,8 +363,11 @@ internal static class MenuPlan
         var receiveLines = ChannelLines(receive, y, measure);
         y += 15f * receiveLines.Count + 6f;
 
+        var atcTop = y;
+        y += 44f;
+
         return new MainPlan(planHint, optionBoxes, suffixX, suffixY, sharingTop, planStatus, broadcastLabelY, broadcastLines,
-            receiveLabelY, receiveLines, y + 4f);
+            receiveLabelY, receiveLines, atcTop, y + 4f);
     }
 
     /// <summary>What the sharing row says about the local drawing's reach.</summary>
