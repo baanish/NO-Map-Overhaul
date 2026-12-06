@@ -22,9 +22,10 @@ internal sealed class WindIndicator
 
     /// <summary>
     /// The compass centre, in the map background's units from the map's centre: the map is 900 units square, and the
-    /// game's grid labels fill the corner right of x = 320, from 15 to 67.5 units above the bottom edge.
+    /// game's grid labels are centred on x = 430 and fill the corner from 15 to 67.5 units above the bottom edge, so the
+    /// compass stands on that line just above them.
     /// </summary>
-    private static readonly Vector2 Center = new(258f, -401f);
+    private static readonly Vector2 Center = new(430f, -320f);
 
     private const float Radius = 16f;
     private const float Tick = 4f;

@@ -106,7 +106,7 @@ By default the labels are pale green with a black outline. They don't show on th
 
 ### Wind
 
-The full map shows the wind in its bottom-right corner, left of the game's grid square readout. The compass's arrow points the way the wind blows, like a windsock, and the line under it gives the bearing the wind blows from and its speed: `270° 12kt` is a 12 kt wind from the west. The speed follows **Map Tools / General → Distance units**: knots with nautical miles, km/h with kilometres, and mph with statute miles. Under 1 kt the arrow becomes a dot and the line reads `CALM`.
+The full map shows the wind in its bottom-right corner, above the game's grid square readout. The compass's arrow points the way the wind blows, like a windsock, and the line under it gives the bearing the wind blows from and its speed: `270° 12kt` is a 12 kt wind from the west. The speed follows **Map Tools / General → Distance units**: knots with nautical miles, km/h with kilometres, and mph with statute miles. Under 1 kt the arrow becomes a dot and the line reads `CALM`.
 
 It's the mission's wind, the same for every player. A mission can make it shift every two minutes, and mission events can change it. The gusts around it aren't shown. It shows whenever the full map is open and has no setting.
 

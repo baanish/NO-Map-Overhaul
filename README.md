@@ -54,7 +54,7 @@ Your side's airbases get a name label on the full map, so you can find the one s
 
 ## Wind
 
-The full map shows the wind left of the grid square readout in its bottom-right corner. The compass's arrow points the way the wind blows, and under it are the bearing it blows from and its speed, such as `270° 12kt`. Under 1 kt it reads `CALM`.
+The full map shows the wind above the grid square readout in its bottom-right corner. The compass's arrow points the way the wind blows, and under it are the bearing it blows from and its speed, such as `270° 12kt`. Under 1 kt it reads `CALM`.
 
 ## Formation info
 
