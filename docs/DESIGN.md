@@ -373,7 +373,7 @@ The callsign is the part of the player's name after its last `|` (`TrackBlock.Sp
 
 ### ATC mode
 
-`Plugin.CollectAtcPatterns` runs on each map refresh and decides ATC mode: a faction, no aircraft, and a Broadcast channel named `ATC` in any capitals (`MapToolHost.AtcChannel`). It sets `ApproachRunways.Atc` and `MapToolHost.AtcMode` from that and, with ATC off, clears everything it built, so the map is as before.
+`Plugin.CollectAtcPatterns` runs on each map refresh and decides ATC mode: a faction and a Broadcast channel named `ATC` in any capitals (`MapToolHost.AtcChannel`). Flying doesn't matter, so a pilot can control from the cockpit, and the refresh behind the minimap draws it there too. The player's own aircraft gets no automatic track. It sets `ApproachRunways.Atc` and `MapToolHost.AtcMode` from that and, with ATC off, clears everything it built, so the map is as before.
 
 `AtcView` (Unity-free, unit-tested) holds the two rules. `AirbaseColor` gives an index a hue stepped by the golden ratio, so neighbouring indices differ. `CollectAtcPatterns` gives each airbase of `FactionHQ.GetAirbases` the next index the first time it sees it and keeps it while ATC mode stays on, so a refresh gives the same colours and a base won or lost recolours no other. `NearestAirbase` returns the airbase an aircraft is nearest to while it's inside `TrackRadius`, 10 nm, and null otherwise.
 
