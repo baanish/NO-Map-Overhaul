@@ -122,10 +122,9 @@ internal sealed class OutlinedText
             return;
         }
 
-        _face.ForceMeshUpdate(ignoreActiveState: true);
-        if (!Ready)
+        if (!TextTypesetting.TypesetNow(_face))
         {
-            // TextMeshPro generates nothing before its Awake, which waits for an inactive parent; the next call tries again.
+            // TextMeshPro generates nothing before its Awake, which waits for an inactive parent, or without a canvas; the next call tries again.
             _bakedText = null;
             return;
         }
@@ -159,8 +158,14 @@ internal sealed class OutlinedText
         _rim.rectTransform.localPosition = offset;
         if (relayout && _rimmed && _bakedText != null)
         {
-            _face.ForceMeshUpdate(ignoreActiveState: true);
-            _rim.Bake(_face, _bakedRim, _bakedRimWidth);
+            if (TextTypesetting.TypesetNow(_face))
+            {
+                _rim.Bake(_face, _bakedRim, _bakedRimWidth);
+            }
+            else
+            {
+                _bakedText = null;
+            }
         }
     }
 
