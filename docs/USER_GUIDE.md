@@ -38,9 +38,9 @@ While you're flying, dashes also run from your aircraft to the way into the patt
 
 - In front of the runway, within 30 degrees of its extended centre line and at least as far out as the line-up point, they lead to a straight-in, lined up on the centre line 3 nm out, or at your slot's final turn when that's further out.
 - On the pattern side, they lead to a 45 degree entry that joins downwind abeam the runway's middle.
-- On the other side, they lead to a point abeam the runway's middle, then across the runway onto downwind. They stay until you cross the runway's centre line, so flying in beside the runway or along upwind still shows them.
+- On the other side, they lead to a point abeam the runway's middle, then across the runway onto downwind. They stay until you reach downwind: over the runway and on across it, they lead straight across to downwind. Flying in beside the runway or along upwind still shows them.
 - To a carrier with **Orbit** on, away from its straight-in, they lead to the orbit, meeting it going its way. With it off, a carrier is joined like a runway.
-- Inside the pattern on its side of the runway, or on final, there are none: the pattern shows the way.
+- On downwind, inside the pattern past either end of the runway, or on final, there are none: the pattern shows the way.
 
 The dashes turn onto the leg they join, the same way as the pattern's corners. Once you're flying an entry past its first point, they lead straight on to where it joins.
 
@@ -88,7 +88,7 @@ ALT +290ft     ETA 1:18
 
 Range shows in feet under a nautical mile, then in nautical miles. With the game's units set to metric, it shows metres, kilometres, and km/h. The lines show for the friendly the game would name, so enemy and neutral aircraft never get them, and neither does a friendly in your target list. They still show when Vanilla Icons Plus hides the game's name with Disable Vanilla Friendly Hover Names on. **HUD / Formation Info → Show formation info** turns them off.
 
-With a target selected, the mod adds a rough time to reach it right of its HUD marker, beside the game's type and range: `ETA 0:46`. It uses the same rule as formation info and shows only what the game's target screen already gives: an aircraft or missile your side is tracking gets a time, while a ground target, a target your side has lost track of, or a selection of several targets reads `ETA -`, as the target screen's `REL` does. An enemy aircraft near your aim that you haven't targeted gets the same time right of its marker, in the marker's colour, while your side is tracking it. One your side has lost or never tracked gets nothing. **HUD / Formation Info → Show target ETA** turns it off.
+With a target selected, the mod adds a rough time to reach it right of its HUD marker, beside the game's type and range: `ETA 0:46`. It uses the same rule as formation info and shows only what the game's target screen already gives: an aircraft or missile your side is tracking gets a time, while a ground target, a target your side has lost track of, or a selection of several targets reads `ETA -`, as the target screen's `REL` does. Enemies you haven't targeted get no time. **HUD / Formation Info → Show target ETA** turns it off.
 
 ### The airbase boundary
 
@@ -172,7 +172,7 @@ When a release changes a default, its first start moves a setting still at the o
 | HUD / Runway Callout | Include airbase name | IncludeAirbaseName | `true` | Prefix the label with the abbreviated airbase name. |
 | HUD / Runway Callout | Callout colour | CalloutColor | `33FF33FF` | Label colour. |
 | HUD / Formation Info | Show formation info | ShowOnFriendlyHover | `true` | When the HUD names a friendly aircraft near your aim, add its range, closure rate, height above or below you, and a rough time to reach it. Never shown for enemy or neutral aircraft. |
-| HUD / Formation Info | Show target ETA | ShowTargetEta | `true` | Beside the game's range under your target on the HUD, and beside an enemy aircraft near your aim that your side is tracking, add a rough time to reach it. A ground target, or a target your side has lost track of, reads a dash. |
+| HUD / Formation Info | Show target ETA | ShowTargetEta | `true` | Beside the game's range under your target on the HUD, add a rough time to reach it. A ground target, or a target your side has lost track of, reads a dash. |
 | Map Tools / General | Show map tools | ShowTools | `true` | Show the Tools button on the full map and everything drawn with it. Off hides both. Drawings come back when it's on again, until you leave the mission. |
 | Map Tools / General | Show on minimap | ShowOnMinimap | `true` | Show drawings on the minimap as well as the full map. Off keeps the minimap clear. The full map and the 3D labels still show them. |
 | Map Tools / General | Circles in 3D view | ShowCirclesIn3D | `true` | Draw each circle in the 3D view as well, as a thin ring level with its centre. |
