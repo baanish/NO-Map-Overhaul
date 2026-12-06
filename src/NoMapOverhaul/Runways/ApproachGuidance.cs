@@ -46,7 +46,8 @@ public readonly struct JoinRoute
 /// The way from the aircraft into the targeted end's pattern, chosen from where the aircraft is relative to the runway
 /// and never from its heading, since a pilot manoeuvring to join points every which way. Out in front, within
 /// <see cref="StraightInDegrees"/> of the extended centre line and past the line-up point, it's a straight-in. Inside
-/// the circuit on the pattern side of the centre line, or on final, there's none: the pattern shows the way. Anywhere else on land it's a
+/// the circuit on the pattern side of the centre line, or on final, there's none: the pattern shows the way, except
+/// abeam the runway short of downwind, where a pilot crossing from the far side is led on to downwind. Anywhere else on land it's a
 /// join onto midfield downwind, by a 45 degree entry from the pattern side or across the runway's middle from the other
 /// side; to a carrier it's a join onto the ship's orbit. A waypoint the aircraft is already past, flying the entry within
 /// half a downwind offset of its line, is skipped. There's no
@@ -74,12 +75,19 @@ public static class ApproachGuidance
         var lateral = Vector2.Dot(relative, side);
 
         // The circuit with half a downwind offset of room on every side but the far one, where it ends at the centre
-        // line, and final out to the line-up point. A pilot crossing midfield from the far side keeps the way in until
-        // over the centre line, the upwind leg beside the runway included, since position alone can't tell crossing
-        // upwind from flying it. A later slot's final is longer, so a straight-in lines up no closer than the slot's
-        // base turn, behind the pilots ahead.
+        // line, and final out to the line-up point. A pilot crossing midfield from the far side keeps the way in all
+        // the way to downwind, the upwind leg beside and over the runway included, since position alone can't tell
+        // crossing upwind from flying it. A later slot's final is longer, so a straight-in lines up no closer than the
+        // slot's base turn, behind the pilots ahead.
         var margin = offset * 0.5f;
         var length = Vector2.Distance(threshold, farEnd);
+        var midfield = (threshold + farEnd) * 0.5f;
+        var downwind = midfield + side * offset;
+        if (orbit is null && lateral >= 0f && lateral < offset && outward <= 0f && outward >= -length)
+        {
+            return new JoinRoute(JoinKind.MidfieldCrosswind, downwind, downwind, -landing);
+        }
+
         var final = offset + stagger;
         var lineUpOut = System.Math.Max(LineUpMeters, final);
         if ((outward <= final + margin && outward >= -(length + upwind + margin) && lateral >= 0f && lateral <= offset + margin) ||
@@ -99,8 +107,6 @@ public static class ApproachGuidance
             return ship.Entry(aircraft) is { } entry ? new JoinRoute(JoinKind.Orbit, entry, entry, ship.Heading(entry)) : default;
         }
 
-        var midfield = (threshold + farEnd) * 0.5f;
-        var downwind = midfield + side * offset;
         var route = lateral >= 0f
             ? new JoinRoute(JoinKind.Downwind45, downwind + Vector2.Normalize(landing + side) * offset, downwind, -landing)
             : new JoinRoute(JoinKind.MidfieldCrosswind, midfield - side * offset, downwind, -landing);
