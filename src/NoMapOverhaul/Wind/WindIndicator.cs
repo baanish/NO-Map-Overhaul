@@ -21,11 +21,11 @@ internal sealed class WindIndicator
     private const float RefreshSeconds = 0.25f;
 
     /// <summary>
-    /// The compass centre, in the map background's units from the map's centre: the map is 900 units square, and the
-    /// game's grid labels are centred on x = 430 and fill the corner from 15 to 67.5 units above the bottom edge, so the
-    /// compass stands on that line just above them.
+    /// The compass centre, in the map background's units from the map's centre: the map is 900 units square and clips
+    /// at its edge. The game's grid square lines end at x = 428 and fill the corner from 15 to 67.5 units above the
+    /// bottom edge, so the ring and its label stand right-aligned to them, just above.
     /// </summary>
-    private static readonly Vector2 Center = new(430f, -320f);
+    private static readonly Vector2 Center = new(428f - Radius, -320f);
 
     private const float Radius = 16f;
     private const float Tick = 4f;
@@ -144,7 +144,8 @@ internal sealed class WindIndicator
         _rose.raycastTarget = false;
 
         var labelRect = NewRect("Speed", _root);
-        labelRect.localPosition = new Vector3(0f, -LabelBelow, 0f);
+        labelRect.pivot = new Vector2(1f, 0.5f);
+        labelRect.localPosition = new Vector3(Radius, -LabelBelow, 0f);
         labelRect.localScale = gridLabel.transform.localScale;
         labelRect.sizeDelta = new Vector2(240f, 30f);
         _label = labelRect.gameObject.AddComponent<Text>();
@@ -155,7 +156,7 @@ internal sealed class WindIndicator
         _label.color = gridLabel.color;
         _label.supportRichText = false;
         _label.raycastTarget = false;
-        _label.alignment = TextAnchor.MiddleCenter;
+        _label.alignment = TextAnchor.MiddleRight;
         _label.horizontalOverflow = HorizontalWrapMode.Overflow;
         _label.verticalOverflow = VerticalWrapMode.Overflow;
         _nextRefreshTime = 0f;
