@@ -64,7 +64,7 @@ internal static class ApproachLineTests
         ("abeam on the pattern side the way in is a 45 degree entry to midfield downwind", GuidanceDownwind45),
         ("on the other side or behind it the way in crosses midfield onto downwind", GuidanceMidfieldCrosswind),
         ("inside the circuit or on final there's no way in drawn", GuidanceNoneInCircuit),
-        ("from the far side the midfield crossing stays drawn until the aircraft crosses the centre line, upwind leg included", GuidanceCrossesUntilCentreLine),
+        ("from the far side the midfield crossing stays drawn until the aircraft reaches downwind, upwind leg included", GuidanceCrossesUntilDownwind),
         ("on final inside the line-up point with a narrow pattern there's no way in drawn", GuidanceNoneOnFinalNarrowPattern),
         ("a waypoint the aircraft is already past, flying the entry, is skipped", GuidanceSkipsPassedWaypoint),
         ("the way in names the heading of the leg it joins", GuidanceOnwardHeading),
@@ -612,16 +612,16 @@ internal static class ApproachLineTests
         Expect(Guidance(new Vector2(1000, 4630)).Kind == JoinKind.None, "expected none on downwind");
         Expect(Guidance(new Vector2(-3000, 100)).Kind == JoinKind.None, "expected none on final");
         Expect(Guidance(new Vector2(2500, 0)).Kind == JoinKind.None, "expected none on the centre line past the far end");
-        Expect(Guidance(new Vector2(1000, 0)).Kind == JoinKind.None, "expected none over the runway");
     }
 
     /// <summary>
     /// A pilot a few hundred metres south of the runway, the side away from a north pattern, on its upwind leg abeam
     /// the threshold or abeam midfield, and one just inside the old far-side boundary half an offset out (2315 m), all
-    /// cross midfield; their entry waypoint is behind them, so the dashes lead straight on to downwind. Over the centre
-    /// line, they stop.
+    /// cross midfield; their entry waypoint is behind them, so the dashes lead straight on to downwind. Over the runway
+    /// and on across, abeam it, they run straight across to downwind until the aircraft reaches it, a pilot already
+    /// turning onto downwind west of midfield included.
     /// </summary>
-    private static void GuidanceCrossesUntilCentreLine()
+    private static void GuidanceCrossesUntilDownwind()
     {
         foreach (var aircraft in new[] { new Vector2(0, -400), new Vector2(1000, -400), new Vector2(0, -463), new Vector2(1000, -2300), new Vector2(1000, -10) })
         {
@@ -630,8 +630,17 @@ internal static class ApproachLineTests
             ExpectPoint(route.Join, new Vector2(1000, 4630));
         }
 
-        Expect(Guidance(new Vector2(1000, 10)).Kind == JoinKind.None, "expected none once over the centre line on the pattern side");
-        Expect(Guidance(new Vector2(1000, 2300)).Kind == JoinKind.None, "expected none inside the circuit");
+        foreach (var aircraft in new[] { new Vector2(1000, 0), new Vector2(1000, 10), new Vector2(1600, 1100), new Vector2(1000, 4500), new Vector2(563, 4513) })
+        {
+            var route = Guidance(aircraft);
+            Expect(route.Kind == JoinKind.MidfieldCrosswind, $"expected the crossing on to downwind from {aircraft}, got {route.Kind}");
+            ExpectPoint(route.Waypoint, new Vector2(aircraft.X, 4630));
+            ExpectPoint(route.Join, new Vector2(aircraft.X, 4630));
+            ExpectPoint(route.Onward, new Vector2(-1, 0));
+        }
+
+        Expect(Guidance(new Vector2(1000, 4630)).Kind == JoinKind.None, "expected none once on downwind");
+        Expect(Guidance(new Vector2(2500, 2300)).Kind == JoinKind.None, "expected none inside the circuit past the far end");
     }
 
     private static void GuidanceNoneOnFinalNarrowPattern()
