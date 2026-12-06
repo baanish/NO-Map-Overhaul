@@ -104,6 +104,12 @@ Every airbase the game gives your side an icon for gets a name. That covers the 
 
 By default the labels are pale green with a black outline. They don't show on the minimap.
 
+### Wind
+
+The full map shows the wind in its bottom-right corner, left of the game's grid square readout. The compass's arrow points the way the wind blows, like a windsock, and the line under it gives the bearing the wind blows from and its speed: `270° 12kt` is a 12 kt wind from the west. The speed follows **Map Tools / General → Distance units**: knots with nautical miles, km/h with kilometres, and mph with statute miles. Under 1 kt the arrow becomes a dot and the line reads `CALM`.
+
+It's the mission's wind, the same for every player. A mission can make it shift every two minutes, and mission events can change it. The gusts around it aren't shown. It shows whenever the full map is open and has no setting.
+
 ### Map tools
 
 On the full map, the **Tools** button just outside the map's top-left corner, or the `H` key, opens a menu of planning tools beside the map. Keys `1` to `9` pick bearing and range measurements, range circles, text notes that can tag a contact, a pen, a waypoint route with markers in the 3D view, an eraser, a recolour tool, an ATC track tool that puts a data block on an aircraft, and the Runway tool, which targets a runway end (see [Targeting a runway](#targeting-a-runway)). `Z` and `Y` undo and redo. Drawings start local and clear when you leave the mission. The [map tools guide](MAP_TOOLS.md) covers every tool, the mouse and keys, and planning ideas.

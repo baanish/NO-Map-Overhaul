@@ -38,6 +38,7 @@ The handler runs inside the game's update, so it catches every exception rather 
 | Local aircraft | `SceneSingleton<CombatHUD>.i.aircraft` |
 | Helicopter check | `aircraft.GetControlsFilter() is HeloControlsFilter` and no `TiltWingController`, since the Tarantula tiltrotor uses helicopter controls too |
 | On the ground | `aircraft.radarAlt < 1`, the same threshold as the game's touchdown check |
+| Wind | `LevelInfo.GetWind()`, the mission's mean wind, without the gusts `GetWind(GlobalPosition)` adds |
 
 The mod draws only runways with `Landing` set. The stock game's one takeoff-only runway, Harmony Sands' "Runway14L Short", lies on top of a landing runway.
 
@@ -114,6 +115,12 @@ The game hovers only its own faction's aircraft. The mod still compares the hove
 The game labels the first target in the target list on the HUD with `CombatHUD.targetInfo`: the type above the marker and the range below it, from the faction's known position (`ShowTargetInfo`), moved onto the marker every frame and shown while the target is on screen. `Hud/TargetEta` adds one TextMeshPro text of its own, a child of that label, left-aligned with its left edge 40 canvas units right of the label's centre, in the label's font, size, and colour. It shows while the label is enabled and the target is not on the player's side, on the same first target the label marks.
 
 The time follows formation info's rule and dash policy (`FormationReadout.EtaLine`). It uses only what the game already gives the player about the target. The cockpit target screen (`TargetScreenUI`) shows a target's closure (`REL`) only for a single aircraft or missile target whose tracked position is within 20 m (`FactionHQ.IsTargetPositionAccurate`), from its real position and velocity, and a dash otherwise. The ETA uses the same test and values and also asks that the side is spotting the target now (`FactionHQ.IsTargetBeingTracked`), since a stale track still passes the 20 m test while the unit stays near its frozen position. So a ground target, a stale or lost track, or a selection of several targets reads `ETA -`. It reads `targetInfo` by reflection, recomputes four times a second or when the first target changes, and sets the text only when it changed. A new mission brings a new HUD and the text is built again on it. Turning the setting or the mod off destroys the text.
+
+## Wind
+
+`Wind/WindIndicator` puts a compass on the full map's background, the parent `GridLabels.Maximize` gives the grid square labels. Its centre sits at (258, -401) in the background's units, left of those labels at x = 430 and above the map's bottom edge at -450. Its label copies the font, size, and colour of the game's `gridAircraft` label, read by reflection, and the rose is drawn in that colour.
+
+Four times a second it reads `LevelInfo.GetWind()`: the mission's wind, `windZone.transform.forward * windSpeed` in m/s, synced to every client. It changes when a mission with a random heading arc drifts it every 120 s, or when a mission event sets it. `GetWind(GlobalPosition)` adds Perlin turbulence by position on top, which the indicator leaves out so the arrow holds still. The full map is north up, so world x east and z north give the bearing with no turning. `WindReadout`, Unity-free and unit-tested, turns the vector into the downwind bearing for the arrow and the from bearing and speed for the label, in the map tools' units, and calls anything under 1 kt calm. The rose redraws only when its rounded bearing or colour changes. A new mission brings a new map, and the compass is built again on it.
 
 ## Choosing the approach
 
@@ -435,6 +442,7 @@ What the mod reads, and why each is fair:
 | A track's data block, on the map and in the 3D view | `definition.unitName`, the pilot's `Player.GetPlayerName().SanitizedName`, `Unit.speed`, the heading of `unit.transform`, the unit's global position, for an `Aircraft` with no `NetworkHQ` or whose `NetworkHQ` is `DynamicMap.HQ`, any aircraft while `HQ` is null, or an enemy while `HQ.IsTargetPositionAccurate(unit, 20f)` | The game's own map tooltip shows the same speed, altitude, and heading under the same rule (`MapToolTip.RefreshAirUnitTooltip`), and its title shows the type and the player's name for any aircraft (`UnitMapIcon.GetInfoText`). An enemy's track goes the moment the fix stops being accurate, where the tooltip turns to dashes, and a teammate's track on it hides the same way. The callsign comes from that name, or from the Renamer list's row for that player, which this player's own machine holds |
 | A pilot's emergency, sent to teammates | `Aircraft.GetFuelLevel`, `PartDamageTracker.GetDetachedRatio`, and the `IEngine` damage and failure events, on `CombatHUD.aircraft` only | Your own aircraft, as your cockpit's fuel and engine displays show it. A teammate's game only shows what yours sent |
 | Ground height under a fixed point | A ray down that passes through units | Terrain and sea only, so a hidden ship or building doesn't lift a label |
+| The wind | `LevelInfo.GetWind()` | Mission state synced to every player, about no unit |
 | Runways, boundaries, the HUD callout, airbase names | `DynamicMap.HQ.GetAirbases()`, carriers skipped | Your side's airbases, which the game already marks |
 
 The perf test anchors its stress drawings through the same `TryResolve`, so it only uses units live on the player's map. The freeze logic, `Tracking/KnownPositions`, is Unity-free. `KnownPositionsTests` covers it directly, and `MeasureToolTests` covers an arrow and its label going stale and being spotted again.

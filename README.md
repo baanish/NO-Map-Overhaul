@@ -52,6 +52,10 @@ See the [map tools guide](docs/MAP_TOOLS.md) for every tool, the keys, and plann
 
 Your side's airbases get a name label on the full map, so you can find the one someone just called out. That includes airbases a mission adds and ones your side captures. Enemy and neutral airbases get no name, since the game doesn't mark them.
 
+## Wind
+
+The full map shows the wind left of the grid square readout in its bottom-right corner. The compass's arrow points the way the wind blows, and under it are the bearing it blows from and its speed, such as `270° 12kt`. Under 1 kt it reads `CALM`.
+
 ## Formation info
 
 Look at a friendly aircraft and the HUD names it as usual. The mod adds its range and height above you left of its triangle, and the closure rate and a rough time to reach it right of it. Enemy and neutral aircraft get nothing.
