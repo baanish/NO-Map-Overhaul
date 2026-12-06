@@ -10,6 +10,7 @@ using NoMapOverhaul.MapTools.Runway;
 using NoMapOverhaul.MapTools.Track;
 using NoMapOverhaul.Runways;
 using NoMapOverhaul.Sharing;
+using NoMapOverhaul.Wind;
 using BepInEx;
 using BepInEx.Bootstrap;
 using BepInEx.Configuration;
@@ -50,6 +51,7 @@ public sealed class Plugin : BaseUnityPlugin
     private RunwayHudCallout _hudCallout = null!;
     private FormationHover _formationHover = null!;
     private TargetEta _targetEta = null!;
+    private WindIndicator _wind = null!;
     private AirbaseBoundaryOverlay _boundaryOverlay = null!;
     private AirbaseLabelOverlay _labelOverlay = null!;
     private MapToolHost _mapTools = null!;
@@ -83,6 +85,7 @@ public sealed class Plugin : BaseUnityPlugin
         _hudCallout = new RunwayHudCallout(_settings);
         _formationHover = new FormationHover(_settings);
         _targetEta = new TargetEta(_settings);
+        _wind = new WindIndicator(_settings);
         _boundaryOverlay = new AirbaseBoundaryOverlay(_settings);
         _labelOverlay = new AirbaseLabelOverlay(_settings);
         _mapTools = new MapToolHost(_settings, _approaches);
@@ -233,6 +236,7 @@ public sealed class Plugin : BaseUnityPlugin
                 ModTimings.Stop(ModSection.RunwayOverlays, runways);
                 _formationHover.Update();
                 _targetEta.Update();
+                _wind.Update();
                 _mapTools.Update(_hudCallout.HudStyle);
             });
         });
@@ -369,6 +373,7 @@ public sealed class Plugin : BaseUnityPlugin
         ShutdownStep(_hudCallout.Reset);
         ShutdownStep(_formationHover.Reset);
         ShutdownStep(_targetEta.Reset);
+        ShutdownStep(_wind.Reset);
         ShutdownStep(_boundaryOverlay.Reset);
         ShutdownStep(_labelOverlay.Reset);
         ShutdownStep(_mapTools.Reset);
@@ -397,6 +402,7 @@ public sealed class Plugin : BaseUnityPlugin
         _hudCallout.Reset();
         _formationHover.Reset();
         _targetEta.Reset();
+        _wind.Reset();
         _boundaryOverlay.Reset();
         _labelOverlay.Reset();
         _mapTools.Reset();
