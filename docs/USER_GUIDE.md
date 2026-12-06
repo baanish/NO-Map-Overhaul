@@ -62,7 +62,7 @@ A player working as air traffic control gets ATC mode while they broadcast on a 
 
 - Every teammate with sharing on, whatever channels they list, sees each runway in use you set: its traffic pattern shows on their map in their drawing colour. A pilot who targets another end at that airbase sees it turn red, or green if they draw in red or a colour nearer red than green, such as white, orange or magenta. It goes from their map when you clear it or leave ATC mode.
 
-Your own runway target is set aside while ATC mode is on, so it isn't drawn or sent to other controllers, and the Runway tool sets runways in use instead. The approach line to the nearest runway still shows while you fly. Take `ATC` out of your Broadcast list to target an end for your own landing; a target you'd set before comes back.
+Your own runway target is set aside while ATC mode is on, so it isn't drawn or sent to other controllers, and the Runway tool sets runways in use instead. The approach line to the nearest runway still shows while you fly an aeroplane. Take `ATC` out of your Broadcast list to target an end for your own landing; a target you'd set before comes back.
 
 ### The HUD callout
 
