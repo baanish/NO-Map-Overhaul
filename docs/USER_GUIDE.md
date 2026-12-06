@@ -38,7 +38,7 @@ While you're flying, dashes also run from your aircraft to the way into the patt
 
 - In front of the runway, within 30 degrees of its extended centre line and at least as far out as the line-up point, they lead to a straight-in, lined up on the centre line 3 nm out, or at your slot's final turn when that's further out.
 - On the pattern side, they lead to a 45 degree entry that joins downwind abeam the runway's middle.
-- On the other side, they lead to a point abeam the runway's middle, then across the runway onto downwind. They stay until you reach downwind: over the runway and on across it, they lead straight to the downwind turn. Flying in beside the runway or along upwind still shows them.
+- On the other side, they lead to a point abeam the runway's middle, then across the runway onto downwind. They stay until you reach downwind: over the runway and on across it, they lead straight across to downwind. Flying in beside the runway or along upwind still shows them.
 - To a carrier with **Orbit** on, away from its straight-in, they lead to the orbit, meeting it going its way. With it off, a carrier is joined like a runway.
 - On downwind, inside the pattern past either end of the runway, or on final, there are none: the pattern shows the way.
 

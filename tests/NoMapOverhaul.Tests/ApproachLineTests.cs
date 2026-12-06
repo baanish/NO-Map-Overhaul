@@ -618,16 +618,25 @@ internal static class ApproachLineTests
     /// A pilot a few hundred metres south of the runway, the side away from a north pattern, on its upwind leg abeam
     /// the threshold or abeam midfield, and one just inside the old far-side boundary half an offset out (2315 m), all
     /// cross midfield; their entry waypoint is behind them, so the dashes lead straight on to downwind. Over the runway
-    /// and on across, abeam it, the dashes lead on to downwind until the aircraft reaches it.
+    /// and on across, abeam it, they run straight across to downwind until the aircraft reaches it, a pilot already
+    /// turning onto downwind west of midfield included.
     /// </summary>
     private static void GuidanceCrossesUntilDownwind()
     {
-        foreach (var aircraft in new[] { new Vector2(0, -400), new Vector2(1000, -400), new Vector2(0, -463), new Vector2(1000, -2300), new Vector2(1000, -10),
-                     new Vector2(1000, 0), new Vector2(1000, 10), new Vector2(1600, 1100), new Vector2(1000, 4500) })
+        foreach (var aircraft in new[] { new Vector2(0, -400), new Vector2(1000, -400), new Vector2(0, -463), new Vector2(1000, -2300), new Vector2(1000, -10) })
         {
             var route = Guidance(aircraft);
             Expect(route.Kind == JoinKind.MidfieldCrosswind, $"expected a midfield crossing from {aircraft}, got {route.Kind}");
             ExpectPoint(route.Join, new Vector2(1000, 4630));
+        }
+
+        foreach (var aircraft in new[] { new Vector2(1000, 0), new Vector2(1000, 10), new Vector2(1600, 1100), new Vector2(1000, 4500), new Vector2(563, 4513) })
+        {
+            var route = Guidance(aircraft);
+            Expect(route.Kind == JoinKind.MidfieldCrosswind, $"expected the crossing on to downwind from {aircraft}, got {route.Kind}");
+            ExpectPoint(route.Waypoint, new Vector2(aircraft.X, 4630));
+            ExpectPoint(route.Join, new Vector2(aircraft.X, 4630));
+            ExpectPoint(route.Onward, new Vector2(-1, 0));
         }
 
         Expect(Guidance(new Vector2(1000, 4630)).Kind == JoinKind.None, "expected none once on downwind");
