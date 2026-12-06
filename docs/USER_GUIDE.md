@@ -50,7 +50,7 @@ The target clears when its airbase stops being friendly or you leave the mission
 
 ### ATC mode
 
-A player working as air traffic control gets ATC mode while they broadcast on a channel named `ATC`, in any capitals, whether they're flying or out of an aircraft. **Tools → Channels** sets that up. It shows on the full map and on the cockpit's minimap. While it's on, the sharing status line on the map starts with `ATC mode.`, and the band at the top of the tools menu shows an `ATC` badge. With it off, nothing on this page changes.
+A player working as air traffic control turns on ATC mode with the **ATC mode** switch at the bottom of the tools menu, whether they're flying or out of an aircraft. The switch stays as you left it from one game to the next. ATC mode shows on the full map and on the cockpit's minimap. Its colours, runway patterns, and automatic tracks work with sharing off. Pilots' runway picks reach you, and your runways in use reach them, only while sharing is on. While it's on, the sharing status line on the map starts with `ATC mode.`, and the band at the top of the tools menu shows an `ATC` badge. With it off, nothing on this page changes.
 
 - Each friendly airbase, carriers included, gets its own colour, the same one every time you open the map. A base won or lost changes no other base's colour.
 - The Runway tool sets the runway in use. Click an end to put it in use at its airbase, and that end's traffic pattern shows in the airbase's colour. Click it again or right click it to clear it. An airbase with no runway in use shows its runways as usual.
@@ -62,7 +62,7 @@ A player working as air traffic control gets ATC mode while they broadcast on a 
 
 - Every teammate with sharing on, whatever channels they list, sees each runway in use you set: its traffic pattern shows on their map in their drawing colour. A pilot who targets another end at that airbase sees it turn red, or green if they draw in red or a colour nearer red than green, such as white, orange or magenta. It goes from their map when you clear it or leave ATC mode.
 
-Your own runway target is set aside while ATC mode is on, so it isn't drawn or sent to other controllers, and the Runway tool sets runways in use instead. The approach line to the nearest runway still shows while you fly an aeroplane. Take `ATC` out of your Broadcast list to target an end for your own landing; a target you'd set before comes back.
+Your own runway target is set aside while ATC mode is on, so it isn't drawn or sent to other controllers, and the Runway tool sets runways in use instead. The approach line to the nearest runway still shows while you fly an aeroplane. Turn ATC mode off to target an end for your own landing; a target you'd set before comes back.
 
 ### The HUD callout
 
@@ -185,6 +185,7 @@ When a release changes a default, its first start moves a setting still at the o
 | Map Tools / Waypoints | Reached within (km), *advanced* | WaypointReachKm | `2.5` | How close to a waypoint counts as reaching it. |
 | Map Tools / Waypoints | Passed within (km), *advanced* | WaypointPassedKm | `10` | How far behind you a waypoint still counts as reached. `0` turns it off. |
 | Map Tools / Tracks | Tracks in HUD | ShowInHud | `true` | Show each track's data block in the 3D view too, under the aircraft, without the type and altitude while formation info shows on it under the game's name label. Off keeps tracks to the maps. |
+| Map Tools / Tracks | ATC mode | AtcMode | `false` | Work as air traffic control on the maps, in the cockpit or out of it: each friendly airbase gets its own colour, the Runway tool sets each one's runway in use, and aircraft near your airbases are tracked. The **ATC mode** switch in the tools menu sets it too. |
 | Map Tools / Tracks | Glide path scale | GlideScale | `true` | In ATC mode, while a tracked pilot is on final for the runway end they picked, show a scale beside their data block with a caret above centre when they're high and below when low, and their height off the game's glide path, such as `+120ft`. |
 | Map Tools / Tracks | Most tracks, *advanced* | MaxTracks | `32` | Most aircraft you track at once, from `1` to `64`. Teammates' tracks don't count. In ATC mode it also caps the automatic tracks, counted apart from yours. |
 | Map Tools / Keys and Limits | Tools key | ToolsKey | `H` | Open or close the tools menu while the full map is open, like clicking Tools. |

@@ -105,8 +105,31 @@ internal sealed class MapToolHost
     /// <summary>A perf test runs with Sharing off: sharing gets the test's channel alone.</summary>
     private bool PerfOnlyLists => PerfSharing != null && !_settings.MapSharingEnabled.Value;
 
-    /// <summary>The Broadcast channels sharing advertises and sends on: the player's, or during a test with Sharing off, the test's.</summary>
-    public IReadOnlyList<string> SharingBroadcast => PerfOnlyLists ? (PerfSharing!.Sends ? PerfChannelOnly : NoChannels) : Channels.Names;
+    /// <summary>
+    /// The Broadcast channels sharing advertises and sends on: the player's, with the ATC channel added while ATC mode's
+    /// switch is on, or during a test with Sharing off, the test's.
+    /// </summary>
+    public IReadOnlyList<string> SharingBroadcast => PerfOnlyLists ? (PerfSharing!.Sends ? PerfChannelOnly : NoChannels) : PlayerBroadcast;
+
+    private IReadOnlyList<string> _playerBroadcast = NoChannels;
+    private (IReadOnlyList<string>? Broadcast, IReadOnlyList<string>? Receive, bool Atc) _playerBroadcastKey;
+
+    /// <summary>Rebuilt only when a list or the switch changes, since sharing restarts its session on a new list object.</summary>
+    private IReadOnlyList<string> PlayerBroadcast
+    {
+        get
+        {
+            var key = (Channels.Names, ReceiveChannels.Names, _settings.MapToolAtcMode.Value);
+            if (!ReferenceEquals(key.Item1, _playerBroadcastKey.Broadcast) || !ReferenceEquals(key.Item2, _playerBroadcastKey.Receive) ||
+                key.Item3 != _playerBroadcastKey.Atc)
+            {
+                _playerBroadcastKey = key;
+                _playerBroadcast = key.Item3 ? DrawingChannels.WithAtc(key.Item1, key.Item2, AtcChannelName) : key.Item1;
+            }
+
+            return _playerBroadcast;
+        }
+    }
 
     /// <summary>The Receive only channels sharing advertises, chosen as <see cref="SharingBroadcast"/> is.</summary>
     public IReadOnlyList<string> SharingReceive => PerfOnlyLists ? (PerfSharing!.Sends ? NoChannels : PerfChannelOnly) : ReceiveChannels.Names;
@@ -143,33 +166,15 @@ internal sealed class MapToolHost
 
     public EmergencyStatus? OwnEmergency => _emergency;
 
-    /// <summary>The channel ATC mode and runway picks run on, matched in any case.</summary>
+    /// <summary>
+    /// The channel runway picks and runways in use travel on. It no longer switches ATC mode on, the ATC switch does, but
+    /// it stays the same on the wire so players on older builds keep pairing.
+    /// </summary>
     public const string AtcChannelName = "atc";
 
     /// <summary>True while the plugin has ATC mode on, shown in the channel status.</summary>
     public bool AtcMode { get; set; }
 
-    /// <summary>The player's broadcast channel named <see cref="AtcChannelName"/> while sharing can send, else null.</summary>
-    public string? AtcChannel
-    {
-        get
-        {
-            if (!SharingEligible)
-            {
-                return null;
-            }
-
-            foreach (var name in SharingBroadcast)
-            {
-                if (string.Equals(name, AtcChannelName, System.StringComparison.OrdinalIgnoreCase))
-                {
-                    return name;
-                }
-            }
-
-            return null;
-        }
-    }
 
     /// <summary>The runway picks teammates send to the ATC channel when this player listens on it, gathered each frame.</summary>
     public IReadOnlyList<RunwayPick> ReceivedPicks => _receivedPicks;
@@ -382,7 +387,7 @@ internal sealed class MapToolHost
 
             _menu.Render(map, _tools, _icons, _keys, _active, _store, _context.Color, _customColors, hudStyle, ChannelStatus(), Channels,
                 ReceiveChannels, MenuPlan.Share(_settings.MapSharingEnabled.Value && ChannelsValid, _store.DrawingChannel.Length > 0,
-                    ReceiveChannels.Names.Count > 0, SharingConnected), AtcMode, UnityEngine.Time.unscaledTime < _bandFlashUntil);
+                    ReceiveChannels.Names.Count > 0, SharingConnected), AtcMode, _settings.MapToolAtcMode.Value, UnityEngine.Time.unscaledTime < _bandFlashUntil);
         }
         else
         {
@@ -878,6 +883,9 @@ internal sealed class MapToolHost
             case MenuCommand.ToggleSharing:
                 _settings.MapSharingEnabled.Value = !_settings.MapSharingEnabled.Value;
                 RefreshChannels();
+                break;
+            case MenuCommand.ToggleAtc:
+                _settings.MapToolAtcMode.Value = !_settings.MapToolAtcMode.Value;
                 break;
             case MenuCommand.EditChannels:
                 _menu.ColorPanel?.Close();

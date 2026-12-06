@@ -28,6 +28,7 @@ internal enum MenuCommand
     StepChannel,
     ToggleSharing,
     EditChannels,
+    ToggleAtc,
 }
 
 /// <summary>
@@ -121,6 +122,8 @@ internal sealed class MapToolMenu
     private TextMeshProUGUI _sharingLabel = null!;
     private OptionButton _sharingSwitch = null!;
     private OptionButton _channelsButton = null!;
+    private TextMeshProUGUI _atcLabel = null!;
+    private OptionButton _atcSwitch = null!;
     private TextMeshProUGUI[] _statusLines = null!;
     private TextMeshProUGUI _broadcastLabel = null!;
     private TextMeshProUGUI[] _broadcastLines = null!;
@@ -160,6 +163,7 @@ internal sealed class MapToolMenu
     private int _share = -1;
     private bool _atc;
     private bool _sharingOn;
+    private bool _atcOn;
     private bool _dirty;
 
     /// <summary>Frames left to lay out again after a build or a font change, while TextMeshPro wakes and measures.</summary>
@@ -201,7 +205,7 @@ internal sealed class MapToolMenu
     /// </summary>
     public void Render(DynamicMap map, IReadOnlyList<MapTool> tools, IReadOnlyList<RailIcon> icons,
         IReadOnlyList<ConfigEntry<KeyboardShortcut>> keys, int activeTool, ShapeStore store, ShapeColor color, IReadOnlyList<ShapeColor> customColors,
-        TextMeshProUGUI? hudStyle, string sharingStatus, DrawingChannels broadcast, DrawingChannels receive, ShareState share, bool atc, bool flash)
+        TextMeshProUGUI? hudStyle, string sharingStatus, DrawingChannels broadcast, DrawingChannels receive, ShareState share, bool atc, bool atcOn, bool flash)
     {
         EnsureBuilt(map, tools, icons);
         PlaceMenu(map);
@@ -294,7 +298,7 @@ internal sealed class MapToolMenu
         var shape = open ? MenuShape.Open : flash ? MenuShape.Band : MenuShape.Head;
         _dirty |= Set(ref _shape, (int)shape) | Set(ref _page, open && Channels.Open) | Set(ref _shownTool, activeTool) | Set(ref _hint, hint) |
             Set(ref _warning, warning) | Set(ref _status, sharingStatus) | Set(ref _receiveNames, receive.Names) | Set(ref _share, (int)share) |
-            Set(ref _atc, atc) | Set(ref _sharingOn, sharingOn);
+            Set(ref _atc, atc) | Set(ref _atcOn, atcOn) | Set(ref _sharingOn, sharingOn);
         if (_settle > 0)
         {
             _settle--;
@@ -627,6 +631,10 @@ internal sealed class MapToolMenu
         _receiveLabel.text = "RECEIVE ONLY  " + _receiveNames!.Count;
         PlaceLine(_receiveLabel, IL, plan.ReceiveLabelY, InnerWidth, LabelSize);
         ShowLines(_receiveLines, plan.Receive, HintColor);
+        PlaceLine(_atcLabel, IL, plan.AtcTop + 6f, InnerWidth, LabelSize);
+        Box(_atcSwitch.Rect, IL, plan.AtcTop + 20f, 64f, 24f);
+        _atcSwitch.Label.text = _atcOn ? "On" : "Off";
+        _atcSwitch.Show(_atcOn, 64f, 24f);
     }
 
     /// <summary>Shows the planned lines in a pool of texts and hides the pool's rest.</summary>
@@ -905,6 +913,9 @@ internal sealed class MapToolMenu
         _receiveLabel = NewText(main, string.Empty, LabelSize, FontStyles.Normal, TextAlignmentOptions.Left);
         _receiveLabel.color = Dim;
         _receiveLines = NewLines(main, MaxChannelLines);
+        _atcLabel = NewText(main, "ATC MODE", LabelSize, FontStyles.Normal, TextAlignmentOptions.Left);
+        _atcLabel.color = Dim;
+        _atcSwitch = NewButton(main, "AtcMode", "Off", () => Record(MenuCommand.ToggleAtc, 0));
     }
 
     private Cell NewAction(Transform parent, string name, RailIcon icon, int index, bool hasKey, MenuCommand command)

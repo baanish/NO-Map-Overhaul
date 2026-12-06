@@ -495,8 +495,8 @@ public sealed class Plugin : BaseUnityPlugin
     }
 
     /// <summary>
-    /// ATC mode, re-read on every map refresh. It's on while the player broadcasts on the ATC channel, flying or not, so a
-    /// pilot can control from the cockpit, where the minimap shows it too. Each friendly airbase, carriers included, keeps the colour it
+    /// ATC mode, re-read on every map refresh. It's on while its switch is, flying or not, so a pilot can control from the
+    /// cockpit, where the minimap shows it too. Sharing only carries the runways in use and the pilots' picks. Each friendly airbase, carriers included, keeps the colour it
     /// first took while ATC mode stays on, so a base won or lost recolours no other. The runway in use ATC set there draws its pattern in that colour, and an airbase with none set
     /// shows its runways as usual. Each pick from a pilot with a track on this map draws over them in the pilot's colour,
     /// or in the off-norm colour when it isn't the end in use there. Every
@@ -510,11 +510,10 @@ public sealed class Plugin : BaseUnityPlugin
         _atcAirbaseColors.Clear();
         _approaches.PilotPicks.Clear();
         _autoTracks.Clear();
-        var channel = _mapTools.AtcChannel;
-        var atc = hq != null && channel != null;
+        var atc = hq != null && _settings.MapToolAtcMode.Value;
         _approaches.Atc = atc;
         _mapTools.AtcMode = atc;
-        ShareRunwaysInUse(atc ? channel : null);
+        ShareRunwaysInUse(atc && _mapTools.SharingEligible ? MapToolHost.AtcChannelName : null);
         if (!atc)
         {
             _atcColorSlots.Clear();
@@ -556,7 +555,7 @@ public sealed class Plugin : BaseUnityPlugin
         AtcView.AddTrackedUnits(_atcTracked, _mapTools.VisibleReceived);
         foreach (var pick in _mapTools.ReceivedPicks)
         {
-            if (!string.Equals(pick.Channel, channel, System.StringComparison.OrdinalIgnoreCase) || !_atcTracked.Contains(pick.Aircraft.UnitId))
+            if (!string.Equals(pick.Channel, MapToolHost.AtcChannelName, System.StringComparison.OrdinalIgnoreCase) || !_atcTracked.Contains(pick.Aircraft.UnitId))
             {
                 continue;
             }
