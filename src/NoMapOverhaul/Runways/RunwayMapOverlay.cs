@@ -58,7 +58,7 @@ internal sealed class RunwayMapOverlay
     /// <param name="vtol">True when the player's aircraft can hover, which flies a carrier's smaller circuit and orbit.</param>
     /// <param name="aircraft">The flying aircraft, in meters, for a targeted end's way in; null while not flying.</param>
     /// <param name="atcPatterns">In ATC mode, the runway ends drawn with their patterns in their own colours; empty otherwise.</param>
-    public void Render(DynamicMap map, IReadOnlyList<Airbase.Runway> runways, Airbase.Runway.RunwayUsage? approach, bool? patternLeft, bool carrier,
+    public void Render(DynamicMap map, IReadOnlyList<(Airbase.Runway Runway, RunwayLine Line)> runways, Airbase.Runway.RunwayUsage? approach, bool? patternLeft, bool carrier,
         bool orbit, int slot, bool vtol, System.Numerics.Vector2? aircraft, TextMeshProUGUI? hudStyle, IReadOnlyList<AtcPattern> atcPatterns)
     {
         var layer = EnsureLayer(map);
@@ -73,7 +73,7 @@ internal sealed class RunwayMapOverlay
         _seen.Clear();
         if (_settings.MapRunways.Value)
         {
-            foreach (var runway in runways)
+            foreach (var (runway, line) in runways)
             {
                 if (!_graphics.TryGetValue(runway, out var graphic))
                 {
@@ -81,7 +81,7 @@ internal sealed class RunwayMapOverlay
                     _graphics.Add(runway, graphic);
                 }
 
-                graphic.Update(_settings, factor, inverseScale, numbersShown, hudStyle);
+                graphic.Update(line, _settings, factor, inverseScale, numbersShown, hudStyle);
                 _seen.Add(runway);
             }
         }
@@ -276,12 +276,6 @@ internal sealed class RunwayMapOverlay
         return (number == 0 ? 36 : number).ToString("00");
     }
 
-    private static Vector2 MapPoint(Transform transform, float factor)
-    {
-        var global = transform.GlobalPosition();
-        return new Vector2(global.x, global.z) * factor;
-    }
-
     /// <summary>Rotates a rect so its up axis points along <paramref name="direction"/> in map space (x east, y north).</summary>
     private static Quaternion MapRotation(Vector2 direction) =>
         Quaternion.Euler(0f, 0f, -Mathf.Atan2(direction.x, direction.y) * Mathf.Rad2Deg);
@@ -325,23 +319,22 @@ internal sealed class RunwayMapOverlay
             KeepLabelsUpright();
         }
 
-        public void Update(ModSettings settings, float factor, float inverseScale, bool numbersShown, TextMeshProUGUI? hudStyle)
+        public void Update(RunwayLine line, ModSettings settings, float factor, float inverseScale, bool numbersShown, TextMeshProUGUI? hudStyle)
         {
-            var start = MapPoint(_runway.Start, factor);
-            var end = MapPoint(_runway.End, factor);
+            var start = new Vector2(line.Start.X, line.Start.Y) * factor;
+            var end = new Vector2(line.End.X, line.End.Y) * factor;
             var axis = (end - start).normalized;
+            var width = _runway.GetWidth() * factor;
+            var stripWidth = Mathf.Max(width, settings.RunwayMinWidth.Value * inverseScale);
 
             var rect = _strip.rectTransform;
             TransformWrites.SetLocalPosition(rect, (start + end) * 0.5f);
             TransformWrites.SetLocalRotation(rect, MapRotation(axis));
-            TransformWrites.SetSizeDelta(rect, new Vector2(
-                Mathf.Max(_runway.GetWidth() * factor, settings.RunwayMinWidth.Value * inverseScale),
-                Vector2.Distance(start, end)));
+            TransformWrites.SetSizeDelta(rect, new Vector2(stripWidth, Vector2.Distance(start, end)));
             _strip.color = settings.RunwayColor.Value;
             ApplyEdges(_strip, settings, inverseScale);
 
-            var realWidth = _runway.GetWidth() * factor;
-            UpdateCentreLine(start, end, axis, Mathf.Max(realWidth, settings.RunwayMinWidth.Value * inverseScale), settings, factor, inverseScale);
+            UpdateCentreLine(start, end, axis, stripWidth, settings, factor, inverseScale);
 
             // A number names the end a pilot lands at, so it sits by that end: past it, or painted on the runway there.
             // A land runway never turns (carriers get no runway graphic), so only the paint setting changes its numbers.
@@ -353,7 +346,6 @@ internal sealed class RunwayMapOverlay
             }
 
             var (startNumber, endNumber) = _numbers;
-            var width = _runway.GetWidth() * factor;
             _startTurned = PlaceLabel(_startLabel, startNumber, start, axis, width, _startTurned, settings, inverseScale, hudStyle);
             _endTurned = PlaceLabel(_endLabel, endNumber, end, -axis, width, _endTurned, settings, inverseScale, hudStyle);
 

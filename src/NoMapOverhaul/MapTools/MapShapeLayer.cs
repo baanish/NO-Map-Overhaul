@@ -382,8 +382,12 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements
         // units move; they're laid out again when one changes, the full map comes to rest, or the minimap turns a step.
         if (fullMap && still && (changed || switchedMap || cameToRest || relaid))
         {
-            _obstacleFinder.Collect(map, _layer, _inverseScale, screenAreas, _obstacles);
-            obstacles = _obstacles;
+            if (_placements.Count != 0)
+            {
+                _obstacleFinder.Collect(map, _layer, _inverseScale, screenAreas, _obstacles);
+                obstacles = _obstacles;
+            }
+
             _restPosition = position;
             _restScale = scale;
         }

@@ -260,12 +260,14 @@ public sealed class LabelLayout
             }
         }
 
-        _order.Sort(PriorityOrder.Comparison);
-        _grid.Clear();
-        var obstacleCount = obstacles?.Count ?? 0;
-        for (var i = 0; i < obstacleCount; i++)
+        if (obstacles != null)
         {
-            _grid.Add(obstacles![i]);
+            _order.Sort(PriorityOrder.Comparison);
+            _grid.Clear();
+            for (var i = 0; i < obstacles.Count; i++)
+            {
+                _grid.Add(obstacles[i]);
+            }
         }
 
         foreach (var label in _order)

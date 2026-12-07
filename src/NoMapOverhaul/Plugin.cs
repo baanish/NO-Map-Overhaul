@@ -43,7 +43,8 @@ public sealed class Plugin : BaseUnityPlugin
     private const float AirborneRadarAlt = 1f;
 
     private readonly List<Airbase> _airbases = new();
-    private readonly List<Airbase.Runway> _runways = new();
+    private readonly List<Airbase> _factionAirbases = new();
+    private readonly List<(Airbase.Runway Runway, RunwayLine Line)> _runways = new();
     private readonly ApproachRunways _approaches = new();
     private readonly OwnAircraftEmergency _ownEmergency = new();
     private ModSettings _settings = null!;
@@ -71,7 +72,7 @@ public sealed class Plugin : BaseUnityPlugin
     private readonly Dictionary<Airbase, int> _atcColorSlots = new();
     private readonly List<(uint UnitId, FlatVector Position, ShapeColor Color)> _autoTracks = new();
     private readonly HashSet<uint> _atcTracked = new();
-    private readonly List<RunwayInUse> _inUseShared = new();
+    private readonly List<(string Airbase, int Runway, bool Reverse)> _inUseShared = new();
     private readonly HashSet<Airbase> _inUseShown = new();
     private Aircraft? _checkedAircraft;
     private bool _checkedIsHelicopter;
@@ -527,13 +528,13 @@ public sealed class Plugin : BaseUnityPlugin
             _mapTools.SetAutoTracks(_autoTracks);
             if (hq != null)
             {
-                CollectRunwaysInUse(hq);
+                CollectRunwaysInUse();
             }
 
             return;
         }
 
-        foreach (var airbase in hq!.GetAirbases())
+        foreach (var airbase in _factionAirbases)
         {
             if (!_atcColorSlots.TryGetValue(airbase, out var slot))
             {
@@ -567,7 +568,7 @@ public sealed class Plugin : BaseUnityPlugin
                 continue;
             }
 
-            foreach (var airbase in hq.GetAirbases())
+            foreach (var airbase in _factionAirbases)
             {
                 if (airbase.NetworknetworkUniqueName != pick.Airbase || airbase.runways == null)
                 {
@@ -599,7 +600,7 @@ public sealed class Plugin : BaseUnityPlugin
                 break;
             }
 
-            if (other == null || other == aircraft || other.disabled || (other.NetworkHQ != null && other.NetworkHQ != hq && !hq.IsTargetPositionAccurate(other, 20f)))
+            if (other == null || other == aircraft || other.disabled || (other.NetworkHQ != null && other.NetworkHQ != hq && !hq!.IsTargetPositionAccurate(other, 20f)))
             {
                 continue;
             }
@@ -629,10 +630,7 @@ public sealed class Plugin : BaseUnityPlugin
             {
                 if (pair.Key.NetworknetworkUniqueName is { Length: > 0 and <= RunwayPick.MaxAirbaseLength } name)
                 {
-                    _inUseShared.Add(new RunwayInUse(name, pair.Value.Runway.index, pair.Value.Reverse, _mapTools.Context.Color)
-                    {
-                        Id = RunwayInUse.FirstShapeId - _inUseShared.Count, Channel = channel,
-                    });
+                    _inUseShared.Add((name, pair.Value.Runway.index, pair.Value.Reverse));
                 }
             }
         }
@@ -641,12 +639,23 @@ public sealed class Plugin : BaseUnityPlugin
         var same = sent.Count == _inUseShared.Count;
         for (var i = 0; same && i < sent.Count; i++)
         {
-            same = sent[i].Channel == _inUseShared[i].Channel && sent[i].Matches(_inUseShared[i].Airbase, _inUseShared[i].Runway, _inUseShared[i].Reverse);
+            var (airbase, runway, reverse) = _inUseShared[i];
+            same = sent[i].Channel == channel && sent[i].Matches(airbase, runway, reverse);
         }
 
         if (!same)
         {
-            _mapTools.SetRunwaysInUse(_inUseShared.ToArray());
+            var reports = new RunwayInUse[_inUseShared.Count];
+            for (var i = 0; i < reports.Length; i++)
+            {
+                var (airbase, runway, reverse) = _inUseShared[i];
+                reports[i] = new RunwayInUse(airbase, runway, reverse, _mapTools.Context.Color)
+                {
+                    Id = RunwayInUse.FirstShapeId - i, Channel = channel!,
+                };
+            }
+
+            _mapTools.SetRunwaysInUse(reports);
         }
     }
 
@@ -655,7 +664,7 @@ public sealed class Plugin : BaseUnityPlugin
     /// <see cref="AtcView.ContrastColor"/> while the player targets another end at that airbase. The first controller to
     /// name an airbase wins.
     /// </summary>
-    private void CollectRunwaysInUse(FactionHQ hq)
+    private void CollectRunwaysInUse()
     {
         _inUseShown.Clear();
         var targeted = _approaches.Targeted is { } end ? (Runway: _approaches.Runways[end.RunwayIndex], end.Reverse) : default;
@@ -666,7 +675,7 @@ public sealed class Plugin : BaseUnityPlugin
                 continue;
             }
 
-            foreach (var airbase in hq.GetAirbases())
+            foreach (var airbase in _factionAirbases)
             {
                 if (airbase.NetworknetworkUniqueName != inUse.Airbase || airbase.runways == null || (airbase.AttachedAirbase && !_settings.ApproachCarriers.Value) ||
                     !_inUseShown.Add(airbase))
@@ -730,12 +739,14 @@ public sealed class Plugin : BaseUnityPlugin
     private void CollectFriendlyAirbases(FactionHQ? hq, bool includeRunways)
     {
         _airbases.Clear();
+        _factionAirbases.Clear();
         _runways.Clear();
         _approaches.Clear();
         if (hq != null)
         {
             foreach (var airbase in hq.GetAirbases())
             {
+                _factionAirbases.Add(airbase);
                 var carrier = airbase.AttachedAirbase;
                 if (!carrier)
                 {
@@ -754,10 +765,10 @@ public sealed class Plugin : BaseUnityPlugin
                         continue;
                     }
 
-                    _approaches.Add(runway);
+                    var line = _approaches.Add(runway);
                     if (includeRunways && !carrier)
                     {
-                        _runways.Add(runway);
+                        _runways.Add((runway, line));
                     }
                 }
             }
