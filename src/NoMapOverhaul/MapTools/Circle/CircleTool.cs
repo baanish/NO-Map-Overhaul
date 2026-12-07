@@ -185,6 +185,11 @@ public sealed class CircleTool : MapTool
     /// <summary>Each circle in the 3D view too, newest first, so the rings past the pool's cap are the oldest.</summary>
     public override void OnFrame(IWorldLabels labels)
     {
+        if (!labels.Active)
+        {
+            return;
+        }
+
         var shapes = Context.Shapes.Shapes;
         for (var i = shapes.Count - 1; i >= 0; i--)
         {

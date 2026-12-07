@@ -485,9 +485,9 @@ internal sealed class MapToolHost
             {
                 case RunwayPick pick: _receivedPicks.Add(pick); break;
                 case RunwayInUse inUse: _receivedInUse.Add(inUse); break;
-                case BearingRangeShape bearing: bearing.AddWorldLabel(_context, _worldLabels); break;
-                case TextNote note: note.AddWorldLabel(_context, _worldLabels); break;
-                case CircleShape circle: circle.AddWorldRing(_context, _worldLabels); break;
+                case BearingRangeShape bearing when _worldLabels.Active: bearing.AddWorldLabel(_context, _worldLabels); break;
+                case TextNote note when _worldLabels.Active: note.AddWorldLabel(_context, _worldLabels); break;
+                case CircleShape circle when _worldLabels.Active: circle.AddWorldRing(_context, _worldLabels); break;
                 case TrackMark track: _track.FollowReceived(track, _worldLabels); break;
             }
         }

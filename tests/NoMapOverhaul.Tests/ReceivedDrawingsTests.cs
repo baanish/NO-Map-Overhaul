@@ -565,6 +565,7 @@ internal static class ReceivedDrawingsTests
         public List<Vector2> Circles { get; } = new();
         public List<Vector3> Rings { get; } = new();
         public ShapeStore Shapes { get; } = new();
+        public bool Active => true;
         public ShapeColor Color => ReceivedDrawingsTests.Color;
         public float LineWidth => 1f;
         public DistanceUnit Units => DistanceUnit.Kilometres;

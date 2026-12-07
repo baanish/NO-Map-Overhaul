@@ -551,6 +551,7 @@ internal static class MeasureToolTests
 
     private sealed class RecordingLabels : IWorldLabels
     {
+        public bool Active => true;
         public List<(Vector3 Position, string Text)> Added { get; } = new();
         public List<(Vector3 Center, float Radius)> Rings { get; } = new();
 

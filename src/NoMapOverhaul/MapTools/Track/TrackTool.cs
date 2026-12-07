@@ -225,7 +225,7 @@ public sealed class TrackTool : MapTool
             Refresh(mark, reading, now);
         }
 
-        if (_source.ShowInHud)
+        if (labels.Active && _source.ShowInHud)
         {
             mark.AddWorldLabel(Context, labels, _source.FormationUnitId == unitId);
         }

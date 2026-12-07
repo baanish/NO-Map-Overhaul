@@ -949,6 +949,8 @@ internal static class ApproachLineTests
 
     private sealed class NoLabels : IWorldLabels
     {
+        public bool Active => true;
+
         public void Add(Vector3 position, string text, ShapeColor color)
         {
         }

@@ -2,6 +2,7 @@ using System.Reflection;
 using BepInEx.Bootstrap;
 using BepInEx.Configuration;
 using HarmonyLib;
+using NoMapOverhaul.Drawing;
 using NuclearOption.UIStyleSystem;
 using TMPro;
 using UnityEngine;
@@ -32,6 +33,10 @@ internal sealed class FormationHover
 
     private static readonly FieldInfo? LabelField = AccessTools.DeclaredField(typeof(AllyInfo), "hoveredAllyInfo");
     private static readonly FieldInfo? AllyField = AccessTools.DeclaredField(typeof(AllyInfo), "hoveredAlly");
+    private static readonly AccessTools.FieldRef<AllyInfo, Aircraft>? AllyRef =
+        AllyField is { FieldType: var type } && type == typeof(Aircraft)
+            ? AccessTools.FieldRefAccess<AllyInfo, Aircraft>(AllyField)
+            : null;
 
     private readonly ModSettings _settings;
     private AllyInfo? _allyInfo;
@@ -84,7 +89,9 @@ internal sealed class FormationHover
                     _holder.localPosition = Vector3.zero;
                 }
 
-                ally = _label!.enabled ? AllyField!.GetValue(_allyInfo) as Aircraft : null;
+                ally = _label!.enabled
+                    ? AllyRef != null ? AllyRef(_allyInfo!) : AllyField!.GetValue(_allyInfo) as Aircraft
+                    : null;
             }
         }
 
@@ -134,7 +141,7 @@ internal sealed class FormationHover
             return null;
         }
 
-        _holder!.position = marker.image.transform.position;
+        TransformWrites.SetPosition(_holder!, marker.image.transform.position);
         return _pickedAlly;
     }
 
@@ -209,8 +216,16 @@ internal sealed class FormationHover
             text.text = value;
         }
 
-        text.fontSize = _label!.fontSize;
-        text.color = color;
+        var fontSize = _label!.fontSize;
+        if (text.fontSize != fontSize)
+        {
+            text.fontSize = fontSize;
+        }
+
+        if (text.color != color)
+        {
+            text.color = color;
+        }
     }
 
     private void SetShown(bool shown)

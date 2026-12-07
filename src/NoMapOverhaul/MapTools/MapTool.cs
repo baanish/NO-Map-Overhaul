@@ -53,6 +53,9 @@ public interface IMapToolContext : IMapView
 /// <summary>Labels and rings in the 3D view. Requested every frame from <see cref="MapTool.OnFrame"/>, each shows for that frame only.</summary>
 public interface IWorldLabels
 {
+    /// <summary>False when the 3D HUD is inactive (for example while the full map covers it) and all requests this frame would be discarded.</summary>
+    bool Active { get; }
+
     /// <summary>
     /// Centres text on a point in the 3D view, in the game's HUD label font and size. Position in the game's global
     /// meters: X east, Y up from sea level, Z north. Hidden while the point is behind the camera, and with the HUD.

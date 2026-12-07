@@ -669,6 +669,7 @@ internal static class PenTextTests
 
     private sealed class RecordingLabels : IWorldLabels
     {
+        public bool Active => true;
         public int Count { get; private set; }
         public string? Text { get; private set; }
         public Vector3 Position { get; private set; }

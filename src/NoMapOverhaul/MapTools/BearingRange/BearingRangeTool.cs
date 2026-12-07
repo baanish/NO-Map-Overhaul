@@ -130,6 +130,11 @@ public sealed class BearingRangeTool : MapTool
 
     public override void OnFrame(IWorldLabels labels)
     {
+        if (!labels.Active)
+        {
+            return;
+        }
+
         var shapes = Context.Shapes.Shapes;
         for (var i = 0; i < shapes.Count; i++)
         {

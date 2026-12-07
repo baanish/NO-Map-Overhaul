@@ -142,19 +142,19 @@ public sealed class WaypointTool : MapTool
 
     public override void OnFrame(IWorldLabels labels)
     {
-        if (!TryGetFlight(out var aircraft, out var forward, out var airborne))
+        _progress.Refresh(Context.Shapes);
+        if (_progress.Route is not { } route || !TryGetFlight(out var aircraft, out var forward, out var airborne))
         {
             return;
         }
 
-        _progress.Refresh(Context.Shapes);
         if (airborne)
         {
             _progress.Advance(Context, aircraft, forward, _settings.MapToolWaypointReachKm.Value * 1000f,
                 _settings.MapToolWaypointPassedKm.Value * 1000f);
         }
 
-        if (_progress.Route is not { } route)
+        if (!labels.Active)
         {
             return;
         }

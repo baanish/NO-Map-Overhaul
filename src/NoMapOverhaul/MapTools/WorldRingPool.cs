@@ -75,6 +75,13 @@ internal sealed class WorldRingPool
             return;
         }
 
+        _camera = camera;
+        _cameraFrame = -1;
+    }
+
+    /// <summary>The root transform, scale, and camera view for this frame's projections, worked out on the frame's first ring, so a frame without rings costs nothing here.</summary>
+    private bool TakeCamera()
+    {
         var root = Root();
         // The HUD canvas draws over the screen, where world units are pixels: at the world origin, unturned, this
         // container's local units are pixels over its scale.
@@ -87,16 +94,9 @@ internal sealed class WorldRingPool
         if (_scale <= 0f)
         {
             _drawing = false;
-            return;
+            return false;
         }
 
-        _camera = camera;
-        _cameraFrame = -1;
-    }
-
-    /// <summary>The camera's view for this frame's projections, worked out on the frame's first ring, so a frame without rings costs nothing here.</summary>
-    private void TakeCamera()
-    {
         var camera = _camera!;
         _cameraFrame = _frame;
         var transform = camera.transform;
@@ -107,6 +107,7 @@ internal sealed class WorldRingPool
             new NumericsQuaternion(rotation.x, rotation.y, rotation.z, rotation.w), halfScreen,
             halfScreen.Y / Mathf.Tan(camera.fieldOfView * 0.5f * Mathf.Deg2Rad), camera.nearClipPlane);
         GeometryUtility.CalculateFrustumPlanes(camera, _frustum);
+        return true;
     }
 
     /// <summary>
@@ -125,9 +126,9 @@ internal sealed class WorldRingPool
             return;
         }
 
-        if (_cameraFrame != _frame)
+        if (_cameraFrame != _frame && !TakeCamera())
         {
-            TakeCamera();
+            return;
         }
 
         var local = new GlobalPosition(center.X, center.Y, center.Z).ToLocalPosition();
@@ -234,7 +235,7 @@ internal sealed class WorldRingPool
 
         if (_drawing)
         {
-            ModActivity.CountRings(drawn, _shader != null);
+            ModActivity.CountRings(drawn, _root != null ? _shader != null : ChosenShader() != null);
         }
     }
 

@@ -842,6 +842,7 @@ internal static class TrackToolTests
 
     private sealed class RecordingLabels : IWorldLabels
     {
+        public bool Active => true;
         public List<(Vector3 Position, string Text, LineAccent? Accent)> Below { get; } = new();
 
         public void Add(Vector3 position, string text, ShapeColor color)
