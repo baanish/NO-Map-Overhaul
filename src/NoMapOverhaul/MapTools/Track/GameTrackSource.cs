@@ -29,8 +29,7 @@ internal sealed class GameTrackSource : ITrackSource
     private readonly ModSettings _settings;
     private readonly ApproachRunways _runways;
     private readonly IReadOnlyDictionary<uint, Emergency> _emergencies;
-    private (Airbase.Runway? Runway, bool Reverse, bool Painted) _runwayKey;
-    private string _runwayName = string.Empty;
+    private readonly Dictionary<(Airbase.Runway Runway, bool Reverse, bool Painted), string> _runwayNames = new();
     private readonly ManualLogSource _log = Logger.CreateLogSource("NO Map Overhaul Track");
 
     /// <summary>Each player's split name by SteamID64, kept until the name the game gives changes.</summary>
@@ -162,14 +161,19 @@ internal sealed class GameTrackSource : ITrackSource
         }
 
         var key = (runway, reverse, _settings.RunwayPaintedNumbers.Value);
-        if (key != _runwayKey)
+        if (!_runwayNames.TryGetValue(key, out var runwayName))
         {
-            _runwayKey = key;
-            _runwayName = RunwayName(runway, reverse, key.Value);
+            if (_runwayNames.Count >= 64)
+            {
+                _runwayNames.Clear();
+            }
+
+            runwayName = RunwayName(runway, reverse, key.Value);
+            _runwayNames[key] = runwayName;
         }
 
         var global = threshold.GlobalPosition();
-        return new RunwayEnd(_runwayName, new FlatVector(global.x, global.z), offNorm, glide);
+        return new RunwayEnd(runwayName, new FlatVector(global.x, global.z), offNorm, glide);
     }
 
     /// <summary>The game's own glide slope error for the aircraft on that end, while it's on final.</summary>

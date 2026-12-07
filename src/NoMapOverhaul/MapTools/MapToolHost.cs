@@ -169,6 +169,9 @@ internal sealed class MapToolHost
     private IReadOnlyList<RunwayInUse> _inUse = System.Array.Empty<RunwayInUse>();
     private readonly List<RunwayInUse> _receivedInUse = new();
     private readonly Dictionary<uint, Emergency> _receivedEmergencies = new();
+    private readonly List<MapShape> _receivedDynamic = new();
+    private readonly List<TrackMark> _receivedTracks = new();
+    private int _indexedReceivedVersion = -1;
 
     /// <summary>Has sharing send <paramref name="pick"/> ahead of the player's drawings, or stop sending one when null.</summary>
     public void SetRunwayPick(RunwayPick? pick) => _pick = pick;
@@ -463,13 +466,9 @@ internal sealed class MapToolHost
         ModTimings.Stop(ModSection.InputAndMenu, input);
         var world = ModTimings.Start();
         _worldLabels.Begin(hudStyle);
-        _receivedEmergencies.Clear();
-        foreach (var shape in _visibleReceived)
+        if (_indexedReceivedVersion != _visibleReceivedVersion)
         {
-            if (shape is EmergencyStatus status)
-            {
-                _receivedEmergencies[status.Aircraft.UnitId] = status.Emergency;
-            }
+            IndexVisibleReceived();
         }
 
         foreach (var tool in _tools)
@@ -477,18 +476,24 @@ internal sealed class MapToolHost
             tool.OnFrame(_worldLabels);
         }
 
-        _receivedPicks.Clear();
-        _receivedInUse.Clear();
-        foreach (var shape in _visibleReceived)
+        if (_worldLabels.Active)
         {
-            switch (shape)
+            for (var i = 0; i < _receivedDynamic.Count; i++)
             {
-                case RunwayPick pick: _receivedPicks.Add(pick); break;
-                case RunwayInUse inUse: _receivedInUse.Add(inUse); break;
-                case BearingRangeShape bearing when _worldLabels.Active: bearing.AddWorldLabel(_context, _worldLabels); break;
-                case TextNote note when _worldLabels.Active: note.AddWorldLabel(_context, _worldLabels); break;
-                case CircleShape circle when _worldLabels.Active: circle.AddWorldRing(_context, _worldLabels); break;
-                case TrackMark track: _track.FollowReceived(track, _worldLabels); break;
+                switch (_receivedDynamic[i])
+                {
+                    case BearingRangeShape bearing: bearing.AddWorldLabel(_context, _worldLabels); break;
+                    case TextNote note: note.AddWorldLabel(_context, _worldLabels); break;
+                    case CircleShape circle: circle.AddWorldRing(_context, _worldLabels); break;
+                    case TrackMark track: _track.FollowReceived(track, _worldLabels); break;
+                }
+            }
+        }
+        else
+        {
+            for (var i = 0; i < _receivedTracks.Count; i++)
+            {
+                _track.FollowReceived(_receivedTracks[i], _worldLabels);
             }
         }
 
@@ -512,7 +517,12 @@ internal sealed class MapToolHost
     {
         _pick = null;
         _inUse = System.Array.Empty<RunwayInUse>();
+        _receivedPicks.Clear();
         _receivedInUse.Clear();
+        _receivedEmergencies.Clear();
+        _receivedDynamic.Clear();
+        _receivedTracks.Clear();
+        _indexedReceivedVersion = -1;
         _emergency = null;
         _editingChannels = false;
         _pickingColor = false;
@@ -874,6 +884,40 @@ internal sealed class MapToolHost
             (_visibleReceived, _receivedCandidates) = (_receivedCandidates, _visibleReceived);
             _erasableReceived = _visibleReceived.GetRange(0, _visibleReceived.Count - _autoTracks.Count);
             _visibleReceivedVersion++;
+        }
+    }
+
+    /// <summary>Splits <see cref="_visibleReceived"/> by kind once per change rather than scanning it twice every frame.</summary>
+    private void IndexVisibleReceived()
+    {
+        _indexedReceivedVersion = _visibleReceivedVersion;
+        _receivedEmergencies.Clear();
+        _receivedPicks.Clear();
+        _receivedInUse.Clear();
+        _receivedDynamic.Clear();
+        _receivedTracks.Clear();
+        for (var i = 0; i < _visibleReceived.Count; i++)
+        {
+            var shape = _visibleReceived[i];
+            switch (shape)
+            {
+                case EmergencyStatus status:
+                    _receivedEmergencies[status.Aircraft.UnitId] = status.Emergency;
+                    break;
+                case RunwayPick pick:
+                    _receivedPicks.Add(pick);
+                    break;
+                case RunwayInUse inUse:
+                    _receivedInUse.Add(inUse);
+                    break;
+                case BearingRangeShape or TextNote or CircleShape:
+                    _receivedDynamic.Add(shape);
+                    break;
+                case TrackMark track:
+                    _receivedDynamic.Add(shape);
+                    _receivedTracks.Add(track);
+                    break;
+            }
         }
     }
 

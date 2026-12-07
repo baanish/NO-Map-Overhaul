@@ -209,7 +209,7 @@ public sealed class TrackTool : MapTool
         var due = MathF.Floor(now / RefreshSeconds) != MathF.Floor(mark.RefreshedAt / RefreshSeconds) || now < mark.RefreshedAt ||
             Context.Units != mark.Units;
         AircraftReading reading = default;
-        if (!_source.CanTrack(unitId) || (due && !_source.TryRead(unitId, out reading)))
+        if (due ? !_source.TryRead(unitId, out reading) : !_source.CanTrack(unitId))
         {
             return false;
         }
