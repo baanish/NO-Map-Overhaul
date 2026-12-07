@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using NoMapOverhaul.Tracking;
 using UnityEngine;
 using FlatVector = System.Numerics.Vector2;
@@ -11,9 +12,18 @@ internal sealed class MapToolContext : IMapToolContext
     /// <summary>The same drop as <c>DynamicMap.JumpCameraTo</c>: straight down from 10 km above sea level.</summary>
     private const float RayHeight = 10000f;
 
+    /// <summary>Matches <c>FactionHQ.IsTargetBeingTracked</c>: a tracked enemy stays live for 4 s after its last spot.</summary>
+    private const float TrackFreshSeconds = 4f;
+
     private readonly ModSettings _settings;
     private readonly KnownPositions _known = new();
     private readonly RaycastHit[] _groundHits = new RaycastHit[16];
+    private readonly Dictionary<uint, CachedUnit> _frameCache = new();
+    private bool _frameActive;
+    private int _frameToken;
+    private DynamicMap? _frameMap;
+    private FactionHQ? _frameHq;
+    private float _frameTime;
 
     public MapToolContext(ModSettings settings, ShapeStore shapes)
     {
@@ -22,6 +32,31 @@ internal sealed class MapToolContext : IMapToolContext
     }
 
     public ShapeStore Shapes { get; }
+
+    /// <summary>
+    /// Caches map, HQ, time, and per-unit tracking resolutions for one <see cref="MapToolHost.Update"/> pass so a unit
+    /// referenced by received visibility, 3D HUD labels, anchor movement checks, and map drawing is looked up once.
+    /// </summary>
+    public void BeginFrame(DynamicMap map)
+    {
+        if (_frameCache.Count > 1024)
+        {
+            _frameCache.Clear();
+        }
+
+        _frameToken++;
+        _frameMap = map;
+        _frameHq = map.HQ;
+        _frameTime = Time.timeSinceLevelLoad;
+        _frameActive = true;
+    }
+
+    public void EndFrame()
+    {
+        _frameActive = false;
+        _frameMap = null;
+        _frameHq = null;
+    }
 
     /// <summary>
     /// The colour setting with any alpha but zero. An invisible drawing would still draw its label plates, the eraser
@@ -48,7 +83,7 @@ internal sealed class MapToolContext : IMapToolContext
     {
         get
         {
-            var map = SceneSingleton<DynamicMap>.i;
+            var map = _frameActive ? _frameMap : SceneSingleton<DynamicMap>.i;
             return map == null || map.mapDisplayFactor <= 0f ? 1f : 1f / (map.mapDisplayFactor * map.mapImage.transform.localScale.x);
         }
     }
@@ -84,13 +119,13 @@ internal sealed class MapToolContext : IMapToolContext
             return true;
         }
 
-        var state = Locate(point.UnitId, out var global);
-        if (!_known.TryResolve(point.UnitId, state, new WorldVector(global.x, global.y, global.z), out position))
+        var live = ResolveUnit(point.UnitId, out position, out var hasKnown);
+        if (!hasKnown)
         {
             position = new WorldVector(point.Position.X, 0f, point.Position.Y);
         }
 
-        return state == TrackState.Live;
+        return live;
     }
 
     public float GroundElevation(FlatVector position)
@@ -118,22 +153,48 @@ internal sealed class MapToolContext : IMapToolContext
     /// </summary>
     public bool KnowsSharedUnit(uint unitId)
     {
-        var map = SceneSingleton<DynamicMap>.i;
-        if (map == null || map.HQ == null) return false;
-        var state = Locate(unitId, out var global);
-        return _known.TryResolve(unitId, state, new WorldVector(global.x, global.y, global.z), out _);
+        var hq = _frameActive ? _frameHq : SceneSingleton<DynamicMap>.i is { } map ? map.HQ : null;
+        if (hq == null) return false;
+        ResolveUnit(unitId, out _, out var hasKnown);
+        return hasKnown;
     }
 
     /// <summary>Units from a mission that ended are gone; the next mission reuses ids.</summary>
-    public void ForgetUnits() => _known.Forget();
+    public void ForgetUnits()
+    {
+        _known.Forget();
+        _frameCache.Clear();
+    }
+
+    private bool ResolveUnit(uint unitId, out WorldVector position, out bool hasKnown)
+    {
+        if (_frameActive && _frameCache.TryGetValue(unitId, out var cached) && cached.Token == _frameToken)
+        {
+            position = cached.Position;
+            hasKnown = cached.HasKnown;
+            return cached.Live;
+        }
+
+        var hq = _frameActive ? _frameHq : SceneSingleton<DynamicMap>.i is { } map ? map.HQ : null;
+        var now = _frameActive ? _frameTime : Time.timeSinceLevelLoad;
+        var state = Locate(unitId, hq, now, out var global);
+        hasKnown = _known.TryResolve(unitId, state, new WorldVector(global.x, global.y, global.z), out position);
+        var live = state == TrackState.Live;
+        if (_frameActive)
+        {
+            _frameCache[unitId] = new CachedUnit(_frameToken, live, hasKnown, position);
+        }
+
+        return live;
+    }
 
     /// <summary>
     /// What the player's side knows, read the way the game shows it. With no faction the map shows every unit where it
     /// is (<c>UnitMapIcon.UpdateIcon</c>). Otherwise the position is the faction's (<c>FactionHQ.TryGetKnownPosition</c>):
     /// a friendly's own, a tracked enemy's live while spotted in the last 4 s (<c>IsTargetBeingTracked</c>) and frozen
-    /// after. An enemy the faction never tracked is never read, and a destroyed unit is lost, as its icon goes.
+    /// after. Reading <c>trackingDatabase</c> directly avoids doing two dictionary lookups per enemy.
     /// </summary>
-    private static TrackState Locate(uint unitId, out GlobalPosition position)
+    private static TrackState Locate(uint unitId, FactionHQ? hq, float timeSinceLevelLoad, out GlobalPosition position)
     {
         position = default;
         if (!TryGetUnit(unitId, out var unit))
@@ -141,20 +202,19 @@ internal sealed class MapToolContext : IMapToolContext
             return TrackState.Unknown;
         }
 
-        var map = SceneSingleton<DynamicMap>.i;
-        var hq = map != null ? map.HQ : null;
-        if (hq == null)
+        if (hq == null || unit.NetworkHQ == hq)
         {
             position = unit.GlobalPosition();
             return TrackState.Live;
         }
 
-        if (!hq.TryGetKnownPosition(unit, out position))
+        if (!hq.trackingDatabase.TryGetValue(unit.persistentID, out var tracking) || tracking == null)
         {
             return TrackState.Unknown;
         }
 
-        return hq.IsTargetBeingTracked(unit) ? TrackState.Live : TrackState.Stale;
+        position = tracking.GetPosition();
+        return timeSinceLevelLoad - tracking.lastSpottedTime > TrackFreshSeconds ? TrackState.Stale : TrackState.Live;
     }
 
     /// <summary>
@@ -165,4 +225,20 @@ internal sealed class MapToolContext : IMapToolContext
     /// </summary>
     private static bool TryGetUnit(uint unitId, out Unit unit) =>
         UnitRegistry.TryGetUnit(new PersistentID { Id = unitId }, out unit) && unit != null && !unit.disabled;
+
+    private readonly struct CachedUnit
+    {
+        public readonly int Token;
+        public readonly bool Live;
+        public readonly bool HasKnown;
+        public readonly WorldVector Position;
+
+        public CachedUnit(int token, bool live, bool hasKnown, WorldVector position)
+        {
+            Token = token;
+            Live = live;
+            HasKnown = hasKnown;
+            Position = position;
+        }
+    }
 }

@@ -362,6 +362,9 @@ internal sealed class MapToolHost
         }
 
         var input = ModTimings.Start();
+        _context.BeginFrame(map);
+        try
+        {
         _store.MaxShapes = _settings.MapToolMaxShapes.Value;
         _store.MaxPoints = _settings.MapToolMaxPenPoints.Value;
         var open = DynamicMap.mapMaximized;
@@ -484,6 +487,11 @@ internal sealed class MapToolHost
         ModTimings.Stop(ModSection.WorldLabels, world);
         _layer.Render(map, _store, _tools, hudStyle, _menu.Areas, _menu.LayoutVersion,
             _visibleReceived, _visibleReceivedVersion);
+        }
+        finally
+        {
+            _context.EndFrame();
+        }
     }
 
     /// <summary>
