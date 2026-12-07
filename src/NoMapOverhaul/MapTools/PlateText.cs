@@ -28,7 +28,7 @@ internal sealed class PlateText
 
     private readonly RectTransform _root;
     private readonly RectTransform _scale;
-    private readonly TextMeshProUGUI _typesetter;
+    private readonly TypesetterText _typesetter;
     private readonly List<GlyphBatch> _batches = new();
 
     /// <summary>The material <see cref="Batch"/> found last, since a label's glyphs nearly all come from the one font.</summary>
@@ -47,7 +47,7 @@ internal sealed class PlateText
         }
         _root = NewRect("PlateText", labels);
         _scale = NewRect("Typesetter", labels);
-        _typesetter = NewRect("Text", _scale).gameObject.AddComponent<TextMeshProUGUI>();
+        _typesetter = NewRect("Text", _scale).gameObject.AddComponent<TypesetterText>();
         _typesetter.enabled = false; // typesets with ignoreActiveState, never drawn, never culled
         _typesetter.raycastTarget = false;
         _typesetter.richText = false; // a note's typed tags stay as typed, as its own text did
@@ -93,7 +93,8 @@ internal sealed class PlateText
     /// Typesets <paramref name="text"/> as the label's text would be, centred on its middle, into
     /// <paramref name="glyphs"/>, and returns its natural size in the text's units.
     /// </summary>
-    public Vector2 Typeset(string text, float size, TextMeshProUGUI? hudStyle, float inverseScale, Glyphs glyphs)
+    public Vector2 Typeset(string text, float size, TextMeshProUGUI? hudStyle, float inverseScale, Glyphs glyphs,
+        bool includeNoteMetadata = true)
     {
         SetScale(inverseScale);
         if (hudStyle != null && _typesetter.font != hudStyle.font)
@@ -107,10 +108,10 @@ internal sealed class PlateText
         _typesetter.fontSize = size;
         var typeset = TextTypesetting.TypesetNow(_typesetter);
         glyphs.Corners = 0;
-        glyphs.Materials.Clear();
+        if (glyphs.Materials.Count > 0) glyphs.Materials.Clear();
         glyphs.Font = _typesetter.font;
-        glyphs.MaterialIndices.Clear();
-        glyphs.Sprites.Clear();
+        if (glyphs.MaterialIndices.Count > 0) glyphs.MaterialIndices.Clear();
+        if (glyphs.Sprites.Count > 0) glyphs.Sprites.Clear();
         var ranges = glyphs.Ranges;
         ranges.Clear();
         glyphs.Version++;
@@ -127,6 +128,7 @@ internal sealed class PlateText
         var runMesh = -1;
         var runFirst = 0;
         var runCorners = 0;
+        var visibleCorners = 0;
         for (var i = 0; i < info.characterCount; i++)
         {
             var character = characters[i];
@@ -160,17 +162,21 @@ internal sealed class PlateText
             }
             else
             {
-                ranges.Add((material, character.lineNumber, glyphs.Materials.Count * 4, 4));
+                ranges.Add((material, character.lineNumber, visibleCorners, 4));
             }
 
-            glyphs.Materials.Add(material);
-            glyphs.MaterialIndices.Add(character.materialReferenceIndex);
-            glyphs.Sprites.Add(character.elementType == TMP_TextElementType.Sprite);
+            visibleCorners += 4;
+            if (includeNoteMetadata)
+            {
+                glyphs.Materials.Add(material);
+                glyphs.MaterialIndices.Add(character.materialReferenceIndex);
+                glyphs.Sprites.Add(character.elementType == TMP_TextElementType.Sprite);
+            }
         }
 
         glyphs.Append(info, runMesh, runFirst, runCorners);
 
-        return new Vector2(_typesetter.preferredWidth, _typesetter.preferredHeight);
+        return _typesetter.MeasurePreferred();
     }
 
     public void Clear()
@@ -244,6 +250,42 @@ internal sealed class PlateText
         var rect = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
         rect.SetParent(parent, false);
         return rect;
+    }
+
+    /// <summary>
+    /// Exposes a single-pass preferred size read right after <see cref="TextTypesetting.TypesetNow"/>. TMP's
+    /// <see cref="TMP_Text.preferredWidth"/> and <see cref="TMP_Text.preferredHeight"/> each re-parse the input string
+    /// and run <see cref="TMP_Text.CalculatePreferredValues"/> independently even though word wrapping and auto-sizing
+    /// are both off here and the text info was just built.
+    /// </summary>
+    private sealed class TypesetterText : TextMeshProUGUI
+    {
+        public Vector2 MeasurePreferred()
+        {
+            if (TMP_Settings.instance == null)
+            {
+                return Vector2.zero;
+            }
+
+            if (!m_isPreferredWidthDirty && !m_isPreferredHeightDirty)
+            {
+                return new Vector2(m_preferredWidth, m_preferredHeight);
+            }
+
+            var size = m_fontSize;
+            m_minFontSize = m_fontSizeMin;
+            m_maxFontSize = m_fontSizeMax;
+            m_charWidthAdjDelta = 0f;
+            m_IsAutoSizePointSizeSet = false;
+            m_AutoSizeIterationCount = 0;
+            var preferred = CalculatePreferredValues(ref size, k_LargePositiveVector2,
+                isTextAutoSizingEnabled: false, isWordWrappingEnabled: false);
+            m_preferredWidth = preferred.x;
+            m_preferredHeight = preferred.y;
+            m_isPreferredWidthDirty = false;
+            m_isPreferredHeightDirty = false;
+            return preferred;
+        }
     }
 
     /// <summary>One label's typeset text: four vertices per glyph, and each glyph's font material.</summary>

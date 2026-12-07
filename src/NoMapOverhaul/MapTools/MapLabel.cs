@@ -99,7 +99,7 @@ internal sealed class MapLabel
 
         if (changed || Mathf.Abs(scale - _typesetScale) > RetypesetScaleChange * Mathf.Abs(_typesetScale))
         {
-            _textSize = _plateText.Typeset(text, size, hudStyle, inverseScale, _glyphs);
+            _textSize = _plateText.Typeset(text, size, hudStyle, inverseScale, _glyphs, includeNoteMetadata: !_plated);
             _typesetScale = scale;
             // TextMeshPro generates nothing before its Awake, which waits for an inactive parent; the next call tries again.
             _measuredText = text.Length == 0 || _glyphs.Ready ? text : null;
@@ -110,7 +110,9 @@ internal sealed class MapLabel
         var glideText = _plated ? glide?.Text : null;
         if (!ReferenceEquals(glideText, _glideText))
         {
-            _glideSize = glideText == null ? Vector2.zero : _plateText.Typeset(glideText, size, hudStyle, inverseScale, _glideGlyphs);
+            _glideSize = glideText == null
+                ? Vector2.zero
+                : _plateText.Typeset(glideText, size, hudStyle, inverseScale, _glideGlyphs, includeNoteMetadata: false);
             _glideText = glideText == null || _glideGlyphs.Ready ? glideText : null;
             changed = true;
         }
