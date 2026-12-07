@@ -15,10 +15,27 @@ internal static class ChannelKeyModifiersTests
         ("channel Shift combinations still require every other bound key", ShiftCombinationMatches),
         ("channel bindings without modifiers reject held keys", NoModifiersMatch),
         ("channel non-Shift modifiers match exactly as bound", OtherModifiersMatch),
+        ("skipping Shift bindings while neither Shift is held never drops a matching channel", ShiftFilterMatches),
     };
 
     private static bool Match(Key[] required, params Key[] held) =>
         ChannelKeyModifiers.Match(required, held, Key.LeftShift, Key.RightShift);
+
+    private static void ShiftFilterMatches()
+    {
+        var keys = Enum.GetValues<Key>();
+        var combinations = Enumerable.Range(0, 1 << keys.Length)
+            .Select(mask => keys.Where(key => (mask & (1 << (int)key)) != 0).ToArray()).ToArray();
+        foreach (var required in combinations)
+        {
+            var needsShift = ChannelKeyModifiers.RequiresShift(required, Key.LeftShift, Key.RightShift);
+            Expect(needsShift == (required.Contains(Key.LeftShift) || required.Contains(Key.RightShift)), "binding classification");
+            foreach (var held in combinations.Where(keysHeld => !keysHeld.Contains(Key.LeftShift) && !keysHeld.Contains(Key.RightShift)))
+            {
+                Expect(!needsShift || !Match(required, held), "a skipped binding must not match");
+            }
+        }
+    }
 
     private static void EitherShiftMatches()
     {

@@ -681,9 +681,12 @@ internal sealed class MapToolHost
 
     private bool TakeChannelShortcut()
     {
+        var shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
         for (var index = 0; index < _settings.MapChannelKeys.Length; index++)
         {
-            if (!ChannelKeyDown(_settings.MapChannelKeys[index].Value))
+            var (shortcut, requiresShift) = _settings.MapChannelKeys[index];
+            if ((requiresShift && !shift) || shortcut.MainKey == KeyCode.None || !Input.GetKeyDown(shortcut.MainKey) ||
+                !(requiresShift ? ShiftModifiersMatch(shortcut) : shortcut.IsDown()))
             {
                 continue;
             }
@@ -700,11 +703,8 @@ internal sealed class MapToolHost
         return false;
     }
 
-    private static bool ChannelKeyDown(KeyboardShortcut shortcut)
+    private static bool ShiftModifiersMatch(KeyboardShortcut shortcut)
     {
-        if (shortcut.MainKey == KeyCode.None || !Input.GetKeyDown(shortcut.MainKey)) return false;
-        if (!shortcut.Modifiers.Any(key => key == KeyCode.LeftShift || key == KeyCode.RightShift)) return shortcut.IsDown();
-
         // Match BepInEx's exact combination check, ignoring unbound mouse buttons as it does, but accepting either Shift.
         var held = BepInEx.UnityInput.Current.SupportedKeyCodes.Where(key => key != shortcut.MainKey && key != KeyCode.None &&
             (key < KeyCode.Mouse0 || key > KeyCode.Mouse6 || shortcut.Modifiers.Contains(key)) && Input.GetKey(key));

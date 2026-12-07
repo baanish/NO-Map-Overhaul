@@ -25,7 +25,8 @@ internal sealed class GlyphBatch : ModGraphic
     /// <summary>The texts, colours and quad counts the mesh's colours, normals, tangents and texture coordinates were built from.</summary>
     private readonly List<(Typeset Typeset, Color32 Color, int First, int Count)> _built = new();
 
-    private readonly List<Vector3> _positions = new();
+    private Vector3[] _positions = System.Array.Empty<Vector3>();
+    private int _vertexCount;
     private readonly List<Color32> _colors = new();
     private readonly List<Vector4> _uv0 = new();
     private readonly List<Vector4> _uv1 = new();
@@ -49,7 +50,7 @@ internal sealed class GlyphBatch : ModGraphic
     public void Clear()
     {
         _runs.Clear();
-        _positions.Clear();
+        _vertexCount = 0;
         _colors.Clear();
         _uv0.Clear();
         _uv1.Clear();
@@ -63,18 +64,20 @@ internal sealed class GlyphBatch : ModGraphic
     /// </summary>
     public void Add(in Typeset glyphs, int first, int count, Color32 color, in Place place)
     {
-        count = Mathf.Min(count, MaxVertices - _positions.Count);
+        count = Mathf.Min(count, MaxVertices - _vertexCount);
         if (count > 0)
         {
             _runs.Add((glyphs, color, first, count));
-            place.Write(_positions, glyphs.Positions, first, count, ref _min, ref _max);
+            EnsurePositionCapacity(_vertexCount + count);
+            place.Write(_positions, _vertexCount, glyphs.Positions, first, count, ref _min, ref _max);
+            _vertexCount += count;
         }
     }
 
     /// <summary>Whole quads already made, <paramref name="count"/> vertices from <paramref name="first"/>, lying within <paramref name="min"/> and <paramref name="max"/>.</summary>
     public void AddRange(List<UIVertex> source, int first, int count, Vector2 min, Vector2 max)
     {
-        if (_positions.Count == 0)
+        if (_vertexCount == 0)
         {
             _min = min;
             _max = max;
@@ -86,10 +89,11 @@ internal sealed class GlyphBatch : ModGraphic
         }
 
         _channelsFresh = true;
+        EnsurePositionCapacity(_vertexCount + count);
         for (var i = first; i < first + count; i++)
         {
             var vertex = source[i];
-            _positions.Add(vertex.position);
+            _positions[_vertexCount++] = vertex.position;
             _colors.Add(vertex.color);
             _uv0.Add(vertex.uv0);
             _uv1.Add(vertex.uv1);
@@ -98,10 +102,18 @@ internal sealed class GlyphBatch : ModGraphic
         }
     }
 
+    private void EnsurePositionCapacity(int count)
+    {
+        if (count > _positions.Length)
+        {
+            System.Array.Resize(ref _positions, Mathf.Max(count, _positions.Length * 2));
+        }
+    }
+
     /// <summary>Fits the rect, puts the positions in its frame, and queues the mesh rebuild. Skips the rebuild when the batch was empty and still is.</summary>
     public void Apply()
     {
-        var empty = _positions.Count == 0;
+        var empty = _vertexCount == 0;
         if (empty && _wasEmpty)
         {
             return;
@@ -113,7 +125,7 @@ internal sealed class GlyphBatch : ModGraphic
             FitRect((_min + _max) * 0.5f, _max - _min);
             var origin = (Vector3)rectTransform.localPosition;
             var positions = _positions;
-            for (var i = 0; i < positions.Count; i++)
+            for (var i = 0; i < _vertexCount; i++)
             {
                 var position = positions[i];
                 positions[i] = new Vector3(position.x - origin.x, position.y - origin.y, position.z - origin.z);
@@ -148,7 +160,7 @@ internal sealed class GlyphBatch : ModGraphic
             _mesh.Clear();
         }
 
-        _mesh.SetVertices(_positions);
+        _mesh.SetVertices(_positions, 0, _vertexCount);
         if (_channelsFresh)
         {
             _mesh.SetColors(_colors);
@@ -157,7 +169,7 @@ internal sealed class GlyphBatch : ModGraphic
             _mesh.SetNormals(_normals);
             _mesh.SetTangents(_tangents);
             _indices.Clear();
-            for (var first = 0; first + 3 < _positions.Count; first += 4)
+            for (var first = 0; first + 3 < _vertexCount; first += 4)
             {
                 _indices.Add(first); _indices.Add(first + 1); _indices.Add(first + 2);
                 _indices.Add(first + 2); _indices.Add(first + 3); _indices.Add(first);
@@ -186,7 +198,7 @@ internal sealed class GlyphBatch : ModGraphic
     /// <summary>Whether this pass's runs are the texts the mesh's colours, normals, tangents and texture coordinates hold.</summary>
     private bool Changed()
     {
-        if (_positions.Count == 0 || _built.Count != _runs.Count || _builtVertices != _positions.Count)
+        if (_vertexCount == 0 || _built.Count != _runs.Count || _builtVertices != _vertexCount)
         {
             return true; // an emptied batch clears its channels, since none belong to a mesh of no vertices
         }
@@ -228,7 +240,7 @@ internal sealed class GlyphBatch : ModGraphic
         }
 
         _built.AddRange(_runs);
-        _builtVertices = _positions.Count;
+        _builtVertices = _vertexCount;
     }
 
     private static bool Same(Color32 a, Color32 b) => a.r == b.r && a.g == b.g && a.b == b.b && a.a == b.a;
@@ -309,7 +321,7 @@ internal sealed class GlyphBatch : ModGraphic
         /// <paramref name="positions"/> in the batch's frame, and grows the batch's bounds <paramref name="min"/> and
         /// <paramref name="max"/> around them.
         /// </summary>
-        public void Write(List<Vector3> positions, Vector3[] corners, int first, int count, ref Vector2 min, ref Vector2 max)
+        public void Write(Vector3[] positions, int offset, Vector3[] corners, int first, int count, ref Vector2 min, ref Vector2 max)
         {
             var end = first + count;
             for (var i = first; i < end; i++)
@@ -320,7 +332,7 @@ internal sealed class GlyphBatch : ModGraphic
                 var z = (_at.z + point.z) * _scale;
                 var position = new Vector3(_m00 * x + _m01 * y + _m02 * z, _m10 * x + _m11 * y + _m12 * z,
                     _m20 * x + _m21 * y + _m22 * z);
-                if (positions.Count == 0)
+                if (offset == 0)
                 {
                     min = max = position;
                 }
@@ -347,7 +359,7 @@ internal sealed class GlyphBatch : ModGraphic
                     }
                 }
 
-                positions.Add(position);
+                positions[offset++] = position;
             }
         }
     }

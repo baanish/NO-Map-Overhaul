@@ -28,7 +28,7 @@ internal sealed class PlateText
 
     private readonly RectTransform _root;
     private readonly RectTransform _scale;
-    private readonly TextMeshProUGUI _typesetter;
+    private readonly MapLabelTypesetter _typesetter;
     private readonly List<GlyphBatch> _batches = new();
 
     /// <summary>The material <see cref="Batch"/> found last, since a label's glyphs nearly all come from the one font.</summary>
@@ -47,7 +47,7 @@ internal sealed class PlateText
         }
         _root = NewRect("PlateText", labels);
         _scale = NewRect("Typesetter", labels);
-        _typesetter = NewRect("Text", _scale).gameObject.AddComponent<TextMeshProUGUI>();
+        _typesetter = NewRect("Text", _scale).gameObject.AddComponent<MapLabelTypesetter>();
         _typesetter.enabled = false; // typesets with ignoreActiveState, never drawn, never culled
         _typesetter.raycastTarget = false;
         _typesetter.richText = false; // a note's typed tags stay as typed, as its own text did
@@ -170,7 +170,7 @@ internal sealed class PlateText
 
         glyphs.Append(info, runMesh, runFirst, runCorners);
 
-        return new Vector2(_typesetter.preferredWidth, _typesetter.preferredHeight);
+        return _typesetter.PreferredSize();
     }
 
     public void Clear()

@@ -112,14 +112,22 @@ internal sealed class ModSettings
         MapToolRecolorKey = BindToolKey("RecolorKey", "Recolour", KeyCode.Alpha7);
         MapToolTrackKey = BindToolKey("TrackKey", "Track", KeyCode.Alpha8);
         MapToolRunwayKey = BindToolKey("RunwayKey", "Runway", KeyCode.Alpha9);
-        MapChannelKeys = new ConfigEntry<KeyboardShortcut>[DrawingChannels.MaxChannels];
+        MapChannelKeys = new (KeyboardShortcut, bool)[DrawingChannels.MaxChannels];
         for (var index = 0; index < MapChannelKeys.Length; index++)
         {
             var slot = index + 1;
             var key = index == 9 ? KeyCode.Alpha0 : (KeyCode)((int)KeyCode.Alpha1 + index);
-            MapChannelKeys[index] = Bind(SettingSections.MapToolsKeysAndLimits, "ChannelKey" + slot,
+            var binding = Bind(SettingSections.MapToolsKeysAndLimits, "ChannelKey" + slot,
                 new KeyboardShortcut(key, KeyCode.LeftShift), "Channel " + slot + " key",
                 $"Pick Broadcast slot {slot} for new drawings while the full map is open. Either Shift key works for a Shift modifier. Clear the binding to disable this shortcut.", advanced: true);
+            void ReadBinding()
+            {
+                var shortcut = binding.Value;
+                MapChannelKeys[slot - 1] = (shortcut, ChannelKeyModifiers.RequiresShift(shortcut.Modifiers, KeyCode.LeftShift, KeyCode.RightShift));
+            }
+
+            ReadBinding();
+            binding.SettingChanged += (_, _) => ReadBinding();
         }
 
         MapToolMaxShapes = Bind(SettingSections.MapToolsKeysAndLimits, "MaxShapes", 100, "Most drawings", "Most drawings kept at once. Tools can't add more until something is erased or undone.", new AcceptableValueRange<int>(10, 100), advanced: true);
@@ -260,7 +268,7 @@ internal sealed class ModSettings
     public ConfigEntry<KeyboardShortcut> MapToolRecolorKey { get; }
     public ConfigEntry<KeyboardShortcut> MapToolTrackKey { get; }
     public ConfigEntry<KeyboardShortcut> MapToolRunwayKey { get; }
-    public ConfigEntry<KeyboardShortcut>[] MapChannelKeys { get; }
+    public (KeyboardShortcut Shortcut, bool RequiresShift)[] MapChannelKeys { get; }
 
     public ConfigEntry<float> MapToolWaypointReachKm { get; }
     public ConfigEntry<float> MapToolWaypointPassedKm { get; }
