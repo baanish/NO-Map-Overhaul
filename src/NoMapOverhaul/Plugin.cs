@@ -72,7 +72,7 @@ public sealed class Plugin : BaseUnityPlugin
     private readonly Dictionary<Airbase, int> _atcColorSlots = new();
     private readonly List<(uint UnitId, FlatVector Position, ShapeColor Color)> _autoTracks = new();
     private readonly HashSet<uint> _atcTracked = new();
-    private readonly List<RunwayInUse> _inUseShared = new();
+    private readonly List<(string Airbase, int Runway, bool Reverse)> _inUseShared = new();
     private readonly HashSet<Airbase> _inUseShown = new();
     private Aircraft? _checkedAircraft;
     private bool _checkedIsHelicopter;
@@ -630,10 +630,7 @@ public sealed class Plugin : BaseUnityPlugin
             {
                 if (pair.Key.NetworknetworkUniqueName is { Length: > 0 and <= RunwayPick.MaxAirbaseLength } name)
                 {
-                    _inUseShared.Add(new RunwayInUse(name, pair.Value.Runway.index, pair.Value.Reverse, _mapTools.Context.Color)
-                    {
-                        Id = RunwayInUse.FirstShapeId - _inUseShared.Count, Channel = channel,
-                    });
+                    _inUseShared.Add((name, pair.Value.Runway.index, pair.Value.Reverse));
                 }
             }
         }
@@ -642,12 +639,23 @@ public sealed class Plugin : BaseUnityPlugin
         var same = sent.Count == _inUseShared.Count;
         for (var i = 0; same && i < sent.Count; i++)
         {
-            same = sent[i].Channel == _inUseShared[i].Channel && sent[i].Matches(_inUseShared[i].Airbase, _inUseShared[i].Runway, _inUseShared[i].Reverse);
+            var (airbase, runway, reverse) = _inUseShared[i];
+            same = sent[i].Channel == channel && sent[i].Matches(airbase, runway, reverse);
         }
 
         if (!same)
         {
-            _mapTools.SetRunwaysInUse(_inUseShared.ToArray());
+            var reports = _inUseShared.Count == 0 ? System.Array.Empty<RunwayInUse>() : new RunwayInUse[_inUseShared.Count];
+            for (var i = 0; i < reports.Length; i++)
+            {
+                var (airbase, runway, reverse) = _inUseShared[i];
+                reports[i] = new RunwayInUse(airbase, runway, reverse, _mapTools.Context.Color)
+                {
+                    Id = RunwayInUse.FirstShapeId - i, Channel = channel!,
+                };
+            }
+
+            _mapTools.SetRunwaysInUse(reports);
         }
     }
 
