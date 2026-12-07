@@ -157,12 +157,11 @@ internal sealed class PlateText
             var range = last >= 0 ? ranges[last] : default;
             if (last >= 0 && ReferenceEquals(range.Material, material) && range.Line == character.lineNumber)
             {
-                range.Count += 4;
-                ranges[last] = range;
+                ranges[last] = range.WithCount(range.Count + 4);
             }
             else
             {
-                ranges.Add((material, character.lineNumber, visibleCorners, 4));
+                ranges.Add(new GlyphRange(material, character.lineNumber, visibleCorners, 4));
             }
 
             visibleCorners += 4;
@@ -175,6 +174,7 @@ internal sealed class PlateText
         }
 
         glyphs.Append(info, runMesh, runFirst, runCorners);
+        glyphs.ComputeRangeBounds();
 
         return _typesetter.MeasurePreferred();
     }
@@ -188,21 +188,28 @@ internal sealed class PlateText
     }
 
     /// <summary>
-    /// Adds a label's glyphs with their middle at <paramref name="center"/>, in the upright frame's icon units, turned
-    /// into the map's frame by <paramref name="toMap"/>, as the label's own text would stand.
+    /// Adds a label's glyphs with their middle at <paramref name="center"/>, in the upright frame's icon units.
+    /// <see cref="Apply"/> turns the root into the map's frame once for every batch.
     /// </summary>
-    public void Add(Glyphs glyphs, Color32 color, int accentLine, Color32 accentColor, Quaternion toMap, Vector2 center, float inverseScale)
+    public void Add(Glyphs glyphs, Color32 color, int accentLine, Color32 accentColor, Vector2 center, float inverseScale)
     {
         var typeset = glyphs.Quads;
-        var place = new GlyphBatch.Place(toMap, center, inverseScale);
-        foreach (var range in glyphs.Ranges)
+        var ranges = glyphs.Ranges;
+        for (var i = 0; i < ranges.Count; i++)
         {
-            Batch(range.Material).Add(typeset, range.First, range.Count, range.Line == accentLine ? accentColor : color, place);
+            var range = ranges[i];
+            Batch(range.Material).Add(typeset, range.First, range.Count, range.Line == accentLine ? accentColor : color,
+                center, inverseScale, range.Min, range.Max);
         }
     }
 
-    public void Apply()
+    public void Apply(Quaternion toMap)
     {
+        if (_root.localRotation != toMap)
+        {
+            _root.localRotation = toMap;
+        }
+
         foreach (var batch in _batches)
         {
             batch.Apply();
@@ -334,6 +341,33 @@ internal sealed class PlateText
             Corners = end;
         }
 
+        /// <summary>Precomputes local 2D bounds for each glyph range once at typeset time, avoiding per-vertex min/max in every placement pass.</summary>
+        internal void ComputeRangeBounds()
+        {
+            var positions = _positions;
+            for (var r = 0; r < Ranges.Count; r++)
+            {
+                var range = Ranges[r];
+                var first = range.First;
+                var end = first + range.Count;
+                var p0 = positions[first];
+                var minX = p0.x;
+                var minY = p0.y;
+                var maxX = p0.x;
+                var maxY = p0.y;
+                for (var i = first + 1; i < end; i++)
+                {
+                    var p = positions[i];
+                    if (p.x < minX) minX = p.x;
+                    if (p.y < minY) minY = p.y;
+                    if (p.x > maxX) maxX = p.x;
+                    if (p.y > maxY) maxY = p.y;
+                }
+
+                Ranges[r] = range.WithBounds(new Vector2(minX, minY), new Vector2(maxX, maxY));
+            }
+        }
+
         public List<Material> Materials { get; } = new();
 
         /// <summary>The HUD font the glyphs at material index 0 come from, for their rim's material (<see cref="Drawing.TextRimMaterial"/>).</summary>
@@ -346,7 +380,7 @@ internal sealed class PlateText
         public List<bool> Sprites { get; } = new();
 
         /// <summary>Each glyph's line in its text, 0 for the first, for colouring one line apart from the rest.</summary>
-        public List<(Material Material, int Line, int First, int Count)> Ranges { get; } = new();
+        public List<GlyphRange> Ranges { get; } = new();
 
         /// <summary>Counts typesets, so a copy of these glyphs can tell it's stale.</summary>
         public int Version { get; set; }
@@ -356,5 +390,34 @@ internal sealed class PlateText
         /// inactive map, such as a hidden minimap, is typeset again on its next draw.
         /// </summary>
         public bool Ready { get; set; }
+    }
+
+    internal readonly struct GlyphRange
+    {
+        public readonly Material Material;
+        public readonly int Line;
+        public readonly int First;
+        public readonly int Count;
+        public readonly Vector2 Min;
+        public readonly Vector2 Max;
+
+        public GlyphRange(Material material, int line, int first, int count)
+            : this(material, line, first, count, Vector2.zero, Vector2.zero)
+        {
+        }
+
+        private GlyphRange(Material material, int line, int first, int count, Vector2 min, Vector2 max)
+        {
+            Material = material;
+            Line = line;
+            First = first;
+            Count = count;
+            Min = min;
+            Max = max;
+        }
+
+        public GlyphRange WithCount(int count) => new(Material, Line, First, count, Min, Max);
+
+        public GlyphRange WithBounds(Vector2 min, Vector2 max) => new(Material, Line, First, Count, min, max);
     }
 }

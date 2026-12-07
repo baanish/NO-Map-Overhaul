@@ -221,18 +221,18 @@ internal sealed class MapLabel
 
     /// <summary>
     /// Adds the label's text, centred where the layout put it: a plated label's to the layer's text mesh, a note's
-    /// to the layer's notes. <paramref name="toMap"/> turns the upright frame into the map's.
+    /// to the layer's notes. Both roots turn the upright frame into the map's once per placement pass.
     /// </summary>
-    public void AddText(Quaternion toMap, float inverseScale)
+    public void AddText(float inverseScale)
     {
         if (_plated)
         {
-            _plateText.Add(_glyphs, _color, _accentLine, _accentColor, toMap, ToUnity(PlateCenter), inverseScale);
+            _plateText.Add(_glyphs, _color, _accentLine, _accentColor, ToUnity(PlateCenter), inverseScale);
             if (_glideText != null)
             {
                 var label = new Vector2(GlideLineX + (GlideCaretGap + GlideCaretWidth + GlideLabelGap) * _measuredSize + _glideSize.x * 0.5f,
                     PlateCenter.Y + _caret * GlideReach);
-                _plateText.Add(_glideGlyphs, _color, -1, _color, toMap, label, inverseScale);
+                _plateText.Add(_glideGlyphs, _color, -1, _color, label, inverseScale);
             }
         }
         else

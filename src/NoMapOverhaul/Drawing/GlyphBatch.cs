@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using NoMapOverhaul.Diagnostics;
 using UnityEngine;
@@ -8,30 +9,33 @@ namespace NoMapOverhaul.Drawing;
 /// <summary>
 /// Glyph quads copied out of TextMeshPro, from any number of texts, as one mesh in one font material: one graphic for
 /// Unity to cull and batch instead of one per text. Quads come four vertices at a time in TextMeshPro's order, in the
-/// parent's space. <see cref="Apply"/> fits the rect around them, since a RectMask2D culls a graphic by its rect.
-/// Each quad is kept with the text and colour it came from, so a pass that adds the same texts in the same order, at the
-/// same versions and colours, writes their positions alone and leaves the colours, normals, tangents and texture
-/// coordinates the mesh already holds. That takes a mesh of the batch's own, since a shared one would be holding another
-/// batch's. A label is placed again on every map refresh and its text is typeset again only when its words change, so
-/// most passes move text and rebuild nothing else.
+/// parent's space. <see cref="Apply"/> fits the rect around them using the pivot so localPosition stays at zero, since
+/// a RectMask2D culls a graphic by its rect. Each quad is kept with the text and colour it came from, so a pass that
+/// adds the same texts in the same order, at the same versions and colours, writes their positions alone and leaves the
+/// colours, normals, tangents and texture coordinates the mesh already holds. That takes a mesh of the batch's own,
+/// since a shared one would be holding another batch's. A label is placed again on every map refresh and its text is
+/// typeset again only when its words change, so most passes move text and rebuild nothing else.
 /// </summary>
 internal sealed class GlyphBatch : ModGraphic
 {
     /// <summary>16-bit indices reach 65535 vertices; past that the canvas update would fail, where nothing catches it.</summary>
     private const int MaxVertices = 64000;
 
+    /// <summary>Shared quad index table (0,1,2, 2,3,0 per quad), grown lazily up to the largest batch seen.</summary>
+    private static ushort[] _quadIndices = Array.Empty<ushort>();
+
     private readonly List<(Typeset Typeset, Color32 Color, int First, int Count)> _runs = new();
 
     /// <summary>The texts, colours and quad counts the mesh's colours, normals, tangents and texture coordinates were built from.</summary>
     private readonly List<(Typeset Typeset, Color32 Color, int First, int Count)> _built = new();
 
-    private readonly List<Vector3> _positions = new();
-    private readonly List<Color32> _colors = new();
-    private readonly List<Vector4> _uv0 = new();
-    private readonly List<Vector4> _uv1 = new();
-    private readonly List<Vector3> _normals = new();
-    private readonly List<Vector4> _tangents = new();
-    private readonly List<int> _indices = new();
+    private Vector3[] _positions = Array.Empty<Vector3>();
+    private Color32[] _colors = Array.Empty<Color32>();
+    private Vector2[] _uv0 = Array.Empty<Vector2>();
+    private Vector2[] _uv1 = Array.Empty<Vector2>();
+    private Vector3[] _normals = Array.Empty<Vector3>();
+    private Vector4[] _tangents = Array.Empty<Vector4>();
+    private int _vertexCount;
     private Mesh? _mesh;
     private Vector2 _min;
     private Vector2 _max;
@@ -49,59 +53,104 @@ internal sealed class GlyphBatch : ModGraphic
     public void Clear()
     {
         _runs.Clear();
-        _positions.Clear();
-        _colors.Clear();
-        _uv0.Clear();
-        _uv1.Clear();
-        _normals.Clear();
-        _tangents.Clear();
+        _vertexCount = 0;
         _channelsFresh = false;
     }
 
     /// <summary>
-    /// A range of glyphs in one colour, clipped to the quads that still fit in the batch.
+    /// A range of glyphs in one colour, placed in the batch's upright frame and clipped to the quads that still fit.
     /// </summary>
-    public void Add(in Typeset glyphs, int first, int count, Color32 color, in Place place)
+    public void Add(in Typeset glyphs, int first, int count, Color32 color, Vector2 center, float inverseScale,
+        Vector2 localMin, Vector2 localMax)
     {
-        count = Mathf.Min(count, MaxVertices - _positions.Count);
-        if (count > 0)
+        var clipped = Mathf.Min(count, MaxVertices - _vertexCount);
+        if (clipped <= 0)
         {
-            _runs.Add((glyphs, color, first, count));
-            place.Write(_positions, glyphs.Positions, first, count, ref _min, ref _max);
+            return;
         }
+
+        _runs.Add((glyphs, color, first, clipped));
+        var start = _vertexCount;
+        var end = start + clipped;
+        EnsurePositions(end);
+
+        var src = glyphs.Positions;
+        var dst = _positions;
+        var cx = center.x;
+        var cy = center.y;
+        for (var i = 0; i < clipped; i++)
+        {
+            var point = src[first + i];
+            dst[start + i] = new Vector3((cx + point.x) * inverseScale, (cy + point.y) * inverseScale, point.z * inverseScale);
+        }
+
+        if (clipped == count)
+        {
+            var min = new Vector2((cx + localMin.x) * inverseScale, (cy + localMin.y) * inverseScale);
+            var max = new Vector2((cx + localMax.x) * inverseScale, (cy + localMax.y) * inverseScale);
+            IncludeBounds(start == 0, min, max);
+        }
+        else
+        {
+            var firstPos = dst[start];
+            var min = new Vector2(firstPos.x, firstPos.y);
+            var max = min;
+            for (var i = start + 1; i < end; i++)
+            {
+                var pos = dst[i];
+                if (pos.x < min.x) min.x = pos.x;
+                if (pos.y < min.y) min.y = pos.y;
+                if (pos.x > max.x) max.x = pos.x;
+                if (pos.y > max.y) max.y = pos.y;
+            }
+
+            IncludeBounds(start == 0, min, max);
+        }
+
+        _vertexCount = end;
     }
 
     /// <summary>Whole quads already made, <paramref name="count"/> vertices from <paramref name="first"/>, lying within <paramref name="min"/> and <paramref name="max"/>.</summary>
     public void AddRange(List<UIVertex> source, int first, int count, Vector2 min, Vector2 max)
     {
-        if (_positions.Count == 0)
+        var clipped = Mathf.Min(count, MaxVertices - _vertexCount);
+        if (clipped <= 0)
         {
-            _min = min;
-            _max = max;
+            return;
         }
-        else
-        {
-            _min = Vector2.Min(_min, min);
-            _max = Vector2.Max(_max, max);
-        }
+
+        var start = _vertexCount;
+        var end = start + clipped;
+        EnsurePositions(end);
+        EnsureChannels(end);
+        IncludeBounds(start == 0, min, max);
 
         _channelsFresh = true;
-        for (var i = first; i < first + count; i++)
+        var positions = _positions;
+        var colors = _colors;
+        var uv0 = _uv0;
+        var uv1 = _uv1;
+        var normals = _normals;
+        var tangents = _tangents;
+        for (var i = 0; i < clipped; i++)
         {
-            var vertex = source[i];
-            _positions.Add(vertex.position);
-            _colors.Add(vertex.color);
-            _uv0.Add(vertex.uv0);
-            _uv1.Add(vertex.uv1);
-            _normals.Add(vertex.normal);
-            _tangents.Add(vertex.tangent);
+            var vertex = source[first + i];
+            var dst = start + i;
+            positions[dst] = vertex.position;
+            colors[dst] = vertex.color;
+            uv0[dst] = vertex.uv0;
+            uv1[dst] = vertex.uv1;
+            normals[dst] = vertex.normal;
+            tangents[dst] = vertex.tangent;
         }
+
+        _vertexCount = end;
     }
 
-    /// <summary>Fits the rect, puts the positions in its frame, and queues the mesh rebuild. Skips the rebuild when the batch was empty and still is.</summary>
+    /// <summary>Fits the rect around the vertices without shifting them, and queues the mesh rebuild. Skips the rebuild when empty and still empty.</summary>
     public void Apply()
     {
-        var empty = _positions.Count == 0;
+        var empty = _vertexCount == 0;
         if (empty && _wasEmpty)
         {
             return;
@@ -110,37 +159,40 @@ internal sealed class GlyphBatch : ModGraphic
         _wasEmpty = empty;
         if (!empty)
         {
-            FitRect((_min + _max) * 0.5f, _max - _min);
-            var origin = (Vector3)rectTransform.localPosition;
-            var positions = _positions;
-            for (var i = 0; i < positions.Count; i++)
-            {
-                var position = positions[i];
-                positions[i] = new Vector3(position.x - origin.x, position.y - origin.y, position.z - origin.z);
-            }
+            FitRectAtOrigin(_min, _max);
         }
 
         SetVerticesDirty();
     }
 
     /// <summary>
-    /// The mesh handed to the canvas, filled straight from these lists with the channels TextMeshPro fills for its own
+    /// The mesh handed to the canvas, filled straight from these arrays with the channels TextMeshPro fills for its own
     /// text: <see cref="VertexHelper"/> would also write and upload two texture coordinates the SDF shader never reads.
     /// Channels the pass didn't change stay on the mesh, so it isn't cleared for a pass that only moved text.
     /// </summary>
     protected override void UpdateGeometry()
     {
         var start = ModTimings.Start();
-        if (!_channelsFresh && Changed())
-        {
-            BuildChannels();
-            _channelsFresh = true;
-        }
-
         if (_mesh == null)
         {
             _mesh = new Mesh { hideFlags = HideFlags.HideAndDontSave };
             _mesh.MarkDynamic();
+        }
+
+        if (_vertexCount == 0)
+        {
+            _mesh.Clear();
+            _built.Clear();
+            _builtVertices = 0;
+            canvasRenderer.SetMesh(_mesh);
+            ModTimings.Stop(ModSection.MeshRebuilds, start);
+            return;
+        }
+
+        if (!_channelsFresh && Changed())
+        {
+            BuildChannels();
+            _channelsFresh = true;
         }
 
         if (_channelsFresh)
@@ -148,22 +200,16 @@ internal sealed class GlyphBatch : ModGraphic
             _mesh.Clear();
         }
 
-        _mesh.SetVertices(_positions);
+        _mesh.SetVertices(_positions, 0, _vertexCount);
         if (_channelsFresh)
         {
-            _mesh.SetColors(_colors);
-            _mesh.SetUVs(0, _uv0);
-            _mesh.SetUVs(1, _uv1);
-            _mesh.SetNormals(_normals);
-            _mesh.SetTangents(_tangents);
-            _indices.Clear();
-            for (var first = 0; first + 3 < _positions.Count; first += 4)
-            {
-                _indices.Add(first); _indices.Add(first + 1); _indices.Add(first + 2);
-                _indices.Add(first + 2); _indices.Add(first + 3); _indices.Add(first);
-            }
-
-            _mesh.SetTriangles(_indices, 0, false);
+            _mesh.SetColors(_colors, 0, _vertexCount);
+            _mesh.SetUVs(0, _uv0, 0, _vertexCount);
+            _mesh.SetUVs(1, _uv1, 0, _vertexCount);
+            _mesh.SetNormals(_normals, 0, _vertexCount);
+            _mesh.SetTangents(_tangents, 0, _vertexCount);
+            var indexCount = (_vertexCount / 4) * 6;
+            _mesh.SetTriangles(EnsureQuadIndices(indexCount), 0, indexCount, 0, false);
         }
 
         canvasRenderer.SetMesh(_mesh);
@@ -183,10 +229,83 @@ internal sealed class GlyphBatch : ModGraphic
     /// <summary>Unused: <see cref="UpdateGeometry"/> builds the mesh without a <see cref="VertexHelper"/>.</summary>
     protected override void OnPopulateMesh(VertexHelper vh) => vh.Clear();
 
+    private void IncludeBounds(bool first, Vector2 min, Vector2 max)
+    {
+        if (first)
+        {
+            _min = min;
+            _max = max;
+        }
+        else
+        {
+            if (min.x < _min.x) _min.x = min.x;
+            if (min.y < _min.y) _min.y = min.y;
+            if (max.x > _max.x) _max.x = max.x;
+            if (max.y > _max.y) _max.y = max.y;
+        }
+    }
+
+    private void EnsurePositions(int required)
+    {
+        if (required <= _positions.Length)
+        {
+            return;
+        }
+
+        var size = Mathf.Max(required, _positions.Length == 0 ? 256 : _positions.Length * 2);
+        Array.Resize(ref _positions, size);
+    }
+
+    private void EnsureChannels(int required)
+    {
+        if (required <= _colors.Length)
+        {
+            return;
+        }
+
+        var size = Mathf.Max(required, _colors.Length == 0 ? 256 : _colors.Length * 2);
+        Array.Resize(ref _colors, size);
+        Array.Resize(ref _uv0, size);
+        Array.Resize(ref _uv1, size);
+        Array.Resize(ref _normals, size);
+        Array.Resize(ref _tangents, size);
+    }
+
+    private static ushort[] EnsureQuadIndices(int required)
+    {
+        if (required <= _quadIndices.Length)
+        {
+            return _quadIndices;
+        }
+
+        var quads = Math.Max((required + 5) / 6, _quadIndices.Length == 0 ? 64 : (_quadIndices.Length / 6) * 2);
+        var grown = new ushort[quads * 6];
+        var oldQuads = _quadIndices.Length / 6;
+        if (oldQuads > 0)
+        {
+            Array.Copy(_quadIndices, grown, oldQuads * 6);
+        }
+
+        for (var q = oldQuads; q < quads; q++)
+        {
+            var v = (ushort)(q * 4);
+            var i = q * 6;
+            grown[i] = v;
+            grown[i + 1] = (ushort)(v + 1);
+            grown[i + 2] = (ushort)(v + 2);
+            grown[i + 3] = (ushort)(v + 2);
+            grown[i + 4] = (ushort)(v + 3);
+            grown[i + 5] = v;
+        }
+
+        _quadIndices = grown;
+        return grown;
+    }
+
     /// <summary>Whether this pass's runs are the texts the mesh's colours, normals, tangents and texture coordinates hold.</summary>
     private bool Changed()
     {
-        if (_positions.Count == 0 || _built.Count != _runs.Count || _builtVertices != _positions.Count)
+        if (_vertexCount == 0 || _built.Count != _runs.Count || _builtVertices != _vertexCount)
         {
             return true; // an emptied batch clears its channels, since none belong to a mesh of no vertices
         }
@@ -207,28 +326,24 @@ internal sealed class GlyphBatch : ModGraphic
     /// <summary>The channels the mesh keeps between passes, from the quads this pass added.</summary>
     private void BuildChannels()
     {
-        _colors.Clear();
-        _uv0.Clear();
-        _uv1.Clear();
-        _normals.Clear();
-        _tangents.Clear();
+        EnsureChannels(_vertexCount);
         _built.Clear();
-        foreach (var run in _runs)
+        var offset = 0;
+        for (var r = 0; r < _runs.Count; r++)
         {
+            var run = _runs[r];
             var glyphs = run.Typeset;
-            var end = run.First + run.Count;
-            for (var i = run.First; i < end; i++)
-            {
-                _colors.Add(run.Color);
-                _uv0.Add(glyphs.Uvs0[i]);
-                _uv1.Add(glyphs.Uvs1[i]);
-                _normals.Add(glyphs.Normals[i]);
-                _tangents.Add(glyphs.Tangents[i]);
-            }
+            var count = run.Count;
+            Array.Fill(_colors, run.Color, offset, count);
+            Array.Copy(glyphs.Uvs0, run.First, _uv0, offset, count);
+            Array.Copy(glyphs.Uvs1, run.First, _uv1, offset, count);
+            Array.Copy(glyphs.Normals, run.First, _normals, offset, count);
+            Array.Copy(glyphs.Tangents, run.First, _tangents, offset, count);
+            offset += count;
         }
 
         _built.AddRange(_runs);
-        _builtVertices = _positions.Count;
+        _builtVertices = _vertexCount;
     }
 
     private static bool Same(Color32 a, Color32 b) => a.r == b.r && a.g == b.g && a.b == b.b && a.a == b.a;
@@ -260,95 +375,5 @@ internal sealed class GlyphBatch : ModGraphic
 
         public bool Same(in Typeset other) =>
             ReferenceEquals(Positions, other.Positions) && Version == other.Version;
-    }
-
-    /// <summary>
-    /// Where one text stands on the map: the turn from its frame into the batch's and the scale, as the matrix that
-    /// applies them, and the point it is centred on. A text's quads all share it, so it is worked out once rather than
-    /// for every corner of every glyph: the matrix is made of the same terms, in the same order, that Unity turns a
-    /// vector with, so a corner lands bit for bit where the quaternion itself would put it.
-    /// </summary>
-    internal readonly struct Place
-    {
-        private readonly Vector3 _at;
-        private readonly float _scale;
-        private readonly float _m00, _m01, _m02, _m10, _m11, _m12, _m20, _m21, _m22;
-
-        /// <param name="toMap">Turns the text's frame into the batch's.</param>
-        /// <param name="at">The text's centre, in the batch's frame.</param>
-        /// <param name="inverseScale">World units per text unit.</param>
-        public Place(Quaternion toMap, Vector3 at, float inverseScale)
-        {
-            _at = at;
-            _scale = inverseScale;
-            var x = toMap.x * 2f;
-            var y = toMap.y * 2f;
-            var z = toMap.z * 2f;
-            var xx = toMap.x * x;
-            var yy = toMap.y * y;
-            var zz = toMap.z * z;
-            var xy = toMap.x * y;
-            var xz = toMap.x * z;
-            var yz = toMap.y * z;
-            var wx = toMap.w * x;
-            var wy = toMap.w * y;
-            var wz = toMap.w * z;
-            _m00 = 1f - (yy + zz);
-            _m01 = xy - wz;
-            _m02 = xz + wy;
-            _m10 = xy + wz;
-            _m11 = 1f - (xx + zz);
-            _m12 = yz - wx;
-            _m20 = xz - wy;
-            _m21 = yz + wx;
-            _m22 = 1f - (xx + yy);
-        }
-
-        /// <summary>
-        /// Adds <paramref name="corners"/> from <paramref name="first"/> on, four to a glyph, to
-        /// <paramref name="positions"/> in the batch's frame, and grows the batch's bounds <paramref name="min"/> and
-        /// <paramref name="max"/> around them.
-        /// </summary>
-        public void Write(List<Vector3> positions, Vector3[] corners, int first, int count, ref Vector2 min, ref Vector2 max)
-        {
-            var end = first + count;
-            for (var i = first; i < end; i++)
-            {
-                var point = corners[i];
-                var x = (_at.x + point.x) * _scale;
-                var y = (_at.y + point.y) * _scale;
-                var z = (_at.z + point.z) * _scale;
-                var position = new Vector3(_m00 * x + _m01 * y + _m02 * z, _m10 * x + _m11 * y + _m12 * z,
-                    _m20 * x + _m21 * y + _m22 * z);
-                if (positions.Count == 0)
-                {
-                    min = max = position;
-                }
-                else
-                {
-                    if (position.x < min.x)
-                    {
-                        min.x = position.x;
-                    }
-
-                    if (position.y < min.y)
-                    {
-                        min.y = position.y;
-                    }
-
-                    if (position.x > max.x)
-                    {
-                        max.x = position.x;
-                    }
-
-                    if (position.y > max.y)
-                    {
-                        max.y = position.y;
-                    }
-                }
-
-                positions.Add(position);
-            }
-        }
     }
 }

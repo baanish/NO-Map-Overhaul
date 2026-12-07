@@ -405,11 +405,11 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements
         foreach (var label in _placing)
         {
             label.AddPlate(plates, toMap, _inverseScale);
-            label.AddText(toMap, _inverseScale);
+            label.AddText(_inverseScale);
         }
 
         plates.Apply();
-        text.Apply();
+        text.Apply(toMap);
         notes.Apply(toMap, _inverseScale);
     }
 
