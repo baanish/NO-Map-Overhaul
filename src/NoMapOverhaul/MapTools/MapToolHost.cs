@@ -375,7 +375,7 @@ internal sealed class MapToolHost
             ApplySharingMenu();
             ApplyColorPanel();
             // Keys before the render, which switches the pointer catcher on or off, so the next click goes where the rail now says.
-            if (!MenuPanelOpen && !_input.Typing && !CursorManager.GetFlag(CursorFlags.Chat | CursorFlags.GameMenu | CursorFlags.Dialogue | CursorFlags.SelectionMenu) &&
+            if (UnityEngine.Input.anyKeyDown && !MenuPanelOpen && !_input.Typing && !CursorManager.GetFlag(CursorFlags.Chat | CursorFlags.GameMenu | CursorFlags.Dialogue | CursorFlags.SelectionMenu) &&
                 !NuclearOption.MissionEditorScripts.InputFieldChecker.InsideInputField)
             {
                 if (TakeChannelShortcut())
@@ -437,11 +437,20 @@ internal sealed class MapToolHost
         }
 
         _input.Update(map, _menu.Catcher, _active >= 0 ? _tools[_active] : null, MenuPanelOpen, _editingChannels);
-        // With the rail closed no catcher covers the map, so the cursor is on it where the game's own map takes it to be, off the Tools button.
-        var cursor = _active >= 0 ? _input.Hover
-            : open && !_menu.HeadHovered && map.IsCursorInMapRectangle() ? MapToolInput.CursorMeters(map) : null;
-        // Without teammates' drawings there's nothing to name, so no hit test.
-        _author.Hover(_erasableReceived.Count > 0 && cursor is { } at ? _eraser.FindAt(at) : null, Received, OwnerName);
+        // Without teammates' drawings there's nothing to name, so skip cursor projection and hit testing altogether.
+        MapShape? hoveredAuthorShape = null;
+        if (_erasableReceived.Count > 0)
+        {
+            // With the rail closed no catcher covers the map, so the cursor is on it where the game's own map takes it to be, off the Tools button.
+            var cursor = _active >= 0 ? _input.Hover
+                : open && !_menu.HeadHovered && map.IsCursorInMapRectangle() ? MapToolInput.CursorMeters(map) : null;
+            if (cursor is { } at)
+            {
+                hoveredAuthorShape = _eraser.FindAt(at);
+            }
+        }
+
+        _author.Hover(hoveredAuthorShape, Received, OwnerName);
         if (open)
         {
             _menu.ShowAuthor(_author.Name, hudStyle);
