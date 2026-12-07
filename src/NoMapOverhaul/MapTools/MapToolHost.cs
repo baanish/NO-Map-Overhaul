@@ -446,7 +446,7 @@ internal sealed class MapToolHost
         {
             _menu.ShowAuthor(_author.Name, hudStyle);
         }
-        if (!MenuPanelOpen && _active >= 0 && _input.TakeRightClick(map, _menu.Catcher) is { } rightClick)
+        if (!MenuPanelOpen && _active >= 0 && _input.TakeRightClick(map, _menu.Catcher, _tools[_active].SnapsToUnits) is { } rightClick)
         {
             RightClick(map, _tools[_active], rightClick);
         }

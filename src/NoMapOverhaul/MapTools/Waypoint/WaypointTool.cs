@@ -38,6 +38,8 @@ public sealed class WaypointTool : MapTool
 
     public override string Name => "Waypoint";
 
+    public override bool SnapsToUnits => true;
+
     public override string Status
     {
         get

@@ -38,6 +38,8 @@ public sealed class EraserTool : MapTool
 
     public override string Name => "Eraser";
 
+    public override bool TracksPointer => true;
+
     public override string Status => _status;
 
     public override MapShape? RedrawnShape => _hovered is { } shape && CanErase(shape) ? shape : null;

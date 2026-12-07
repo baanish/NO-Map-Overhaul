@@ -25,6 +25,8 @@ public sealed class RecolorTool : MapTool
 
     public override string Name => "Recolour";
 
+    public override bool TracksPointer => true;
+
     public override string Status => IdleStatus;
 
     public override MapShape? RedrawnShape => Hovered;

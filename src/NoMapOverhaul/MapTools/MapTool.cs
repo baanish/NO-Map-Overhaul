@@ -96,6 +96,12 @@ public abstract class MapTool
     /// </summary>
     public virtual bool CapturesDrag => false;
 
+    /// <summary>True when the tool reacts to <see cref="OnPointerMove"/> while the cursor hovers over the map.</summary>
+    public virtual bool TracksPointer => false;
+
+    /// <summary>True when pointer events for this tool read <see cref="MapPointer.Unit"/>, <see cref="MapPointer.Aircraft"/>, or <see cref="MapPointer.Point"/>.</summary>
+    public virtual bool SnapsToUnits => false;
+
     /// <summary>
     /// True while the tool takes typed text through <see cref="OnTextInput"/>. Meanwhile the game's keyboard controls,
     /// its Escape menu, and the undo and redo keys are off, the way the game's chat box silences them.

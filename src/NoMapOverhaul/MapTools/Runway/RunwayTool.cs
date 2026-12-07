@@ -78,6 +78,8 @@ public sealed class RunwayTool : MapTool
 
     public override string Name => "Runway";
 
+    public override bool TracksPointer => true;
+
     public override string Status =>
         _target.Atc ? AtcStatus : _target.Targeted is null ? IdleStatus : !_target.TargetedOnShip ? TargetedStatus : _target.Orbit ? DeckOrbitStatus : DeckStatus;
 

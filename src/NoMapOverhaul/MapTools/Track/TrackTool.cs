@@ -89,6 +89,8 @@ public sealed class TrackTool : MapTool
 
     public override string Name => "Track";
 
+    public override bool SnapsToUnits => true;
+
     public override string Status => _status;
 
     public override bool Warning => _warning;

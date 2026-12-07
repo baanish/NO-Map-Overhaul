@@ -36,6 +36,8 @@ public sealed class TextTool : MapTool
 
     public override string Name => "Text";
 
+    public override bool SnapsToUnits => true;
+
     public override bool CapturesKeyboard => _typing;
 
     public override bool InProgress => _typing;
