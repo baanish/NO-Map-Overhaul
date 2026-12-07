@@ -22,6 +22,8 @@ internal sealed class SteamDrawingSharing : IDisposable
     private readonly DrawingPeerQuarantine _quarantine = new();
     private readonly DrawingDiscovery _discovery = new();
     private readonly List<ulong> _roster = new(MaxPeers);
+    private readonly HashSet<ulong> _rosterSet = new();
+    private readonly Dictionary<ulong, int> _idCounts = new();
     private readonly List<ulong> _removed = new(MaxPeers);
     private readonly Dictionary<(ulong Sender, SharedMissionEpoch Epoch, Guid SenderSession, Guid RecipientSession),
         (int Index, uint Sequence)> _newestSnapshot = new(MaxPeers);
@@ -42,6 +44,7 @@ internal sealed class SteamDrawingSharing : IDisposable
     private bool _active;
     private bool _faulted;
     private bool _wanted;
+    private bool _inTick;
     private int _nextDiagnosticPeer;
     private int _admitFirst;
     private string? _diagnosticState;
@@ -191,42 +194,50 @@ internal sealed class SteamDrawingSharing : IDisposable
             LogState("active Steam team session");
             if (!_schedule.TryTick(now)) return;
             RefreshRoster(local);
-            foreach (var entry in _peers)
-            {
-                var peer = entry.Value;
-                if (_quarantine.Allows(entry.Key) && peer.CanTransmit(now) && peer.Protocol.IsReady && now - peer.LastReceived > 15)
-                {
-                    if (_networkLog.Enabled) _networkLog.Write(now, $"peer {peer.DiagnosticId}: expired after {now - peer.LastReceived:F1}s without an accepted packet; restarting.");
-                    _received.Remove(entry.Key);
-                    CloseChannel(entry.Key);
-                    peer.Restart();
-                }
-            }
-            Receive();
+            _inTick = true;
             var ready = 0;
             var unshared = 0;
             var otherVersion = 0;
-            foreach (var entry in _peers)
+            try
             {
-                var peer = entry.Value;
-                if (!Authorized(entry.Key)) continue;
-                if (peer.OtherVersion) otherVersion++;
-                if (!peer.CanTransmit(now)) continue;
-                peer.ObserveHandshake();
-                if (_discovery.IsConfirmed(entry.Key) ? peer.TryHello(now)
-                    : !peer.Protocol.IsReady && _discovery.TryProbe(entry.Key))
+                foreach (var entry in _peers)
                 {
-                    Send(entry.Key, peer, peer.Protocol.CreateHello(peer.Sequence));
-                    peer.Advertised = peer.Sequence;
+                    var peer = entry.Value;
+                    if (_quarantine.Allows(entry.Key) && peer.CanTransmit(now) && peer.Protocol.IsReady && now - peer.LastReceived > 15)
+                    {
+                        if (_networkLog.Enabled) _networkLog.Write(now, $"peer {peer.DiagnosticId}: expired after {now - peer.LastReceived:F1}s without an accepted packet; restarting.");
+                        _received.Remove(entry.Key);
+                        CloseChannel(entry.Key);
+                        peer.Restart();
+                    }
                 }
-                if (!peer.Protocol.IsReady) continue;
-                ready++;
-                if (now >= peer.NextSnapshot && peer.SentVersion != _host.OutgoingVersion)
+                Receive();
+                foreach (var entry in _peers)
                 {
-                    peer.NextSnapshot = now + DrawingNetworkSchedule.SnapshotInterval;
-                    SendSnapshot(entry.Key, peer);
+                    var peer = entry.Value;
+                    if (!Authorized(entry.Key)) continue;
+                    if (peer.OtherVersion) otherVersion++;
+                    if (!peer.CanTransmit(now)) continue;
+                    peer.ObserveHandshake();
+                    if (_discovery.IsConfirmed(entry.Key) ? peer.TryHello(now)
+                        : !peer.Protocol.IsReady && _discovery.TryProbe(entry.Key))
+                    {
+                        Send(entry.Key, peer, peer.Protocol.CreateHello(peer.Sequence));
+                        peer.Advertised = peer.Sequence;
+                    }
+                    if (!peer.Protocol.IsReady) continue;
+                    ready++;
+                    if (now >= peer.NextSnapshot && peer.SentVersion != _host.OutgoingVersion)
+                    {
+                        peer.NextSnapshot = now + DrawingNetworkSchedule.SnapshotInterval;
+                        SendSnapshot(entry.Key, peer);
+                    }
+                    unshared = Math.Max(unshared, peer.Unshared);
                 }
-                unshared = Math.Max(unshared, peer.Unshared);
+            }
+            finally
+            {
+                _inTick = false;
             }
             _host.SharingConnected = !_faulted;
             _host.SharingStatus = _faulted ? "Sharing unavailable; toggle sharing to retry."
@@ -337,20 +348,36 @@ internal sealed class SteamDrawingSharing : IDisposable
 
     private void RefreshRoster(Player local)
     {
-        _roster.Clear();
+        _idCounts.Clear();
         foreach (var player in UnitRegistry.playerLookup.Values)
         {
-            if (player != null && player != local && player.HQ == local.HQ &&
-                _transport.IdOf(player) is var id && UniqueTeammate(id, local))
-            {
-                var index = _roster.BinarySearch(id);
-                if (index >= 0 || ~index >= MaxPeers) continue;
-                if (_roster.Count == MaxPeers) _roster.RemoveAt(MaxPeers - 1);
-                _roster.Insert(~index, id);
-            }
+            if (player == null) continue;
+            var id = _transport.IdOf(player);
+            if (id == 0) continue;
+            _idCounts.TryGetValue(id, out var count);
+            _idCounts[id] = count + 1;
         }
+
+        _roster.Clear();
+        _rosterSet.Clear();
+        foreach (var player in UnitRegistry.playerLookup.Values)
+        {
+            if (player == null || player == local || player.HQ != local.HQ) continue;
+            var id = _transport.IdOf(player);
+            if (id == 0 || !_idCounts.TryGetValue(id, out var count) || count != 1) continue;
+            var index = _roster.BinarySearch(id);
+            if (index >= 0 || ~index >= MaxPeers) continue;
+            if (_roster.Count == MaxPeers) _roster.RemoveAt(MaxPeers - 1);
+            _roster.Insert(~index, id);
+        }
+
+        for (var i = 0; i < _roster.Count; i++)
+        {
+            _rosterSet.Add(_roster[i]);
+        }
+
         _removed.Clear();
-        foreach (var entry in _peers) if (!_roster.Contains(entry.Key)) _removed.Add(entry.Key);
+        foreach (var entry in _peers) if (!_rosterSet.Contains(entry.Key)) _removed.Add(entry.Key);
         foreach (var id in _removed)
         {
             if (_networkLog.Enabled) _networkLog.Write(Time.unscaledTimeAsDouble, $"peer {_peers[id].DiagnosticId}: left eligible roster.");
@@ -367,16 +394,30 @@ internal sealed class SteamDrawingSharing : IDisposable
 
     private bool Authorized(ulong id)
     {
-        if (!_active || _faulted || !_wanted || !_host.SharingEligible || !_quarantine.Allows(id) || !_roster.Contains(id) ||
-            !TryContext(out var manager, out var local, out var epoch, out var server, out _) || !_epoch.Equals(epoch) ||
+        if (!_active || _faulted || !_wanted || !_host.SharingEligible || !_quarantine.Allows(id) || !_rosterSet.Contains(id))
+            return false;
+        if (_inTick) return true;
+        if (!TryContext(out var manager, out var local, out var epoch, out var server, out _) || !_epoch.Equals(epoch) ||
             server != _server || _hq != local.HQ || !ReferenceEquals(_connection, manager.Client.Player) ||
             _mission != MissionManager.CurrentMission) return false;
         return UniqueTeammate(id, local);
     }
 
-    private bool UniqueTeammate(ulong id, Player local) => DrawingPeerState.IsUniqueTeammate(
-        UnitRegistry.playerLookup.Values, id, player => player != null ? _transport.IdOf(player) : 0,
-        player => player != null && player != local && player.HQ == local.HQ);
+    private bool UniqueTeammate(ulong id, Player local)
+    {
+        if (id == 0) return false;
+        var found = false;
+        var eligible = false;
+        foreach (var player in UnitRegistry.playerLookup.Values)
+        {
+            if (player == null || _transport.IdOf(player) != id) continue;
+            if (found) return false;
+            found = true;
+            eligible = player != local && player.HQ == local.HQ;
+        }
+
+        return found && eligible;
+    }
 
     /// <summary>
     /// The name the game shows for the one player on the roster with this ID, or null when none or several have it, or
@@ -863,7 +904,7 @@ internal sealed class SteamDrawingSharing : IDisposable
         {
             try { CloseChannel(id); } catch { /* Cleanup must not affect the game's connection. */ }
         }
-        _peers.Clear(); _roster.Clear(); _received.Clear(); _quarantine.Clear(); _strangers.Clear();
+        _peers.Clear(); _roster.Clear(); _rosterSet.Clear(); _idCounts.Clear(); _received.Clear(); _quarantine.Clear(); _strangers.Clear();
         _mission = null; _connection = null; _hq = null;
         _receiveBudget.Clear();
         _snapshotBudget.Clear();
