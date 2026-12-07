@@ -138,17 +138,15 @@ internal sealed class MapLabel
 
     /// <summary>
     /// Adds this label's leader and plate, the leader first since it ends under the plate, in the label canvas's space,
-    /// the map's frame. <paramref name="toMap"/> turns the upright frame into it.
+    /// the map's frame. <paramref name="across"/> and <paramref name="up"/> are the upright frame's basis vectors in it.
     /// </summary>
-    public void AddPlate(FeatheredRectBatch plates, Quaternion toMap, float inverseScale)
+    public void AddPlate(FeatheredRectBatch plates, Vector2 across, Vector2 up, float inverseScale)
     {
         if (!_plated && !Placement.Leader)
         {
             return;
         }
 
-        var across = (Vector2)(toMap * Vector3.right);
-        var up = (Vector2)(toMap * Vector3.up);
         Vector2 At(FlatVector point) => (across * point.X + up * point.Y) * inverseScale;
 
         if (Placement.Leader)
