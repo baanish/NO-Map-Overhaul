@@ -124,10 +124,12 @@ internal sealed class ApproachRunways : IRunwayTarget
         _lines.Clear();
     }
 
-    public void Add(Airbase.Runway runway)
+    public RunwayLine Add(Airbase.Runway runway)
     {
+        var line = new RunwayLine(Flat(runway.Start), Flat(runway.End), runway.Reversable);
         _runways.Add(runway);
-        _lines.Add(new RunwayLine(Flat(runway.Start), Flat(runway.End), runway.Reversable));
+        _lines.Add(line);
+        return line;
     }
 
     /// <summary>Once every runway of this refresh is added: drops a target, or a runway in use, whose runway isn't among them.</summary>

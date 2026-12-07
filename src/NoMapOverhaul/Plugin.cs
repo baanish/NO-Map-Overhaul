@@ -44,7 +44,7 @@ public sealed class Plugin : BaseUnityPlugin
 
     private readonly List<Airbase> _airbases = new();
     private readonly List<Airbase> _factionAirbases = new();
-    private readonly List<Airbase.Runway> _runways = new();
+    private readonly List<(Airbase.Runway Runway, RunwayLine Line)> _runways = new();
     private readonly ApproachRunways _approaches = new();
     private readonly OwnAircraftEmergency _ownEmergency = new();
     private ModSettings _settings = null!;
@@ -757,10 +757,10 @@ public sealed class Plugin : BaseUnityPlugin
                         continue;
                     }
 
-                    _approaches.Add(runway);
+                    var line = _approaches.Add(runway);
                     if (includeRunways && !carrier)
                     {
-                        _runways.Add(runway);
+                        _runways.Add((runway, line));
                     }
                 }
             }
