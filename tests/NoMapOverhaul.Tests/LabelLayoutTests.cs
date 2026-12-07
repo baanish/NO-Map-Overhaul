@@ -23,6 +23,7 @@ internal static class LabelLayoutTests
         ("notes come first, then newer bearings, then radii", PriorityOrder),
         ("a label keeps its slot while it stays clear", LabelKeepsClearSlot),
         ("without obstacles labels keep their slots", NoObstaclesKeepsSlots),
+        ("moving labels keep their individual slots and the highlight follows its original", MovingLabelsKeepSlotsAndMirrors),
         ("a label drawn twice takes the first one's slot", MirrorTakesOriginalSlot),
         ("a highlight of one of two identical drawings takes its own drawing's slot", MirrorTakesItsOwnDrawingsSlot),
         ("crowded bearings each take the first slot clear of everything", CrowdedBearingsTakeFirstClearSlot),
@@ -164,6 +165,25 @@ internal static class LabelLayoutTests
         second.Slot = 2;
         new LabelLayout().Place(new List<PlacedLabel> { first, second }, null);
         Expect(first.Slot == 0 && second.Slot == 2, $"expected slots 0 and 2 kept, got {first.Slot} and {second.Slot}");
+    }
+
+    private static void MovingLabelsKeepSlotsAndMirrors()
+    {
+        var layout = new LabelLayout();
+        var arrow = LabelAnchor.Bearing(Vector2.Zero, new Vector2(100, 0));
+        var older = Label(arrow, order: 1);
+        var newer = Label(arrow, order: 2);
+        var highlight = Label(arrow, order: 1, overlay: true);
+        highlight.HalfSize = older.HalfSize = newer.HalfSize = new Vector2(10, 5);
+        var labels = new List<PlacedLabel> { highlight, older, newer };
+        layout.Place(labels, Array.Empty<LabelBox>());
+        Expect(older.Slot == 1 && newer.Slot == 0, "expected the first pass to split the two labels");
+
+        highlight.Anchor = older.Anchor = newer.Anchor = LabelAnchor.Bearing(new Vector2(30, 40), new Vector2(130, 40));
+        layout.Place(labels, obstacles: null);
+        Expect(older.Slot == 1 && older.Center == new Vector2(130, 51), "expected the older label beside the head");
+        Expect(newer.Slot == 0 && newer.Center == new Vector2(146, 40), "expected the newer label past the head");
+        Expect(highlight.Slot == 1 && highlight.Center == older.Center, "expected the highlight to follow its original");
     }
 
     /// <summary>The eraser redraws a hovered drawing as its highlight: an overlay label with the same anchor and text.</summary>
