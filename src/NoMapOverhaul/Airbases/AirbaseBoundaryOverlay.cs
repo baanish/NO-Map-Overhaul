@@ -54,7 +54,9 @@ internal sealed class AirbaseBoundaryOverlay
                 }
 
                 var center = airbase.center.GlobalPosition();
-                circle.rectTransform.localPosition = new Vector2(center.x, center.z) * factor;
+                var rectTransform = circle.rectTransform;
+                Vector3 position = new Vector2(center.x, center.z) * factor;
+                if (!rectTransform.localPosition.Equals(position)) rectTransform.localPosition = position;
                 circle.Set(airbase.GetRadius() * factor, EdgeWidth * inverseScale, fill, edge, EdgeProfile.AntiAliasWidth * inverseScale);
                 _seen.Add(airbase);
             }

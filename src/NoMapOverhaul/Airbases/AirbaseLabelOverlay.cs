@@ -65,8 +65,10 @@ internal sealed class AirbaseLabelOverlay
                 var center = airbase.center.GlobalPosition();
                 var circleEdge = airbase.GetRadius() * factor / inverseScale;
                 var clearance = Mathf.Clamp(circleEdge, IconClearance, MaxClearance);
-                label.Rect.localPosition = new Vector2(center.x, center.z) * factor + Vector2.down * (clearance * inverseScale);
-                label.Rect.localScale = Vector3.one * inverseScale;
+                Vector3 position = new Vector2(center.x, center.z) * factor + Vector2.down * (clearance * inverseScale);
+                if (!label.Rect.localPosition.Equals(position)) label.Rect.localPosition = position;
+                var scale = Vector3.one * inverseScale;
+                if (!label.Rect.localScale.Equals(scale)) label.Rect.localScale = scale;
                 label.Set(NameOf(airbase) ?? string.Empty, _settings.AirbaseNameSize.Value, _settings.AirbaseNameColor.Value,
                     _settings.OutlineColor.Value, hudStyle, _settings.TextOutlineWidth.Value);
                 _seen.Add(airbase);
