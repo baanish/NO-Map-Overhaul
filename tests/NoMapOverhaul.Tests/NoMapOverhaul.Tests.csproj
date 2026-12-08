@@ -46,7 +46,8 @@
     <Compile Include="..\..\src\NoMapOverhaul\Drawing\StrokeReuse.cs" Link="Drawing\StrokeReuse.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\DoubleTap.cs" Link="MapTools\DoubleTap.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\DrawingAuthor.cs" Link="MapTools\DrawingAuthor.cs" />
-    <Compile Include="..\..\src\NoMapOverhaul\Sharing\ChannelBroadcasters.cs" Link="Sharing\ChannelBroadcasters.cs" />
+    <Compile Include="..\..\src\NoMapOverhaul\Sharing\PlayerRoster.cs" Link="Sharing\PlayerRoster.cs" />
+    <Compile Include="..\..\src\NoMapOverhaul\Sharing\PlayerBlocks.cs" Link="Sharing\PlayerBlocks.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\Eraser\EraserTool.cs" Link="MapTools\Eraser\EraserTool.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\RecolorCanvas.cs" Link="MapTools\RecolorCanvas.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\Recolor\RecolorTool.cs" Link="MapTools\Recolor\RecolorTool.cs" />

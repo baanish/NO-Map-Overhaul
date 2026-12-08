@@ -54,7 +54,7 @@ internal static class Program
         tests.AddRange(PenTextTests.All);
         tests.AddRange(CollaborativeEraseTests.All);
         tests.AddRange(DrawingAuthorTests.All);
-        tests.AddRange(ChannelBroadcastersTests.All);
+        tests.AddRange(PlayerRosterTests.All);
         tests.AddRange(MeasureToolTests.All);
         tests.AddRange(LabelLayoutTests.All);
         tests.AddRange(NoteRunsTests.All);

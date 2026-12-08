@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using NoMapOverhaul.Sharing;
 
 namespace NoMapOverhaul.MapTools;
 
@@ -104,16 +105,39 @@ internal sealed class BandPlan
     public IReadOnlyList<PlanLine> Name { get; }
 }
 
+/// <summary>One player on the PLAYERS roster: the name, the line under it, and the Block or Unblock button.</summary>
+internal readonly struct RosterLine
+{
+    public RosterLine(PlanLine name, PlanLine detail, PixelBox button, bool blocked)
+    {
+        Name = name;
+        Detail = detail;
+        Button = button;
+        Blocked = blocked;
+    }
+
+    public PlanLine Name { get; }
+
+    public PlanLine Detail { get; }
+
+    public PixelBox Button { get; }
+
+    public bool Blocked { get; }
+}
+
 /// <summary>The open body's text and boxes, laid out downward from the tool grid to the panel's bottom edge.</summary>
 internal sealed class MainPlan
 {
     public MainPlan(IReadOnlyList<PlanLine> hint, IReadOnlyList<PixelBox> options, float suffixX, float suffixY, float sharingTop,
         IReadOnlyList<PlanLine> status, float broadcastLabelY, IReadOnlyList<PlanLine> broadcast, float receiveLabelY,
-        IReadOnlyList<PlanLine> receive, float atcTop, float bottom, float broadcastersLabelY,
-        IReadOnlyList<PlanLine> broadcasters)
+        IReadOnlyList<PlanLine> receive, float atcTop, float bottom, float rosterLabelY, IReadOnlyList<RosterLine> roster,
+        IReadOnlyList<PlanLine> rosterNone, string rosterPage, float pagerY)
     {
-        BroadcastersLabelY = broadcastersLabelY;
-        Broadcasters = broadcasters;
+        RosterLabelY = rosterLabelY;
+        Roster = roster;
+        RosterNone = rosterNone;
+        RosterPage = rosterPage;
+        PagerY = pagerY;
         Hint = hint;
         Options = options;
         SuffixX = suffixX;
@@ -146,11 +170,20 @@ internal sealed class MainPlan
     /// <summary>The sharing status, wrapped to at most two lines.</summary>
     public IReadOnlyList<PlanLine> Status { get; }
 
-    /// <summary>The top edge of the label over the teammates on the drawing channel.</summary>
-    public float BroadcastersLabelY { get; }
+    /// <summary>The top edge of the PLAYERS label, or -1 while sharing is off and the menu doesn't list them.</summary>
+    public float RosterLabelY { get; }
 
-    /// <summary>The teammates on the drawing channel, or "none"; no lines when the menu doesn't list them.</summary>
-    public IReadOnlyList<PlanLine> Broadcasters { get; }
+    /// <summary>The players on the shown page.</summary>
+    public IReadOnlyList<RosterLine> Roster { get; }
+
+    /// <summary>"none" when nobody is paired; no lines otherwise.</summary>
+    public IReadOnlyList<PlanLine> RosterNone { get; }
+
+    /// <summary>The shown page and the page count, as "1/2", or empty when the roster fits on one page.</summary>
+    public string RosterPage { get; }
+
+    /// <summary>The top edge of the page arrows, beside the PLAYERS label.</summary>
+    public float PagerY { get; }
 
     /// <summary>The top edge of the broadcast label.</summary>
     public float BroadcastLabelY { get; }
@@ -221,6 +254,12 @@ internal static class MenuPlan
 
     /// <summary>The most lines a channel list takes: three names of two lines each.</summary>
     public const int MaxChannelLines = 6;
+
+    /// <summary>A PLAYERS roster row: the name over the line about their channels.</summary>
+    public const float RosterRowHeight = 32f;
+
+    /// <summary>The Block and Unblock button, wide enough for Unblock; the name and its line stop short of it.</summary>
+    public const float RosterButtonWidth = 56f;
 
     /// <summary>The gap kept between the panel and the screen's left edge.</summary>
     public const float ScreenGap = 4f;
@@ -322,11 +361,11 @@ internal static class MenuPlan
 
     /// <summary>
     /// The open body's flow below the swatches: the hint, the tool's buttons and their suffix text, the sharing status,
-    /// then the teammates on the drawing channel when <paramref name="broadcasters"/> isn't null, then the broadcast and
+    /// then the PLAYERS roster's page <paramref name="rosterPage"/> when <paramref name="roster"/> isn't null, then the broadcast and
     /// receive lists, then the ATC mode switch.
     /// </summary>
     public static MainPlan Body(string hint, IReadOnlyList<string> options, string status, IReadOnlyList<string> broadcast,
-        IReadOnlyList<string> receive, MeasureText measure, IReadOnlyList<string>? broadcasters = null)
+        IReadOnlyList<string> receive, MeasureText measure, IReadOnlyList<RosterRow>? roster = null, int rosterPage = 0)
     {
         var hintLines = Wrap(hint, NameSize, InnerWidth, 5, measure);
         var planHint = new List<PlanLine>(hintLines.Count);
@@ -376,14 +415,44 @@ internal static class MenuPlan
 
         y = sharingTop + 50f + 14f * statusLines.Count + 6f;
 
-        var broadcastersLabelY = 0f;
-        var broadcastersLines = new List<PlanLine>();
-        if (broadcasters != null)
+        var rosterLabelY = -1f;
+        var rosterLines = new List<RosterLine>();
+        var rosterNone = new List<PlanLine>();
+        var pageText = string.Empty;
+        var pagerY = 0f;
+        if (roster != null)
         {
-            broadcastersLabelY = y;
-            y += 13f;
-            broadcastersLines = NameRun(broadcasters, y, measure);
-            y += 15f * broadcastersLines.Count + 6f;
+            var pages = PlayerRoster.Pages(roster.Count);
+            if (pages > 1)
+            {
+                pageText = (rosterPage + 1) + "/" + pages;
+                pagerY = y;
+                rosterLabelY = y + 5f;
+                y += 24f;
+            }
+            else
+            {
+                rosterLabelY = y;
+                y += 13f;
+            }
+
+            if (roster.Count == 0)
+            {
+                rosterNone.Add(new PlanLine("none", IL, y, NameSize, false));
+                y += 15f;
+            }
+
+            for (var i = rosterPage * PlayerRoster.PageSize; i < Math.Min(roster.Count, (rosterPage + 1) * PlayerRoster.PageSize); i++)
+            {
+                var row = roster[i];
+                var width = InnerWidth - RosterButtonWidth - 6f;
+                rosterLines.Add(new RosterLine(new PlanLine(OneLine(row.Name, NameSize, width, measure), IL, y + 1f, NameSize, false),
+                    new PlanLine(OneLine(row.Detail, LabelSize, width, measure), IL, y + 17f, LabelSize, true),
+                    new PixelBox(IR - RosterButtonWidth, y + 5f, RosterButtonWidth, 20f), row.Blocked));
+                y += RosterRowHeight;
+            }
+
+            y += 6f;
         }
 
         var broadcastLabelY = y;
@@ -400,7 +469,7 @@ internal static class MenuPlan
         y += 44f;
 
         return new MainPlan(planHint, optionBoxes, suffixX, suffixY, sharingTop, planStatus, broadcastLabelY, broadcastLines,
-            receiveLabelY, receiveLines, atcTop, y + 4f, broadcastersLabelY, broadcastersLines);
+            receiveLabelY, receiveLines, atcTop, y + 4f, rosterLabelY, rosterLines, rosterNone, pageText, pagerY);
     }
 
     /// <summary>What the sharing row says about the local drawing's reach.</summary>
@@ -520,20 +589,11 @@ internal static class MenuPlan
     /// A channel block's lines from its first line's top edge: "none", or one per wrapped name with a count of the rest
     /// past three names, <see cref="MaxChannelLines"/> at most.
     /// </summary>
-    /// <summary>
-    /// Every name, joined by commas and wrapped to the column, <see cref="MaxChannelLines"/> at most, or "none". Unlike
-    /// <see cref="ChannelLines"/> it folds no names into a count, since the menu has no other place that lists them.
-    /// </summary>
-    private static List<PlanLine> NameRun(IReadOnlyList<string> names, float top, MeasureText measure)
+    /// <summary>Text cut to one line of a width, ending in ".." when it doesn't fit.</summary>
+    private static string OneLine(string text, float size, float width, MeasureText measure)
     {
-        var text = names.Count == 0 ? "none" : string.Join(", ", names);
-        var lines = new List<PlanLine>();
-        foreach (var line in Wrap(text, NameSize, InnerWidth, MaxChannelLines, measure))
-        {
-            lines.Add(new PlanLine(line, IL, top + 15f * lines.Count, NameSize, false));
-        }
-
-        return lines;
+        var lines = Wrap(text, size, width, 1, measure);
+        return lines.Count == 0 ? string.Empty : lines[0];
     }
 
     private static List<PlanLine> ChannelLines(IReadOnlyList<string> names, float top, MeasureText measure)

@@ -4,6 +4,7 @@ using BepInEx.Configuration;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using NoMapOverhaul.Sharing;
 using static NoMapOverhaul.MapTools.MenuPlan;
 
 namespace NoMapOverhaul.MapTools;
@@ -11,7 +12,8 @@ namespace NoMapOverhaul.MapTools;
 /// <summary>
 /// What a click in the menu asked for. Tool, Option, Swatch, and the custom swatch commands carry an index; a custom
 /// swatch's is its slot, where the slot just past the custom colours opens the colour picker. StepChannel carries the
-/// number of channels to step by, negative for back.
+/// number of channels to step by, negative for back, and StepPlayers the pages of the PLAYERS roster. BlockPlayer carries
+/// the row on the shown page.
 /// </summary>
 internal enum MenuCommand
 {
@@ -29,6 +31,8 @@ internal enum MenuCommand
     ToggleSharing,
     EditChannels,
     ToggleAtc,
+    StepPlayers,
+    BlockPlayer,
 }
 
 /// <summary>
@@ -124,8 +128,14 @@ internal sealed class MapToolMenu
     private TextMeshProUGUI _atcLabel = null!;
     private OptionButton _atcSwitch = null!;
     private TextMeshProUGUI[] _statusLines = null!;
-    private TextMeshProUGUI _broadcastersLabel = null!;
-    private TextMeshProUGUI[] _broadcastersLines = null!;
+    private TextMeshProUGUI _rosterLabel = null!;
+    private TextMeshProUGUI[] _rosterNone = null!;
+    private TextMeshProUGUI[] _rosterNames = null!;
+    private TextMeshProUGUI[] _rosterDetails = null!;
+    private OptionButton[] _rosterButtons = null!;
+    private TextMeshProUGUI _rosterPageText = null!;
+    private StepButton _rosterPrevious = null!;
+    private StepButton _rosterNext = null!;
     private TextMeshProUGUI _broadcastLabel = null!;
     private TextMeshProUGUI[] _broadcastLines = null!;
     private TextMeshProUGUI _receiveLabel = null!;
@@ -160,7 +170,9 @@ internal sealed class MapToolMenu
     private string _drawTo = string.Empty;
     private IReadOnlyList<string>? _broadcastNames;
     private IReadOnlyList<string>? _receiveNames;
-    private IReadOnlyList<string>? _broadcasters;
+    private IReadOnlyList<RosterRow>? _roster;
+    private int _rosterPage;
+    private bool _rosterPaged;
     private string _pos = string.Empty;
     private int _share = -1;
     private bool _atc;
@@ -209,7 +221,7 @@ internal sealed class MapToolMenu
     public void Render(DynamicMap map, IReadOnlyList<MapTool> tools, IReadOnlyList<RailIcon> icons,
         IReadOnlyList<ConfigEntry<KeyboardShortcut>> keys, int activeTool, ShapeStore store, ShapeColor color, IReadOnlyList<ShapeColor> customColors,
         TextMeshProUGUI? hudStyle, string sharingStatus, DrawingChannels broadcast, DrawingChannels receive, ShareState share, bool atc, bool atcOn, bool flash,
-        IReadOnlyList<string>? broadcasters)
+        IReadOnlyList<RosterRow>? roster, int rosterPage)
     {
         EnsureBuilt(map, tools, icons);
         PlaceMenu(map);
@@ -303,7 +315,8 @@ internal sealed class MapToolMenu
         var shape = open ? MenuShape.Open : flash ? MenuShape.Band : MenuShape.Head;
         _dirty |= Set(ref _shape, (int)shape) | Set(ref _page, open && Channels.Open) | Set(ref _shownTool, activeTool) | Set(ref _hint, hint) |
             Set(ref _warning, warning) | Set(ref _status, sharingStatus) | Set(ref _receiveNames, receive.Names) | Set(ref _share, (int)share) |
-            Set(ref _atc, atc) | Set(ref _atcOn, atcOn) | Set(ref _sharingOn, sharingOn) | Set(ref _broadcasters, broadcasters);
+            Set(ref _atc, atc) | Set(ref _atcOn, atcOn) | Set(ref _sharingOn, sharingOn) | Set(ref _roster, roster) |
+            Set(ref _rosterPage, rosterPage);
         if (_settle > 0)
         {
             _settle--;
@@ -343,6 +356,12 @@ internal sealed class MapToolMenu
         {
             SyncInkText();
             return;
+        }
+
+        if (_rosterPaged)
+        {
+            _rosterPrevious.Show();
+            _rosterNext.Show();
         }
 
         for (var i = 0; i < _toolCells.Count; i++)
@@ -492,7 +511,7 @@ internal sealed class MapToolMenu
         var open = shape == MenuShape.Open;
         var main = open && !_page;
         var plan = main
-            ? Body(_hint, _optionTexts, _status, _broadcastNames!, _receiveNames!, _measureText, _broadcasters)
+            ? Body(_hint, _optionTexts, _status, _broadcastNames!, _receiveNames!, _measureText, _roster, _rosterPage)
             : null;
         var bottom = plan != null ? plan.Bottom : open ? ChannelsBottom : BandHeight;
         SetActive(_band, band);
@@ -633,14 +652,7 @@ internal sealed class MapToolMenu
         Box(_channelsButton.Rect, IR - 76f, top + 20f, 76f, 24f);
         _channelsButton.Show(false, 76f, 24f);
         ShowLines(_statusLines, plan.Status, HintColor);
-        SetActive(_broadcastersLabel.gameObject, plan.Broadcasters.Count > 0);
-        if (plan.Broadcasters.Count > 0)
-        {
-            _broadcastersLabel.text = "TEAMMATES ON CHANNEL  " + _broadcasters!.Count;
-            PlaceLine(_broadcastersLabel, IL, plan.BroadcastersLabelY, InnerWidth, LabelSize);
-        }
-
-        ShowLines(_broadcastersLines, plan.Broadcasters, HintColor);
+        LayoutRoster(plan);
         _broadcastLabel.text = "BROADCAST  " + _broadcastNames!.Count;
         PlaceLine(_broadcastLabel, IL, plan.BroadcastLabelY, InnerWidth, LabelSize);
         ShowLines(_broadcastLines, plan.Broadcast, HintColor);
@@ -651,6 +663,56 @@ internal sealed class MapToolMenu
         Box(_atcSwitch.Rect, IL, plan.AtcTop + 20f, 64f, 24f);
         _atcSwitch.Label.text = _atcOn ? "On" : "Off";
         _atcSwitch.Show(_atcOn, 64f, 24f);
+    }
+
+    /// <summary>The PLAYERS roster under the sharing status: the label with the page arrows, then a row per player with Block or Unblock.</summary>
+    private void LayoutRoster(MainPlan plan)
+    {
+        var shown = plan.RosterLabelY >= 0f;
+        SetActive(_rosterLabel.gameObject, shown);
+        if (shown)
+        {
+            _rosterLabel.text = "PLAYERS  " + _roster!.Count;
+            PlaceLine(_rosterLabel, IL, plan.RosterLabelY, InnerWidth, LabelSize);
+        }
+
+        _rosterPaged = plan.RosterPage.Length > 0;
+        SetActive(_rosterPageText.gameObject, _rosterPaged);
+        SetActive(_rosterPrevious.Rect.gameObject, _rosterPaged);
+        SetActive(_rosterNext.Rect.gameObject, _rosterPaged);
+        if (_rosterPaged)
+        {
+            Box(_rosterPrevious.Rect, IR - 84f, plan.PagerY, 20f, 20f);
+            Box(_rosterNext.Rect, IR - 20f, plan.PagerY, 20f, 20f);
+            _rosterPageText.text = plan.RosterPage;
+            PlaceLine(_rosterPageText, IR - 64f, plan.PagerY + 3f, 44f, LabelSize);
+        }
+
+        ShowLines(_rosterNone, plan.RosterNone, HintColor);
+        var textWidth = InnerWidth - RosterButtonWidth - 6f;
+        for (var i = 0; i < _rosterButtons.Length; i++)
+        {
+            var row = i < plan.Roster.Count;
+            SetActive(_rosterNames[i].gameObject, row);
+            SetActive(_rosterDetails[i].gameObject, row);
+            SetActive(_rosterButtons[i].Rect.gameObject, row);
+            if (!row)
+            {
+                continue;
+            }
+
+            var line = plan.Roster[i];
+            _rosterNames[i].text = line.Name.Text;
+            _rosterNames[i].color = line.Blocked ? Fade(HintColor, 0.45f) : HintColor;
+            PlaceLine(_rosterNames[i], line.Name.X, line.Name.Y, textWidth, line.Name.Size);
+            _rosterDetails[i].text = line.Detail.Text;
+            _rosterDetails[i].color = line.Blocked ? WarnColor : Dim;
+            PlaceLine(_rosterDetails[i], line.Detail.X, line.Detail.Y, textWidth, line.Detail.Size);
+            var box = line.Button;
+            _rosterButtons[i].Label.text = line.Blocked ? "Unblock" : "Block";
+            Box(_rosterButtons[i].Rect, box.X, box.Y, box.Width, box.Height);
+            _rosterButtons[i].Show(false, box.Width, box.Height, line.Blocked ? WarnColor : Green);
+        }
     }
 
     /// <summary>Shows the planned lines in a pool of texts and hides the pool's rest.</summary>
@@ -849,8 +911,10 @@ internal sealed class MapToolMenu
         var atc = NewText(_atcBadge.rectTransform, "ATC", LabelSize, FontStyles.Normal, TextAlignmentOptions.Center);
         atc.color = Ink;
         Stretch(atc.rectTransform);
-        _previous = NewStep(band, "Previous", HL - 52f, -1);
-        _next = NewStep(band, "Next", HL - 30f, 1);
+        _previous = NewStep(band, "Previous", MenuCommand.StepChannel, -1);
+        Box(_previous.Rect, HL - 52f, 22f, 20f, 20f);
+        _next = NewStep(band, "Next", MenuCommand.StepChannel, 1);
+        Box(_next.Rect, HL - 30f, 22f, 20f, 20f);
         _nameLines = NewLines(band, 2);
     }
 
@@ -925,12 +989,29 @@ internal sealed class MapToolMenu
         _sharingSwitch = NewButton(main, "Sharing", "Off", () => Record(MenuCommand.ToggleSharing, 0));
         _channelsButton = NewButton(main, "EditChannels", "Channels", () => Record(MenuCommand.EditChannels, 0));
         _statusLines = NewLines(main, 2);
-        _broadcastersLabel = NewText(main, string.Empty, LabelSize, FontStyles.Normal, TextAlignmentOptions.Left);
-        _broadcastersLabel.color = Dim;
-        _broadcastersLines = NewLines(main, MaxChannelLines);
-        foreach (var line in _broadcastersLines)
+        _rosterLabel = NewText(main, string.Empty, LabelSize, FontStyles.Normal, TextAlignmentOptions.Left);
+        _rosterLabel.color = Dim;
+        _rosterNone = NewLines(main, 1);
+        _rosterPageText = NewText(main, string.Empty, LabelSize, FontStyles.Normal, TextAlignmentOptions.Center);
+        _rosterPageText.color = Green;
+        _rosterPrevious = NewStep(main, "PlayersPrevious", MenuCommand.StepPlayers, -1);
+        _rosterNext = NewStep(main, "PlayersNext", MenuCommand.StepPlayers, 1);
+        _rosterNames = new TextMeshProUGUI[PlayerRoster.PageSize];
+        _rosterDetails = new TextMeshProUGUI[PlayerRoster.PageSize];
+        _rosterButtons = new OptionButton[PlayerRoster.PageSize];
+        for (var i = 0; i < PlayerRoster.PageSize; i++)
         {
-            line.richText = false; // a player's name shows as written
+            var index = i;
+            _rosterNames[i] = NewText(main, string.Empty, NameSize, FontStyles.Normal, TextAlignmentOptions.Left);
+            _rosterDetails[i] = NewText(main, string.Empty, LabelSize, FontStyles.Normal, TextAlignmentOptions.Left);
+            foreach (var text in new[] { _rosterNames[i], _rosterDetails[i] })
+            {
+                text.richText = false; // a player's name shows as written
+                text.overflowMode = TextOverflowModes.Ellipsis;
+            }
+
+            _rosterButtons[i] = NewButton(main, "Block", "Block", () => Record(MenuCommand.BlockPlayer, index));
+            _rosterButtons[i].Label.fontSize = LabelSize;
         }
 
         _broadcastLabel = NewText(main, string.Empty, LabelSize, FontStyles.Normal, TextAlignmentOptions.Left);
@@ -1010,16 +1091,16 @@ internal sealed class MapToolMenu
         return new OptionButton(rect, button, border, label);
     }
 
-    /// <summary>A step button of the band: a 20 pixel box with a triangle pointing the way it steps.</summary>
-    private StepButton NewStep(Transform parent, string name, float x, int steps)
+    /// <summary>A step button, of the band or the PLAYERS roster: a 20 pixel box with a triangle pointing the way it steps.</summary>
+    private StepButton NewStep(Transform parent, string name, MenuCommand command, int steps)
     {
         var hit = NewGraphic<PolygonGraphic>(name, parent, raycast: true);
         var rect = hit.rectTransform;
-        Box(rect, x, 22f, 20f, 20f);
+        Box(rect, 0f, 0f, 20f, 20f);
         var button = rect.gameObject.AddComponent<Button>();
         button.transition = Selectable.Transition.None;
         button.navigation = new Navigation { mode = Navigation.Mode.None };
-        button.onClick.AddListener(() => Record(MenuCommand.StepChannel, steps));
+        button.onClick.AddListener(() => Record(command, steps));
         var fill = NewGraphic<Image>("Fill", rect, raycast: false);
         fill.color = Fade(HudGreen, 0.9f);
         Stretch(fill.rectTransform);
@@ -1249,11 +1330,14 @@ internal sealed class MapToolMenu
 
         public TextMeshProUGUI Label { get; }
 
-        public void Show(bool picked, float width, float height)
+        public void Show(bool picked, float width, float height) => Show(picked, width, height, Green);
+
+        /// <summary>Like <see cref="Show(bool, float, float)"/>, with the label and border in <paramref name="accent"/> while not picked.</summary>
+        public void Show(bool picked, float width, float height, Color accent)
         {
             _button.colors = picked ? PickedLook : CellLook;
-            Label.color = picked ? Ink : Green;
-            DrawBox(_border, 0f, 0f, width, height, Fade(Green, picked ? 0.9f : 0.45f));
+            Label.color = picked ? Ink : accent;
+            DrawBox(_border, 0f, 0f, width, height, Fade(picked ? Green : accent, picked ? 0.9f : 0.45f));
         }
     }
 
