@@ -45,7 +45,7 @@ Under the swatches is a row for up to six colours of your own. Click **+** to op
 
 Under the colours, the menu names the picked tool and says what your next click does. It also holds that tool's buttons, such as **Skip** and **Restart** for a route, or the preset circle sizes. When something can't be done, such as when a limit is reached, the name and hint turn amber and say why. Sharing's switch, its status, and your channels come last.
 
-When the screen leaves no room left of the map, as on a 4:3 or 5:4 screen, the menu moves inside the map's top-left corner instead. **Menu scale**, under Map Tools / General in the settings, makes the whole menu and its text larger or smaller, from 0.75 to 1.2, where 1 is the default.
+When the screen leaves no room left of the map, as on a 4:3 or 5:4 screen, the menu moves inside the map's top-left corner instead. **Menu scale**, under Map Tools / General in the settings, makes the whole menu and its text larger or smaller, from 0.75 to 1.5, where 1 is the default. Above about 1.25 a very full menu can run off the bottom of a smaller screen.
 
 ## Waypoint
 

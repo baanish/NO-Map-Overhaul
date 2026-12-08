@@ -22,9 +22,9 @@ internal static class MenuPlanTests
         ("the menu sits outside the map at 1440p", PlaceOutside1440),
         ("at 5:4 the menu sits inside the map", PlaceInside5x4),
         ("on a narrow screen the menu sits inside the map", PlaceInsideNarrow),
-        ("the menu scale stays between 0.75 and 1.2", ClampScaleKeepsTheRange),
+        ("the menu scale stays between 0.75 and 1.5", ClampScaleKeepsTheRange),
         ("at each menu scale the menu sits beside or inside the map by the screen's shape", PlaceAtEachScale),
-        ("at the largest menu scale the tallest column stays on the screen", TallestColumnFitsAtLargestScale),
+        ("up to 1.25 the tallest column stays on a 16:9 screen", TallestColumnFitsUpTo125),
         ("the panel outline follows its shape", Outlines),
         ("the tool, action and swatch cells sit on their grid", Cells),
         ("the band's name takes the room before the sharing label", BandShort),
@@ -131,23 +131,23 @@ internal static class MenuPlanTests
     private static void ClampScaleKeepsTheRange()
     {
         ExpectNear(MenuPlan.MinScale, 0.75f, "smallest scale");
-        ExpectNear(MenuPlan.MaxScale, 1.2f, "largest scale");
+        ExpectNear(MenuPlan.MaxScale, 1.5f, "largest scale");
         ExpectNear(MenuPlan.ClampScale(0.5f), 0.75f, "below the range");
         ExpectNear(MenuPlan.ClampScale(1f), 1f, "default");
         ExpectNear(MenuPlan.ClampScale(1.1f), 1.1f, "inside the range");
-        ExpectNear(MenuPlan.ClampScale(2f), 1.2f, "above the range");
+        ExpectNear(MenuPlan.ClampScale(2f), 1.5f, "above the range");
     }
 
     /// <summary>
-    /// Wider screens keep the menu beside the map at every scale. At 4:3 and 5:4 only the smallest scale fits beside it,
-    /// and inside the map the panel's left edge stays the same distance in from the map's at any scale.
+    /// 16:9 keeps the menu beside the map at every scale, and 16:10 up to about 1.39. At 4:3 and 5:4 only the smallest
+    /// scale fits beside it, and inside the map the panel's left edge stays the same distance in from the map's at any scale.
     /// </summary>
     private static void PlaceAtEachScale()
     {
         var cases = new (string Screen, float Width, float Height, float Scale, bool Outside)[]
         {
             ("16:9", 1920f, 1080f, MenuPlan.MinScale, true), ("16:9", 1920f, 1080f, 1f, true), ("16:9", 1920f, 1080f, MenuPlan.MaxScale, true),
-            ("16:10", 1920f, 1200f, MenuPlan.MinScale, true), ("16:10", 1920f, 1200f, 1f, true), ("16:10", 1920f, 1200f, MenuPlan.MaxScale, true),
+            ("16:10", 1920f, 1200f, MenuPlan.MinScale, true), ("16:10", 1920f, 1200f, 1f, true), ("16:10", 1920f, 1200f, MenuPlan.MaxScale, false),
             ("4:3", 1600f, 1200f, MenuPlan.MinScale, true), ("4:3", 1600f, 1200f, 1f, false), ("4:3", 1600f, 1200f, MenuPlan.MaxScale, false),
             ("5:4", 1280f, 1024f, MenuPlan.MinScale, true), ("5:4", 1280f, 1024f, 1f, false), ("5:4", 1280f, 1024f, MenuPlan.MaxScale, false),
         };
@@ -172,10 +172,10 @@ internal static class MenuPlanTests
     }
 
     /// <summary>
-    /// Five hint lines, two rows of options, a two-line status and both channel lists full, at the largest scale, ends
-    /// above the bottom of a 16:9 screen beside the map.
+    /// Five hint lines, two rows of options, a two-line status and both channel lists full, at 1.25, ends above the
+    /// bottom of a 16:9 screen beside the map.
     /// </summary>
-    private static void TallestColumnFitsAtLargestScale()
+    private static void TallestColumnFitsUpTo125()
     {
         var hint = string.Join(" ", Enumerable.Repeat("Click the map to add points.", 6));
         var status = "Broadcast: flight. Waiting for a Steam team session.";
@@ -189,9 +189,9 @@ internal static class MenuPlanTests
         Expect(plan.Receive.Count == MenuPlan.MaxChannelLines, $"expected a full receive list, got {plan.Receive.Count}");
 
         var map = CentredMap(1920f, 1080f);
-        var place = MenuPlan.Place(map, 1f, MenuPlan.MaxScale);
+        var place = MenuPlan.Place(map, 1f, 1.25f);
         Expect(place.Outside, "expected the menu beside the map");
-        var bottom = map.Y + place.Y + plan.Bottom * MenuPlan.MaxScale;
+        var bottom = map.Y + place.Y + plan.Bottom * 1.25f;
         Expect(bottom <= 1080f, $"the column ends at {bottom}, below the screen's 1080");
     }
 

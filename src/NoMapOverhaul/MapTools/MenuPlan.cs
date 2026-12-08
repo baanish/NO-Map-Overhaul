@@ -229,10 +229,11 @@ internal static class MenuPlan
     public const float MinScale = 0.75f;
 
     /// <summary>
-    /// The largest menu scale. Above it the tallest column (five hint lines, two rows of options, a two-line status and
-    /// both channel lists full) runs off the bottom of a 16:9 screen beside the map.
+    /// The largest menu scale. Above about 1.25 the tallest column (five hint lines, two rows of options, a two-line
+    /// status and both channel lists full) runs off the bottom of a 16:9 screen beside the map, which the player
+    /// accepts by choosing larger text.
     /// </summary>
-    public const float MaxScale = 1.2f;
+    public const float MaxScale = 1.5f;
 
     /// <summary>The Menu scale setting held between <see cref="MinScale"/> and <see cref="MaxScale"/>.</summary>
     public static float ClampScale(float scale) => Math.Clamp(scale, MinScale, MaxScale);
