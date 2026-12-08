@@ -1,4 +1,5 @@
 using NoMapOverhaul.MapTools;
+using NoMapOverhaul.Sharing;
 using static NoMapOverhaul.Tests.Program;
 
 namespace NoMapOverhaul.Tests;
@@ -32,7 +33,8 @@ internal static class MenuPlanTests
         ("with no hint or buttons the body starts at 282", MainMinimal),
         ("the buttons wrap to a third row below a three-line hint", MainButtons),
         ("four or more channel names fold into a count", MainManyChannels),
-        ("the teammates on the channel sit between the status and the broadcast list", MainBroadcasters),
+        ("the players roster sits between the status and the broadcast list", MainRoster),
+        ("past six players the roster pages and shows one page", MainRosterPages),
         ("sharing follows what the drawing does", ShareStates),
     };
 
@@ -317,29 +319,56 @@ internal static class MenuPlanTests
         ExpectNear(plan.Bottom, 484f, "bottom");
     }
 
-    private static void MainBroadcasters()
+    private static RosterRow Row(ulong id, string name, bool blocked = false) =>
+        new(id, name, blocked ? PlayerRoster.BlockedDetail : "broadcasts alpha", blocked);
+
+    private static void MainRoster()
     {
         var plan = MenuPlan.Body(string.Empty, Array.Empty<string>(), "Sharing with 3 teammates.", Channels("viper", "flight", "squadron"),
-            Channels("guard"), Measure, new[] { "Goose", "Hollywood", "Iceman", "Maverick", "Viper" });
-        ExpectNear(plan.BroadcastersLabelY, 352f, "teammates label");
-        Expect(plan.Broadcasters.Count == 2, $"expected two teammate lines, got {plan.Broadcasters.Count}");
-        ExpectLine(plan.Broadcasters[0], "Goose, Hollywood,", -282f, 365f, 13f, false, "first teammates");
-        ExpectLine(plan.Broadcasters[1], "Iceman, Maverick, Viper", -282f, 380f, 13f, false, "last teammates");
-        ExpectNear(plan.BroadcastLabelY, 401f, "broadcast label");
-        ExpectNear(plan.ReceiveLabelY, 465f, "receive label");
-        ExpectNear(plan.AtcTop, 499f, "ATC mode row");
-        ExpectNear(plan.Bottom, 547f, "bottom");
+            Channels("guard"), Measure, new[] { Row(1, "Goose"), Row(2, "Hollywood-and-Goose-Forever", true) });
+        ExpectNear(plan.RosterLabelY, 352f, "players label");
+        ExpectText(plan.RosterPage, string.Empty);
+        Expect(plan.Roster.Count == 2 && plan.RosterNone.Count == 0, $"expected two rows, got {plan.Roster.Count}");
+        ExpectLine(plan.Roster[0].Name, "Goose", -282f, 366f, 13f, false, "first name");
+        ExpectLine(plan.Roster[0].Detail, "broadcasts alpha", -282f, 382f, 10f, true, "first detail");
+        ExpectNear(plan.Roster[0].Button.X, -90f - MenuPlan.RosterButtonWidth, "button x");
+        ExpectNear(plan.Roster[0].Button.Y, 370f, "button y");
+        Expect(plan.Roster[1].Blocked && plan.Roster[1].Name.Text.EndsWith("..") &&
+            Measure(plan.Roster[1].Name.Text, 13f) <= MenuPlan.InnerWidth - MenuPlan.RosterButtonWidth, $"expected a cut name, got {plan.Roster[1].Name.Text}");
+        ExpectNear(plan.Roster[1].Name.Y, 398f, "second name");
+        ExpectNear(plan.BroadcastLabelY, 435f, "broadcast label");
+        ExpectNear(plan.AtcTop, 533f, "ATC mode row");
+        ExpectNear(plan.Bottom, 581f, "bottom");
 
         var nobody = MenuPlan.Body(string.Empty, Array.Empty<string>(), "Sharing with 3 teammates.", Channels("viper", "flight", "squadron"),
-            Channels("guard"), Measure, Array.Empty<string>());
-        Expect(nobody.Broadcasters.Count == 1, $"expected one teammate line, got {nobody.Broadcasters.Count}");
-        ExpectLine(nobody.Broadcasters[0], "none", -282f, 365f, 13f, false, "nobody");
+            Channels("guard"), Measure, Array.Empty<RosterRow>());
+        Expect(nobody.Roster.Count == 0 && nobody.RosterNone.Count == 1, "expected only the none line");
+        ExpectLine(nobody.RosterNone[0], "none", -282f, 365f, 13f, false, "nobody");
         ExpectNear(nobody.BroadcastLabelY, 386f, "broadcast label with nobody");
 
         var off = MenuPlan.Body(string.Empty, Array.Empty<string>(), "Sharing with 3 teammates.", Channels("viper", "flight", "squadron"),
             Channels("guard"), Measure);
-        Expect(off.Broadcasters.Count == 0, "expected no teammate lines with the list off");
-        ExpectNear(off.BroadcastLabelY, 352f, "broadcast label with the list off");
+        Expect(off.RosterLabelY < 0f && off.Roster.Count == 0 && off.RosterNone.Count == 0, "expected no roster with sharing off");
+        ExpectNear(off.BroadcastLabelY, 352f, "broadcast label with the roster off");
+    }
+
+    private static void MainRosterPages()
+    {
+        var rows = Enumerable.Range(1, 7).Select(i => Row((ulong)i, "Player" + i)).ToArray();
+        var first = MenuPlan.Body(string.Empty, Array.Empty<string>(), "Sharing with 7 teammates.", Channels("viper"), Channels("guard"),
+            Measure, rows);
+        ExpectText(first.RosterPage, "1/2");
+        ExpectNear(first.PagerY, 352f, "pager");
+        ExpectNear(first.RosterLabelY, 357f, "players label beside the pager");
+        Expect(first.Roster.Count == 6, $"expected a full page, got {first.Roster.Count}");
+        ExpectNear(first.Roster[0].Name.Y, 377f, "first name under the pager");
+
+        var second = MenuPlan.Body(string.Empty, Array.Empty<string>(), "Sharing with 7 teammates.", Channels("viper"), Channels("guard"),
+            Measure, rows, 1);
+        ExpectText(second.RosterPage, "2/2");
+        Expect(second.Roster.Count == 1, $"expected the last row alone, got {second.Roster.Count}");
+        ExpectText(second.Roster[0].Name.Text, "Player7");
+        ExpectNear(second.BroadcastLabelY, 414f, "broadcast label under one row");
     }
 
     private static void ShareStates()

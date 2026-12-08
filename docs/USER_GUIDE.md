@@ -225,7 +225,6 @@ When a release changes a default, its first start moves a setting still at the o
 | Diagnostics | Log performance, *advanced* | LogPerformance | `false` | Log the frame rate, the mod's own time, Unity's UI and render costs, and each teammate's sharing every 5 seconds. See [Measuring the mod's cost](#measuring-the-mods-cost). |
 | Diagnostics | Log network | LogNetwork | `false` | Log drawing-sharing events and rejection reasons when troubleshooting. |
 | Diagnostics | Draw 3D rings on the CPU, *advanced* | RingsOnCpu | `false` | Build the circles' rings in the 3D view on the CPU instead of drawing them with the mod's shader, as it does when `nomapoverhaul-shaders.bundle` is missing. For comparing the two, or if the rings look wrong on your graphics card. |
-| Diagnostics | Show teammates on channel, *advanced* | ShowChannelBroadcasters | `false` | Under the sharing status in the full map's Tools menu, list the teammates connected to you through sharing who broadcast on the channel you're drawing to. For checking who's on a channel when troubleshooting sharing. |
 
 Both logs start off. The 0.6.0 betas switched them on to find what slowed some multiplayer sessions down, so 0.6.0 switches them back off once for anyone who ran one. Turn either on and it stays on.
 
@@ -235,7 +234,9 @@ The **+** beside the menu's swatches adds up to six colours of your own. Right c
 
 Sharing's channels aren't in F1. On the full map, open the tools menu, click **Channels**, edit **Broadcast** and **Receive only**, turn sharing on, and press **Apply**. The [sharing guide](SHARING_GUIDE.md) covers setting it up with your flight, picking a channel with the channel keys, erasing a teammate's drawing, and troubleshooting. [Sharing](SHARING.md) is the technical reference.
 
-The config file keeps the keys `Enabled`, `BroadcastChannels`, and `ReceiveChannels` in `[Map Tools / Sharing]`, hidden from F1. Sharing starts off, with both lists empty. Invalid channel names in the file turn sharing off until you correct them.
+With sharing on, **Players** under the sharing status lists every teammate you share with and blocks one with **Block**. The [sharing guide](SHARING_GUIDE.md#blocking-a-player) covers it.
+
+The config file keeps the keys `Enabled`, `BroadcastChannels`, `ReceiveChannels`, and `BlockedPlayers` in `[Map Tools / Sharing]`, hidden from F1. `BlockedPlayers` holds the Steam IDs of the players you've blocked, separated by commas. Sharing starts off, with both lists empty. Invalid channel names in the file turn sharing off until you correct them.
 
 A perf test keeps sharing your drawings and showing your teammates' as before. Its own drawings stay local unless **Perf test sharing** sends them. A team or mission change during a test cancels it and discards the test drawings.
 

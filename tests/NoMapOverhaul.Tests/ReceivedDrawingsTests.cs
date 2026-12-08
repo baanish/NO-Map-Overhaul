@@ -29,6 +29,7 @@ internal static class ReceivedDrawingsTests
         ("the performance log counts each teammate's held and shown drawings", CountOwned),
         ("a full teammate roster is reported separately from invalid peer data", CapacityReason),
         ("received drawings split a ten-thousand-point pool evenly between teammates", GeometryBudget),
+        ("a blocked teammate's drawings hide at once, free their pool share and come back on unblock", Blocked),
         ("received drawings enforce one hundred shapes and three thousand points per snapshot", SnapshotBudget),
         ("received drawings reject invalid identity channels and shape kinds without mutation", InvalidSnapshot),
         ("received drawing IDs remain distinct after removal reuse and clear", IdLifecycle),
@@ -271,6 +272,25 @@ internal static class ReceivedDrawingsTests
         store.Remove(4);
         Expect(store.Shapes.Count == 400, "departures give the others their drawings back");
         Expect(store.Shapes.Select(shape => shape.Id).Distinct().Count() == 400, "revealed drawings never share an ID");
+    }
+
+    private static void Blocked()
+    {
+        var store = new ReceivedDrawings();
+        for (ulong i = 1; i <= 5; i++) Expect(store.TryReplace(i, Notes(100)), "five full teammates are accepted");
+        Expect(store.Shapes.Count == 400, "five teammates split the pool");
+        var version = store.Version;
+        store.SetBlocked(new ulong[] { 5 });
+        Expect(store.IsBlocked(5) && !store.IsBlocked(4) && store.Version != version, "the block takes effect at once");
+        Expect(store.Shapes.Count == 400 && store.Shapes.All(shape => store.TryFindOwner(shape, out var owner, out _) && owner != 5),
+            "the blocked teammate shows nothing and the others take its share");
+        version = store.Version;
+        store.SetBlocked(new ulong[] { 5 });
+        Expect(store.Version == version, "the same block changes nothing");
+        Expect(store.TryReplace(5, new MapShape[] { Stamp(new RunwayInUse("Sandrift", 0, true, Color), RunwayInUse.FirstShapeId) }) &&
+            store.Shapes.Count == 400, "a blocked teammate's new snapshot, a runway in use here, is held but not shown");
+        store.SetBlocked(Array.Empty<ulong>());
+        Expect(store.Shapes.Count == 4 * 80 + 1 && store.Shapes.Any(shape => shape is RunwayInUse), "an unblock shows the held snapshot");
     }
 
     private static void GeometryBudget()

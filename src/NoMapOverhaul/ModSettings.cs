@@ -84,6 +84,7 @@ internal sealed class ModSettings
 
         MapSharingEnabled = Bind(SettingSections.MapToolsSharing, "Enabled", false, "Share drawings", "Managed by Channels in the full map's Tools menu. Off stops sending and receiving drawings.", display: new ConfigurationManagerAttributes { Browsable = false });
         MapBroadcastChannels = Bind(SettingSections.MapToolsSharing, "BroadcastChannels", string.Empty, "Broadcast channels", "Managed by Channels in the full map's Tools menu. Comma-separated channels where you send, receive and collaborate, up to 10. Empty keeps your drawings local. Channel keys choose the channel for new drawings, defaulting to Shift+1 to Shift+9 and Shift+0. Rebind them in F1.", display: new ConfigurationManagerAttributes { Browsable = false });
+        MapBlockedPlayers = Bind(SettingSections.MapToolsSharing, "BlockedPlayers", string.Empty, "Blocked players", "Managed by Block and Unblock under Players in the full map's Tools menu. Comma-separated Steam IDs of players whose shared drawings, tracks, runway picks and emergencies you don't see. They aren't told.", display: new ConfigurationManagerAttributes { Browsable = false });
         MapReceiveChannels = Bind(SettingSections.MapToolsSharing, "ReceiveChannels", string.Empty, "Receive-only channels", "Managed by Channels in the full map's Tools menu. Extra channels whose drawings you only view, up to 10. Broadcast channels are already received and allow collaboration. Names use ASCII letters, digits, spaces, dots, underscores or hyphens, up to 32 characters.", display: new ConfigurationManagerAttributes { Browsable = false });
 
         MapToolColor = Bind(SettingSections.MapToolsDrawing, "Color", (Color)new Color32(51, 255, 51, 255), "Drawing colour", "Colour of new lines, arrows, and text. The menu's swatches set it; any colour works here.", advanced: true);
@@ -131,7 +132,6 @@ internal sealed class ModSettings
         PerfTestCycles = Bind(SettingSections.Diagnostics, "PerfTestCycles", 4, "Perf test cycles", "How many times the perf test measures each condition. 4 takes about 85 seconds; more measures sustained performance, and the log gets a line per cycle to show any drift.", new AcceptableValueList<int>(4, 8, 16, 32, 64, 128), advanced: true);
         LogPerformance = Bind(SettingSections.Diagnostics, "LogPerformance", false, "Log performance", "Every 5 seconds, log the game's frame rate and the mod's own time per frame and per map refresh to BepInEx/LogOutput.log. Flip Enabled while it's on to compare with and without the mod.", advanced: true);
         LogNetwork = Bind(SettingSections.Diagnostics, "LogNetwork", false, "Log network", "Log drawing-sharing connections, handshakes, channel changes, packet counts and rejection reasons to BepInEx/LogOutput.log. No Steam IDs, IPs, note text or coordinates. Enable when troubleshooting sharing.");
-        ShowChannelBroadcasters = Bind(SettingSections.Diagnostics, "ShowChannelBroadcasters", false, "Show teammates on channel", "Under the sharing status in the full map's Tools menu, list the teammates connected to you through sharing who broadcast on the channel you're drawing to. For checking who's on a channel when troubleshooting sharing.", advanced: true);
         RingsOnCpu = Bind(SettingSections.Diagnostics, "RingsOnCpu", false, "Draw 3D rings on the CPU", "Build the circles' rings in the 3D view on the CPU, as the mod does when its shader file is missing, instead of drawing them with the shader. For comparing the two, or if the rings look wrong on your graphics card.", advanced: true);
 
         // 0.6.0 beta 4 and later betas switched both logs on once to find a multiplayer slowdown, and saved this marker.
@@ -167,7 +167,6 @@ internal sealed class ModSettings
     public ConfigEntry<bool> Enabled { get; }
     public ConfigEntry<bool> LogPerformance { get; }
     public ConfigEntry<bool> LogNetwork { get; }
-    public ConfigEntry<bool> ShowChannelBroadcasters { get; }
     public ConfigEntry<bool> RingsOnCpu { get; }
 
     /// <summary>Drawn as a button in F1, which starts or cancels the test; set true any other way, it does the same and resets.</summary>
@@ -232,6 +231,9 @@ internal sealed class ModSettings
     public ConfigEntry<bool> MapSharingEnabled { get; }
     public ConfigEntry<string> MapBroadcastChannels { get; }
     public ConfigEntry<string> MapReceiveChannels { get; }
+
+    /// <summary>The blocked players' Steam IDs, comma-separated (<see cref="Sharing.PlayerBlocks"/>). Hidden from F1, like the sharing lists.</summary>
+    public ConfigEntry<string> MapBlockedPlayers { get; }
     public ConfigEntry<bool> MapToolShowOnMinimap { get; }
 
     /// <summary>

@@ -35,6 +35,7 @@ public sealed class ReceivedDrawings
     private Dictionary<int, MapShape> _spare = new();
     private readonly HashSet<int> _usedIds = new();
     private readonly List<MapShape> _shown = new();
+    private readonly HashSet<ulong> _blocked = new();
 
     public IReadOnlyList<MapShape> Shapes => _shapes;
     public int Version { get; private set; }
@@ -196,6 +197,21 @@ public sealed class ReceivedDrawings
         }
     }
 
+    public bool IsBlocked(ulong sender) => _blocked.Contains(sender);
+
+    /// <summary>
+    /// Hides everything these teammates send and takes them out of the pool's split. Their snapshots are still taken and
+    /// held, so an unblock shows their drawings again at once.
+    /// </summary>
+    public void SetBlocked(IEnumerable<ulong> senders)
+    {
+        var next = new HashSet<ulong>(senders);
+        if (next.SetEquals(_blocked)) return;
+        _blocked.Clear();
+        _blocked.UnionWith(next);
+        Rebuild();
+    }
+
     public void Remove(ulong sender)
     {
         if (!_owners.Remove(sender)) return;
@@ -214,10 +230,17 @@ public sealed class ReceivedDrawings
     private void Rebuild()
     {
         _shown.Clear();
-        var shareShapes = _owners.Count == 0 ? 0 : MaxShapes / _owners.Count;
-        var sharePoints = _owners.Count == 0 ? 0 : MaxGeometryPoints / _owners.Count;
+        var shown = 0;
         foreach (var sender in _order)
         {
+            if (!_blocked.Contains(sender)) shown++;
+        }
+
+        var shareShapes = shown == 0 ? 0 : MaxShapes / shown;
+        var sharePoints = shown == 0 ? 0 : MaxGeometryPoints / shown;
+        foreach (var sender in _order)
+        {
+            if (_blocked.Contains(sender)) continue;
             var owner = _owners[sender];
             var count = 0;
             var points = 0;

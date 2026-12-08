@@ -34,6 +34,8 @@ A controller in ATC mode sends each runway end it has set in use to every teamma
 
 A pilot's game sends their emergency, MAYDAY, PAN PAN or MIN FUEL, to every teammate, whatever channels either side lists, since anyone may have a track on the pilot. The game works it out from the pilot's own aircraft alone; no game reads a teammate's fuel or damage. The status is its own wire shape, type 9: the pilot's aircraft as a unit reference and one byte for the status, 1 for MIN FUEL, 2 for PAN PAN and 3 for MAYDAY. Any other value rejects the snapshot. It goes first in the pilot's snapshot, it isn't a drawing, and it clears when the emergency ends, the pilot lands, or the pilot leaves the aircraft. A recipient shows it only in the data block of a track on that aircraft. Protocol 9 rejects type 9, so protocol 10 doesn't pair with it.
 
+A player blocked under **Players** in the tools menu is filtered on the receiving side only. Their snapshots are still decoded, checked and held, so an unblock shows them again at once, but none of their shapes show, the runway pick, runway in use and emergency included, since those arrive in the same snapshot. They take no share of the received shape and point pools, and their erase requests are rejected. Nothing about a block goes over the wire, so the protocol version doesn't change and the blocked player can't tell. The blocks are kept by Steam ID in the hidden setting `BlockedPlayers`. The list under **Players** shows only paired teammates, built from the Broadcast and Receive only lists each one advertised in its handshake.
+
 ## Transport and authorization
 
 ```mermaid
@@ -71,7 +73,7 @@ The mod releases native pointers even when it rejects a packet. Parsing uses exp
 | Geometry points per owner snapshot | 3,000, including route points and anchors |
 | Airbase name in a runway pick | 128 characters |
 | Eligible peer slots | 32 other Steam IDs, selected lowest first regardless of mod presence |
-| Received shapes across all peers | 400, split evenly: each teammate shows its oldest drawings up to an equal share, so up to four teammates show everything |
+| Received shapes across all peers | 400, split evenly between the teammates who aren't blocked: each shows its oldest drawings up to an equal share, so up to four teammates show everything |
 | Received geometry points across all peers | 10,000, split the same way; a stroke past a teammate's share is hidden whole |
 | Native messages returned and drained per network tick | At most 32; additional messages remain queued in Steam |
 | Messages per peer per one-second window before its channel resets | 40; Hello, acknowledgement and erase messages are never skipped below it, and only the newest of a peer's snapshots in one batch is decoded |

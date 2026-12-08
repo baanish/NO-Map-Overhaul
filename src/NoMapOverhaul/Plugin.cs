@@ -100,7 +100,7 @@ public sealed class Plugin : BaseUnityPlugin
         _mapTools.RequestSharedErase = _sharing.RequestErase;
         _mapTools.CanRequestSharedErase = _sharing.CanRequestErase;
         _mapTools.OwnerName = _sharing.OwnerName;
-        _mapTools.BroadcastersOn = _sharing.BroadcastersOn;
+        _mapTools.RosterOf = _sharing.Roster;
         _performance.Counts = PerformanceCounts;
         _performance.Context = PerformanceContext;
         _performance.Teammates = _sharing.TakeTeammates;
@@ -209,6 +209,7 @@ public sealed class Plugin : BaseUnityPlugin
         Guard(_frameStep ??= () =>
         {
             _mapTools.RefreshChannels();
+            _mapTools.RefreshBlockedPlayers();
             _mapTools.TrackMission(SceneSingleton<DynamicMap>.i);
             _perfTest.Update();
             // The real switch, not the perf test's: its mod-off slices leave sharing running, so teammates stay paired.

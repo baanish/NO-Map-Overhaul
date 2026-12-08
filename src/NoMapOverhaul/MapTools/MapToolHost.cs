@@ -70,9 +70,11 @@ internal sealed class MapToolHost
     private PerfSharing? _configuredPerf;
     private (string Channel, string Error, bool Enabled, string Transport, bool Atc) _sharingStatusKey;
     private string _sharingStatus = string.Empty;
-    private List<string>? _broadcasters;
-    private string _broadcastersChannel = string.Empty;
-    private float _nextBroadcasters;
+    private List<RosterRow>? _roster;
+    private string _rosterChannel = string.Empty;
+    private float _nextRoster;
+    private int _rosterPage;
+    private string? _blockedConfiguration;
     private bool _editingChannels;
 
     /// <summary>How long the closed menu shows its band after a channel key picks a channel.</summary>
@@ -302,8 +304,8 @@ internal sealed class MapToolHost
     /// <summary>A received drawing's owner's name on the game's roster, or null; see <see cref="DrawingAuthor"/>.</summary>
     public System.Func<ulong, string?>? OwnerName { private get; set; }
 
-    /// <summary>The teammates broadcasting on a channel now; see <see cref="ChannelBroadcasters"/>.</summary>
-    public System.Func<string, List<string>>? BroadcastersOn { private get; set; }
+    /// <summary>The paired teammates for the PLAYERS roster, given the drawing channel; see <see cref="PlayerRoster"/>.</summary>
+    public System.Func<string, List<RosterRow>>? RosterOf { private get; set; }
 
     public MapToolHost(ModSettings settings, ApproachRunways runways)
     {
@@ -417,7 +419,7 @@ internal sealed class MapToolHost
             _menu.Render(map, _tools, _icons, _keys, _active, _store, _context.Color, _customColors, hudStyle, ChannelStatus(), Channels,
                 ReceiveChannels, MenuPlan.Share(_settings.MapSharingEnabled.Value && ChannelsValid, _store.DrawingChannel.Length > 0,
                     ReceiveChannels.Names.Count > 0, SharingConnected), AtcMode, _settings.MapToolAtcMode.Value, UnityEngine.Time.unscaledTime < _bandFlashUntil,
-                Broadcasters());
+                Roster(), _rosterPage);
         }
         else
         {
@@ -727,33 +729,49 @@ internal sealed class MapToolHost
     }
 
     /// <summary>
-    /// The teammates on the drawing channel for the menu, or null with the setting off or no channel to draw to. Asked
-    /// for again twice a second and when the channel changes, and the same list while the names stay the same, so the
-    /// menu lays out again only when they change.
+    /// The PLAYERS roster for the menu, or null with sharing off. Asked for again twice a second, when the channel changes
+    /// and after a block, and the same list while the rows stay the same, so the menu lays out again only when they change.
     /// </summary>
-    private List<string>? Broadcasters()
+    private List<RosterRow>? Roster()
     {
+        if (!_settings.MapSharingEnabled.Value || RosterOf == null)
+        {
+            return _roster = null;
+        }
+
         var channel = _store.DrawingChannel;
-        if (!_settings.ShowChannelBroadcasters.Value || BroadcastersOn == null || channel.Length == 0)
-        {
-            return _broadcasters = null;
-        }
-
         var now = UnityEngine.Time.unscaledTime;
-        if (_broadcasters != null && channel == _broadcastersChannel && now < _nextBroadcasters)
+        if (_roster != null && channel == _rosterChannel && now < _nextRoster)
         {
-            return _broadcasters;
+            return _roster;
         }
 
-        _broadcastersChannel = channel;
-        _nextBroadcasters = now + 0.5f;
-        var names = BroadcastersOn(channel);
-        if (_broadcasters == null || !names.SequenceEqual(_broadcasters))
+        _rosterChannel = channel;
+        _nextRoster = now + 0.5f;
+        var rows = RosterOf(channel);
+        if (_roster == null || !rows.SequenceEqual(_roster))
         {
-            _broadcasters = names;
+            _roster = rows;
         }
 
-        return _broadcasters;
+        _rosterPage = Mathf.Min(_rosterPage, PlayerRoster.Pages(_roster.Count) - 1);
+        return _roster;
+    }
+
+    /// <summary>
+    /// Hides what the blocked players send when the setting's text changes, as when Block or Unblock saves it or the
+    /// config file is edited.
+    /// </summary>
+    public void RefreshBlockedPlayers()
+    {
+        var text = _settings.MapBlockedPlayers.Value;
+        if (text == _blockedConfiguration)
+        {
+            return;
+        }
+
+        _blockedConfiguration = text;
+        Received.SetBlocked(PlayerBlocks.Parse(text));
     }
 
     private string ChannelStatus()
@@ -989,6 +1007,15 @@ internal sealed class MapToolHost
             case MenuCommand.EditChannels:
                 _menu.ColorPanel?.Close();
                 _menu.Channels?.OpenDraft();
+                break;
+            case MenuCommand.StepPlayers when _roster != null:
+                _rosterPage = Mathf.Clamp(_rosterPage + command.Index, 0, PlayerRoster.Pages(_roster.Count) - 1);
+                break;
+            case MenuCommand.BlockPlayer when _roster != null && _rosterPage * PlayerRoster.PageSize + command.Index < _roster.Count:
+                _settings.MapBlockedPlayers.Value = PlayerBlocks.Toggle(_settings.MapBlockedPlayers.Value,
+                    _roster[_rosterPage * PlayerRoster.PageSize + command.Index].Id);
+                RefreshBlockedPlayers();
+                _nextRoster = 0f;
                 break;
         }
     }

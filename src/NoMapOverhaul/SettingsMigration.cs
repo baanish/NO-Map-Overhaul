@@ -67,6 +67,7 @@ internal static class SettingsMigration
         ("Missile Arrows", "Color"),
         ("HUD / Missile Arrows", "ShowArrows"),
         ("HUD / Missile Arrows", "Color"),
+        (SettingSections.Diagnostics, "ShowChannelBroadcasters"),
     };
 
     /// <summary>

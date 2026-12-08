@@ -438,20 +438,21 @@ internal sealed class SteamDrawingSharing : IDisposable
             ? name.GetDisplayName(PlayerNameContext.Other).Replace("<<i></i>", "<") : null;
     }
 
-    /// <summary>The teammates broadcasting on a channel now (<see cref="ChannelBroadcasters"/>); none while sharing is off.</summary>
-    public List<string> BroadcastersOn(string channel)
+    /// <summary>The paired teammates for the menu's PLAYERS roster (<see cref="PlayerRoster"/>); none while sharing is off.</summary>
+    public List<RosterRow> Roster(string drawingChannel)
     {
-        var peers = new List<(ulong, bool, IReadOnlyList<string>)>(_peers.Count);
+        var peers = new List<(ulong, bool, IReadOnlyList<string>, IReadOnlyList<string>)>(_peers.Count);
         if (_active)
         {
             foreach (var entry in _peers)
             {
                 var protocol = entry.Value.Protocol;
-                peers.Add((entry.Key, protocol.IsReady && _quarantine.Allows(entry.Key), protocol.RemoteBroadcastChannels));
+                peers.Add((entry.Key, protocol.IsReady && _quarantine.Allows(entry.Key), protocol.RemoteBroadcastChannels,
+                    protocol.RemoteChannels));
             }
         }
 
-        return ChannelBroadcasters.On(channel, peers, OwnerName);
+        return PlayerRoster.Rows(drawingChannel, _host.SharingBroadcast, _host.SharingReceive, peers, OwnerName, _received.IsBlocked);
     }
 
     private void OnSessionRequest(ulong id)
@@ -585,7 +586,7 @@ internal sealed class SteamDrawingSharing : IDisposable
                 }
                 if (packet.Kind == DrawingPacketKind.DeleteRequest)
                 {
-                    if (peer.Protocol.TryReceiveDelete(packet) &&
+                    if (!_received.IsBlocked(id) && peer.Protocol.TryReceiveDelete(packet) &&
                         ChannelRouting.CanCollaborate(packet.TargetChannel, _host.SharingBroadcast,
                             peer.Protocol.RemoteBroadcastChannels))
                     {
@@ -593,7 +594,7 @@ internal sealed class SteamDrawingSharing : IDisposable
                         if (_networkLog.Enabled) _networkLog.Write(Time.unscaledTimeAsDouble, $"peer {peer.DiagnosticId}: erase request accepted; seq={packet.Sequence}; removed={removed}.");
                         peer.LastReceived = Time.unscaledTimeAsDouble;
                     }
-                    else if (_networkLog.Enabled) _networkLog.Write(Time.unscaledTimeAsDouble, $"peer {peer.DiagnosticId}: erase request rejected by session, replay, ownership or collaboration checks; seq={packet.Sequence}.");
+                    else if (_networkLog.Enabled) _networkLog.Write(Time.unscaledTimeAsDouble, $"peer {peer.DiagnosticId}: erase request rejected by block, session, replay, ownership or collaboration checks; seq={packet.Sequence}.");
                     continue;
                 }
                 if (packet.Kind == DrawingPacketKind.Hello && !AllowHelloSession(peer, packet.SenderSession))

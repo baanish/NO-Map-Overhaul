@@ -93,6 +93,14 @@ Your game asks theirs to erase it, so the drawing stays on your map until their 
 - Undo (`Z`) and **Clear** act only on your own drawings.
 - An erase you make lands in the owner's undo history, so they can undo it and bring the drawing back.
 
+## Blocking a player
+
+With sharing on, **Players** in the tools menu lists every teammate whose game has paired with yours, six to a page. Under each name it says what they do on your channels, such as `broadcasts alpha, command` or `receive only: alpha`. Teammates broadcasting on the channel you draw to come first.
+
+**Block** hides everything that player shares with you: drawings, tracks, routes, notes, Bearing/range arrows, circles, their runway pick, the runways they've set in use as a controller, and their emergency. It all goes at once, and **Unblock** brings it back at once. Their row stays at the bottom of the list, reading `blocked, hidden from you`.
+
+A block works only on your game, and the blocked player isn't told. They still see what you share, and your game ignores their requests to erase your drawings. The block is kept by Steam ID, so it holds when they change their name and through later games. A blocked player who isn't in your game doesn't show in the list.
+
 ## Limits worth knowing
 
 - **Your side only.** The other side never gets your drawings, even on a channel with the same name. Spectators get none.
@@ -117,6 +125,7 @@ Everyone who shares needs 0.6.0. Players still on a 0.6.0 beta pair with it too:
 - **Channel names are an honour system, not passwords.** Anyone on your side with the mod can type any channel name and see what's drawn there. Teammates' games can see the names you use. A teammate can screenshot or copy anything you share.
 - **Your IP address on player-hosted games.** Steam may connect two players directly, so a teammate you pair with may learn your IP address. On dedicated servers, drawings go through Steam's relays, and teammates can't learn it.
 - **The server decides who's on your side.** A modified server or host could list any Steam account as your teammate, and your drawings would go to it.
+- **Blocking is private.** A block only hides a player on your own map. Nothing is sent to them.
 - **The network log is anonymous.** It labels teammates peer 1, peer 2, and so on, and leaves out Steam IDs, IP addresses, channel names, note text, and drawing positions.
 
 ## Troubleshooting
