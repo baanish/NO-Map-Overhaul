@@ -40,8 +40,9 @@ internal enum MenuCommand
 /// then sharing: its switch, the Channels button, the status, and the broadcast and receive lists. Channels swaps the
 /// column for the channel editor (<see cref="MapChannelsPage"/>). A warning turns the tool's name and hint amber. While
 /// the menu is closed, <c>flash</c> shows the band alone, so a channel picked by its key is seen.
-/// <see cref="MenuPlan"/> holds the layout, in the design's pixels at 2560x1440 from the menu's origin, turned into map
-/// canvas units by <see cref="Px"/>, so the menu scales with the game's UI. Text is in the HUD label's font.
+/// <see cref="MenuPlan"/> holds the layout in design pixels from the menu's origin, which are map canvas units. The map
+/// canvas, like the game's HUD, is a 1920x1080 reference scaled to the screen's height, so the menu and its text scale
+/// with the game's UI. Text is in the HUD label's font.
 /// Where the screen has room left of the map the menu stands there, on the map's parent canvas, since the map's
 /// <c>RectMask2D</c> would clip it; otherwise it sits a little inside the map's corner, on the map's own canvas. It hides
 /// whenever the map isn't the full map. Under the menu lies the <see cref="MapPointerCatcher"/> that covers the map while
@@ -50,13 +51,11 @@ internal enum MenuCommand
 /// </summary>
 internal sealed class MapToolMenu
 {
-    /// <summary>Map canvas units per design pixel.</summary>
-    private const float Px = 0.75f;
     private const float SwatchChip = 14f;
     private const float SwatchRing = 20f;
     private const float PanelMargin = 8f;
     private const float AuthorSize = 15f;
-    private const float Feather = Px;
+    private const float Feather = 1f;
     private const float DimOpacity = 0.6f;
     private const float DisabledOpacity = 0.35f;
     private const int MaxOptions = 6;
@@ -146,7 +145,7 @@ internal sealed class MapToolMenu
     private MenuPlace _place;
 
     /// <summary>The map's screen rectangle and the screen size the menu was last placed for.</summary>
-    private (Rect Map, int Width, int Height)? _placedFor;
+    private (Rect Map, int Width, int Height, float Scale)? _placedFor;
 
     /// <summary>What the last layout showed; a difference in any of them lays the menu out again.</summary>
     private int _shape = -1;
@@ -179,7 +178,7 @@ internal sealed class MapToolMenu
     public MapToolMenu(ModSettings settings)
     {
         _settings = settings;
-        _measureText = (text, size) => _measure.GetPreferredValues(text).x / Px * (size / NameSize);
+        _measureText = (text, size) => _measure.GetPreferredValues(text).x * (size / NameSize);
     }
 
     public MapPointerCatcher? Catcher { get; private set; }
@@ -456,8 +455,8 @@ internal sealed class MapToolMenu
         _authorLabel.Visible = true;
         if (!ReferenceEquals(author, _shownAuthor) || !ReferenceEquals(hudStyle, _authorFont))
         {
-            _authorLabel.Set(author, AuthorSize * Px, HintColor, _settings.OutlineColor.Value, hudStyle);
-            _authorSize = _authorLabel.PreferredSize / Px;
+            _authorLabel.Set(author, AuthorSize * MenuPlan.ClampScale(_settings.MapToolMenuScale.Value), HintColor, _settings.OutlineColor.Value, hudStyle);
+            _authorSize = _authorLabel.PreferredSize;
             _shownAuthor = _authorLabel.Ready ? author : null; // TextMeshPro sizes nothing before it wakes; try again next frame
             _authorFont = hudStyle;
         }
@@ -512,7 +511,7 @@ internal sealed class MapToolMenu
             _rim.AddPoint(P(point.X, point.Y));
         }
 
-        _rim.EndStroke(true, 0.5f * Px, Rim, 0f, Rim, Feather);
+        _rim.EndStroke(true, 0.5f, Rim, 0f, Rim, Feather);
         _rim.Apply();
 
         _dividers.Clear();
@@ -566,10 +565,10 @@ internal sealed class MapToolMenu
         SetActive(_warnIcon.gameObject, armed && _warning);
         if (armed)
         {
-            RailIcons.Draw(_bandIcon, toolIcon, P(16f, 16f), 22f / 24f * Px, Feather, Ink);
+            RailIcons.Draw(_bandIcon, toolIcon, P(16f, 16f), 22f / 24f, Feather, Ink);
             if (_warning)
             {
-                RailIcons.DrawWarning(_warnIcon, P(IL + 32f, 2f), 0.75f * Px, Feather, WarnColor, Ground);
+                RailIcons.DrawWarning(_warnIcon, P(IL + 32f, 2f), 0.75f, Feather, WarnColor, Ground);
             }
         }
 
@@ -665,7 +664,7 @@ internal sealed class MapToolMenu
             {
                 var line = lines[i];
                 pool[i].text = line.Text;
-                pool[i].fontSize = line.Size * Px;
+                pool[i].fontSize = line.Size;
                 pool[i].color = line.Dim ? Dim : color;
                 PlaceLine(pool[i], line.X, line.Y, InnerWidth, line.Size);
             }
@@ -719,7 +718,8 @@ internal sealed class MapToolMenu
     {
         var mapRect = (RectTransform)map.transform;
         mapRect.GetWorldCorners(_corners);
-        (Rect Map, int Width, int Height) key = (Rect.MinMaxRect(_corners[0].x, _corners[0].y, _corners[2].x, _corners[2].y), Screen.width, Screen.height);
+        (Rect Map, int Width, int Height, float Scale) key = (Rect.MinMaxRect(_corners[0].x, _corners[0].y, _corners[2].x, _corners[2].y), Screen.width,
+            Screen.height, MenuPlan.ClampScale(_settings.MapToolMenuScale.Value));
         if (_placedFor == key)
         {
             return;
@@ -742,15 +742,16 @@ internal sealed class MapToolMenu
 
         var scale = mapRect.lossyScale.x;
         _mapBox = new PixelBox(key.Map.xMin, key.Height - key.Map.yMax, key.Map.width, key.Map.height);
-        _pixelsPerDesign = scale * Px;
+        _pixelsPerDesign = scale;
         _hud = MenuLayout.GameHud(key.Width, key.Height, scale);
-        _place = Place(_mapBox, _pixelsPerDesign);
+        _place = Place(_mapBox, _pixelsPerDesign, key.Scale);
         _panel.SetParent(_place.Outside ? outside : _root, false);
+        _panel.localScale = new Vector3(key.Scale, key.Scale, 1f);
         _panel.SetAsLastSibling();
         _authorLabel.Rect.SetAsLastSibling();
         _shownAuthor = null; // the rim is baked at the canvas's scale
         Box(_panel, _place.X, _place.Y, 0f, 0f);
-        ColorPanel!.Place(_place.Outside ? PanelMargin : _place.X, _place.Outside ? PanelMargin : _place.Y);
+        ColorPanel!.Place(_place.Outside ? PanelMargin : _place.X, _place.Outside ? PanelMargin : _place.Y, key.Scale);
         _areas.Clear();
         _areas.Add(ColorPanel.Area);
         if (!_place.Outside)
@@ -885,10 +886,10 @@ internal sealed class MapToolMenu
         var middle = plusCell.Width * 0.5f;
         cross.AddPoint(P(middle - 5f, middle));
         cross.AddPoint(P(middle + 5f, middle));
-        cross.EndStroke(false, 0.75f * Px, Green, 0f, Green, Feather);
+        cross.EndStroke(false, 0.75f, Green, 0f, Green, Feather);
         cross.AddPoint(P(middle, middle - 5f));
         cross.AddPoint(P(middle, middle + 5f));
-        cross.EndStroke(false, 0.75f * Px, Green, 0f, Green, Feather);
+        cross.EndStroke(false, 0.75f, Green, 0f, Green, Feather);
         cross.Apply();
         _plus = plus.gameObject;
 
@@ -975,7 +976,7 @@ internal sealed class MapToolMenu
             PlaceLine(keyText, 6f, 3f, box.Width - 6f, LabelSize);
         }
 
-        return new Cell(rect, button, rect.gameObject.AddComponent<MenuHover>(), strokes, icon, P(box.Width * 0.5f, iconY), iconSize / 24f * Px,
+        return new Cell(rect, button, rect.gameObject.AddComponent<MenuHover>(), strokes, icon, P(box.Width * 0.5f, iconY), iconSize / 24f,
             keyText);
     }
 
@@ -1050,7 +1051,7 @@ internal sealed class MapToolMenu
         label.enableWordWrapping = false;
         label.overflowMode = TextOverflowModes.Overflow;
         label.alignment = alignment;
-        label.fontSize = size * Px;
+        label.fontSize = size;
         label.fontStyle = extra;
         label.color = HintColor;
         label.text = text;
@@ -1099,14 +1100,14 @@ internal sealed class MapToolMenu
         shortcut.MainKey == KeyCode.None ? string.Empty : shortcut.ToString().Replace("Alpha", string.Empty);
 
     /// <summary>A design-pixel point, measured right and down from the parent's top-left corner, in canvas units.</summary>
-    private static Vector2 P(float x, float y) => new(x * Px, -y * Px);
+    private static Vector2 P(float x, float y) => new(x, -y);
 
     /// <summary>Places a rect by its top-left corner and size, in design pixels.</summary>
     private static void Box(RectTransform rect, float x, float y, float width, float height)
     {
         rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0f, 1f);
         rect.anchoredPosition = P(x, y);
-        rect.sizeDelta = new Vector2(width * Px, height * Px);
+        rect.sizeDelta = new Vector2(width, height);
     }
 
     /// <summary>Places a line of text by its left edge and top; its box is 4 design pixels taller than its size.</summary>
@@ -1121,11 +1122,11 @@ internal sealed class MapToolMenu
         graphic.AddPoint(P(x + width, y));
         graphic.AddPoint(P(x + width, y + height));
         graphic.AddPoint(P(x, y + height));
-        graphic.EndStroke(true, 0.5f * Px, color, 0f, color, Feather);
+        graphic.EndStroke(true, 0.5f, color, 0f, color, Feather);
         graphic.Apply();
     }
 
-    private static void EndLine(StrokeGraphic graphic, Color color) => graphic.EndStroke(false, 0.5f * Px, color, 0f, color, Feather);
+    private static void EndLine(StrokeGraphic graphic, Color color) => graphic.EndStroke(false, 0.5f, color, 0f, color, Feather);
 
     private static T NewGraphic<T>(string name, Transform parent, bool raycast)
         where T : Graphic

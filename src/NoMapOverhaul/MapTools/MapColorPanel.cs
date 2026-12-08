@@ -17,7 +17,6 @@ namespace NoMapOverhaul.MapTools;
 /// </summary>
 internal sealed class MapColorPanel
 {
-    private const float Px = 0.75f;
     private const float Width = 228f;
     private const float Height = 306f;
     private const float Pad = 12f;
@@ -90,7 +89,7 @@ internal sealed class MapColorPanel
 
         _preview = NewRect("Preview", _root).gameObject.AddComponent<FeatheredRect>();
         _preview.raycastTarget = false;
-        _preview.SetEdges(Px, Rim, Px);
+        _preview.SetEdges(1f, Rim, 1f);
         Box(_preview.rectTransform, Pad, RowTop, AddX - ButtonGap - Pad, RowHeight);
         var add = NewButton(_root, "Add", () => _add = true);
         Box(add, AddX, RowTop, ButtonWidth, RowHeight);
@@ -178,8 +177,12 @@ internal sealed class MapColorPanel
         SetActive(_root.gameObject, false);
     }
 
-    /// <summary>Its top-left corner in design pixels from the map's.</summary>
-    public void Place(float x, float y) => Box(_root, x, y, Width, Height);
+    /// <summary>Its top-left corner in design pixels from the map's, drawn at <paramref name="scale"/> times its design size.</summary>
+    public void Place(float x, float y, float scale)
+    {
+        Box(_root, x, y, Width, Height);
+        _root.localScale = new Vector3(scale, scale, 1f);
+    }
 
     /// <summary>Per frame while the full map is open. Returns straight away while closed.</summary>
     public void Render(TMP_Text? hudStyle)
@@ -251,8 +254,8 @@ internal sealed class MapColorPanel
 
         _shown = _hsv;
         var (x, y) = ColorWheel.Position(_hsv.Hue, _hsv.Saturation);
-        _marker.anchoredPosition = new Vector2((1f + x) * WheelSize * 0.5f * Px, -(1f - y) * WheelSize * 0.5f * Px);
-        _thumb.anchoredPosition = new Vector2(_hsv.Value * SliderWidth * Px, -12f * Px);
+        _marker.anchoredPosition = new Vector2((1f + x) * WheelSize * 0.5f, -(1f - y) * WheelSize * 0.5f);
+        _thumb.anchoredPosition = new Vector2(_hsv.Value * SliderWidth, -12f);
         // The texture is the wheel at full brightness; a colour's RGB scales with its value, so a grey tint dims it.
         _wheel.color = new Color(_hsv.Value, _hsv.Value, _hsv.Value, 1f);
         _ramp.color = ColorWheel.ToRgb(_hsv.Hue, _hsv.Saturation, 1f).ToColor32();
@@ -281,11 +284,11 @@ internal sealed class MapColorPanel
     private static void AddRect(StrokeGraphic graphic, float x, float y, float width, float height, float halfWidth, Color fill, float rimWidth,
         Color rim)
     {
-        graphic.AddPoint(new Vector2(x * Px, -y * Px));
-        graphic.AddPoint(new Vector2((x + width) * Px, -y * Px));
-        graphic.AddPoint(new Vector2((x + width) * Px, -(y + height) * Px));
-        graphic.AddPoint(new Vector2(x * Px, -(y + height) * Px));
-        graphic.EndStroke(true, halfWidth * Px, fill, rimWidth * Px, rim, Px);
+        graphic.AddPoint(new Vector2(x, -y));
+        graphic.AddPoint(new Vector2(x + width, -y));
+        graphic.AddPoint(new Vector2(x + width, -(y + height)));
+        graphic.AddPoint(new Vector2(x, -(y + height)));
+        graphic.EndStroke(true, halfWidth, fill, rimWidth, rim, 1f);
     }
 
     /// <summary>The wheel at full brightness, built the first time a panel needs it and kept, since every panel draws the same one.</summary>
@@ -377,7 +380,7 @@ internal sealed class MapColorPanel
         label.enableWordWrapping = false;
         label.overflowMode = TextOverflowModes.Ellipsis;
         label.alignment = TextAlignmentOptions.MidlineLeft;
-        label.fontSize = size * Px;
+        label.fontSize = size;
         label.color = Hint;
         label.text = text;
         _texts.Add(label);
@@ -389,7 +392,7 @@ internal sealed class MapColorPanel
         var rect = NewRect(name, parent);
         var plate = rect.gameObject.AddComponent<FeatheredRect>();
         plate.color = Ground;
-        plate.SetEdges(Px, Rim, Px);
+        plate.SetEdges(1f, Rim, 1f);
         return rect;
     }
 
@@ -403,8 +406,8 @@ internal sealed class MapColorPanel
     private static void Box(RectTransform rect, float x, float y, float width, float height)
     {
         rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0f, 1f);
-        rect.anchoredPosition = new Vector2(x * Px, -y * Px);
-        rect.sizeDelta = new Vector2(width * Px, height * Px);
+        rect.anchoredPosition = new Vector2(x, -y);
+        rect.sizeDelta = new Vector2(width, height);
     }
 
     private static void Stretch(RectTransform rect)

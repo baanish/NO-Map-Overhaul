@@ -20,8 +20,11 @@ internal static class MenuPlanTests
         ("a short name is one line", WrapNameShort),
         ("a name with no break characters breaks anywhere", WrapNameAnywhere),
         ("the menu sits outside the map at 1440p", PlaceOutside1440),
-        ("the menu still sits outside at 5:4", PlaceOutside5x4),
+        ("at 5:4 the menu sits inside the map", PlaceInside5x4),
         ("on a narrow screen the menu sits inside the map", PlaceInsideNarrow),
+        ("the menu scale stays between 0.75 and 1.5", ClampScaleKeepsTheRange),
+        ("at each menu scale the menu sits beside or inside the map by the screen's shape", PlaceAtEachScale),
+        ("up to 1.25 the tallest column stays on a 16:9 screen", TallestColumnFitsUpTo125),
         ("the panel outline follows its shape", Outlines),
         ("the tool, action and swatch cells sit on their grid", Cells),
         ("the band's name takes the room before the sharing label", BandShort),
@@ -103,26 +106,93 @@ internal static class MenuPlanTests
 
     private static void PlaceOutside1440()
     {
-        var place = MenuPlan.Place(new PixelBox(680f, 120f, 1200f, 1200f), 1f);
+        var place = MenuPlan.Place(new PixelBox(680f, 120f, 1200f, 1200f), 1440f / 1080f, 1f);
         Expect(place.Outside, "expected the menu outside");
         ExpectNear(place.X, 0f, "x");
         ExpectNear(place.Y, 0f, "y");
     }
 
-    private static void PlaceOutside5x4()
+    private static void PlaceInside5x4()
     {
-        var place = MenuPlan.Place(CentredMap(1280f, 1024f), 1024f / 1440f);
-        Expect(place.Outside, "expected the menu outside");
-        ExpectNear(place.X, 0f, "x");
-        ExpectNear(place.Y, 0f, "y");
+        var place = MenuPlan.Place(CentredMap(1280f, 1024f), 1024f / 1080f, 1f);
+        Expect(!place.Outside, "expected the menu inside");
+        ExpectNear(place.X, MenuPlan.InsideLeft - MenuPlan.X0, "x");
+        ExpectNear(place.Y, MenuPlan.InsideY, "y");
     }
 
     private static void PlaceInsideNarrow()
     {
-        var place = MenuPlan.Place(CentredMap(1100f, 1024f), 1024f / 1440f);
+        var place = MenuPlan.Place(CentredMap(1100f, 1024f), 1024f / 1080f, 1f);
         Expect(!place.Outside, "expected the menu inside");
-        ExpectNear(place.X, MenuPlan.InsideX, "x");
+        ExpectNear(place.X, MenuPlan.InsideLeft - MenuPlan.X0, "x");
         ExpectNear(place.Y, MenuPlan.InsideY, "y");
+    }
+
+    private static void ClampScaleKeepsTheRange()
+    {
+        ExpectNear(MenuPlan.MinScale, 0.75f, "smallest scale");
+        ExpectNear(MenuPlan.MaxScale, 1.5f, "largest scale");
+        ExpectNear(MenuPlan.ClampScale(0.5f), 0.75f, "below the range");
+        ExpectNear(MenuPlan.ClampScale(1f), 1f, "default");
+        ExpectNear(MenuPlan.ClampScale(1.1f), 1.1f, "inside the range");
+        ExpectNear(MenuPlan.ClampScale(2f), 1.5f, "above the range");
+    }
+
+    /// <summary>
+    /// 16:9 keeps the menu beside the map at every scale, and 16:10 up to about 1.39. At 4:3 and 5:4 only the smallest
+    /// scale fits beside it, and inside the map the panel's left edge stays the same distance in from the map's at any scale.
+    /// </summary>
+    private static void PlaceAtEachScale()
+    {
+        var cases = new (string Screen, float Width, float Height, float Scale, bool Outside)[]
+        {
+            ("16:9", 1920f, 1080f, MenuPlan.MinScale, true), ("16:9", 1920f, 1080f, 1f, true), ("16:9", 1920f, 1080f, MenuPlan.MaxScale, true),
+            ("16:10", 1920f, 1200f, MenuPlan.MinScale, true), ("16:10", 1920f, 1200f, 1f, true), ("16:10", 1920f, 1200f, MenuPlan.MaxScale, false),
+            ("4:3", 1600f, 1200f, MenuPlan.MinScale, true), ("4:3", 1600f, 1200f, 1f, false), ("4:3", 1600f, 1200f, MenuPlan.MaxScale, false),
+            ("5:4", 1280f, 1024f, MenuPlan.MinScale, true), ("5:4", 1280f, 1024f, 1f, false), ("5:4", 1280f, 1024f, MenuPlan.MaxScale, false),
+        };
+
+        foreach (var (screen, width, height, scale, outside) in cases)
+        {
+            var map = CentredMap(width, height);
+            var pixelsPerDesign = height / 1080f;
+            var place = MenuPlan.Place(map, pixelsPerDesign, scale);
+            var what = $"{screen} at {scale}";
+            Expect(place.Outside == outside, $"{what}: expected the menu {(outside ? "outside" : "inside")}");
+            if (outside)
+            {
+                Expect(map.X + (MenuPlan.X0 * scale - MenuPlan.ScreenGap) * pixelsPerDesign >= 0f, $"{what}: panel off the screen");
+            }
+            else
+            {
+                ExpectNear(place.X + MenuPlan.X0 * scale, MenuPlan.InsideLeft, $"{what} left edge");
+                ExpectNear(place.Y, MenuPlan.InsideY, $"{what} y");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Five hint lines, two rows of options, a two-line status and both channel lists full, at 1.25, ends above the
+    /// bottom of a 16:9 screen beside the map.
+    /// </summary>
+    private static void TallestColumnFitsUpTo125()
+    {
+        var hint = string.Join(" ", Enumerable.Repeat("Click the map to add points.", 6));
+        var status = "Broadcast: flight. Waiting for a Steam team session.";
+        var names = Channels("a-very-long-channel-name-number-one", "a-very-long-channel-name-number-two",
+            "a-very-long-channel-name-number-three");
+        var plan = MenuPlan.Body(hint, new[] { "Slot 1", "Slot 2", "Slot 3" }, status, names, names, Measure);
+        Expect(plan.Hint.Count == 5, $"expected five hint lines, got {plan.Hint.Count}");
+        Expect(plan.Options[^1].Y > plan.Options[0].Y, "expected two rows of options");
+        Expect(plan.Status.Count == 2, $"expected two status lines, got {plan.Status.Count}");
+        Expect(plan.Broadcast.Count == MenuPlan.MaxChannelLines, $"expected a full broadcast list, got {plan.Broadcast.Count}");
+        Expect(plan.Receive.Count == MenuPlan.MaxChannelLines, $"expected a full receive list, got {plan.Receive.Count}");
+
+        var map = CentredMap(1920f, 1080f);
+        var place = MenuPlan.Place(map, 1f, 1.25f);
+        Expect(place.Outside, "expected the menu beside the map");
+        var bottom = map.Y + place.Y + plan.Bottom * 1.25f;
+        Expect(bottom <= 1080f, $"the column ends at {bottom}, below the screen's 1080");
     }
 
     private static void Outlines()
@@ -284,8 +354,8 @@ internal static class MenuPlanTests
     /// <summary>The map's box on a screen where the game draws it 853.33 pixels square in the centre.</summary>
     private static PixelBox CentredMap(float width, float height)
     {
-        var pixelsPerDesign = height / 1440f;
-        var size = 1200f * pixelsPerDesign;
+        var pixelsPerDesign = height / 1080f;
+        var size = 900f * pixelsPerDesign;
         return new PixelBox((width - size) * 0.5f, (height - size) * 0.5f, size, size);
     }
 

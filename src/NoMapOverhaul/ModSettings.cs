@@ -80,6 +80,7 @@ internal sealed class ModSettings
         MapToolShowOnMinimap = Bind(SettingSections.MapToolsGeneral, "ShowOnMinimap", true, "Show on minimap", "Show drawings on the minimap as well as the full map. Off keeps the minimap clear; the full map and the 3D labels still show them.");
         MapToolCirclesIn3D = Bind(SettingSections.MapToolsGeneral, "ShowCirclesIn3D", true, "Circles in 3D view", "Draw each circle in the 3D view as well, as a thin ring level with its centre: a unit's altitude, or the ground under a fixed point.");
         MapToolUnits = Bind(SettingSections.MapToolsGeneral, "DistanceUnits", UnitsSetting.Game, "Distance units", "Units for distances the tools show. Game setting follows the game: kilometres for metric, nautical miles for imperial.");
+        MapToolMenuScale = Bind(SettingSections.MapToolsGeneral, "MenuScale", 1f, "Menu scale", "Size of the full map's Tools menu, its colour picker and the drawing author label, text and layout together. 1 matches the game's HUD text, and 0.75 is the menu's earlier, smaller size.", new AcceptableValueRange<float>(MenuPlan.MinScale, MenuPlan.MaxScale));
 
         MapSharingEnabled = Bind(SettingSections.MapToolsSharing, "Enabled", false, "Share drawings", "Managed by Channels in the full map's Tools menu. Off stops sending and receiving drawings.", display: new ConfigurationManagerAttributes { Browsable = false });
         MapBroadcastChannels = Bind(SettingSections.MapToolsSharing, "BroadcastChannels", string.Empty, "Broadcast channels", "Managed by Channels in the full map's Tools menu. Comma-separated channels where you send, receive and collaborate, up to 10. Empty keeps your drawings local. Channel keys choose the channel for new drawings, defaulting to Shift+1 to Shift+9 and Shift+0. Rebind them in F1.", display: new ConfigurationManagerAttributes { Browsable = false });
@@ -246,6 +247,7 @@ internal sealed class ModSettings
     public ConfigEntry<float> MapToolLineWidth { get; }
     public ConfigEntry<float> MapToolTextSize { get; }
     public ConfigEntry<UnitsSetting> MapToolUnits { get; }
+    public ConfigEntry<float> MapToolMenuScale { get; }
     public ConfigEntry<int> MapToolMaxShapes { get; }
     public ConfigEntry<int> MapToolMaxPenPoints { get; }
     public ConfigEntry<KeyboardShortcut> MapToolsKey { get; }
