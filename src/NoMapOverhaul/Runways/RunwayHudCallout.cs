@@ -48,6 +48,7 @@ internal sealed class RunwayHudCallout
 
         if (!_label!.transform.parent.gameObject.activeInHierarchy)
         {
+            if (_label.enabled) _label.enabled = false;
             return;
         }
 
