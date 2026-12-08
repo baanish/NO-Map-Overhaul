@@ -28,7 +28,7 @@ internal sealed class PlateText
 
     private readonly RectTransform _root;
     private readonly RectTransform _scale;
-    private readonly TypesetterText _typesetter;
+    private readonly MapLabelTypesetter _typesetter;
     private readonly List<GlyphBatch> _batches = new();
 
     /// <summary>The material <see cref="Batch"/> found last, since a label's glyphs nearly all come from the one font.</summary>
@@ -47,7 +47,7 @@ internal sealed class PlateText
         }
         _root = NewRect("PlateText", labels);
         _scale = NewRect("Typesetter", labels);
-        _typesetter = NewRect("Text", _scale).gameObject.AddComponent<TypesetterText>();
+        _typesetter = NewRect("Text", _scale).gameObject.AddComponent<MapLabelTypesetter>();
         _typesetter.enabled = false; // typesets with ignoreActiveState, never drawn, never culled
         _typesetter.raycastTarget = false;
         _typesetter.richText = false; // a note's typed tags stay as typed, as its own text did
@@ -176,7 +176,7 @@ internal sealed class PlateText
         glyphs.Append(info, runMesh, runFirst, runCorners);
         glyphs.ComputeRangeBounds();
 
-        return _typesetter.MeasurePreferred();
+        return _typesetter.PreferredSize();
     }
 
     public void Clear()
@@ -257,42 +257,6 @@ internal sealed class PlateText
         var rect = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
         rect.SetParent(parent, false);
         return rect;
-    }
-
-    /// <summary>
-    /// Exposes a single-pass preferred size read right after <see cref="TextTypesetting.TypesetNow"/>. TMP's
-    /// <see cref="TMP_Text.preferredWidth"/> and <see cref="TMP_Text.preferredHeight"/> each re-parse the input string
-    /// and run <see cref="TMP_Text.CalculatePreferredValues"/> independently even though word wrapping and auto-sizing
-    /// are both off here and the text info was just built.
-    /// </summary>
-    private sealed class TypesetterText : TextMeshProUGUI
-    {
-        public Vector2 MeasurePreferred()
-        {
-            if (TMP_Settings.instance == null)
-            {
-                return Vector2.zero;
-            }
-
-            if (!m_isPreferredWidthDirty && !m_isPreferredHeightDirty)
-            {
-                return new Vector2(m_preferredWidth, m_preferredHeight);
-            }
-
-            var size = m_fontSize;
-            m_minFontSize = m_fontSizeMin;
-            m_maxFontSize = m_fontSizeMax;
-            m_charWidthAdjDelta = 0f;
-            m_IsAutoSizePointSizeSet = false;
-            m_AutoSizeIterationCount = 0;
-            var preferred = CalculatePreferredValues(ref size, k_LargePositiveVector2,
-                isTextAutoSizingEnabled: false, isWordWrappingEnabled: false);
-            m_preferredWidth = preferred.x;
-            m_preferredHeight = preferred.y;
-            m_isPreferredWidthDirty = false;
-            m_isPreferredHeightDirty = false;
-            return preferred;
-        }
     }
 
     /// <summary>One label's typeset text: four vertices per glyph, and each glyph's font material.</summary>
