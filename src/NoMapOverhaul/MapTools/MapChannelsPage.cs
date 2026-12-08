@@ -12,7 +12,6 @@ namespace NoMapOverhaul.MapTools;
 /// </summary>
 internal sealed class MapChannelsPage
 {
-    private const float Px = 0.75f;
     private const float PageWidth = 208f;
     private const float PageHeight = 344f;
     private const float Pad = 8f;
@@ -45,7 +44,7 @@ internal sealed class MapChannelsPage
         _root = NewRect("ChannelsPage", parent);
         _root.anchorMin = _root.anchorMax = _root.pivot = new Vector2(0f, 1f);
         _root.anchoredPosition = Vector2.zero;
-        _root.sizeDelta = new Vector2(PageWidth * Px, PageHeight * Px);
+        _root.sizeDelta = new Vector2(PageWidth, PageHeight);
 
         var title = NewText(_root, "CHANNELS", 13f, Green);
         Box(title.rectTransform, 8f, 8f, 192f, 17f);
@@ -208,7 +207,7 @@ internal sealed class MapChannelsPage
         var rect = NewRect(name, parent);
         var plate = rect.gameObject.AddComponent<FeatheredRect>();
         plate.color = FieldGround;
-        plate.SetEdges(Px, Green, Px);
+        plate.SetEdges(1f, Green, 1f);
         var input = rect.gameObject.AddComponent<TMP_InputField>();
         input.targetGraphic = plate;
         input.transition = Selectable.Transition.None;
@@ -223,8 +222,8 @@ internal sealed class MapChannelsPage
         input.selectionColor = Rgb(0x2BE127, 0.35f);
         var viewport = NewRect("Viewport", rect);
         Stretch(viewport);
-        viewport.offsetMin = new Vector2(6f * Px, 4f * Px);
-        viewport.offsetMax = new Vector2(-6f * Px, -4f * Px);
+        viewport.offsetMin = new Vector2(6f, 4f);
+        viewport.offsetMax = new Vector2(-6f, -4f);
         viewport.gameObject.AddComponent<RectMask2D>();
         var text = NewText(viewport, string.Empty, 13f, Hint);
         Stretch(text.rectTransform);
@@ -250,7 +249,7 @@ internal sealed class MapChannelsPage
         button.onClick.AddListener(onClick);
         var label = NewText(rect, text, 13f, filled ? Ink : Green);
         Stretch(label.rectTransform);
-        label.margin = new Vector4(5f * Px, 0f, 5f * Px, 0f);
+        label.margin = new Vector4(5f, 0f, 5f, 0f);
         label.alignment = TextAlignmentOptions.Center;
         var control = new PanelButton(rect, button, label, fill);
         control.Show(filled);
@@ -265,7 +264,7 @@ internal sealed class MapChannelsPage
         label.enableWordWrapping = false;
         label.overflowMode = TextOverflowModes.Ellipsis;
         label.alignment = TextAlignmentOptions.MidlineLeft;
-        label.fontSize = size * Px;
+        label.fontSize = size;
         label.color = color;
         label.text = text;
         _texts.Add(label);
@@ -277,7 +276,7 @@ internal sealed class MapChannelsPage
         var rect = NewRect(name, parent);
         var plate = rect.gameObject.AddComponent<FeatheredRect>();
         plate.color = Color.clear;
-        plate.SetEdges(0f, Color.clear, Px);
+        plate.SetEdges(0f, Color.clear, 1f);
         return rect;
     }
 
@@ -291,8 +290,8 @@ internal sealed class MapChannelsPage
     private static void Box(RectTransform rect, float x, float y, float width, float height)
     {
         rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0f, 1f);
-        rect.anchoredPosition = new Vector2(x * Px, -y * Px);
-        rect.sizeDelta = new Vector2(width * Px, height * Px);
+        rect.anchoredPosition = new Vector2(x, -y);
+        rect.sizeDelta = new Vector2(width, height);
     }
 
     private static void Stretch(RectTransform rect)
@@ -342,7 +341,7 @@ internal sealed class MapChannelsPage
                 colorMultiplier = 1f,
                 fadeDuration = 0.05f,
             };
-            Rect.GetComponent<FeatheredRect>().SetEdges(Px, filled ? Color.clear : Green, Px);
+            Rect.GetComponent<FeatheredRect>().SetEdges(1f, filled ? Color.clear : Green, 1f);
             Label.color = filled ? Ink : Green;
         }
     }

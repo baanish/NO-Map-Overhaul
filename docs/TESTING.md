@@ -149,6 +149,13 @@ NO-Agentic-Framework ran these on 2026-12-02, game build 26327221, in airborne f
 - **A kill.** A tracked enemy fighter shot down by a friendly AI fighter lost its ring and block at once, the strip went from 2/32 to 1/32, and the log had one line for it. The log had no errors from the mod.
 - **A stationary enemy's fix and changed blocks.** A block's change redraws through the drawing's revision, and a track whose fix holds without a live sighting shows at the last known position, with its grid square named from there. Unit tests cover both; neither was set up in game.
 
+## Automated in-game checks for the menu's text size
+
+NO-Agentic-Framework ran these on 2026-12-08, game build 26327221, in Escalation with the map open over the hangar, once with the build before the change and once after, at 1920x1080, 2560x1440 and 3840x2160. They add evidence, but the owner's own check of how things look still decides.
+
+- **Text size.** Before, the menu's smallest labels were about 7.5 pixels tall at 1920x1080. After, the menu and all its text are a third larger, and the menu takes the same share of the screen at all three resolutions.
+- **Placement.** At 16:9 the larger menu still stands left of the map, clear of the map's buttons, and the Channels page opens in its place. The log had no errors from the mod.
+
 ## Automated in-game checks for 0.6.1
 
 NO-Agentic-Framework ran these on 2026-11-07 and 2026-11-08, game build 26327221, at 1920x1080. They add evidence, but the owner's own check of how things look still decides.

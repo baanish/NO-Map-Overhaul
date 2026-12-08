@@ -45,7 +45,7 @@ Under the swatches is a row for up to six colours of your own. Click **+** to op
 
 Under the colours, the menu names the picked tool and says what your next click does. It also holds that tool's buttons, such as **Skip** and **Restart** for a route, or the preset circle sizes. When something can't be done, such as when a limit is reached, the name and hint turn amber and say why. Sharing's switch, its status, and your channels come last.
 
-When the screen leaves no room left of the map, as on a screen squarer than 5:4, the menu moves inside the map's top-left corner instead.
+When the screen leaves no room left of the map, as on a 4:3 or 5:4 screen, the menu moves inside the map's top-left corner instead.
 
 ## Waypoint
 

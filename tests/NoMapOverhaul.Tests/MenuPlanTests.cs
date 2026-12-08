@@ -20,7 +20,7 @@ internal static class MenuPlanTests
         ("a short name is one line", WrapNameShort),
         ("a name with no break characters breaks anywhere", WrapNameAnywhere),
         ("the menu sits outside the map at 1440p", PlaceOutside1440),
-        ("the menu still sits outside at 5:4", PlaceOutside5x4),
+        ("at 5:4 the menu sits inside the map", PlaceInside5x4),
         ("on a narrow screen the menu sits inside the map", PlaceInsideNarrow),
         ("the panel outline follows its shape", Outlines),
         ("the tool, action and swatch cells sit on their grid", Cells),
@@ -103,23 +103,23 @@ internal static class MenuPlanTests
 
     private static void PlaceOutside1440()
     {
-        var place = MenuPlan.Place(new PixelBox(680f, 120f, 1200f, 1200f), 1f);
+        var place = MenuPlan.Place(new PixelBox(680f, 120f, 1200f, 1200f), 1440f / 1080f);
         Expect(place.Outside, "expected the menu outside");
         ExpectNear(place.X, 0f, "x");
         ExpectNear(place.Y, 0f, "y");
     }
 
-    private static void PlaceOutside5x4()
+    private static void PlaceInside5x4()
     {
-        var place = MenuPlan.Place(CentredMap(1280f, 1024f), 1024f / 1440f);
-        Expect(place.Outside, "expected the menu outside");
-        ExpectNear(place.X, 0f, "x");
-        ExpectNear(place.Y, 0f, "y");
+        var place = MenuPlan.Place(CentredMap(1280f, 1024f), 1024f / 1080f);
+        Expect(!place.Outside, "expected the menu inside");
+        ExpectNear(place.X, MenuPlan.InsideX, "x");
+        ExpectNear(place.Y, MenuPlan.InsideY, "y");
     }
 
     private static void PlaceInsideNarrow()
     {
-        var place = MenuPlan.Place(CentredMap(1100f, 1024f), 1024f / 1440f);
+        var place = MenuPlan.Place(CentredMap(1100f, 1024f), 1024f / 1080f);
         Expect(!place.Outside, "expected the menu inside");
         ExpectNear(place.X, MenuPlan.InsideX, "x");
         ExpectNear(place.Y, MenuPlan.InsideY, "y");
@@ -284,8 +284,8 @@ internal static class MenuPlanTests
     /// <summary>The map's box on a screen where the game draws it 853.33 pixels square in the centre.</summary>
     private static PixelBox CentredMap(float width, float height)
     {
-        var pixelsPerDesign = height / 1440f;
-        var size = 1200f * pixelsPerDesign;
+        var pixelsPerDesign = height / 1080f;
+        var size = 900f * pixelsPerDesign;
         return new PixelBox((width - size) * 0.5f, (height - size) * 0.5f, size, size);
     }
 
