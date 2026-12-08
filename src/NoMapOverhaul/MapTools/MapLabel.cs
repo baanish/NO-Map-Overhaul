@@ -99,7 +99,7 @@ internal sealed class MapLabel
 
         if (changed || Mathf.Abs(scale - _typesetScale) > RetypesetScaleChange * Mathf.Abs(_typesetScale))
         {
-            _textSize = _plateText.Typeset(text, size, hudStyle, inverseScale, _glyphs);
+            _textSize = _plateText.Typeset(text, size, hudStyle, inverseScale, _glyphs, includeNoteMetadata: !_plated);
             _typesetScale = scale;
             // TextMeshPro generates nothing before its Awake, which waits for an inactive parent; the next call tries again.
             _measuredText = text.Length == 0 || _glyphs.Ready ? text : null;
@@ -110,7 +110,9 @@ internal sealed class MapLabel
         var glideText = _plated ? glide?.Text : null;
         if (!ReferenceEquals(glideText, _glideText))
         {
-            _glideSize = glideText == null ? Vector2.zero : _plateText.Typeset(glideText, size, hudStyle, inverseScale, _glideGlyphs);
+            _glideSize = glideText == null
+                ? Vector2.zero
+                : _plateText.Typeset(glideText, size, hudStyle, inverseScale, _glideGlyphs, includeNoteMetadata: false);
             _glideText = glideText == null || _glideGlyphs.Ready ? glideText : null;
             changed = true;
         }
@@ -136,17 +138,15 @@ internal sealed class MapLabel
 
     /// <summary>
     /// Adds this label's leader and plate, the leader first since it ends under the plate, in the label canvas's space,
-    /// the map's frame. <paramref name="toMap"/> turns the upright frame into it.
+    /// the map's frame. <paramref name="across"/> and <paramref name="up"/> are the upright frame's basis vectors in it.
     /// </summary>
-    public void AddPlate(FeatheredRectBatch plates, Quaternion toMap, float inverseScale)
+    public void AddPlate(FeatheredRectBatch plates, Vector2 across, Vector2 up, float inverseScale)
     {
         if (!_plated && !Placement.Leader)
         {
             return;
         }
 
-        var across = (Vector2)(toMap * Vector3.right);
-        var up = (Vector2)(toMap * Vector3.up);
         Vector2 At(FlatVector point) => (across * point.X + up * point.Y) * inverseScale;
 
         if (Placement.Leader)
@@ -219,18 +219,18 @@ internal sealed class MapLabel
 
     /// <summary>
     /// Adds the label's text, centred where the layout put it: a plated label's to the layer's text mesh, a note's
-    /// to the layer's notes. <paramref name="toMap"/> turns the upright frame into the map's.
+    /// to the layer's notes. Both roots turn the upright frame into the map's once per placement pass.
     /// </summary>
-    public void AddText(Quaternion toMap, float inverseScale)
+    public void AddText(float inverseScale)
     {
         if (_plated)
         {
-            _plateText.Add(_glyphs, _color, _accentLine, _accentColor, toMap, ToUnity(PlateCenter), inverseScale);
+            _plateText.Add(_glyphs, _color, _accentLine, _accentColor, ToUnity(PlateCenter), inverseScale);
             if (_glideText != null)
             {
                 var label = new Vector2(GlideLineX + (GlideCaretGap + GlideCaretWidth + GlideLabelGap) * _measuredSize + _glideSize.x * 0.5f,
                     PlateCenter.Y + _caret * GlideReach);
-                _plateText.Add(_glideGlyphs, _color, -1, _color, toMap, label, inverseScale);
+                _plateText.Add(_glideGlyphs, _color, -1, _color, label, inverseScale);
             }
         }
         else

@@ -169,6 +169,8 @@ internal sealed class MapToolHost
     private IReadOnlyList<RunwayInUse> _inUse = System.Array.Empty<RunwayInUse>();
     private readonly List<RunwayInUse> _receivedInUse = new();
     private readonly Dictionary<uint, Emergency> _receivedEmergencies = new();
+    private readonly List<MapShape> _receivedDynamic = new();
+    private int _indexedReceivedVersion = -1;
 
     /// <summary>Has sharing send <paramref name="pick"/> ahead of the player's drawings, or stop sending one when null.</summary>
     public void SetRunwayPick(RunwayPick? pick) => _pick = pick;
@@ -362,6 +364,9 @@ internal sealed class MapToolHost
         }
 
         var input = ModTimings.Start();
+        _context.BeginFrame(map);
+        try
+        {
         _store.MaxShapes = _settings.MapToolMaxShapes.Value;
         _store.MaxPoints = _settings.MapToolMaxPenPoints.Value;
         var open = DynamicMap.mapMaximized;
@@ -434,16 +439,25 @@ internal sealed class MapToolHost
         }
 
         _input.Update(map, _menu.Catcher, _active >= 0 ? _tools[_active] : null, MenuPanelOpen, _editingChannels);
-        // With the rail closed no catcher covers the map, so the cursor is on it where the game's own map takes it to be, off the Tools button.
-        var cursor = _active >= 0 ? _input.Hover
-            : open && !_menu.HeadHovered && map.IsCursorInMapRectangle() ? MapToolInput.CursorMeters(map) : null;
-        // Without teammates' drawings there's nothing to name, so no hit test.
-        _author.Hover(_erasableReceived.Count > 0 && cursor is { } at ? _eraser.FindAt(at) : null, Received, OwnerName);
+        // Without teammates' drawings there's nothing to name, so skip cursor projection and hit testing altogether.
+        MapShape? hoveredAuthorShape = null;
+        if (_erasableReceived.Count > 0)
+        {
+            // With the rail closed no catcher covers the map, so the cursor is on it where the game's own map takes it to be, off the Tools button.
+            var cursor = _active >= 0 ? _input.Hover
+                : open && !_menu.HeadHovered && map.IsCursorInMapRectangle() ? MapToolInput.CursorMeters(map) : null;
+            if (cursor is { } at)
+            {
+                hoveredAuthorShape = _eraser.FindAt(at);
+            }
+        }
+
+        _author.Hover(hoveredAuthorShape, Received, OwnerName);
         if (open)
         {
             _menu.ShowAuthor(_author.Name, hudStyle);
         }
-        if (!MenuPanelOpen && _active >= 0 && _input.TakeRightClick(map, _menu.Catcher) is { } rightClick)
+        if (!MenuPanelOpen && _active >= 0 && _input.TakeRightClick(map, _menu.Catcher, _tools[_active].SnapsToUnits) is { } rightClick)
         {
             RightClick(map, _tools[_active], rightClick);
         }
@@ -451,13 +465,9 @@ internal sealed class MapToolHost
         ModTimings.Stop(ModSection.InputAndMenu, input);
         var world = ModTimings.Start();
         _worldLabels.Begin(hudStyle);
-        _receivedEmergencies.Clear();
-        foreach (var shape in _visibleReceived)
+        if (_indexedReceivedVersion != _visibleReceivedVersion)
         {
-            if (shape is EmergencyStatus status)
-            {
-                _receivedEmergencies[status.Aircraft.UnitId] = status.Emergency;
-            }
+            IndexVisibleReceived();
         }
 
         foreach (var tool in _tools)
@@ -465,14 +475,10 @@ internal sealed class MapToolHost
             tool.OnFrame(_worldLabels);
         }
 
-        _receivedPicks.Clear();
-        _receivedInUse.Clear();
-        foreach (var shape in _visibleReceived)
+        for (var i = 0; i < _receivedDynamic.Count; i++)
         {
-            switch (shape)
+            switch (_receivedDynamic[i])
             {
-                case RunwayPick pick: _receivedPicks.Add(pick); break;
-                case RunwayInUse inUse: _receivedInUse.Add(inUse); break;
                 case BearingRangeShape bearing: bearing.AddWorldLabel(_context, _worldLabels); break;
                 case TextNote note: note.AddWorldLabel(_context, _worldLabels); break;
                 case CircleShape circle: circle.AddWorldRing(_context, _worldLabels); break;
@@ -484,6 +490,11 @@ internal sealed class MapToolHost
         ModTimings.Stop(ModSection.WorldLabels, world);
         _layer.Render(map, _store, _tools, hudStyle, _menu.Areas, _menu.LayoutVersion,
             _visibleReceived, _visibleReceivedVersion);
+        }
+        finally
+        {
+            _context.EndFrame();
+        }
     }
 
     /// <summary>
@@ -495,7 +506,11 @@ internal sealed class MapToolHost
     {
         _pick = null;
         _inUse = System.Array.Empty<RunwayInUse>();
+        _receivedPicks.Clear();
         _receivedInUse.Clear();
+        _receivedEmergencies.Clear();
+        _receivedDynamic.Clear();
+        _indexedReceivedVersion = -1;
         _emergency = null;
         _editingChannels = false;
         _pickingColor = false;
@@ -857,6 +872,35 @@ internal sealed class MapToolHost
             (_visibleReceived, _receivedCandidates) = (_receivedCandidates, _visibleReceived);
             _erasableReceived = _visibleReceived.GetRange(0, _visibleReceived.Count - _autoTracks.Count);
             _visibleReceivedVersion++;
+        }
+    }
+
+    /// <summary>Splits <see cref="_visibleReceived"/> by kind once per change rather than scanning it twice every frame.</summary>
+    private void IndexVisibleReceived()
+    {
+        _indexedReceivedVersion = _visibleReceivedVersion;
+        _receivedEmergencies.Clear();
+        _receivedPicks.Clear();
+        _receivedInUse.Clear();
+        _receivedDynamic.Clear();
+        for (var i = 0; i < _visibleReceived.Count; i++)
+        {
+            var shape = _visibleReceived[i];
+            switch (shape)
+            {
+                case EmergencyStatus status:
+                    _receivedEmergencies[status.Aircraft.UnitId] = status.Emergency;
+                    break;
+                case RunwayPick pick:
+                    _receivedPicks.Add(pick);
+                    break;
+                case RunwayInUse inUse:
+                    _receivedInUse.Add(inUse);
+                    break;
+                case BearingRangeShape or TextNote or CircleShape or TrackMark:
+                    _receivedDynamic.Add(shape);
+                    break;
+            }
         }
     }
 

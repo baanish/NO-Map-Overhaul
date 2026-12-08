@@ -9,8 +9,16 @@ namespace NoMapOverhaul.MapTools;
 /// <summary>Filters note text before TMP can warn about missing glyphs or add them to a dynamic atlas.</summary>
 internal sealed class NoteFont
 {
+    private const byte Unknown = 0;
+    private const byte Missing = 1;
+    private const byte Present = 2;
+
     private static readonly ConditionalWeakTable<TMP_FontAsset, NoteFont> Fonts = new();
+    private static TMP_FontAsset? _lastFont;
+    private static NoteFont? _lastNoteFont;
+
     private readonly TMP_FontAsset _font;
+    private readonly byte[] _latin1 = new byte[256];
     private readonly Dictionary<uint, bool> _characters = new();
     private readonly HashSet<TMP_FontAsset> _searched = new();
     private readonly Func<uint, bool> _contains;
@@ -21,15 +29,61 @@ internal sealed class NoteFont
         _contains = Contains;
     }
 
-    public static string Filter(string text, TMP_FontAsset? font) => font == null
-        ? string.Empty
-        : TextTool.ReplaceUnsupportedCharacters(text, Fonts.GetValue(font, Create)._contains);
+    public static string Filter(string text, TMP_FontAsset? font)
+    {
+        if (font == null) return string.Empty;
+        NoteFont cached;
+        if (ReferenceEquals(font, _lastFont))
+        {
+            cached = _lastNoteFont!;
+        }
+        else
+        {
+            cached = Fonts.GetValue(font, Create);
+            _lastFont = font;
+            _lastNoteFont = cached;
+        }
+
+        return cached.FilterText(text);
+    }
 
     private static NoteFont Create(TMP_FontAsset font) => new(font);
 
+    private string FilterText(string text)
+    {
+        if (!Contains('?')) return string.Empty;
+        for (var i = 0; i < text.Length; i++)
+        {
+            var ch = text[i];
+            if (ch < 256)
+            {
+                var state = _latin1[ch];
+                if (state == Present) continue;
+                if (state == Unknown && Contains(ch)) continue;
+            }
+            else if (!char.IsSurrogate(ch) && Contains(ch))
+            {
+                continue;
+            }
+
+            return TextTool.ReplaceUnsupportedCharacters(text, _contains);
+        }
+
+        return text;
+    }
+
     private bool Contains(uint character)
     {
-        if (_characters.TryGetValue(character, out var present)) return present;
+        if (character < 256)
+        {
+            var state = _latin1[character];
+            if (state != Unknown) return state == Present;
+        }
+        else if (_characters.TryGetValue(character, out var cached))
+        {
+            return cached;
+        }
+
         _searched.Clear();
         var result = Find(_font, character);
         if (result == Lookup.Missing && TMP_Settings.fallbackFontAssets != null)
@@ -42,11 +96,19 @@ internal sealed class NoteFont
         }
 
         if (result == Lookup.Missing) result = Find(TMP_Settings.defaultFontAsset, character);
-        present = result == Lookup.Present || result == Lookup.Missing && TMP_Settings.defaultSpriteAsset != null &&
+        var present = result == Lookup.Present || result == Lookup.Missing && TMP_Settings.defaultSpriteAsset != null &&
             TMP_SpriteAsset.SearchForSpriteByUnicode(TMP_Settings.defaultSpriteAsset, character, true, out _) != null;
-        // Changing snapshots must not retain an unbounded history of rejected characters.
-        if (_characters.Count >= 4096) _characters.Clear();
-        _characters[character] = present;
+        if (character < 256)
+        {
+            _latin1[character] = present ? Present : Missing;
+        }
+        else
+        {
+            // Changing snapshots must not retain an unbounded history of rejected characters.
+            if (_characters.Count >= 4096) _characters.Clear();
+            _characters[character] = present;
+        }
+
         return present;
     }
 

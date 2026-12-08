@@ -52,6 +52,8 @@ public sealed class CircleTool : MapTool
 
     public override bool CapturesDrag => true;
 
+    public override bool SnapsToUnits => true;
+
     /// <summary>A centre placed, or a preset armed for the next click.</summary>
     public override bool InProgress => _center is not null || _preset >= 0;
 

@@ -396,6 +396,8 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements
 
         _labelLayout.Place(_placements, obstacles);
         var toMap = Quaternion.Inverse(toUpright);
+        var plateAcross = (Vector2)(toMap * Vector3.right);
+        var plateUp = (Vector2)(toMap * Vector3.up);
         var plates = _plates!;
         var text = _plateText!;
         var notes = _noteText!;
@@ -404,12 +406,12 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements
         notes.Clear();
         foreach (var label in _placing)
         {
-            label.AddPlate(plates, toMap, _inverseScale);
-            label.AddText(toMap, _inverseScale);
+            label.AddPlate(plates, plateAcross, plateUp, _inverseScale);
+            label.AddText(_inverseScale);
         }
 
         plates.Apply();
-        text.Apply();
+        text.Apply(toMap);
         notes.Apply(toMap, _inverseScale);
     }
 

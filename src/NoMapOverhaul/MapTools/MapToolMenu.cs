@@ -168,6 +168,7 @@ internal sealed class MapToolMenu
     private bool _sharingOn;
     private bool _atcOn;
     private bool _dirty;
+    private bool _inkDirty = true;
 
     /// <summary>Frames left to lay out again after a build or a font change, while TextMeshPro wakes and measures.</summary>
     private int _settle;
@@ -246,6 +247,7 @@ internal sealed class MapToolMenu
             }
 
             _settle = 2;
+            _inkDirty = true;
         }
 
         var hint = string.Empty;
@@ -312,6 +314,7 @@ internal sealed class MapToolMenu
         if (_dirty)
         {
             _dirty = false;
+            _inkDirty = true;
             Layout(shape, open ? tools[activeTool].Name : string.Empty, open ? icons[activeTool] : RailIcon.Tools);
             if (open)
             {
@@ -325,7 +328,7 @@ internal sealed class MapToolMenu
             }
         }
 
-        _head.Show(picked: false, interactable: true);
+        _inkDirty |= _head.Show(picked: false, interactable: true);
         if (shape != MenuShape.Head && _pos.Length > 0)
         {
             _previous.Show();
@@ -345,12 +348,12 @@ internal sealed class MapToolMenu
 
         for (var i = 0; i < _toolCells.Count; i++)
         {
-            _toolCells[i].Show(i == activeTool, interactable: true);
+            _inkDirty |= _toolCells[i].Show(i == activeTool, interactable: true);
         }
 
-        _undo.Show(false, store.CanUndo);
-        _redo.Show(false, store.CanRedo);
-        _clear.Show(false, store.Shapes.Count > 0);
+        _inkDirty |= _undo.Show(false, store.CanUndo);
+        _inkDirty |= _redo.Show(false, store.CanRedo);
+        _inkDirty |= _clear.Show(false, store.Shapes.Count > 0);
         ShowCustomSwatches(customColors);
         ShowSwatch(IndexOf(color, customColors));
         SyncInkText();
@@ -358,11 +361,12 @@ internal sealed class MapToolMenu
 
     private void SyncInkText()
     {
-        if (_fontSource == null)
+        if (!_inkDirty || _fontSource == null)
         {
             return;
         }
 
+        _inkDirty = false;
         foreach (var (text, _) in _texts)
         {
             InkText.Sync(text, Ink, _fontSource);
@@ -418,6 +422,7 @@ internal sealed class MapToolMenu
         _areas.Clear();
         _colorPanelVersion = 0;
         _placedFor = null;
+        _inkDirty = true;
         _fontSource = null;
         _command = default;
         _shape = -1;
@@ -1202,12 +1207,12 @@ internal sealed class MapToolMenu
         public void SetKey(string key) => _key!.text = key;
 
         /// <summary>Draws the cell picked (ink on a solid fill), ready, or switched off and faint. Redraws only on a change.</summary>
-        public void Show(bool picked, bool interactable)
+        public bool Show(bool picked, bool interactable)
         {
             var look = picked ? 0 : interactable ? 1 : 2;
             if (look == _look)
             {
-                return;
+                return false;
             }
 
             _look = look;
@@ -1218,7 +1223,10 @@ internal sealed class MapToolMenu
             if (_key != null)
             {
                 _key.color = picked ? Ink : Fade(Green, DimOpacity * opacity);
+                return true;
             }
+
+            return false;
         }
     }
 

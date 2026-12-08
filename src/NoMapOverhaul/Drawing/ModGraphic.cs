@@ -34,4 +34,26 @@ internal abstract class ModGraphic : MaskableGraphic
             rect.sizeDelta = size;
         }
     }
+
+    /// <summary>
+    /// Fits the rect around [<paramref name="min"/>, <paramref name="max"/>] while keeping localPosition at zero,
+    /// so mesh vertices stay in the parent's frame without subtracting an origin from every vertex.
+    /// </summary>
+    protected void FitRectAtOrigin(UnityEngine.Vector2 min, UnityEngine.Vector2 max)
+    {
+        var size = new UnityEngine.Vector2(
+            UnityEngine.Mathf.Max(max.x - min.x, 1e-3f),
+            UnityEngine.Mathf.Max(max.y - min.y, 1e-3f));
+        var pivot = new UnityEngine.Vector2(-min.x / size.x, -min.y / size.y);
+        var rect = rectTransform;
+        if (rect.sizeDelta != size)
+        {
+            rect.sizeDelta = size;
+        }
+
+        if (rect.pivot != pivot)
+        {
+            rect.pivot = pivot;
+        }
+    }
 }

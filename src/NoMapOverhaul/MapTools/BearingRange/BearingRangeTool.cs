@@ -37,6 +37,8 @@ public sealed class BearingRangeTool : MapTool
 
     public override string Name => "Bearing/range";
 
+    public override bool SnapsToUnits => true;
+
     /// <summary>Empty at the shape cap, so the menu says why nothing is added.</summary>
     public override string Status =>
         Context.Shapes.IsFull ? string.Empty

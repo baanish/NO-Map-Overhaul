@@ -88,19 +88,34 @@ internal sealed class FeatheredRectBatch : ModGraphic
 
     /// <summary>
     /// The mesh handed to the canvas, filled straight from these lists: <see cref="VertexHelper"/> would write and upload
-    /// eight channels per vertex where a rectangle needs two, positions and colours. The canvas copies the mesh, so one
-    /// serves every batch.
+    /// eight channels per vertex where a rectangle needs two, positions and colours. Keeping a mesh per batch lets passes
+    /// with the same ring counts update positions and colours in place without clearing and re-uploading the index buffer.
     /// </summary>
-    private static Mesh? _sharedMesh;
     private static readonly List<Vector3> Vertices = new();
     private static readonly List<Color32> VertexColors = new();
 
-    /// <summary>This batch's own, since the mesh's indices are kept between passes that don't change their shape.</summary>
+    /// <summary>This batch's own mesh and indices, kept between passes that don't change their ring layout.</summary>
+    private Mesh? _mesh;
     private readonly List<int> _indices = new();
 
     protected override void UpdateGeometry()
     {
         var start = ModTimings.Start();
+        if (_mesh == null)
+        {
+            _mesh = new Mesh { hideFlags = HideFlags.HideAndDontSave };
+            _mesh.MarkDynamic();
+        }
+
+        if (_items.Count == 0)
+        {
+            _mesh.Clear();
+            _builtChunks.Clear();
+            canvasRenderer.SetMesh(_mesh);
+            ModTimings.Stop(ModSection.MeshRebuilds, start);
+            return;
+        }
+
         Vertices.Clear();
         VertexColors.Clear();
         _chunks.Clear();
@@ -134,6 +149,7 @@ internal sealed class FeatheredRectBatch : ModGraphic
             Add(item.Center - origin, item.Across, item.Half, fill, 0f, item.Feather);
         }
 
+        var topologyChanged = _mesh.vertexCount != Vertices.Count;
         if (ChunksChanged())
         {
             _indices.Clear();
@@ -143,20 +159,34 @@ internal sealed class FeatheredRectBatch : ModGraphic
                 FeatheredRect.AddIndices(_indices, first, _builtChunks[chunk]);
                 first += _builtChunks[chunk] * 4;
             }
+
+            topologyChanged = true;
         }
 
-        if (_sharedMesh == null)
+        if (topologyChanged)
         {
-            _sharedMesh = new Mesh { hideFlags = HideFlags.HideAndDontSave };
-            _sharedMesh.MarkDynamic();
+            _mesh.Clear();
         }
 
-        _sharedMesh.Clear();
-        _sharedMesh.SetVertices(Vertices);
-        _sharedMesh.SetColors(VertexColors);
-        _sharedMesh.SetTriangles(_indices, 0, false);
-        canvasRenderer.SetMesh(_sharedMesh);
+        _mesh.SetVertices(Vertices);
+        _mesh.SetColors(VertexColors);
+        if (topologyChanged)
+        {
+            _mesh.SetTriangles(_indices, 0, false);
+        }
+
+        canvasRenderer.SetMesh(_mesh);
         ModTimings.Stop(ModSection.MeshRebuilds, start);
+    }
+
+    protected override void OnDestroy()
+    {
+        if (_mesh != null)
+        {
+            Destroy(_mesh);
+        }
+
+        base.OnDestroy();
     }
 
     /// <summary>Writes one rectangle into the mesh lists, unless it would pass <see cref="MaxVertices"/>.</summary>
