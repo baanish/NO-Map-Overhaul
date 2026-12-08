@@ -8,7 +8,7 @@ Automated checks come first, then in-game checks. A screenshot from one flight s
 dotnet run --project tests/NoMapOverhaul.Tests -c Release
 ```
 
-513 tests pass. They cover:
+516 tests pass. They cover:
 
 - the approach: nothing beyond range, the closer end from either side and over the runway, a base leg flown side-on, the nearest of parallel and crossing runways, a one-way runway giving only its landing end, and a targeted end winning at any range or with no aircraft;
 - the approach line's layout: dashes, marks, and numbers in kilometres, nautical miles, and statute miles, the first mark's unit, the mark cap, and numbers and then marks hiding as the map zooms out;
@@ -35,7 +35,7 @@ dotnet run --project tests/NoMapOverhaul.Tests -c Release
 - notes on units: a click putting the note on a unit, following it, reading lost while stale and resuming, going when the unit is destroyed, and undo, redo, and undoing a Clear never bringing it back;
 - bearing and range, and circles: clicks and drags, cancelling, presets, the edge staying at the cursor beside a unit, following a unit and freezing when it's lost, the 3D labels and rings, and the Bearing/range key's double tap measuring from your aircraft;
 - label placement: each kind's candidate slots, a note beside its unit's icon, priority order, keeping a slot, leaders, a label drawn twice, crowded bearings, the minimap's upright and relayout steps, the spatial index choosing every slot a brute-force reference chooses, and which notes may share a glyph batch without changing which draws over which;
-- the tools menu's layout: outside the map where the screen has room left of it and inside its corner otherwise, the outline of the button, band and column, the tool, action and swatch cells, the band's channel name wrapped beside the step buttons, the hint and option rows, the sharing state, the channel lists folding to a count, the optional list of teammates on the drawing channel, every name wrapped to the column, between the status and the Broadcast list, and the ATC mode row under them;
+- the tools menu's layout: the menu scale held between 0.75 and 1.2, outside the map where the screen has room left of it and inside its corner otherwise, at the smallest, default and largest menu scale on 16:9, 16:10, 4:3 and 5:4 screens, the tallest column staying on a 16:9 screen beside the map at the largest, the outline of the button, band and column, the tool, action and swatch cells, the band's channel name wrapped beside the step buttons, the hint and option rows, the sharing state, the channel lists folding to a count, the optional list of teammates on the drawing channel, every name wrapped to the column, between the status and the Broadcast list, and the ATC mode row under them;
 - the teammates on a channel: only paired teammates whose Broadcast list holds it, sorted by name, `Teammate` for a name the roster doesn't have, and nobody with no channel to draw to;
 - the author label beside the cursor: its offset at two screen sizes, flipping at the map's right and bottom edges, keeping clear of the menu, and staying inside the map;
 - the custom colour picker: hue, saturation, and brightness to RGB and back for every palette colour and a sweep of bytes, where a press lands on the wheel and what a drag past its rim picks, the wheel texture's colours and edge, and the saved `#RRGGBB` list skipping invalid entries, keeping six, adding and removing a slot, and adding no copy of a swatch's colour;
@@ -155,6 +155,7 @@ NO-Agentic-Framework ran these on 2026-12-08, game build 26327221, in Escalation
 
 - **Text size.** Before, the menu's smallest labels were about 7.5 pixels tall at 1920x1080. After, the menu and all its text are a third larger, and the menu takes the same share of the screen at all three resolutions.
 - **Placement.** At 16:9 the larger menu still stands left of the map, clear of the map's buttons, and the Channels page opens in its place. The log had no errors from the mod.
+- **Menu scale.** The shots are at the default Menu scale of 1. Other scales were checked by unit test only.
 
 ## Automated in-game checks for 0.6.1
 

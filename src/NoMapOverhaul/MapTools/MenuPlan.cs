@@ -213,8 +213,8 @@ internal static class MenuPlan
     /// <summary>The size of a section label.</summary>
     public const float LabelSize = 10f;
 
-    /// <summary>The origin's x when the menu sits inside the map, 32 design pixels in from its left edge.</summary>
-    public const float InsideX = 322f;
+    /// <summary>The panel's left edge when the menu sits inside the map, in design pixels from the map's left edge.</summary>
+    public const float InsideLeft = 32f;
 
     /// <summary>The origin's y when the menu sits inside the map, 38 design pixels down from its top edge.</summary>
     public const float InsideY = 38f;
@@ -224,6 +224,18 @@ internal static class MenuPlan
 
     /// <summary>The gap kept between the panel and the screen's left edge.</summary>
     public const float ScreenGap = 4f;
+
+    /// <summary>The smallest menu scale, which draws the menu at its size before it followed the game's UI.</summary>
+    public const float MinScale = 0.75f;
+
+    /// <summary>
+    /// The largest menu scale. Above it the tallest column (five hint lines, two rows of options, a two-line status and
+    /// both channel lists full) runs off the bottom of a 16:9 screen beside the map.
+    /// </summary>
+    public const float MaxScale = 1.2f;
+
+    /// <summary>The Menu scale setting held between <see cref="MinScale"/> and <see cref="MaxScale"/>.</summary>
+    public static float ClampScale(float scale) => Math.Clamp(scale, MinScale, MaxScale);
 
     /// <summary>
     /// Wraps text to a width, one line per run of words, breaking a word that is wider than the width at the last
@@ -240,17 +252,17 @@ internal static class MenuPlan
         WrapText(text, size, width, maxLines, measure, true);
 
     /// <summary>
-    /// Places the menu outside the map when its left edge clears the screen, otherwise a little inside the map's
-    /// top-left corner.
+    /// Places the menu, drawn at <paramref name="scale"/> times its design size, outside the map when its left edge clears
+    /// the screen, otherwise a little inside the map's top-left corner.
     /// </summary>
-    public static MenuPlace Place(PixelBox map, float pixelsPerDesign)
+    public static MenuPlace Place(PixelBox map, float pixelsPerDesign, float scale)
     {
-        if (map.X + (X0 - ScreenGap) * pixelsPerDesign >= 0f)
+        if (map.X + (X0 * scale - ScreenGap) * pixelsPerDesign >= 0f)
         {
             return new MenuPlace(true, 0f, 0f);
         }
 
-        return new MenuPlace(false, InsideX, InsideY);
+        return new MenuPlace(false, InsideLeft - X0 * scale, InsideY);
     }
 
     /// <summary>The panel's outline for a shape, clockwise from the head's top-left corner.</summary>

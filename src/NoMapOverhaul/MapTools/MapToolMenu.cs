@@ -145,7 +145,7 @@ internal sealed class MapToolMenu
     private MenuPlace _place;
 
     /// <summary>The map's screen rectangle and the screen size the menu was last placed for.</summary>
-    private (Rect Map, int Width, int Height)? _placedFor;
+    private (Rect Map, int Width, int Height, float Scale)? _placedFor;
 
     /// <summary>What the last layout showed; a difference in any of them lays the menu out again.</summary>
     private int _shape = -1;
@@ -455,7 +455,7 @@ internal sealed class MapToolMenu
         _authorLabel.Visible = true;
         if (!ReferenceEquals(author, _shownAuthor) || !ReferenceEquals(hudStyle, _authorFont))
         {
-            _authorLabel.Set(author, AuthorSize, HintColor, _settings.OutlineColor.Value, hudStyle);
+            _authorLabel.Set(author, AuthorSize * MenuPlan.ClampScale(_settings.MapToolMenuScale.Value), HintColor, _settings.OutlineColor.Value, hudStyle);
             _authorSize = _authorLabel.PreferredSize;
             _shownAuthor = _authorLabel.Ready ? author : null; // TextMeshPro sizes nothing before it wakes; try again next frame
             _authorFont = hudStyle;
@@ -718,7 +718,8 @@ internal sealed class MapToolMenu
     {
         var mapRect = (RectTransform)map.transform;
         mapRect.GetWorldCorners(_corners);
-        (Rect Map, int Width, int Height) key = (Rect.MinMaxRect(_corners[0].x, _corners[0].y, _corners[2].x, _corners[2].y), Screen.width, Screen.height);
+        (Rect Map, int Width, int Height, float Scale) key = (Rect.MinMaxRect(_corners[0].x, _corners[0].y, _corners[2].x, _corners[2].y), Screen.width,
+            Screen.height, MenuPlan.ClampScale(_settings.MapToolMenuScale.Value));
         if (_placedFor == key)
         {
             return;
@@ -743,13 +744,14 @@ internal sealed class MapToolMenu
         _mapBox = new PixelBox(key.Map.xMin, key.Height - key.Map.yMax, key.Map.width, key.Map.height);
         _pixelsPerDesign = scale;
         _hud = MenuLayout.GameHud(key.Width, key.Height, scale);
-        _place = Place(_mapBox, _pixelsPerDesign);
+        _place = Place(_mapBox, _pixelsPerDesign, key.Scale);
         _panel.SetParent(_place.Outside ? outside : _root, false);
+        _panel.localScale = new Vector3(key.Scale, key.Scale, 1f);
         _panel.SetAsLastSibling();
         _authorLabel.Rect.SetAsLastSibling();
         _shownAuthor = null; // the rim is baked at the canvas's scale
         Box(_panel, _place.X, _place.Y, 0f, 0f);
-        ColorPanel!.Place(_place.Outside ? PanelMargin : _place.X, _place.Outside ? PanelMargin : _place.Y);
+        ColorPanel!.Place(_place.Outside ? PanelMargin : _place.X, _place.Outside ? PanelMargin : _place.Y, key.Scale);
         _areas.Clear();
         _areas.Add(ColorPanel.Area);
         if (!_place.Outside)

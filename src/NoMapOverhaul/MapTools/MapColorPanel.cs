@@ -177,8 +177,12 @@ internal sealed class MapColorPanel
         SetActive(_root.gameObject, false);
     }
 
-    /// <summary>Its top-left corner in design pixels from the map's.</summary>
-    public void Place(float x, float y) => Box(_root, x, y, Width, Height);
+    /// <summary>Its top-left corner in design pixels from the map's, drawn at <paramref name="scale"/> times its design size.</summary>
+    public void Place(float x, float y, float scale)
+    {
+        Box(_root, x, y, Width, Height);
+        _root.localScale = new Vector3(scale, scale, 1f);
+    }
 
     /// <summary>Per frame while the full map is open. Returns straight away while closed.</summary>
     public void Render(TMP_Text? hudStyle)
