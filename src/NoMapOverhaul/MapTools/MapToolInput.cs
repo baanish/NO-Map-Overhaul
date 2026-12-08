@@ -132,8 +132,8 @@ internal sealed class MapToolInput
     }
 
     /// <summary>Where a right press on the map landed this frame, if there was one. A press on the menu doesn't count.</summary>
-    public MapPointer? TakeRightClick(DynamicMap map, MapPointerCatcher? catcher) =>
-        catcher != null && catcher.TakeRightPress() ? Pointer(map, Input.mousePosition) : null;
+    public MapPointer? TakeRightClick(DynamicMap map, MapPointerCatcher? catcher, bool snapUnits = false) =>
+        catcher != null && catcher.TakeRightPress() ? Pointer(map, Input.mousePosition, snapUnits) : null;
 
     /// <summary>The tool is being switched off: forget its press. Its half-drawn work is its own to drop.</summary>
     public void Cancel()
@@ -154,11 +154,14 @@ internal sealed class MapToolInput
     private void UpdatePointer(DynamicMap map, MapPointerCatcher catcher, MapTool tool)
     {
         Vector2 mouse = Input.mousePosition;
+        FlatVector? hover = null;
         if (catcher.Hovered)
         {
-            Hover = ToMeters(map, map.iconLayer.transform, mouse);
+            hover = ToMeters(map, map.iconLayer.transform, mouse);
+            Hover = hover;
         }
 
+        var snap = tool.SnapsToUnits;
         if (catcher.TakePress())
         {
             EndPress();
@@ -169,7 +172,7 @@ internal sealed class MapToolInput
             if (_dragging)
             {
                 _mouse.Suspend();
-                tool.OnPointerDown(TrackPointer(map, mouse));
+                tool.OnPointerDown(TrackPointer(map, mouse, snap, hover));
             }
 
             return;
@@ -190,7 +193,7 @@ internal sealed class MapToolInput
                     return;
                 }
 
-                tool.OnPointerDrag(TrackPointer(map, mouse));
+                tool.OnPointerDrag(TrackPointer(map, mouse, snap, hover));
                 return;
             }
 
@@ -198,7 +201,7 @@ internal sealed class MapToolInput
             EndPress();
             if (dragging)
             {
-                tool.OnPointerUp(Pointer(map, mouse));
+                tool.OnPointerUp(Pointer(map, mouse, snap, hover));
                 return;
             }
 
@@ -207,7 +210,7 @@ internal sealed class MapToolInput
                 return;
             }
 
-            tool.OnClick(Pointer(map, _pressAt));
+            tool.OnClick(Pointer(map, _pressAt, snap));
             return;
         }
 
@@ -216,7 +219,7 @@ internal sealed class MapToolInput
             return;
         }
 
-        tool.OnPointerMove(TrackPointer(map, mouse));
+        tool.OnPointerMove(TrackPointer(map, mouse, snap, hover));
     }
 
     /// <summary>
@@ -236,9 +239,9 @@ internal sealed class MapToolInput
         return (lastOnScreen - mouse).sqrMagnitude > MapDrift * MapDrift;
     }
 
-    private MapPointer TrackPointer(DynamicMap map, Vector2 mouse)
+    private MapPointer TrackPointer(DynamicMap map, Vector2 mouse, bool snapUnits, FlatVector? knownMeters)
     {
-        var pointer = Pointer(map, mouse);
+        var pointer = Pointer(map, mouse, snapUnits, knownMeters);
         _lastAt = mouse;
         _lastMeters = pointer.Position;
         return pointer;
@@ -401,11 +404,17 @@ internal sealed class MapToolInput
     /// units are meters times <c>mapDisplayFactor</c>. The unit is the nearest unit icon within reach, and the aircraft
     /// the nearest aircraft icon within reach.
     /// </summary>
-    private static MapPointer Pointer(DynamicMap map, Vector2 screen)
+    private static MapPointer Pointer(DynamicMap map, Vector2 screen, bool snapUnits, FlatVector? knownMeters = null)
     {
         var layer = map.iconLayer.transform;
+        var meters = knownMeters ?? ToMeters(map, layer, screen);
+        if (!snapUnits)
+        {
+            return new MapPointer(meters, null, null);
+        }
+
         var (unit, aircraft) = NearestUnits(map, layer, screen);
-        return new MapPointer(ToMeters(map, layer, screen), unit, aircraft);
+        return new MapPointer(meters, unit, aircraft);
     }
 
     private static (MapPoint? Unit, MapPoint? Aircraft) NearestUnits(DynamicMap map, Transform layer, Vector2 screen)
@@ -418,20 +427,39 @@ internal sealed class MapToolInput
         var icons = map.mapIcons;
         for (var i = 0; i < icons.Count; i++)
         {
-            if (icons[i] is not UnitMapIcon icon || icon == null || icon.unit == null || !icon.isActiveAndEnabled ||
-                icon.iconImage == null || !icon.iconImage.enabled)
+            if (icons[i] is not UnitMapIcon icon || icon == null)
             {
                 continue;
             }
 
-            var distance = ((Vector2)icon.iconImage.transform.position - screen).sqrMagnitude;
+            var iconImage = icon.iconImage;
+            if (iconImage == null)
+            {
+                continue;
+            }
+
+            var pos = iconImage.transform.position;
+            var dx = pos.x - screen.x;
+            var dy = pos.y - screen.y;
+            var distance = dx * dx + dy * dy;
+            // nearest <= nearestAircraft holds throughout, so anything outside nearestAircraft can beat neither.
+            if (!(distance < nearestAircraft))
+            {
+                continue;
+            }
+
+            if (icon.unit == null || !icon.isActiveAndEnabled || !iconImage.enabled)
+            {
+                continue;
+            }
+
             if (distance < nearest)
             {
                 nearest = distance;
                 found = icon;
             }
 
-            if (icon.unit is Aircraft && distance < nearestAircraft)
+            if (icon.unit is Aircraft)
             {
                 nearestAircraft = distance;
                 foundAircraft = icon;

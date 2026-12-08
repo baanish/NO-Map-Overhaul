@@ -46,25 +46,30 @@ internal sealed class RunwayHudCallout
             return;
         }
 
+        if (!_label!.transform.parent.gameObject.activeInHierarchy)
+        {
+            return;
+        }
+
         var camera = SceneSingleton<CameraStateManager>.i?.mainCamera;
         if (!_settings.HudCallout.Value || approach is not { } usage || usage.Runway.airbase?.AttachedAirbase == true ||
             camera == null || !GearAllowsCallout())
         {
-            _label!.enabled = false;
+            if (_label.enabled) _label.enabled = false;
             return;
         }
 
         var threshold = usage.GetStart();
         if (threshold == null)
         {
-            _label!.enabled = false;
+            if (_label.enabled) _label.enabled = false;
             return;
         }
 
         var screen = camera.WorldToScreenPoint(threshold.position);
         if (screen.z <= 0f)
         {
-            _label!.enabled = false;
+            if (_label.enabled) _label.enabled = false;
             return;
         }
 
@@ -85,15 +90,17 @@ internal sealed class RunwayHudCallout
         var meters = aircraft != null ? HorizontalDistance(aircraft.transform.position, threshold.position) : (float?)null;
         var unit = NavFormat.Resolve(_settings.MapToolUnits.Value, PlayerSettings.unitSystem == PlayerSettings.UnitSystem.Metric);
         var text = _text.Text(_callout, meters, unit);
-        if (!ReferenceEquals(text, _label!.text))
+        if (!ReferenceEquals(text, _label.text))
         {
             _label.text = text;
         }
 
         TransformWrites.SetPosition(_label.transform, new Vector3(screen.x, screen.y - BelowThreshold, 0f));
-        _label.fontSize = (int)PlayerSettings.overlayTextSize;
-        _label.color = _settings.HudColor.Value;
-        _label.enabled = true;
+        var fontSize = (int)PlayerSettings.overlayTextSize;
+        if (_label.fontSize != fontSize) _label.fontSize = fontSize;
+        var color = _settings.HudColor.Value;
+        if (_label.color != color) _label.color = color;
+        if (!_label.enabled) _label.enabled = true;
     }
 
     public void Reset()

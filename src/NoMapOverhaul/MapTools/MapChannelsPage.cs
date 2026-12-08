@@ -38,6 +38,7 @@ internal sealed class MapChannelsPage
     private string _shownStatus = string.Empty;
     private Color _shownStatusColor;
     private bool _apply;
+    private bool _inkDirty = true;
 
     public MapChannelsPage(RectTransform parent)
     {
@@ -165,12 +166,14 @@ internal sealed class MapChannelsPage
 
             _broadcast.fontAsset = hudStyle.font;
             _receive.fontAsset = hudStyle.font;
+            _inkDirty = true;
         }
 
         if (_error.Length > 0) ShowStatus(_error, Warning);
         else ShowStatus(status, Hint);
-        if (_fontSource != null)
+        if (Open && _inkDirty && _fontSource != null)
         {
+            _inkDirty = false;
             foreach (var text in _texts)
             {
                 InkText.Sync(text, Ink, _fontSource);
@@ -197,6 +200,7 @@ internal sealed class MapChannelsPage
     {
         _sharing.Label.text = DraftEnabled ? "Sharing: On" : "Sharing: Off";
         _sharing.Show(DraftEnabled);
+        _inkDirty = true;
     }
 
     private TMP_InputField NewInput(Transform parent, string name, string placeholder)

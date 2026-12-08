@@ -28,7 +28,7 @@ internal sealed class PlateText
 
     private readonly RectTransform _root;
     private readonly RectTransform _scale;
-    private readonly TextMeshProUGUI _typesetter;
+    private readonly TypesetterText _typesetter;
     private readonly List<GlyphBatch> _batches = new();
 
     /// <summary>The material <see cref="Batch"/> found last, since a label's glyphs nearly all come from the one font.</summary>
@@ -47,7 +47,7 @@ internal sealed class PlateText
         }
         _root = NewRect("PlateText", labels);
         _scale = NewRect("Typesetter", labels);
-        _typesetter = NewRect("Text", _scale).gameObject.AddComponent<TextMeshProUGUI>();
+        _typesetter = NewRect("Text", _scale).gameObject.AddComponent<TypesetterText>();
         _typesetter.enabled = false; // typesets with ignoreActiveState, never drawn, never culled
         _typesetter.raycastTarget = false;
         _typesetter.richText = false; // a note's typed tags stay as typed, as its own text did
@@ -93,7 +93,8 @@ internal sealed class PlateText
     /// Typesets <paramref name="text"/> as the label's text would be, centred on its middle, into
     /// <paramref name="glyphs"/>, and returns its natural size in the text's units.
     /// </summary>
-    public Vector2 Typeset(string text, float size, TextMeshProUGUI? hudStyle, float inverseScale, Glyphs glyphs)
+    public Vector2 Typeset(string text, float size, TextMeshProUGUI? hudStyle, float inverseScale, Glyphs glyphs,
+        bool includeNoteMetadata = true)
     {
         SetScale(inverseScale);
         if (hudStyle != null && _typesetter.font != hudStyle.font)
@@ -107,10 +108,10 @@ internal sealed class PlateText
         _typesetter.fontSize = size;
         var typeset = TextTypesetting.TypesetNow(_typesetter);
         glyphs.Corners = 0;
-        glyphs.Materials.Clear();
+        if (glyphs.Materials.Count > 0) glyphs.Materials.Clear();
         glyphs.Font = _typesetter.font;
-        glyphs.MaterialIndices.Clear();
-        glyphs.Sprites.Clear();
+        if (glyphs.MaterialIndices.Count > 0) glyphs.MaterialIndices.Clear();
+        if (glyphs.Sprites.Count > 0) glyphs.Sprites.Clear();
         var ranges = glyphs.Ranges;
         ranges.Clear();
         glyphs.Version++;
@@ -127,6 +128,7 @@ internal sealed class PlateText
         var runMesh = -1;
         var runFirst = 0;
         var runCorners = 0;
+        var visibleCorners = 0;
         for (var i = 0; i < info.characterCount; i++)
         {
             var character = characters[i];
@@ -155,22 +157,26 @@ internal sealed class PlateText
             var range = last >= 0 ? ranges[last] : default;
             if (last >= 0 && ReferenceEquals(range.Material, material) && range.Line == character.lineNumber)
             {
-                range.Count += 4;
-                ranges[last] = range;
+                ranges[last] = range.WithCount(range.Count + 4);
             }
             else
             {
-                ranges.Add((material, character.lineNumber, glyphs.Materials.Count * 4, 4));
+                ranges.Add(new GlyphRange(material, character.lineNumber, visibleCorners, 4));
             }
 
-            glyphs.Materials.Add(material);
-            glyphs.MaterialIndices.Add(character.materialReferenceIndex);
-            glyphs.Sprites.Add(character.elementType == TMP_TextElementType.Sprite);
+            visibleCorners += 4;
+            if (includeNoteMetadata)
+            {
+                glyphs.Materials.Add(material);
+                glyphs.MaterialIndices.Add(character.materialReferenceIndex);
+                glyphs.Sprites.Add(character.elementType == TMP_TextElementType.Sprite);
+            }
         }
 
         glyphs.Append(info, runMesh, runFirst, runCorners);
+        glyphs.ComputeRangeBounds();
 
-        return new Vector2(_typesetter.preferredWidth, _typesetter.preferredHeight);
+        return _typesetter.MeasurePreferred();
     }
 
     public void Clear()
@@ -182,21 +188,28 @@ internal sealed class PlateText
     }
 
     /// <summary>
-    /// Adds a label's glyphs with their middle at <paramref name="center"/>, in the upright frame's icon units, turned
-    /// into the map's frame by <paramref name="toMap"/>, as the label's own text would stand.
+    /// Adds a label's glyphs with their middle at <paramref name="center"/>, in the upright frame's icon units.
+    /// <see cref="Apply"/> turns the root into the map's frame once for every batch.
     /// </summary>
-    public void Add(Glyphs glyphs, Color32 color, int accentLine, Color32 accentColor, Quaternion toMap, Vector2 center, float inverseScale)
+    public void Add(Glyphs glyphs, Color32 color, int accentLine, Color32 accentColor, Vector2 center, float inverseScale)
     {
         var typeset = glyphs.Quads;
-        var place = new GlyphBatch.Place(toMap, center, inverseScale);
-        foreach (var range in glyphs.Ranges)
+        var ranges = glyphs.Ranges;
+        for (var i = 0; i < ranges.Count; i++)
         {
-            Batch(range.Material).Add(typeset, range.First, range.Count, range.Line == accentLine ? accentColor : color, place);
+            var range = ranges[i];
+            Batch(range.Material).Add(typeset, range.First, range.Count, range.Line == accentLine ? accentColor : color,
+                center, inverseScale, range.Min, range.Max);
         }
     }
 
-    public void Apply()
+    public void Apply(Quaternion toMap)
     {
+        if (!_root.localRotation.Equals(toMap)) // exact: != treats a turn under about 0.16 degrees as none
+        {
+            _root.localRotation = toMap;
+        }
+
         foreach (var batch in _batches)
         {
             batch.Apply();
@@ -246,6 +259,42 @@ internal sealed class PlateText
         return rect;
     }
 
+    /// <summary>
+    /// Exposes a single-pass preferred size read right after <see cref="TextTypesetting.TypesetNow"/>. TMP's
+    /// <see cref="TMP_Text.preferredWidth"/> and <see cref="TMP_Text.preferredHeight"/> each re-parse the input string
+    /// and run <see cref="TMP_Text.CalculatePreferredValues"/> independently even though word wrapping and auto-sizing
+    /// are both off here and the text info was just built.
+    /// </summary>
+    private sealed class TypesetterText : TextMeshProUGUI
+    {
+        public Vector2 MeasurePreferred()
+        {
+            if (TMP_Settings.instance == null)
+            {
+                return Vector2.zero;
+            }
+
+            if (!m_isPreferredWidthDirty && !m_isPreferredHeightDirty)
+            {
+                return new Vector2(m_preferredWidth, m_preferredHeight);
+            }
+
+            var size = m_fontSize;
+            m_minFontSize = m_fontSizeMin;
+            m_maxFontSize = m_fontSizeMax;
+            m_charWidthAdjDelta = 0f;
+            m_IsAutoSizePointSizeSet = false;
+            m_AutoSizeIterationCount = 0;
+            var preferred = CalculatePreferredValues(ref size, k_LargePositiveVector2,
+                isTextAutoSizingEnabled: false, isWordWrappingEnabled: false);
+            m_preferredWidth = preferred.x;
+            m_preferredHeight = preferred.y;
+            m_isPreferredWidthDirty = false;
+            m_isPreferredHeightDirty = false;
+            return preferred;
+        }
+    }
+
     /// <summary>One label's typeset text: four vertices per glyph, and each glyph's font material.</summary>
     public sealed class Glyphs
     {
@@ -292,6 +341,33 @@ internal sealed class PlateText
             Corners = end;
         }
 
+        /// <summary>Precomputes local 2D bounds for each glyph range once at typeset time, avoiding per-vertex min/max in every placement pass.</summary>
+        internal void ComputeRangeBounds()
+        {
+            var positions = _positions;
+            for (var r = 0; r < Ranges.Count; r++)
+            {
+                var range = Ranges[r];
+                var first = range.First;
+                var end = first + range.Count;
+                var p0 = positions[first];
+                var minX = p0.x;
+                var minY = p0.y;
+                var maxX = p0.x;
+                var maxY = p0.y;
+                for (var i = first + 1; i < end; i++)
+                {
+                    var p = positions[i];
+                    if (p.x < minX) minX = p.x;
+                    if (p.y < minY) minY = p.y;
+                    if (p.x > maxX) maxX = p.x;
+                    if (p.y > maxY) maxY = p.y;
+                }
+
+                Ranges[r] = range.WithBounds(new Vector2(minX, minY), new Vector2(maxX, maxY));
+            }
+        }
+
         public List<Material> Materials { get; } = new();
 
         /// <summary>The HUD font the glyphs at material index 0 come from, for their rim's material (<see cref="Drawing.TextRimMaterial"/>).</summary>
@@ -304,7 +380,7 @@ internal sealed class PlateText
         public List<bool> Sprites { get; } = new();
 
         /// <summary>Each glyph's line in its text, 0 for the first, for colouring one line apart from the rest.</summary>
-        public List<(Material Material, int Line, int First, int Count)> Ranges { get; } = new();
+        public List<GlyphRange> Ranges { get; } = new();
 
         /// <summary>Counts typesets, so a copy of these glyphs can tell it's stale.</summary>
         public int Version { get; set; }
@@ -314,5 +390,34 @@ internal sealed class PlateText
         /// inactive map, such as a hidden minimap, is typeset again on its next draw.
         /// </summary>
         public bool Ready { get; set; }
+    }
+
+    internal readonly struct GlyphRange
+    {
+        public readonly Material Material;
+        public readonly int Line;
+        public readonly int First;
+        public readonly int Count;
+        public readonly Vector2 Min;
+        public readonly Vector2 Max;
+
+        public GlyphRange(Material material, int line, int first, int count)
+            : this(material, line, first, count, Vector2.zero, Vector2.zero)
+        {
+        }
+
+        private GlyphRange(Material material, int line, int first, int count, Vector2 min, Vector2 max)
+        {
+            Material = material;
+            Line = line;
+            First = first;
+            Count = count;
+            Min = min;
+            Max = max;
+        }
+
+        public GlyphRange WithCount(int count) => new(Material, Line, First, count, Min, Max);
+
+        public GlyphRange WithBounds(Vector2 min, Vector2 max) => new(Material, Line, First, Count, min, max);
     }
 }

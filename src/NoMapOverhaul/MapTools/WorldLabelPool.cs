@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using NoMapOverhaul.Diagnostics;
+using NoMapOverhaul.Drawing;
 using TMPro;
 using UnityEngine;
 using NumericsVector3 = System.Numerics.Vector3;
@@ -60,6 +61,8 @@ internal sealed class WorldLabelPool : IWorldLabels
     private Camera? _camera;
     private Vector3 _scale;
     private int _fontSize;
+    private int _screenWidth;
+    private int _screenHeight;
     private int _used;
 
     public WorldLabelPool(ModSettings settings) => _rings = new WorldRingPool(settings);
@@ -82,6 +85,8 @@ internal sealed class WorldLabelPool : IWorldLabels
         {
             _fontSize = (int)PlayerSettings.overlayTextSize;
             _scale = _source!.transform.lossyScale;
+            _screenWidth = Screen.width;
+            _screenHeight = Screen.height;
         }
 
         _used = 0;
@@ -106,8 +111,8 @@ internal sealed class WorldLabelPool : IWorldLabels
         // a long note reaches half its width past it: at most an em per character, in pixels at the HUD canvas's scale.
         var screen = _camera.WorldToScreenPoint(new GlobalPosition(position.X, position.Y, position.Z).ToLocalPosition());
         var margin = OffScreenPixels + 0.5f * text.Length * _fontSize * _scale.x;
-        if (screen.z <= 0f || screen.x < -margin || screen.x > Screen.width + margin ||
-            screen.y < -margin || screen.y > Screen.height + margin)
+        if (screen.z <= 0f || screen.x < -margin || screen.x > _screenWidth + margin ||
+            screen.y < -margin || screen.y > _screenHeight + margin)
         {
             return;
         }
@@ -170,8 +175,12 @@ internal sealed class WorldLabelPool : IWorldLabels
 
         _shown[slot] = shown;
         _used = slot + 1;
-        label.transform.position = new Vector3(screen.x, centerY, 0f);
-        label.enabled = true;
+        TransformWrites.SetPosition(label.transform, new Vector3(screen.x, centerY, 0f));
+        if (!label.enabled)
+        {
+            label.enabled = true;
+        }
+
         Accent(label, slot, accent, regenerated);
     }
 
@@ -240,7 +249,10 @@ internal sealed class WorldLabelPool : IWorldLabels
     {
         for (var i = _used; i < _labels.Count; i++)
         {
-            _labels[i].enabled = false;
+            if (_labels[i].enabled)
+            {
+                _labels[i].enabled = false;
+            }
         }
 
         var rings = ModTimings.Start();
