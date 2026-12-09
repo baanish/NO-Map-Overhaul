@@ -239,7 +239,9 @@ A drawing is a `MapShape` subclass holding plain data only: meters (X east, Y no
 
 A note on a unit goes when the unit does (see What the mod may show), through `Forget`. `Forget` takes the note out of every undo and redo step and merges steps left the same as the one before. So neither undo nor redo, nor undoing a Clear, can put it back on a dead unit, and no step is left doing nothing. Having undo skip such notes instead would leave steps that change nothing visible, and a store holding drawings no one sees. The Text tool checks its notes' units each frame in `OnFrame`, which runs before the map draws. So a note an undo brings back onto a unit that went meanwhile goes the same frame.
 
-The MaxShapes and MaxPenPoints settings cap the shape count and the total freehand points. The store keeps 100 undo steps and resets when the scene's `DynamicMap` changes, which is how leaving the mission shows.
+The MaxShapes and MaxPenPoints settings cap the shape count and the total pen points. The store keeps 100 undo steps and resets when the scene's `DynamicMap` changes, which is how leaving the mission shows.
+
+While Shift is held, the Pen keeps the last drawn point and moves the current segment's endpoint instead of keeping the cursor's path. Shift-click extends the last Pen stroke if it is still present and belongs to the selected channel. The store replaces the stroke under the same ID, so undo removes the extension and sharing still sends an ordinary pen stroke.
 
 A shape draws itself in meters through `IMapCanvas`, which has lines, arrows, polylines, rings, the game's waypoint marker, and labels. A label says what it's attached to, and the layer decides where it sits (see Labels on the map). The same `Draw` call renders the shape, hit-tests it for the eraser, and redraws it red under the eraser's cursor, or in the picked colour under the Recolour tool's. `ShapeHitTest` measures how close each stroke passes to the click, and checks each label's box where the layer last placed it on the full map (`ILabelPlacements`).
 

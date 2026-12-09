@@ -116,6 +116,8 @@ On the full map, the **Tools** button just outside the map's top-left corner, or
 
 Hover a unit with Tools open to see the game's tooltip and range rings. Place a Circle centre on that unit to keep the rings visible while you set the radius.
 
+With Pen selected, hold Shift and drag to draw a straight line. Shift-click extends your last stroke if it is on the selected channel.
+
 ## How the runway end is chosen
 
 Within range, the mod picks the runway nearest to you, measured to the runway strip itself, and then whichever of its two ends is closer. Heading plays no part. The map line and the HUD label always show the same end. An end you target with the Runway tool replaces this choice at any distance.
@@ -190,6 +192,7 @@ When a release changes a default, its first start moves a setting still at the o
 | Map Tools / Drawing | Other channels opacity | OtherChannelsOpacity | `0.5` | How opaque drawings on a channel other than the one you're drawing to show, as a share of their own. `1` shows them like the rest. |
 | Map Tools / Drawing | Other channels brightness | OtherChannelsBrightness | `0.6` | How bright those drawings show, as a share of their own colour. `1` keeps their colour. |
 | Map Tools / Drawing | Line width, *advanced* | LineWidth | `1.5` | Width of drawn lines. Arrowheads grow with it. |
+| Map Tools / Drawing | Straight pen lines | StraightPen | `true` | Hold either Shift key to draw straight segments with Pen. |
 | Map Tools / Drawing | Text size, *advanced* | TextSize | `10` | Size of text the tools draw on the map. |
 | Map Tools / Waypoints | Reached within (km), *advanced* | WaypointReachKm | `2.5` | How close to a waypoint counts as reaching it. |
 | Map Tools / Waypoints | Passed within (km), *advanced* | WaypointPassedKm | `10` | How far behind you a waypoint still counts as reached. `0` turns it off. |

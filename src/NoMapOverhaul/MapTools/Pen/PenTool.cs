@@ -1,10 +1,11 @@
+using System;
 using System.Collections.Generic;
 using System.Numerics;
 
 namespace NoMapOverhaul.MapTools.Pen;
 
 /// <summary>
-/// Freehand strokes: press and drag on the map to draw in the picked colour. Points closer than
+/// Pen strokes: drag freehand or hold Shift to draw a straight segment. Freehand points closer than
 /// <see cref="MinPointGap"/> to the last one are dropped as the pen moves, and the finished stroke is simplified with
 /// <see cref="StrokeSimplifier"/>, so a stroke costs few of the MaxPenPoints budget. A stroke that runs out of budget
 /// stops where it ran out, is kept up to there, and the menu says why.
@@ -21,6 +22,10 @@ public sealed class PenTool : MapTool
     private const string LimitStatus = "Pen point limit reached: erase or undo a stroke to draw more.";
 
     private readonly List<Vector2> _points = new();
+    private readonly Func<bool>? _straightModifier;
+    private PenStroke? _lastStroke;
+    private bool _shiftClick;
+    private bool _straightEnd;
     private bool _drawing;
     private bool _stopped;
     private bool _squeezed;
@@ -29,9 +34,10 @@ public sealed class PenTool : MapTool
     private float _gapSquared;
     private float _tolerance;
 
-    public PenTool(IMapToolContext context)
+    public PenTool(IMapToolContext context, Func<bool>? straightModifier = null)
         : base(context)
     {
+        _straightModifier = straightModifier;
     }
 
     public override string Name => "Pen";
@@ -48,11 +54,15 @@ public sealed class PenTool : MapTool
 
     public override bool Warning => _stopped || _limitedAt == Context.Shapes.Version;
 
-    public override void OnDeactivate() => Drop();
+    public override void OnDeactivate()
+    {
+        Drop();
+        _lastStroke = null;
+    }
 
     public override void OnMissionStart()
     {
-        Drop();
+        OnDeactivate();
         _limitedAt = null;
     }
 
@@ -73,6 +83,7 @@ public sealed class PenTool : MapTool
         _gapSquared = MinPointGap * metersPerUnit * (MinPointGap * metersPerUnit);
         _tolerance = Tolerance * metersPerUnit;
         _points.Add(pointer.Position);
+        _shiftClick = _straightModifier?.Invoke() == true;
         _drawing = true;
     }
 
@@ -80,11 +91,11 @@ public sealed class PenTool : MapTool
     {
         if (_drawing)
         {
-            Append(pointer.Position);
+            MoveStroke(pointer.Position);
         }
     }
 
-    /// <summary>A press and release in place leaves a dot.</summary>
+    /// <summary>A click leaves a dot unless it extends a stroke.</summary>
     public override void OnPointerUp(MapPointer pointer)
     {
         if (!_drawing)
@@ -92,21 +103,71 @@ public sealed class PenTool : MapTool
             return;
         }
 
-        Append(pointer.Position);
-        StrokeSimplifier.Simplify(_points, _tolerance);
-        var stroke = new PenStroke(_points.ToArray(), Context.Color);
+        MoveStroke(pointer.Position);
+        var shapes = Context.Shapes;
+        var previous = _shiftClick && _lastStroke is { } last && last.Channel == shapes.DrawingChannel && shapes.Contains(last)
+            ? last : null;
+        if (previous != null)
+        {
+            if (pointer.Position == previous.Points[previous.PointCount - 1])
+            {
+                Drop();
+                InvalidateOverlay();
+                return;
+            }
+            _points.Clear();
+            _points.AddRange(previous.Points);
+            _points.Add(pointer.Position);
+        }
+        else
+        {
+            StrokeSimplifier.Simplify(_points, _tolerance);
+        }
+
+        var stroke = new PenStroke(_points.ToArray(), previous?.Color ?? Context.Color);
         var limited = _stopped;
         Drop();
         InvalidateOverlay();
-        if (!Context.Shapes.Add(stroke) && !Context.Shapes.IsFull)
+        if (previous == null ? shapes.Add(stroke) : shapes.Replace(previous, stroke))
+        {
+            _lastStroke = stroke;
+        }
+        else if (!shapes.IsFull)
         {
             limited = true; // a redo during the drag took the room
         }
 
         if (limited)
         {
-            _limitedAt = Context.Shapes.Version;
+            _limitedAt = shapes.Version;
         }
+    }
+
+    private void MoveStroke(Vector2 point)
+    {
+        var straight = _straightModifier?.Invoke() == true;
+        _shiftClick &= straight && Vector2.DistanceSquared(point, _points[0]) < _gapSquared;
+        if (straight && _straightEnd)
+        {
+            var end = _points.Count - 1;
+            if (_points[end] == point)
+            {
+                return;
+            }
+            if (Vector2.DistanceSquared(point, _points[end - 1]) < _gapSquared)
+            {
+                _points.RemoveAt(end);
+                _straightEnd = false;
+            }
+            else
+            {
+                _points[end] = point;
+            }
+            InvalidateOverlay();
+            return;
+        }
+
+        _straightEnd = Append(point) && straight;
     }
 
     public override void DrawOverlay(IMapCanvas canvas)
@@ -122,11 +183,11 @@ public sealed class PenTool : MapTool
     /// than an eighth of the budget is the last, and the stroke ends once that room fills, so a long stroke near the cap
     /// isn't simplified again on every drag.
     /// </summary>
-    private void Append(Vector2 point)
+    private bool Append(Vector2 point)
     {
         if (_stopped || Vector2.DistanceSquared(point, _points[_points.Count - 1]) < _gapSquared)
         {
-            return;
+            return false;
         }
 
         InvalidateOverlay(); // a point is kept, or the stroke is simplified to make room
@@ -142,11 +203,12 @@ public sealed class PenTool : MapTool
             if (_points.Count >= _room)
             {
                 _stopped = true;
-                return;
+                return false;
             }
         }
 
         _points.Add(point);
+        return true;
     }
 
     private void Drop()
@@ -155,5 +217,7 @@ public sealed class PenTool : MapTool
         _drawing = false;
         _stopped = false;
         _squeezed = false;
+        _shiftClick = false;
+        _straightEnd = false;
     }
 }

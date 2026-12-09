@@ -324,7 +324,8 @@ internal sealed class MapToolHost
             (new BearingRangeTool(_context), RailIcon.BearingRange, settings.MapToolBearingRangeKey),
             (new CircleTool(_context), RailIcon.Circle, settings.MapToolCircleKey),
             (new TextTool(_context), RailIcon.Text, settings.MapToolTextKey),
-            (new PenTool(_context), RailIcon.Pen, settings.MapToolPenKey),
+            (new PenTool(_context, () => settings.MapToolStraightPen.Value &&
+                (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift))), RailIcon.Pen, settings.MapToolPenKey),
             (new WaypointTool(_context, settings), RailIcon.Waypoint, settings.MapToolWaypointKey),
             (_eraser, RailIcon.Eraser, settings.MapToolEraserKey),
             (new RecolorTool(_context, _layer), RailIcon.Recolor, settings.MapToolRecolorKey),

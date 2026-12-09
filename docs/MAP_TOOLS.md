@@ -19,6 +19,7 @@ These work on the full map. The mouse works while the menu is open. The keys wor
 | Do this | To |
 | --- | --- |
 | Left click or drag | Use the picked tool. |
+| `Shift` + left click or drag with Pen | Extend the last stroke with a click, or draw a straight segment with a drag. |
 | Right click while drawing | Cancel what you're halfway through. |
 | Right click a drawing | Delete your drawing, or request a shared erase on a collaborative channel. Undo restores only your work. |
 | Right click one of your colours | Remove it from the menu. |
@@ -70,6 +71,10 @@ With NOAutopilot installed, both routes work side by side. Plan the autopilot's 
 ## Pen
 
 Press and drag to draw a line. The map doesn't pan while you draw. A click without dragging leaves a dot.
+
+Hold either Shift key while you drag to keep the line straight. If you press Shift partway through a drag, the line goes straight from the last point you drew. Release Shift to go back to freehand.
+
+With Pen still selected, Shift-click to extend your last stroke to the cursor. The extension keeps the stroke's colour and channel. If the last stroke is gone or you are drawing to a different channel, Shift-click leaves a dot instead. Undo removes the extension; erasing any part removes the whole stroke. Turn off **Straight pen lines** in F1 under **Map Tools / Drawing** to disable both Shift gestures.
 
 ![A pen line marking a sortie path, with a note being typed beside it](images/pen.jpg)
 

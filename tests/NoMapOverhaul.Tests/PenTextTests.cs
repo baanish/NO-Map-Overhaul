@@ -20,6 +20,10 @@ internal static class PenTextTests
         ("simplifying keeps wiggles past the tolerance", SimplifyingKeepsWiggles),
         ("the pen drops points closer than the gap", PenDropsClosePoints),
         ("a pen click leaves a dot", PenClickLeavesDot),
+        ("Shift drag keeps the start and the cursor even with a two point budget", ShiftDragKeepsEndpoints),
+        ("Shift during a drag keeps the freehand prefix and release resumes freehand", ShiftDuringDrag),
+        ("Shift click extends the same stroke and can be undone or erased", ShiftClickExtendsStroke),
+        ("Shift click does not extend an erased stroke or one on another channel", ShiftClickNeedsCurrentStroke),
         ("a pen stroke stops at the point cap and says so", PenStopsAtPointCap),
         ("a straight stroke past the budget simplifies and keeps going", StraightStrokeKeepsGoing),
         ("a spent point budget refuses the next stroke", SpentBudgetRefusesStroke),
@@ -107,6 +111,86 @@ internal static class PenTextTests
         pen.OnPointerDown(At(500, 500));
         pen.OnPointerUp(At(500, 500));
         ExpectPoints(OnlyStroke(context).Points, new Vector2(500, 500));
+    }
+
+    private static void ShiftDragKeepsEndpoints()
+    {
+        var context = new FakeContext();
+        context.Shapes.MaxPoints = 2;
+        var pen = new PenTool(context, () => true);
+        pen.OnPointerDown(At(0, 0));
+        pen.OnPointerDrag(At(100, 100));
+        pen.OnPointerDrag(At(200, -100));
+        var canvas = new RecordingCanvas();
+        pen.DrawOverlay(canvas);
+        Expect(canvas.PolylinePoints == 2, "expected only the start and the live endpoint");
+        pen.OnPointerUp(At(300, 0));
+        ExpectPoints(OnlyStroke(context).Points, new Vector2(0, 0), new Vector2(300, 0));
+        Expect(!pen.Warning, "expected the straight drag to fit");
+    }
+
+    private static void ShiftDuringDrag()
+    {
+        var context = new FakeContext();
+        var shift = false;
+        var pen = new PenTool(context, () => shift);
+        pen.OnPointerDown(At(0, 0));
+        pen.OnPointerDrag(At(0, 100));
+        shift = true;
+        pen.OnPointerDrag(At(50, 150));
+        pen.OnPointerDrag(At(100, 100));
+        shift = false;
+        pen.OnPointerDrag(At(100, 200));
+        pen.OnPointerUp(At(200, 200));
+        ExpectPoints(OnlyStroke(context).Points, new Vector2(0, 0), new Vector2(0, 100),
+            new Vector2(100, 100), new Vector2(100, 200), new Vector2(200, 200));
+    }
+
+    private static void ShiftClickExtendsStroke()
+    {
+        var context = new FakeContext();
+        context.Shapes.DrawingChannel = "test";
+        var shift = false;
+        var pen = new PenTool(context, () => shift);
+        pen.OnPointerDown(At(0, 0));
+        pen.OnPointerUp(At(100, 100));
+        var original = OnlyStroke(context);
+
+        shift = true;
+        pen.OnPointerDown(At(200, 100));
+        pen.OnPointerUp(At(200, 100));
+        var extended = OnlyStroke(context);
+        ExpectPoints(extended.Points, new Vector2(0, 0), new Vector2(100, 100), new Vector2(200, 100));
+        Expect(extended.Id == original.Id && extended.Channel == original.Channel && extended.Color == original.Color,
+            "expected the extension to keep the original stroke's identity, channel, and colour");
+        Expect(context.Shapes.Undo() && context.Shapes.Contains(original), "expected undo to remove only the extension");
+        Expect(context.Shapes.Redo() && context.Shapes.Contains(extended), "expected redo to restore the extension");
+        new EraserTool(context).OnClick(At(150, 100));
+        Expect(context.Shapes.Shapes.Count == 0, "expected erasing the extension to take the whole stroke");
+    }
+
+    private static void ShiftClickNeedsCurrentStroke()
+    {
+        var context = new FakeContext();
+        var pen = new PenTool(context, () => true);
+        context.Shapes.DrawingChannel = "first";
+        pen.OnPointerDown(At(0, 0));
+        pen.OnPointerUp(At(100, 100));
+        var original = OnlyStroke(context);
+
+        context.Shapes.DrawingChannel = "second";
+        pen.OnPointerDown(At(200, 100));
+        pen.OnPointerUp(At(200, 100));
+        Expect(context.Shapes.Shapes.Count == 2 && context.Shapes.Contains(original),
+            "expected a stroke on a different channel not to be extended");
+        var dot = (PenStroke)context.Shapes.Shapes[1];
+        ExpectPoints(dot.Points, new Vector2(200, 100));
+        context.Shapes.Remove(dot);
+
+        pen.OnPointerDown(At(400, 100));
+        pen.OnPointerUp(At(400, 100));
+        Expect(context.Shapes.Shapes.Count == 2, "expected a new dot after the previous stroke was erased");
+        ExpectPoints(((PenStroke)context.Shapes.Shapes[1]).Points, new Vector2(400, 100));
     }
 
     private static void PenStopsAtPointCap()
