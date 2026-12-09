@@ -164,6 +164,10 @@ NO-Agentic-Framework ran these on 2026-12-08, game build 26327221, in Escalation
 
 In single-player on game build 26327221 at 1920x1080, a bent cursor path with Right Shift held drew a straight line. A Left Shift-click extended it. Undo removed only the extension, Redo restored it, and clicking the extension with Eraser removed the whole stroke. Right Shift+2 and Left Shift+1 still switched drawing channels. The session did not test sending the stroke to another player.
 
+## In-game check for cockpit note colour
+
+In single-player on game build 26327221, a red Text note appeared red on the map in both builds. In the cockpit captures, it appeared green before the fix and red after it.
+
 ## Automated in-game checks for 0.6.1
 
 NO-Agentic-Framework ran these on 2026-11-07 and 2026-11-08, game build 26327221, at 1920x1080. They add evidence, but the owner's own check of how things look still decides.

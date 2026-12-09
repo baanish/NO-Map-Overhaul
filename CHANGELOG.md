@@ -23,6 +23,7 @@
 
 ### Fixed
 
+- Map notes keep their chosen colour in the cockpit.
 - Fixed a map tool error when quitting the game with the mouse button held.
 - A drawing put on a unit your side has lost sight of sits on the unit's map icon. If your side had seen the unit again somewhere else since an earlier drawing on it, the new drawing could land at the older spot.
 
