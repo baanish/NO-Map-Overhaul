@@ -88,11 +88,12 @@ public sealed class EraserTool : MapTool
     /// <summary>An undo or Clear can take the hovered shape away before the cursor moves again.</summary>
     public override void DrawOverlay(IMapCanvas canvas)
     {
-        if (_hovered is { } shape && CanErase(shape))
+        if (RedrawnShape is { } shape)
         {
             var highlight = _highlight.Over(canvas, HighlightColor);
-            shape.Draw(highlight);
-            Context.Shapes.CirclePartner(shape)?.Draw(highlight);
+            highlight.Redraw(shape);
+            if (Context.Shapes.CirclePartner(shape) is { } partner)
+                highlight.Redraw(partner);
         }
     }
 

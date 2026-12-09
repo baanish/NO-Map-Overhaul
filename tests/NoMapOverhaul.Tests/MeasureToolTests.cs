@@ -393,6 +393,8 @@ internal static class MeasureToolTests
         eraser.DrawOverlay(highlight);
         Expect(highlight.Circles is [{ Radius: 15000f }] && highlight.Labels.Exists(entry => entry.Text == "Boltstrike") &&
             !highlight.Labels.Exists(entry => entry.Text == "Independent"), "expected the eraser to preview only the circle and its label");
+        Expect(highlight.RedrawnIds is [var circleId, var labelId] && circleId == circle.Id && labelId == label.Id,
+            "expected each highlight to keep its own drawing's label slot");
 
         Expect(store.Remove(label) && store.Shapes is [TextNote], "expected erasing the label to take its circle only");
         Expect(store.Undo() && store.Remove(circle) && store.Shapes is [TextNote], "expected erasing the circle to take its label only");
@@ -702,7 +704,7 @@ internal static class MeasureToolTests
         public float GroundElevation(Vector2 position) => 120f;
     }
 
-    private sealed class RecordingCanvas : IMapCanvas
+    private sealed class RecordingCanvas : IMapCanvas, IShapeRedrawCanvas
     {
         private readonly IMapView _view;
 
@@ -711,12 +713,19 @@ internal static class MeasureToolTests
         public List<(Vector2 From, Vector2 To)> Arrows { get; } = new();
         public List<(Vector2 Center, float Radius)> Circles { get; } = new();
         public List<(LabelAnchor Anchor, string Text)> Labels { get; } = new();
+        public List<int> RedrawnIds { get; } = new();
         public int Lines { get; private set; }
 
         public DistanceUnit Units => _view.Units;
         public float MetersPerIconUnit => _view.MetersPerIconUnit;
         public float TextSize => _view.TextSize;
         public MapPoint? OwnAircraft => _view.OwnAircraft;
+
+        public void Redraw(MapShape shape, IMapCanvas styled)
+        {
+            RedrawnIds.Add(shape.Id);
+            shape.Draw(styled);
+        }
 
         public bool TryResolve(MapPoint point, out Vector2 position) => _view.TryResolve(point, out position);
         public bool TryResolveWorld(MapPoint point, out Vector3 position) => _view.TryResolveWorld(point, out position);
