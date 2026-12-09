@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using NoMapOverhaul.Diagnostics;
 using NoMapOverhaul.Drawing;
+using NuclearOption.UIStyleSystem;
 using TMPro;
 using UnityEngine;
 using NumericsVector3 = System.Numerics.Vector3;
@@ -314,6 +315,7 @@ internal sealed class WorldLabelPool : IWorldLabels
         }
 
         var label = Object.Instantiate(_source!, Layer());
+        Object.Destroy(label.GetComponent<TextStyleApplier>());
         label.name = "BaanishWorldLabel";
         label.richText = false;
         label.raycastTarget = false;
