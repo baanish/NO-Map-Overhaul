@@ -197,7 +197,8 @@ internal static class PenTextTests
     {
         var context = new FakeContext();
         var shift = false;
-        var pen = new PenTool(context, () => shift, () => Vector2.Zero);
+        var screen = Vector2.Zero;
+        var pen = new PenTool(context, () => shift, () => screen);
         pen.OnPointerDown(At(0, 0));
         pen.OnPointerUp(At(100, 100));
         var original = OnlyStroke(context);
@@ -208,6 +209,12 @@ internal static class PenTextTests
         var extended = OnlyStroke(context);
         Expect(extended.Id == original.Id, "expected stationary screen pointer to extend the original stroke");
         ExpectPoints(extended.Points, new Vector2(0, 0), new Vector2(100, 100), new Vector2(240, 100));
+
+        pen.OnPointerDown(At(300, 100));
+        screen.X += PenTool.MinPointGap - 1;
+        pen.OnPointerUp(At(302, 100));
+        ExpectPoints(OnlyStroke(context).Points, new Vector2(0, 0), new Vector2(100, 100),
+            new Vector2(240, 100), new Vector2(302, 100));
     }
 
     private static void ShiftClickAfterCancelAtCap()
@@ -222,6 +229,10 @@ internal static class PenTextTests
         pen.OnDeactivate();
         context.Shapes.MaxShapes = 1;
         shift = true;
+        pen.OnPointerDown(At(400, 400));
+        pen.OnPointerDrag(At(500, 500));
+        Expect(!pen.InProgress, "expected a new drag at the drawing limit to stop previewing");
+        pen.OnPointerUp(At(500, 500));
         pen.OnPointerDown(At(200, 100));
         pen.OnPointerUp(At(200, 100));
         ExpectPoints(OnlyStroke(context).Points, new Vector2(0, 0), new Vector2(100, 100), new Vector2(200, 100));

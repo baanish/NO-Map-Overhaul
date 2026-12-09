@@ -23,7 +23,7 @@ public sealed class PenTool : MapTool
 
     private readonly List<Vector2> _points = new();
     private readonly Func<bool>? _straightModifier;
-    private readonly Func<Vector2>? _screenPointer;
+    private readonly Func<Vector2>? _screenPointerInIconUnits;
     private int _lastStrokeId;
     private Vector2 _mouseDown;
     private bool _shiftClick;
@@ -36,11 +36,11 @@ public sealed class PenTool : MapTool
     private float _gapSquared;
     private float _tolerance;
 
-    public PenTool(IMapToolContext context, Func<bool>? straightModifier = null, Func<Vector2>? screenPointer = null)
+    public PenTool(IMapToolContext context, Func<bool>? straightModifier = null, Func<Vector2>? screenPointerInIconUnits = null)
         : base(context)
     {
         _straightModifier = straightModifier;
-        _screenPointer = screenPointer;
+        _screenPointerInIconUnits = screenPointerInIconUnits;
     }
 
     public override string Name => "Pen";
@@ -87,7 +87,7 @@ public sealed class PenTool : MapTool
         _tolerance = Tolerance * metersPerUnit;
         _points.Add(pointer.Position);
         _shiftClick = shift;
-        _mouseDown = shift && _screenPointer != null ? _screenPointer() : pointer.Position;
+        _mouseDown = shift && _screenPointerInIconUnits != null ? _screenPointerInIconUnits() : pointer.Position;
         _drawing = true;
     }
 
@@ -108,6 +108,11 @@ public sealed class PenTool : MapTool
         }
 
         MoveStroke(pointer.Position);
+        if (!_drawing)
+        {
+            return;
+        }
+
         var shapes = Context.Shapes;
         var previous = _shiftClick ? LastStroke(shapes) : null;
         if (previous != null)
@@ -181,12 +186,19 @@ public sealed class PenTool : MapTool
         var straight = _straightModifier?.Invoke() == true;
         if (_shiftClick)
         {
-            var gap = _screenPointer == null ? _gapSquared : MinPointGap * MinPointGap;
-            _shiftClick = straight && Vector2.DistanceSquared(_screenPointer?.Invoke() ?? point, _mouseDown) < gap;
+            var gap = _screenPointerInIconUnits == null ? _gapSquared : MinPointGap * MinPointGap;
+            _shiftClick = straight && Vector2.DistanceSquared(_screenPointerInIconUnits?.Invoke() ?? point, _mouseDown) < gap;
             if (_shiftClick)
             {
                 return;
             }
+        }
+
+        if (Context.Shapes.IsFull)
+        {
+            Drop();
+            InvalidateOverlay();
+            return;
         }
 
         if (straight && _straightEnd)

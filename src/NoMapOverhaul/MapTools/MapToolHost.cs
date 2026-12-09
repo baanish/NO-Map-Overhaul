@@ -325,7 +325,7 @@ internal sealed class MapToolHost
             (new CircleTool(_context), RailIcon.Circle, settings.MapToolCircleKey),
             (new TextTool(_context), RailIcon.Text, settings.MapToolTextKey),
             (new PenTool(_context, () => settings.MapToolStraightPen.Value &&
-                (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)), ScreenPointer), RailIcon.Pen, settings.MapToolPenKey),
+                (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)), ScreenPointerInIconUnits), RailIcon.Pen, settings.MapToolPenKey),
             (new WaypointTool(_context, settings), RailIcon.Waypoint, settings.MapToolWaypointKey),
             (_eraser, RailIcon.Eraser, settings.MapToolEraserKey),
             (new RecolorTool(_context, _layer), RailIcon.Recolor, settings.MapToolRecolorKey),
@@ -698,10 +698,11 @@ internal sealed class MapToolHost
         }
     }
 
-    private static System.Numerics.Vector2 ScreenPointer()
+    private System.Numerics.Vector2 ScreenPointerInIconUnits()
     {
         var mouse = Input.mousePosition;
-        return new System.Numerics.Vector2(mouse.x, mouse.y);
+        var scale = _map != null ? MapToolInput.PixelsPerIconUnit(_map) : 1f;
+        return new System.Numerics.Vector2(mouse.x / scale, mouse.y / scale);
     }
 
     private void SetDrawingChannel(string channel)
