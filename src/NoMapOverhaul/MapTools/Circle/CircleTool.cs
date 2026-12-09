@@ -4,7 +4,7 @@ using NoMapOverhaul.MapTools.BearingRange;
 
 namespace NoMapOverhaul.MapTools.Circle;
 
-/// <summary>Draws from the centre to the edge, or places a unit's largest hover ring in one click.</summary>
+/// <summary>Draws from the centre to the edge, or places a unit's weapon range ring in one click.</summary>
 public sealed class CircleTool : MapTool
 {
     public const float ClickReach = 6f;
@@ -20,6 +20,7 @@ public sealed class CircleTool : MapTool
     private Vector2 _pressAt;
     private bool _pressPlacedCenter;
     private bool _threat;
+    private bool _noWeaponRange;
     private bool _wasFree;
     private bool _usedRanges;
 
@@ -44,7 +45,8 @@ public sealed class CircleTool : MapTool
 
     public override string Status =>
         Context.Shapes.IsFull ? string.Empty
-        : _threat ? "Threat circle: click a unit with range rings."
+        : _threat && _noWeaponRange ? "No visible weapon range. Click another unit."
+        : _threat ? "Threat circle: click a unit with a weapon ring."
         : _center is null ? "Drag from the centre, or click centre then edge."
         : RangesEnabled ? "Click the edge. Hold Alt for a free radius."
         : "Click the edge.";
@@ -102,9 +104,18 @@ public sealed class CircleTool : MapTool
 
     public override void OnClick(MapPointer pointer)
     {
-        if (_threat && pointer.Unit is { } unit && ReadRanges(unit).Largest is > 0f and var radius)
+        if (!_threat || pointer.Unit is not { } unit)
+        {
+            return;
+        }
+
+        if (ReadRanges(unit).Weapon is > 0f and var radius)
         {
             Add(unit, radius);
+        }
+        else
+        {
+            _noWeaponRange = true;
         }
     }
 
@@ -213,6 +224,7 @@ public sealed class CircleTool : MapTool
         _center = null;
         _ranges = default;
         _threat = false;
+        _noWeaponRange = false;
         InvalidateOverlay();
     }
 }

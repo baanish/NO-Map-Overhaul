@@ -13,11 +13,9 @@ public readonly struct CircleRanges
 
     public string? UnitName { get; }
 
-    private float Weapon { get; }
+    internal float Weapon { get; }
 
     private float Detection { get; }
-
-    internal float Largest => Math.Max(Weapon, Detection);
 
     internal float? Snap(float radius, bool free)
     {

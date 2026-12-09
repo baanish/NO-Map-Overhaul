@@ -116,7 +116,7 @@ Press on the centre and drag out to the radius, or click the centre and then the
 
 Put the centre on a unit and the circle follows it. The game's tooltip and range rings stay visible while you set the radius. Move the edge near one of those rings to snap to it. The preview shows the unit's name and the snapped radius. Hold **Alt** to draw at the cursor instead.
 
-Double-tap the Circle key (`2` by default), then click a unit to draw a circle at its largest visible range. A unit without range rings doesn't place a circle. Right click to cancel. Turn off **Circle range assist** to draw without snapping or threat circles.
+Double-tap the Circle key (`2` by default), then click a unit to draw a circle at its red weapon range ring. If the unit has no visible weapon range, Circle tells you and leaves threat mode armed. Right click to cancel. Turn off **Circle range assist** to draw without snapping or threat circles.
 
 Each circle also shows in the 3D view as a thin ring, level with its centre: at the unit's altitude, or on the ground. Turn this off with **Circles in 3D view**. The 3D view shows the 16 newest circles.
 

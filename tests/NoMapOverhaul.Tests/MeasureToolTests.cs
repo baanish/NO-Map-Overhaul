@@ -30,7 +30,7 @@ internal static class MeasureToolTests
         ("clicking the centre again cancels a circle", ClickingCenterAgainCancels),
         ("circle range snap uses the nearest ring within ten percent", CircleSnapWindow),
         ("circle preview and placement snap to the centre unit unless Alt is held", CircleAltBypassesSnap),
-        ("double-tapping Circle places the largest range ring in one click", ThreatCircleUsesLargestRing),
+        ("double-tapping Circle places the weapon ring, not the detection ring", ThreatCircleUsesWeaponRing),
         ("a circle's centre follows its unit and freezes when lost", CircleFollowsUnit),
         ("a circle holds the centre unit while dragging and releases it on completion", CircleHoldsUnitDuringDrag),
         ("a circle holds the centre unit between clicks and releases it on cancellation", CircleHoldsUnitUntilCancelled),
@@ -289,20 +289,21 @@ internal static class MeasureToolTests
         Expect(Draw(map).Circles is [{ Radius: 15000f }, { Radius: 14100f }], "expected Alt to keep the free radius on release");
     }
 
-    private static void ThreatCircleUsesLargestRing()
+    private static void ThreatCircleUsesWeaponRing()
     {
         var map = new FakeMap();
         map.Positions[9] = new Vector3(1000, 0, 1000);
         map.Positions[10] = new Vector3(2000, 0, 2000);
         var enabled = true;
-        var tool = new CircleTool(map, id => id == 9 ? new CircleRanges("Boltstrike", 15000f, 22000f) : default,
-            () => enabled);
+        var tool = new CircleTool(map, id => id == 9 ? new CircleRanges("Boltstrike", 15000f, 25000f)
+            : new CircleRanges("Radar", 0f, 25000f), () => enabled);
         Expect(!tool.OnKeyPress(1f) && tool.CapturesDrag, "expected the first press to leave Circle in drag mode");
         Expect(tool.OnKeyPress(1.2f) && !tool.CapturesDrag && tool.InProgress, "expected a double tap to arm a threat circle");
         tool.OnClick(OnUnit(map, 10));
-        Expect(map.Shapes.Shapes.Count == 0 && tool.InProgress, "expected a unit without rings to leave threat mode armed");
+        Expect(map.Shapes.Shapes.Count == 0 && tool.InProgress, "expected a detection-only unit to leave threat mode armed");
+        ExpectText(tool.Status, "No visible weapon range. Click another unit.");
         tool.OnClick(OnUnit(map, 9));
-        Expect(map.Shapes.Shapes is [CircleShape { Radius: 22000f, Center.UnitId: 9 }], "expected the largest ring anchored to the clicked unit");
+        Expect(map.Shapes.Shapes is [CircleShape { Radius: 15000f, Center.UnitId: 9 }], "expected the weapon ring anchored to the clicked unit");
         Expect(!tool.InProgress && tool.CapturesDrag, "expected to return to drag mode");
 
         enabled = false;
