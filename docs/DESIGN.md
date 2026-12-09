@@ -315,6 +315,8 @@ While a tool is active, a transparent `MapPointerCatcher` covers the full map, a
 
 The active tool hears where the cursor is on the map whenever the mouse moves. It also hears when the map carries that point more than a pixel from under a still mouse, as the full map does while it follows the aircraft, so the eraser's highlight and a measurement's rubber band stay under the cursor.
 
+Once Unity gives hover to the catcher, `MapIconHover` looks underneath it for the game's icon and calls the stock tooltip without sending a click. While a circle has a unit centre, that icon takes precedence until the circle is placed or cancelled.
+
 A left press and release that moves no more than a few pixels is a click. A longer drag still pans the map, since `DynamicMap.MapControls` pans on the mouse axes while the button is held. A tool that captures drags gets down, drag, and up events instead. The player's Rewired mouse maps stay off until the button comes up, the same switch the game's chat box uses. That holds when the drag is cut short too, by a right-click, the map closing, or the tools or the mod switching off. A coroutine on BepInEx's `ThreadingHelper` waits for the release, since the mod may not run another frame. With the maps back on while the button is held, `DynamicMap.MapControls` would pan the map, and once the map closes and the cursor hides, a Fire bound to that button would fire. The chat box turns every map back on as it closes, so while the button is held, each frame switches off again the maps the drag had switched off.
 
 The catcher also records right presses on the map, and a right press on the menu never reaches it. `RightClickRule`, which is Unity-free and unit-tested, decides what a right press does:

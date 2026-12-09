@@ -114,6 +114,8 @@ It's the mission's wind, the same for every player. A mission can make it shift 
 
 On the full map, the **Tools** button just outside the map's top-left corner, or the `H` key, opens a menu of planning tools beside the map. Keys `1` to `9` pick bearing and range measurements, range circles, text notes that can tag a contact, a pen, a waypoint route with markers in the 3D view, an eraser, a recolour tool, an ATC track tool that puts a data block on an aircraft, and the Runway tool, which targets a runway end (see [Targeting a runway](#targeting-a-runway)). `Z` and `Y` undo and redo. Drawings start local and clear when you leave the mission. The [map tools guide](MAP_TOOLS.md) covers every tool, the mouse and keys, and planning ideas.
 
+Hover a unit with Tools open to see the game's tooltip and range rings. Place a Circle centre on that unit to keep the rings visible while you set the radius.
+
 ## How the runway end is chosen
 
 Within range, the mod picks the runway nearest to you, measured to the runway strip itself, and then whichever of its two ends is closer. Heading plays no part. The map line and the HUD label always show the same end. An end you target with the Runway tool replaces this choice at any distance.

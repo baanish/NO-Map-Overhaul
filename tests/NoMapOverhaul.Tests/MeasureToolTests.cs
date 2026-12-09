@@ -30,6 +30,8 @@ internal static class MeasureToolTests
         ("clicking the centre again cancels a circle", ClickingCenterAgainCancels),
         ("a preset radius finishes a centre or places the next", PresetRadius),
         ("a circle's centre follows its unit and freezes when lost", CircleFollowsUnit),
+        ("a circle holds the centre unit while dragging and releases it on completion", CircleHoldsUnitDuringDrag),
+        ("a circle holds the centre unit between clicks and releases it on cancellation", CircleHoldsUnitUntilCancelled),
         ("a circle's edge stays at the cursor beside a unit", CircleEdgeIgnoresUnits),
         ("a circle's 3D ring sits level with its centre", CircleRingsSitLevelWithCentre),
         ("the eraser and undo take measurements and circles", EraserAndUndoTakeBoth),
@@ -282,6 +284,33 @@ internal static class MeasureToolTests
         var lost = Draw(map);
         ExpectText(lost.Labels[0].Text, "5.0km\nlost");
         Expect(lost.Circles[0].Center == new Vector2(2000, 3000), "expected a destroyed unit's ring to stay where it was last known");
+    }
+
+    private static void CircleHoldsUnitDuringDrag()
+    {
+        var map = new FakeMap();
+        map.Positions[9] = Vector3.Zero;
+        var tool = new CircleTool(map);
+        tool.OnPointerDown(OnUnit(map, 9));
+        tool.OnPointerDrag(At(1000, 0));
+        Expect(tool.CenterUnitId == 9, "expected the centre unit while dragging off its icon");
+        tool.OnPointerUp(At(1000, 0));
+        Expect(tool.CenterUnitId == 0, "expected the completed circle to release the centre unit");
+    }
+
+    private static void CircleHoldsUnitUntilCancelled()
+    {
+        var map = new FakeMap();
+        map.Positions[9] = Vector3.Zero;
+        var tool = new CircleTool(map);
+        Click(tool, OnUnit(map, 9));
+        tool.OnPointerMove(At(1000, 0));
+        Expect(tool.CenterUnitId == 9, "expected the centre unit between clicks");
+        Click(tool, OnUnit(map, 9));
+        Expect(tool.CenterUnitId == 0, "expected a second click on the centre to release the unit");
+        Click(tool, OnUnit(map, 9));
+        tool.OnDeactivate();
+        Expect(tool.CenterUnitId == 0, "expected deactivation to release the unit");
     }
 
     /// <summary>The cursor is within snapping reach of a unit's icon 100 m past it, which the centre would take but the edge mustn't.</summary>

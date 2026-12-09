@@ -41,6 +41,7 @@ internal sealed class MapToolHost
     private readonly MapShapeLayer _layer;
     private readonly MapToolMenu _menu;
     private readonly MapToolInput _input = new();
+    private readonly MapIconHover _iconHover = new();
 
     /// <summary>The Bearing/range key pressed twice puts the measurement's start on the player's aircraft.</summary>
     private readonly DoubleTap _bearingKeyTap = new();
@@ -464,6 +465,15 @@ internal sealed class MapToolHost
             RightClick(map, _tools[_active], rightClick);
         }
 
+        if (open && !MenuPanelOpen && _active >= 0)
+        {
+            _iconHover.Update(map, _menu.Catcher, (_tools[_active] as CircleTool)?.CenterUnitId ?? 0);
+        }
+        else
+        {
+            _iconHover.Reset();
+        }
+
         ModTimings.Stop(ModSection.InputAndMenu, input);
         var world = ModTimings.Start();
         _worldLabels.Begin(hudStyle);
@@ -517,6 +527,7 @@ internal sealed class MapToolHost
         _editingChannels = false;
         _pickingColor = false;
         _input.Reset();
+        _iconHover.Reset();
         _menu.Reset();
         _layer.Reset();
         _worldLabels.Reset();
