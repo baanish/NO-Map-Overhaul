@@ -520,7 +520,7 @@ internal sealed class MapToolHost
     /// on again. No tool code runs here, since a broken tool may be why the plugin is shutting down; the active tool
     /// hears it was switched off on the next update, if there is one.
     /// </summary>
-    public void Reset()
+    public void Reset(bool gameQuitting = false)
     {
         _pick = null;
         _inUse = System.Array.Empty<RunwayInUse>();
@@ -532,7 +532,7 @@ internal sealed class MapToolHost
         _emergency = null;
         _editingChannels = false;
         _pickingColor = false;
-        _input.Reset();
+        _input.Reset(gameQuitting);
         _iconHover.Reset();
         _menu.Reset();
         _layer.Reset();

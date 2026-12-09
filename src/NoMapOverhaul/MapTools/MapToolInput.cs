@@ -145,10 +145,10 @@ internal sealed class MapToolInput
         ReleaseKeyboard(immediately: false);
     }
 
-    /// <summary>Teardown: gives the keyboard straight back, since no later frame may come to do it, and the mouse once its button is up.</summary>
-    public void Reset()
+    /// <summary>Teardown: gives the keyboard straight back, and the mouse once its button is up unless the game is quitting.</summary>
+    public void Reset(bool gameQuitting)
     {
-        EndPress();
+        EndPress(gameQuitting);
         ReleaseKeyboard(immediately: true);
         ReleasePauseKey(immediately: true);
         _wheel.Resume();
@@ -372,7 +372,7 @@ internal sealed class MapToolInput
     /// the map closing, the tools or the mod switched off) hands the maps to a coroutine on BepInEx's own object that
     /// waits for the release, since this may be the last frame the mod runs.
     /// </summary>
-    private void EndPress()
+    private void EndPress(bool gameQuitting = false)
     {
         _pressed = false;
         _dragging = false;
@@ -381,7 +381,7 @@ internal sealed class MapToolInput
             return;
         }
 
-        if (!Input.GetMouseButton(0))
+        if (gameQuitting || !Input.GetMouseButton(0))
         {
             _mouse.Resume();
             return;
