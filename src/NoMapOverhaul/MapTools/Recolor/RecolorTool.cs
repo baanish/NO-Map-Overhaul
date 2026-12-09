@@ -74,11 +74,7 @@ public sealed class RecolorTool : MapTool
         }
     }
 
-    public override void DrawOverlay(IMapCanvas canvas)
-    {
-        if (RedrawnShape is { } shape)
-            _preview.Over(canvas, Context.Color).Redraw(shape);
-    }
+    public override void DrawOverlay(IMapCanvas canvas) => Hovered?.Draw(_preview.Over(canvas, Context.Color));
 
     private MapShape? FindAt(Vector2 position) =>
         _hitTest.Find(Context.Shapes.Shapes, position, EraserTool.Reach * Context.MetersPerIconUnit);

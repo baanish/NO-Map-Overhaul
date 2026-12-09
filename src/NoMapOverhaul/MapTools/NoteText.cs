@@ -44,10 +44,9 @@ internal sealed class NoteText
     public void Clear() => _notes.Clear();
 
     /// <summary>A note to draw, its glyphs' middle at <paramref name="center"/> in the upright frame's icon units.</summary>
-    public void Add(Note note, PlateText.Glyphs glyphs, Color32 face, Color32 rim, Vector2 center, bool aboveOriginal)
+    public void Add(Note note, PlateText.Glyphs glyphs, Color32 face, Color32 rim, Vector2 center)
     {
         note.Wanted = new NoteLook(glyphs, glyphs.Version, face, rim, center);
-        note.AboveOriginal = aboveOriginal;
         _notes.Add(note);
     }
 
@@ -204,7 +203,6 @@ internal sealed class NoteText
     public sealed class Note
     {
         internal readonly int Order;
-        internal bool AboveOriginal;
         internal readonly List<UIVertex> Vertices = new();
         internal readonly List<Piece> Pieces = new();
         internal NoteLook Wanted;
@@ -328,7 +326,6 @@ internal sealed class NoteText
 
     private sealed class OrderComparer : IComparer<Note>
     {
-        public int Compare(Note a, Note b) =>
-            a.AboveOriginal != b.AboveOriginal ? a.AboveOriginal.CompareTo(b.AboveOriginal) : a.Order.CompareTo(b.Order);
+        public int Compare(Note a, Note b) => a.Order.CompareTo(b.Order);
     }
 }

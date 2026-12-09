@@ -441,6 +441,7 @@ internal sealed class MapToolHost
 
         var receivedVersion = _visibleReceivedVersion;
         RefreshReceived(map);
+        _context.UpdateCircleNames(_visibleReceived);
         if (receivedVersion != _visibleReceivedVersion)
         {
             // Snapshot replacements must have their displayed label boxes before a click can select them.
@@ -492,6 +493,7 @@ internal sealed class MapToolHost
 
         ModTimings.Stop(ModSection.InputAndMenu, input);
         var world = ModTimings.Start();
+        _context.UpdateCircleNames(_visibleReceived);
         _worldLabels.Begin(hudStyle);
         if (_indexedReceivedVersion != _visibleReceivedVersion)
         {

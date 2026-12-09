@@ -238,11 +238,12 @@ internal sealed class WorldLabelPool : IWorldLabels
         }
     }
 
-    public void Ring(NumericsVector3 center, float radius, ShapeColor color, object owner)
+    public bool TryRing(NumericsVector3 center, float radius, ShapeColor color, object owner)
     {
         var rings = ModTimings.Start();
-        _rings.Add(center, radius, color, owner);
+        var shown = _rings.TryAdd(center, radius, color, owner);
         ModTimings.Stop(ModSection.WorldRings, rings);
+        return shown;
     }
 
     /// <summary>Hides the labels and rings no tool asked for this frame.</summary>

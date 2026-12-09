@@ -613,7 +613,11 @@ internal static class ReceivedDrawingsTests
         public void Polyline(IReadOnlyList<Vector2> points, ShapeColor color) { }
         public void Circle(Vector2 center, float radius, ShapeColor color) => Circles.Add(center);
         public void Marker(Vector2 position, ShapeColor color) { }
-        public void Ring(Vector3 center, float radius, ShapeColor color, object owner) => Rings.Add(center);
+        public bool TryRing(Vector3 center, float radius, ShapeColor color, object owner)
+        {
+            Rings.Add(center);
+            return true;
+        }
     }
 
     private sealed class UnknownShape : MapShape

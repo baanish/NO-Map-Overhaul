@@ -116,7 +116,7 @@ It's the mission's wind, the same for every player. A mission can make it shift 
 
 On the full map, the **Tools** button just outside the map's top-left corner, or the `H` key, opens a menu of planning tools beside the map. Keys `1` to `9` pick bearing and range measurements, range circles, text notes that can tag a contact, a pen, a waypoint route with markers in the 3D view, an eraser, a recolour tool, an ATC track tool that puts a data block on an aircraft, and the Runway tool, which targets a runway end (see [Targeting a runway](#targeting-a-runway)). `Z` and `Y` undo and redo. Drawings start local and clear when you leave the mission. The [map tools guide](MAP_TOOLS.md) covers every tool, the mouse and keys, and planning ideas.
 
-Hover a unit with Tools open to see its range rings. Start a circle on the unit and move near either ring to snap to its outer edge. Double-tap the Circle key (`2` by default) and click a unit to draw to the outer edge of its red weapon ring. Both add the unit's short name, which undoes and erases with the circle. Hold **Alt** to draw at the cursor without a name.
+Hover a unit with Tools open to see its range rings. Start a circle on the unit and move near either ring to snap to its outer edge. Double-tap the Circle key (`2` by default) and click a unit to draw to the outer edge of its red weapon ring. Hold **Alt** to draw at the cursor. The largest circle on each unit shows its short name on the rim.
 
 With Pen selected, hold Shift and drag to draw a straight line. Shift-click extends your last stroke if it is on the selected channel.
 
@@ -188,7 +188,7 @@ When a release changes a default, its first start moves a setting still at the o
 | HUD / Formation Info | Show target ETA | ShowTargetEta | `true` | Beside the game's range under your target on the HUD, add a rough time to reach it. A ground target, or a target your side has lost track of, reads a dash. |
 | Map Tools / General | Show map tools | ShowTools | `true` | Show the Tools button on the full map and everything drawn with it. Off hides both. Drawings come back when it's on again, until you leave the mission. |
 | Map Tools / General | Show on minimap | ShowOnMinimap | `true` | Show drawings on the minimap as well as the full map. Off keeps the minimap clear. The full map and the 3D labels still show them. |
-| Map Tools / General | Circles in 3D view | ShowCirclesIn3D | `true` | Draw each circle in the 3D view as well, as a thin ring level with its centre. |
+| Map Tools / General | Circles in 3D view | ShowCirclesIn3D | `true` | Draw circles and their names in the 3D view, level with the circle's centre. |
 | Map Tools / General | Distance units | DistanceUnits | `Game` | **Game setting** follows the game's unit setting. Nautical miles, kilometres, or statute miles always use that unit. Altitudes show in metres with kilometres and in feet with miles. In the file: `Game`, `NauticalMiles`, `Kilometres`, or `StatuteMiles`. |
 | Map Tools / General | Menu scale | MenuScale | `1` | Size of the full map's Tools menu, its colour picker and the drawing author label, text and layout together, from `0.75` to `1.5`. `1` matches the game's HUD text, and `0.75` is the menu's earlier, smaller size. Above about `1.25` a very full menu can run off the bottom of a smaller screen. |
 | Map Tools / Drawing | Drawing colour, *advanced* | Color | `33FF33FF` | Colour of new lines, arrows, and text. The menu's swatches set it, and any colour works here. |
@@ -196,7 +196,7 @@ When a release changes a default, its first start moves a setting still at the o
 | Map Tools / Drawing | Other channels brightness | OtherChannelsBrightness | `0.6` | How bright those drawings show, as a share of their own colour. `1` keeps their colour. |
 | Map Tools / Drawing | Line width, *advanced* | LineWidth | `1.5` | Width of drawn lines. Arrowheads grow with it. |
 | Map Tools / Drawing | Straight pen lines | StraightPen | `true` | Hold either Shift key to draw straight segments with Pen. |
-| Map Tools / Drawing | Circle range assist | CircleRanges | `true` | Snap to the outer edge of a unit's range ring and label it. Double-tap the Circle key for a threat circle at the red weapon ring. Hold Alt to skip snapping. |
+| Map Tools / Drawing | Circle range assist | CircleRanges | `true` | Snap to the outer edge of a unit's range ring. Double-tap the Circle key for a threat circle at the red weapon ring. Hold Alt to skip snapping. |
 | Map Tools / Drawing | Text size, *advanced* | TextSize | `10` | Size of text the tools draw on the map. |
 | Map Tools / Waypoints | Reached within (km), *advanced* | WaypointReachKm | `2.5` | How close to a waypoint counts as reaching it. |
 | Map Tools / Waypoints | Passed within (km), *advanced* | WaypointPassedKm | `10` | How far behind you a waypoint still counts as reached. `0` turns it off. |

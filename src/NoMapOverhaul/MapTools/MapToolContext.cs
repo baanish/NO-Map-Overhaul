@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using NoMapOverhaul.MapTools.Circle;
 using NoMapOverhaul.Tracking;
 using UnityEngine;
 using FlatVector = System.Numerics.Vector2;
@@ -7,7 +8,7 @@ using WorldVector = System.Numerics.Vector3;
 namespace NoMapOverhaul.MapTools;
 
 /// <summary>The game side of <see cref="IMapToolContext"/>: reads the map, the local aircraft, units, and the settings.</summary>
-internal sealed class MapToolContext : IMapToolContext
+internal sealed class MapToolContext : IMapToolContext, ICircleNames
 {
     /// <summary>The same drop as <c>DynamicMap.JumpCameraTo</c>: straight down from 10 km above sea level.</summary>
     private const float RayHeight = 10000f;
@@ -19,6 +20,8 @@ internal sealed class MapToolContext : IMapToolContext
     private readonly KnownPositions _known = new();
     private readonly RaycastHit[] _groundHits = new RaycastHit[16];
     private readonly Dictionary<uint, CachedUnit> _frameCache = new();
+    private readonly Dictionary<uint, string> _circleUnitNames = new();
+    private readonly CircleNames _circleNames = new();
     private bool _frameActive;
     private int _frameToken;
     private DynamicMap? _frameMap;
@@ -32,6 +35,32 @@ internal sealed class MapToolContext : IMapToolContext
     }
 
     public ShapeStore Shapes { get; }
+
+    public void UpdateCircleNames(IReadOnlyList<MapShape> received) => _circleNames.Update(Shapes.Shapes, received);
+
+    public string? CircleName(CircleShape circle)
+    {
+        if (!_circleNames.IsLargest(circle))
+        {
+            return null;
+        }
+
+        var unitId = circle.Center.UnitId;
+        if (_circleUnitNames.TryGetValue(unitId, out var name))
+        {
+            return name;
+        }
+
+        ResolveUnit(unitId, out _, out var hasKnown);
+        if (!hasKnown || !TryGetUnit(unitId, out var unit) || unit.definition == null)
+        {
+            return null;
+        }
+
+        name = CircleRanges.ShortUnitName(unit.definition.unitName ?? "Unit");
+        _circleUnitNames.Add(unitId, name);
+        return name;
+    }
 
     /// <summary>
     /// Caches map, HQ, time, and per-unit tracking resolutions for one <see cref="MapToolHost.Update"/> pass so a unit
@@ -164,6 +193,7 @@ internal sealed class MapToolContext : IMapToolContext
     {
         _known.Forget();
         _frameCache.Clear();
+        _circleUnitNames.Clear();
     }
 
     private bool ResolveUnit(uint unitId, out WorldVector position, out bool hasKnown)

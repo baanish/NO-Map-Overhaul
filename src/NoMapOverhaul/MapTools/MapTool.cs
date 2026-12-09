@@ -71,7 +71,8 @@ public interface IWorldLabels
     /// global meters as <see cref="Add"/>. Hidden with the HUD, and where it passes behind the camera.
     /// </summary>
     /// <param name="owner">The drawing the ring belongs to, which keeps one ring slot from frame to frame.</param>
-    void Ring(Vector3 center, float radius, ShapeColor color, object owner);
+    /// <returns>Whether the ring was accepted for display.</returns>
+    bool TryRing(Vector3 center, float radius, ShapeColor color, object owner);
 }
 
 /// <summary>

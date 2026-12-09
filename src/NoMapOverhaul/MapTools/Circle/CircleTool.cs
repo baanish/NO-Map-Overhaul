@@ -21,7 +21,6 @@ public sealed class CircleTool : MapTool
     private bool _pressPlacedCenter;
     private bool _threat;
     private bool _noWeaponRange;
-    private (int Version, int MaxShapes, int MaxPoints)? _labelFullAt;
     private bool _wasFree;
     private bool _usedRanges;
 
@@ -44,34 +43,15 @@ public sealed class CircleTool : MapTool
 
     internal uint CenterUnitId => _center?.UnitId ?? 0;
 
-    private (int Version, int MaxShapes, int MaxPoints) Capacity =>
-        (Context.Shapes.Version, Context.Shapes.MaxShapes, Context.Shapes.MaxPoints);
-
-    private bool LabelFull
-    {
-        get
-        {
-            if (_labelFullAt is not { } failedAt)
-                return false;
-
-            var capacity = Capacity;
-            if (capacity != failedAt)
-                _labelFullAt = Context.Shapes.HasRoomFor(shapes: 2, points: 0) ? null : capacity;
-
-            return _labelFullAt.HasValue;
-        }
-    }
-
     public override string Status =>
         Context.Shapes.IsFull ? string.Empty
-        : LabelFull ? "Make room for the circle and its label."
         : _threat && _noWeaponRange ? "No visible weapon range. Click another unit."
         : _threat ? "Threat circle: click a unit with a weapon ring."
         : _center is null ? "Drag from the centre, or click centre then edge."
         : RangesEnabled ? "Click the edge. Hold Alt for a free radius."
         : "Click the edge.";
 
-    public override bool Warning => _noWeaponRange || LabelFull;
+    public override bool Warning => _noWeaponRange;
 
     private bool RangesEnabled => _readRanges != null && _rangesEnabled?.Invoke() != false;
 
@@ -134,7 +114,7 @@ public sealed class CircleTool : MapTool
         var ranges = ReadRanges(unit);
         if (ranges.Weapon is > 0f and var radius)
         {
-            Add(unit, radius, ranges.UnitName);
+            Add(unit, radius);
         }
         else
         {
@@ -157,7 +137,6 @@ public sealed class CircleTool : MapTool
         _pressPlacedCenter = _center is null;
         if (_center is null)
         {
-            _labelFullAt = null;
             _center = pointer.Point;
             _ranges = ReadRanges(pointer.Point);
         }
@@ -188,7 +167,7 @@ public sealed class CircleTool : MapTool
         }
 
         var snapped = SnappedRadius(radius);
-        Add(center, snapped ?? radius, snapped.HasValue ? _ranges.UnitName : null);
+        Add(center, snapped ?? radius);
     }
 
     public override void DrawOverlay(IMapCanvas canvas)
@@ -231,19 +210,12 @@ public sealed class CircleTool : MapTool
     private float? SnappedRadius(float radius) =>
         RangesEnabled ? _ranges.Snap(radius, _freeRadius?.Invoke() == true) : null;
 
-    private void Add(MapPoint center, float radius, string? name)
+    private void Add(MapPoint center, float radius)
     {
         var elevation = center.IsAnchored ? 0f : Context.GroundElevation(center.Position);
         var circle = new CircleShape(center, radius, elevation, Context.Color);
         Forget();
-        if (name == null)
-        {
-            Context.Shapes.Add(circle);
-        }
-        else if (!Context.Shapes.AddLabeledCircle(circle, name))
-        {
-            _labelFullAt = Capacity;
-        }
+        Context.Shapes.Add(circle);
     }
 
     private void SetEdge(Vector2 edge)
@@ -258,7 +230,6 @@ public sealed class CircleTool : MapTool
         _ranges = default;
         _threat = false;
         _noWeaponRange = false;
-        _labelFullAt = null;
         InvalidateOverlay();
     }
 }

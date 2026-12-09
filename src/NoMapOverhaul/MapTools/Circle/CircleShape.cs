@@ -13,6 +13,7 @@ public sealed class CircleShape : MapShape
     public const float CrossArm = 4f;
 
     private readonly MeasureLabel _label = new();
+    private string? _lostName;
 
     /// <param name="centerElevation">Ground height under a fixed centre, for its 3D ring. An anchored centre uses the unit's altitude.</param>
     public CircleShape(MapPoint center, float radius, float centerElevation, ShapeColor color)
@@ -49,18 +50,24 @@ public sealed class CircleShape : MapShape
     public override void Draw(IMapCanvas canvas)
     {
         var found = canvas.TryResolve(Center, out var center);
-        DrawRing(canvas, center, Radius, Center.IsAnchored, _label.Radius(Radius, canvas.Units, !found), Color);
+        var name = NameOn(canvas);
+        DrawRing(canvas, center, Radius, Center.IsAnchored, _label.Radius(Radius, canvas.Units, !found, name), Color);
     }
+
+    internal string? NameOn(IMapView view) => Center.IsAnchored && view is ICircleNames names ? names.CircleName(this) : null;
 
     /// <summary>The ring again in the 3D view, level with its centre: a unit's altitude, or the ground under a fixed point.</summary>
     public void AddWorldRing(IMapToolContext context, IWorldLabels labels)
     {
-        context.TryResolveWorld(Center, out var world);
+        var found = context.TryResolveWorld(Center, out var world);
         if (!Center.IsAnchored)
         {
             world.Y = CenterElevation;
         }
 
-        labels.Ring(world, Radius, Color, this);
+        if (labels.TryRing(world, Radius, Color, this) && NameOn(context) is { } name)
+        {
+            labels.Add(world + Vector3.UnitZ * Radius, found ? name : _lostName ??= name + MeasureLabel.LostLine, Color);
+        }
     }
 }

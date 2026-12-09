@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using NoMapOverhaul.Diagnostics;
 using NoMapOverhaul.Drawing;
+using NoMapOverhaul.MapTools.Circle;
 using TMPro;
 using UnityEngine;
 using FlatVector = System.Numerics.Vector2;
@@ -24,7 +25,7 @@ namespace NoMapOverhaul.MapTools;
 /// while it moves each label keeps its slot. On the minimap they keep clear of each other only, and move with it as it
 /// turns.
 /// </summary>
-internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, IShapeRedrawCanvas
+internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, ICircleNames
 {
     /// <summary>
     /// How the mod's other map layers are named (BaanishRunwayLayer, BaanishAirbaseLabelLayer,
@@ -130,7 +131,6 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, IShapeRedraw
     }
 
     private ShapeGraphics? _target;
-    private int _drawingId;
     /// <summary>The map's rotation when its labels and markers last stood upright, which the labels are placed for.</summary>
     private Quaternion _uprightFor = Quaternion.identity;
     private Quaternion _placedForRotation;
@@ -251,20 +251,22 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, IShapeRedraw
 
             foreach (var graphics in _graphics.Values)
             {
+                var circleName = (graphics.Shape as CircleShape)?.NameOn(_view);
                 // A drawing on units redraws only when one of them moved, its track changed or the drawing itself changed
                 // (its Revision), not on every refresh: a parked, lost or destroyed unit leaves it as it was, and
                 // teammates' drawings on such units pile up. One out of view redraws only once its units could have
                 // brought it near.
-                if (graphics.Undrawn || restyle ||
+                if (graphics.Undrawn || restyle || circleName != graphics.DrawnCircleName ||
                     ((graphics.Shape!.Revision != graphics.DrawnRevision || (tick && graphics.Live && AnchorsMoved(graphics))) &&
                      (graphics.InView || AnchorsNearView(graphics))))
                 {
                     var shape = graphics.Shape!;
                     // Nothing about the drawing itself has changed, so a ring can be the one it drew moved rather
                     // than drawn again; a ring that changed in any way is built as before.
-                    Begin(graphics, !graphics.Undrawn && !restyle && !synced, shape.Id);
+                    Begin(graphics, !graphics.Undrawn && !restyle && !synced);
                     _dimmed = shape.Channel != store.DrawingChannel && shape is not Track.TrackMark { OffNorm: true };
                     shape.Draw(this);
+                    graphics.DrawnCircleName = circleName;
                     _dimmed = false;
                     End();
                 }
@@ -281,6 +283,9 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, IShapeRedraw
                     _dimmed = false;
                     End();
                     tools[i].OverlayInvalid = false;
+                    var redrawn = tools[i].RedrawnShape?.Id ?? 0;
+                    _labelsChanged |= redrawn != overlay.RedrawnId; // a highlight moving between identical drawings changes no label text
+                    overlay.RedrawnId = redrawn;
                 }
             }
         }
@@ -354,13 +359,13 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, IShapeRedraw
         {
             if (pair.Value.InView)
             {
-                pair.Value.AddLabels(_placing, overlay: false);
+                pair.Value.AddLabels(_placing, pair.Key, overlay: false);
             }
         }
 
         foreach (var overlay in _overlays)
         {
-            overlay!.AddLabels(_placing, overlay: true);
+            overlay!.AddLabels(_placing, overlay.RedrawnId, overlay: true);
         }
 
         var across = toUpright * Vector3.right;
@@ -477,6 +482,8 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, IShapeRedraw
         box = default;
         return false;
     }
+
+    public string? CircleName(CircleShape circle) => circle.NameOn(_view);
 
     public bool TryResolve(MapPoint point, out FlatVector position)
     {
@@ -653,23 +660,12 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, IShapeRedraw
     {
         Local(anchor.Point);
         var shade = Shade(color);
-        var label = _target!.NextLabel();
-        _labelsChanged |= label.Placement.Order != _drawingId;
-        label.Placement.Order = _drawingId;
-        var change = label.Set(anchor.Scaled(_anchorFactor), text, _labelSize,
+        var change = _target!.NextLabel().Set(anchor.Scaled(_anchorFactor), text, _labelSize,
             shade, accent?.Line ?? -1,
             accent is { } a ? Shade(new ShapeColor(a.Color.R, a.Color.G, a.Color.B, color.A)) : shade,
             _labelRim, _hudStyle, _inverseScale, _labelScale, glide);
         _labelsChanged |= change == LabelChange.Changed;
         _labelsMoved |= change == LabelChange.Moved;
-    }
-
-    void IShapeRedrawCanvas.Redraw(MapShape shape, IMapCanvas styled)
-    {
-        var previousId = _drawingId;
-        _drawingId = shape.Id;
-        shape.Draw(styled);
-        _drawingId = previousId;
     }
 
     /// <summary>A scene change destroys the map and our layer with it, so a missing layer means every cached graphic is gone too.</summary>
@@ -792,11 +788,10 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, IShapeRedraw
     }
 
     /// <summary>Starts a draw into <paramref name="graphics"/>, which may move the rings it drew last time when nothing but where they sit has changed.</summary>
-    private void Begin(ShapeGraphics graphics, bool moving, int drawingId = 0)
+    private void Begin(ShapeGraphics graphics, bool moving)
     {
         graphics.Begin(moving, _strokeSize);
         _target = graphics;
-        _drawingId = drawingId;
     }
 
     private void End()
@@ -949,6 +944,7 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, IShapeRedraw
 
         /// <summary>The shape's <see cref="MapShape.Revision"/> when it was last drawn.</summary>
         public int DrawnRevision { get; private set; }
+        public string? DrawnCircleName { get; set; }
 
         /// <summary>The stored shape this draws, or null for a tool's overlay. A different one draws on the next render.</summary>
         public MapShape? Shape
@@ -963,6 +959,9 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, IShapeRedraw
                 }
             }
         }
+
+        /// <summary>For a tool's overlay, the id of the stored shape it draws again (<see cref="MapTool.RedrawnShape"/>), or 0.</summary>
+        public int RedrawnId { get; set; }
 
         public void Begin(bool moving, (float Half, float Feather) stroke)
         {
@@ -1096,11 +1095,12 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, IShapeRedraw
         public PlacedLabel? TryGetPlacement(int index) => index < _labelsUsed ? _labels[index].Placement : null;
 
         /// <summary>This draw's labels, for the layer to place.</summary>
-        public void AddLabels(List<MapLabel> into, bool overlay)
+        public void AddLabels(List<MapLabel> into, int order, bool overlay)
         {
             for (var i = 0; i < _labelsUsed; i++)
             {
                 var label = _labels[i];
+                label.Placement.Order = order;
                 label.Placement.Overlay = overlay;
                 into.Add(label);
             }

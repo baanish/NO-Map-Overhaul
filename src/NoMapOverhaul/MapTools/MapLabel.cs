@@ -235,7 +235,7 @@ internal sealed class MapLabel
         }
         else
         {
-            _noteText.Add(_note!, _glyphs, _color, _rim, ToUnity(Placement.Center), Placement.MirrorOf != null);
+            _noteText.Add(_note!, _glyphs, _color, _rim, ToUnity(Placement.Center));
         }
     }
 

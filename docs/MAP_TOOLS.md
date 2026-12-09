@@ -118,9 +118,9 @@ Put the centre on a unit and the circle follows it. The game's tooltip and range
 
 Double-tap the Circle key (`2` by default), then click a unit to draw a threat circle at the outside edge of its red weapon ring. If no weapon ring is visible, Circle tells you and leaves threat mode armed. Right click to cancel. Turn off **Circle range assist** to draw without snapping or threat circles.
 
-Snapped and threat circles put the unit's short name beside its icon. Undo or erase either drawing to remove both. Free circles don't add a name.
+The largest circle on each unit shows its short name on the rim, including circles drawn with Alt. Smaller circles still show their radius. Undo or erase the largest circle and its name moves to the next-largest. Teammates on this version see the name too. Older compatible builds see the circle without the name.
 
-Each circle also shows in the 3D view as a thin ring, level with its centre: at the unit's altitude, or on the ground. Turn this off with **Circles in 3D view**. The 3D view shows the 16 newest circles.
+Each circle also shows in the 3D view as a thin ring, level with its centre: at the unit's altitude, or on the ground. The named circle shows the name on its north rim. Turn both off with **Circles in 3D view**. The 3D view draws up to 16 rings.
 
 ## Eraser, undo, and clear
 

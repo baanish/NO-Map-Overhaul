@@ -1,15 +1,11 @@
 using System.Collections.Generic;
 using System.Numerics;
+using NoMapOverhaul.MapTools.Circle;
 
 namespace NoMapOverhaul.MapTools;
 
-internal interface IShapeRedrawCanvas
-{
-    void Redraw(MapShape shape, IMapCanvas styled);
-}
-
 /// <summary>Passes draw calls through with one colour, to draw a stored shape again: the eraser's highlight, the recolour tool's preview.</summary>
-internal sealed class RecolorCanvas : IMapCanvas
+internal sealed class RecolorCanvas : IMapCanvas, ICircleNames
 {
     private IMapCanvas _inner = null!;
     private ShapeColor _color;
@@ -19,19 +15,13 @@ internal sealed class RecolorCanvas : IMapCanvas
     public float TextSize => _inner.TextSize;
     public MapPoint? OwnAircraft => _inner.OwnAircraft;
 
+    public string? CircleName(CircleShape circle) => circle.NameOn(_inner);
+
     public RecolorCanvas Over(IMapCanvas inner, ShapeColor color)
     {
         _inner = inner;
         _color = color;
         return this;
-    }
-
-    public void Redraw(MapShape shape)
-    {
-        if (_inner is IShapeRedrawCanvas redraw)
-            redraw.Redraw(shape, this);
-        else
-            shape.Draw(this);
     }
 
     public bool TryResolve(MapPoint point, out Vector2 position) => _inner.TryResolve(point, out position);
