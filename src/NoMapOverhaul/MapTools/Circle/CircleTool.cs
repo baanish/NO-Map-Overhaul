@@ -86,8 +86,13 @@ public sealed class CircleTool : MapTool
             Forget();
         }
 
-        if (_center is not null && (free != _wasFree || useRanges != _usedRanges))
+        if (_center is { } center && (free != _wasFree || useRanges != _usedRanges))
         {
+            if (useRanges && !_usedRanges)
+            {
+                _ranges = ReadRanges(center);
+            }
+
             InvalidateOverlay();
         }
 
