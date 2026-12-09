@@ -377,7 +377,7 @@ public sealed class Plugin : BaseUnityPlugin
         ShutdownStep(_wind.Reset);
         ShutdownStep(_boundaryOverlay.Reset);
         ShutdownStep(_labelOverlay.Reset);
-        ShutdownStep(_mapTools.Reset);
+        ShutdownStep(() => _mapTools.Reset(gameQuitting));
         ShutdownStep(_ownEmergency.Reset);
         _approach = null;
         ShutdownStep(() => _perfTest.Shutdown(moveMap: !gameQuitting));
