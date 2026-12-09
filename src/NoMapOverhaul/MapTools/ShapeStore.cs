@@ -82,11 +82,14 @@ public sealed class ShapeStore
     internal bool AddLabeledCircle(CircleShape circle, string label) =>
         Add(circle, new TextNote(circle.Center, circle.CenterElevation, label, circle.Color));
 
+    internal bool HasRoomFor(int shapes, int points) =>
+        _history[_current].Length <= MaxShapes - shapes && PointCount + points <= MaxPoints;
+
     private bool Add(MapShape shape, TextNote? label)
     {
         var shapes = _history[_current];
         var count = label is null ? 1 : 2;
-        if (Array.IndexOf(shapes, shape) >= 0 || shapes.Length > MaxShapes - count || PointCount + shape.PointCount > MaxPoints)
+        if (Array.IndexOf(shapes, shape) >= 0 || !HasRoomFor(count, shape.PointCount))
         {
             return false;
         }

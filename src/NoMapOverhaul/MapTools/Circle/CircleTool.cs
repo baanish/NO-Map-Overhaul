@@ -47,16 +47,31 @@ public sealed class CircleTool : MapTool
     private (int Version, int MaxShapes, int MaxPoints) Capacity =>
         (Context.Shapes.Version, Context.Shapes.MaxShapes, Context.Shapes.MaxPoints);
 
+    private bool LabelFull
+    {
+        get
+        {
+            if (_labelFullAt is not { } failedAt)
+                return false;
+
+            var capacity = Capacity;
+            if (capacity != failedAt)
+                _labelFullAt = Context.Shapes.HasRoomFor(shapes: 2, points: 0) ? null : capacity;
+
+            return _labelFullAt.HasValue;
+        }
+    }
+
     public override string Status =>
         Context.Shapes.IsFull ? string.Empty
-        : Capacity == _labelFullAt ? "Make room for the circle and its label."
+        : LabelFull ? "Make room for the circle and its label."
         : _threat && _noWeaponRange ? "No visible weapon range. Click another unit."
         : _threat ? "Threat circle: click a unit with a weapon ring."
         : _center is null ? "Drag from the centre, or click centre then edge."
         : RangesEnabled ? "Click the edge. Hold Alt for a free radius."
         : "Click the edge.";
 
-    public override bool Warning => _noWeaponRange || Capacity == _labelFullAt;
+    public override bool Warning => _noWeaponRange || LabelFull;
 
     private bool RangesEnabled => _readRanges != null && _rangesEnabled?.Invoke() != false;
 

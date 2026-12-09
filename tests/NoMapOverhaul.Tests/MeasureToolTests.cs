@@ -413,10 +413,13 @@ internal static class MeasureToolTests
         Click(tool, At(21000f, 1000f));
         Expect(map.Shapes.Shapes is [CircleShape { Radius: 20000f }] && !tool.Warning, "expected a free circle to use the last slot without a label");
 
-        map.Shapes.MaxShapes = 2;
         Click(tool, OnUnit(map, 9));
         Click(tool, At(26000f, 1000f));
-        Expect(tool.Warning, "expected the capacity warning while only one drawing fits");
+        Expect(tool.Warning, "expected the capacity warning at the limit");
+        map.Shapes.MaxShapes = 2;
+        Expect(tool.Warning, "expected the warning to stay while only one drawing fits");
+        map.Shapes.MaxPoints = 100;
+        Expect(tool.Warning, "expected changing the pen-point limit not to clear the shape warning");
         map.Shapes.MaxShapes = 3;
         Expect(!tool.Warning, "expected raising the limit to clear the warning without changing any drawings");
         Click(tool, OnUnit(map, 9));
