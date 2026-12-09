@@ -114,9 +114,11 @@ Press on the centre and drag out to the radius, or click the centre and then the
 
 ![A range circle drawn as a ring on the ground in the 3D view](images/hud-ring.jpg)
 
-Put the centre on a unit and the circle follows it. The game's tooltip and range rings stay visible while you set the radius. Move the edge near one of those rings to snap to it. The preview shows the unit's name and the snapped radius. Hold **Alt** to draw at the cursor instead.
+Put the centre on a unit and the circle follows it. The game's tooltip and range rings stay visible while you set the radius. Move the edge near either ring to snap to the outside edge of its glow. This leaves a small margin beyond the game's range. The preview shows the unit's short name and the radius you'll draw. Hold **Alt** to draw at the cursor instead.
 
-Double-tap the Circle key (`2` by default), then click a unit to draw a circle at its red weapon range ring. If the unit has no visible weapon range, Circle tells you and leaves threat mode armed. Right click to cancel. Turn off **Circle range assist** to draw without snapping or threat circles.
+Double-tap the Circle key (`2` by default), then click a unit to draw a threat circle at the outside edge of its red weapon ring. If no weapon ring is visible, Circle tells you and leaves threat mode armed. Right click to cancel. Turn off **Circle range assist** to draw without snapping or threat circles.
+
+Snapped and threat circles put the unit's short name beside its icon. Undo or erase either drawing to remove both. Free circles don't add a name.
 
 Each circle also shows in the 3D view as a thin ring, level with its centre: at the unit's altitude, or on the ground. Turn this off with **Circles in 3D view**. The 3D view shows the 16 newest circles.
 

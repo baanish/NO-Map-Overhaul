@@ -74,16 +74,23 @@ internal sealed class MapIconHover
         map.DisplayTooltip(icon);
         _shown = icon;
 
-        var diameterPerMeter = 2f * map.MetersToPixels() * map.mapImage.transform.localScale.x;
-        if (diameterPerMeter <= 0f)
+        if (map.mapDisplayFactor <= 0f || map.iconLayer == null)
         {
             return default;
         }
 
-        float Radius(System.Reflection.FieldInfo? field) =>
-            field?.GetValue(tooltip) is Image image && image.isActiveAndEnabled && image.sprite == thin
-                ? image.rectTransform.localScale.x / diameterPerMeter
-                : 0f;
+        var iconSpace = map.iconLayer.transform;
+        float Radius(System.Reflection.FieldInfo? field)
+        {
+            if (field?.GetValue(tooltip) is not Image image || !image.isActiveAndEnabled || image.sprite != thin)
+            {
+                return 0f;
+            }
+
+            var horizontal = Vector3.right * image.rectTransform.rect.width;
+            var diameter = iconSpace.InverseTransformVector(image.rectTransform.TransformVector(horizontal)).magnitude;
+            return CircleRanges.GradientEdgeRadius(diameter, map.mapDisplayFactor);
+        }
 
         return new CircleRanges(icon.unit.definition.unitName ?? "Unit", Radius(WeaponCircle), Radius(DetectionCircle));
     }

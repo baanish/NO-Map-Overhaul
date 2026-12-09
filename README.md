@@ -28,7 +28,7 @@ It doesn't guess which way you'll land. It always shows the end you're closest t
 On the full map, click **Tools** or press `H` to open a menu of planning tools beside the map. The number keys pick a tool:
 
 1. **Bearing/range** draws an arrow labelled with its bearing and range. End it on a contact and the label adds the contact's altitude, like a BRA call, and follows it.
-2. **Circle** draws a range ring on the map and in the 3D view. Snap it to a unit's range ring, or double-tap the Circle key and click the unit to draw its visible weapon range.
+2. **Circle** draws a range ring on the map and in the 3D view. Snap to the outer edge of a unit's range ring, or double-tap Circle and click the unit to mark its red weapon ring. Both label the unit.
 3. **Text** places a note. Put it on a contact to tag it, and the tag follows the contact.
 4. **Pen** draws freehand lines, or straight lines with Shift held.
 5. **Waypoint** builds a numbered route, with the next two waypoints labelled in the 3D view.

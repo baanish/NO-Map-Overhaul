@@ -97,7 +97,7 @@ internal sealed class ModSettings
         OtherChannelsBrightness = Bind(SettingSections.MapToolsDrawing, "OtherChannelsBrightness", 0.6f, "Other channels brightness", "Brightness of drawings on a channel other than the one you're drawing to, as a share of their own colour. 1 keeps their colour.", new AcceptableValueRange<float>(0f, 1f));
         MapToolLineWidth = Bind(SettingSections.MapToolsDrawing, "LineWidth", 1.5f, "Line width", "Width of drawn lines, in map icon units. Arrowheads grow with it.", new AcceptableValueRange<float>(0.5f, 8f), advanced: true);
         MapToolStraightPen = Bind(SettingSections.MapToolsDrawing, "StraightPen", true, "Straight pen lines", "Hold either Shift key to draw straight segments with Pen.");
-        MapToolCircleRanges = Bind(SettingSections.MapToolsDrawing, "CircleRanges", true, "Circle range assist", "Snap to a unit's range rings and double-tap the Circle key for a threat circle.");
+        MapToolCircleRanges = Bind(SettingSections.MapToolsDrawing, "CircleRanges", true, "Circle range assist", "Snap to the outer edge of a unit's range ring and label it. Double-tap the Circle key for a threat circle.");
         MapToolTextSize = Bind(SettingSections.MapToolsDrawing, "TextSize", 10f, "Text size", "Size of text the tools draw on the map.", new AcceptableValueRange<float>(4f, 64f), advanced: true);
 
         MapToolWaypointReachKm = Bind(SettingSections.MapToolsWaypoints, "WaypointReachKm", 2.5f, "Reached within (km)", "A waypoint counts as reached once you fly within this distance of it, and the route moves on to the next. NOAutopilot's default.", new AcceptableValueRange<float>(0.1f, 20f), advanced: true);

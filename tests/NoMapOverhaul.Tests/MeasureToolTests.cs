@@ -3,6 +3,7 @@ using NoMapOverhaul.MapTools;
 using NoMapOverhaul.MapTools.BearingRange;
 using NoMapOverhaul.MapTools.Circle;
 using NoMapOverhaul.MapTools.Eraser;
+using NoMapOverhaul.MapTools.Text;
 using NoMapOverhaul.Tracking;
 using static NoMapOverhaul.Tests.Program;
 
@@ -28,9 +29,13 @@ internal static class MeasureToolTests
         ("dragging from the centre draws a circle", DraggingDrawsCircle),
         ("clicking the centre then the edge draws a circle", ClickCenterThenEdge),
         ("clicking the centre again cancels a circle", ClickingCenterAgainCancels),
+        ("stock gradient edges project from the ring rect, not the configured ranges", CircleGradientEdges),
         ("circle range snap uses the nearest ring within ten percent", CircleSnapWindow),
         ("circle preview and placement snap to the centre unit unless Alt is held", CircleAltBypassesSnap),
         ("double-tapping Circle places the weapon ring, not the detection ring", ThreatCircleUsesWeaponRing),
+        ("range labels use short names without losing unit distinctions", CircleShortNames),
+        ("a range circle and its label share one history step and erase together", CircleLabelHistory),
+        ("a range circle requires space for both the ring and its label", CircleLabelAtCap),
         ("a circle's centre follows its unit and freezes when lost", CircleFollowsUnit),
         ("a circle holds the centre unit while dragging and releases it on completion", CircleHoldsUnitDuringDrag),
         ("a circle holds the centre unit between clicks and releases it on cancellation", CircleHoldsUnitUntilCancelled),
@@ -245,6 +250,20 @@ internal static class MeasureToolTests
         Expect(map.Shapes.Shapes.Count == 0, "expected the cancelled circle to start over from a new centre");
     }
 
+    private static void CircleGradientEdges()
+    {
+        const float mapWidthMeters = 100000f;
+        const float stockUnitsPerMeter = 950f / mapWidthMeters;
+        const float iconUnitsPerMeter = 900f / mapWidthMeters;
+        var weapon = CircleRanges.GradientEdgeRadius(2f * 15000f * stockUnitsPerMeter, iconUnitsPerMeter);
+        var detection = CircleRanges.GradientEdgeRadius(2f * 25000f * stockUnitsPerMeter, iconUnitsPerMeter);
+        Expect(MathF.Abs(weapon - 15833.333f) < 0.01f, "expected the weapon gradient to end at 15,833.33 m");
+        Expect(MathF.Abs(detection - 26388.889f) < 0.01f, "expected the detection gradient to end at 26,388.89 m");
+        var ranges = new CircleRanges("Boltstrike", weapon, detection);
+        Expect(ranges.Snap(17200f, false) == weapon, "expected the snap window above the configured weapon range");
+        Expect(ranges.Snap(14000f, false) is null, "expected no snap inside the old window but too far from the visible rim");
+    }
+
     private static void CircleSnapWindow()
     {
         var ranges = new CircleRanges("Boltstrike", 15000f, 17000f);
@@ -262,18 +281,20 @@ internal static class MeasureToolTests
         var map = new FakeMap { Units = DistanceUnit.Kilometres };
         map.Positions[9] = Vector3.Zero;
         var alt = false;
-        var tool = new CircleTool(map, id => id == 9 ? new CircleRanges("Boltstrike", 15000f, 22000f) : default,
+        var weapon = CircleRanges.GradientEdgeRadius(285f, 0.009f);
+        var tool = new CircleTool(map, id => id == 9 ? new CircleRanges("T9K41 Boltstrike", weapon, 22000f) : default,
             freeRadius: () => alt);
         Expect(tool.Options.Count == 0, "expected no preset buttons");
         tool.OnPointerDown(OnUnit(map, 9));
-        var edge = At(14100, 0);
+        var edge = At(17200, 0);
         tool.OnPointerDrag(edge);
         var snapped = new RecordingCanvas(map);
         tool.DrawOverlay(snapped);
-        Expect(snapped.Circles is [{ Radius: 15000f }], "expected the drag to snap to the weapon ring");
-        ExpectText(snapped.Labels[0].Text, "Boltstrike range, 15km");
+        Expect(snapped.Circles is [{ Radius: var previewRadius }] && previewRadius == weapon, "expected the drag to snap to the weapon rim");
+        ExpectText(snapped.Labels[0].Text, "Boltstrike range, 16km");
         tool.OnPointerUp(edge);
-        Expect(Draw(map).Circles is [{ Radius: 15000f }], "expected the stored circle to keep the snapped radius");
+        Expect(Draw(map).Circles is [{ Radius: var placedRadius }] && placedRadius == weapon, "expected the stored circle to keep the snapped radius");
+        Expect(map.Shapes.Shapes is [CircleShape, TextNote { Text: "Boltstrike", At.UnitId: 9 }], "expected a label on the snapped centre");
 
         tool.OnPointerDown(OnUnit(map, 9));
         tool.OnPointerDrag(edge);
@@ -283,10 +304,12 @@ internal static class MeasureToolTests
         Expect(TakeOverlayInvalid(tool), "expected Alt to refresh the preview even without mouse movement");
         var free = new RecordingCanvas(map);
         tool.DrawOverlay(free);
-        Expect(free.Circles is [{ Radius: 14100f }], "expected Alt to keep the cursor radius");
-        ExpectText(free.Labels[0].Text, "14km");
+        Expect(free.Circles is [{ Radius: 17200f }], "expected Alt to keep the cursor radius");
+        ExpectText(free.Labels[0].Text, "17km");
         tool.OnPointerUp(edge);
-        Expect(Draw(map).Circles is [{ Radius: 15000f }, { Radius: 14100f }], "expected Alt to keep the free radius on release");
+        Expect(Draw(map).Circles is [{ Radius: var savedWeapon }, { Radius: 17200f }] && savedWeapon == weapon,
+            "expected Alt to keep the free radius on release");
+        Expect(map.Shapes.Shapes is [CircleShape, TextNote, CircleShape], "expected no label for an Alt placement");
     }
 
     private static void ThreatCircleUsesWeaponRing()
@@ -300,14 +323,61 @@ internal static class MeasureToolTests
         Expect(!tool.OnKeyPress(1f) && tool.CapturesDrag, "expected the first press to leave Circle in drag mode");
         Expect(tool.OnKeyPress(1.2f) && !tool.CapturesDrag && tool.InProgress, "expected a double tap to arm a threat circle");
         tool.OnClick(OnUnit(map, 10));
-        Expect(map.Shapes.Shapes.Count == 0 && tool.InProgress, "expected a detection-only unit to leave threat mode armed");
+        Expect(map.Shapes.Shapes.Count == 0 && tool.InProgress && tool.Warning, "expected a detection-only unit to warn and leave threat mode armed");
         ExpectText(tool.Status, "No visible weapon range. Click another unit.");
         tool.OnClick(OnUnit(map, 9));
-        Expect(map.Shapes.Shapes is [CircleShape { Radius: 15000f, Center.UnitId: 9 }], "expected the weapon ring anchored to the clicked unit");
-        Expect(!tool.InProgress && tool.CapturesDrag, "expected to return to drag mode");
+        Expect(map.Shapes.Shapes is [CircleShape { Radius: 15000f, Center.UnitId: 9 }, TextNote { Text: "Boltstrike", At.UnitId: 9 }],
+            "expected a labelled weapon ring anchored to the clicked unit");
+        Expect(!tool.InProgress && tool.CapturesDrag && !tool.Warning, "expected to clear the warning and return to drag mode");
 
         enabled = false;
         Expect(!tool.OnKeyPress(2f) && !tool.OnKeyPress(2.2f) && tool.CapturesDrag, "expected assist off to block threat mode");
+    }
+
+    private static void CircleShortNames()
+    {
+        ExpectText(CircleRanges.ShortUnitName("T9K41 Boltstrike"), "Boltstrike");
+        ExpectText(CircleRanges.ShortUnitName("Argus Class Frigate"), "Argus");
+        ExpectText(CircleRanges.ShortUnitName("AeroSentry SPAAG"), "SPAAG");
+        ExpectText(CircleRanges.ShortUnitName("HLT Radar Truck"), "Radar Truck");
+        ExpectText(CircleRanges.ShortUnitName("AFV6 APC"), "AFV6 APC");
+        ExpectText(CircleRanges.ShortUnitName("AFV8 APC"), "AFV8 APC");
+        ExpectText(CircleRanges.ShortUnitName("AT-145 Emplacement"), "AT-145");
+    }
+
+    private static void CircleLabelHistory()
+    {
+        var store = new ShapeStore { DrawingChannel = "alpha" };
+        var color = ShapeColor.Palette[0];
+        var circle = new CircleShape(new MapPoint(new Vector2(50, 50), 9), 15000f, 0f, color);
+        var note = new TextNote(circle.Center, circle.CenterElevation, "Independent", color);
+        Expect(store.Add(note) && store.AddLabeledCircle(circle, "Boltstrike"), "expected both placements to fit");
+        Expect(store.Shapes[2] is TextNote { Channel: "alpha" }, "expected the label to share the circle's channel");
+        var label = store.Shapes[2];
+        Expect(store.Undo() && store.Shapes is [TextNote surviving] && surviving == note, "expected one undo to take the whole pair");
+        Expect(store.Redo() && store.Shapes is [TextNote, CircleShape, TextNote], "expected one redo to restore the whole pair");
+        Expect(store.Remove(label) && store.Shapes is [TextNote], "expected erasing the label to take its circle only");
+        Expect(store.Undo() && store.Remove(circle) && store.Shapes is [TextNote], "expected erasing the circle to take its label only");
+    }
+
+    private static void CircleLabelAtCap()
+    {
+        var map = new FakeMap();
+        map.Shapes.MaxShapes = 1;
+        map.Positions[9] = new Vector3(1000, 0, 1000);
+        var tool = new CircleTool(map, _ => new CircleRanges("HLT Radar Truck", 0f, 25000f));
+        Click(tool, OnUnit(map, 9));
+        Click(tool, At(26000f, 1000f));
+        Expect(map.Shapes.Shapes.Count == 0 && !map.Shapes.CanUndo && tool.Warning, "expected no partial placement when only one drawing fits");
+        Click(tool, OnUnit(map, 9));
+        Click(tool, At(21000f, 1000f));
+        Expect(map.Shapes.Shapes is [CircleShape { Radius: 20000f }] && !tool.Warning, "expected a free circle to use the last slot without a label");
+
+        map.Shapes.MaxShapes = 3;
+        Click(tool, OnUnit(map, 9));
+        Click(tool, At(26000f, 1000f));
+        Expect(map.Shapes.Shapes is [CircleShape, CircleShape { Radius: 25000f }, TextNote { Text: "Radar Truck" }],
+            "expected two clicks to place the detection ring and its label when both fit");
     }
 
     private static void CircleFollowsUnit()

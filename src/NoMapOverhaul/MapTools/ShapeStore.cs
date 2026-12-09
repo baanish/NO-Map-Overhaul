@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using NoMapOverhaul.MapTools.Circle;
+using NoMapOverhaul.MapTools.Text;
 
 namespace NoMapOverhaul.MapTools;
 
@@ -75,19 +77,33 @@ public sealed class ShapeStore
     public bool Contains(MapShape shape) => Array.IndexOf(_history[_current], shape) >= 0;
 
     /// <summary>False, and nothing changes, when the shape is already here or would pass a cap.</summary>
-    public bool Add(MapShape shape)
+    public bool Add(MapShape shape) => Add(shape, null);
+
+    internal bool AddLabeledCircle(CircleShape circle, string label) =>
+        Add(circle, new TextNote(circle.Center, circle.CenterElevation, label, circle.Color));
+
+    private bool Add(MapShape shape, TextNote? label)
     {
         var shapes = _history[_current];
-        if (Array.IndexOf(shapes, shape) >= 0 || shapes.Length >= MaxShapes || PointCount + shape.PointCount > MaxPoints)
+        var count = label is null ? 1 : 2;
+        if (Array.IndexOf(shapes, shape) >= 0 || shapes.Length > MaxShapes - count || PointCount + shape.PointCount > MaxPoints)
         {
             return false;
         }
 
         shape.Id = _nextId++;
         shape.Channel = DrawingChannel;
-        var next = new MapShape[shapes.Length + 1];
+        var next = new MapShape[shapes.Length + count];
         shapes.CopyTo(next, 0);
         next[shapes.Length] = shape;
+        if (label is not null)
+        {
+            label.Id = _nextId++;
+            label.Channel = shape.Channel;
+            label.CircleId = shape.Id;
+            next[shapes.Length + 1] = label;
+        }
+
         Commit(next);
         return true;
     }
@@ -101,7 +117,20 @@ public sealed class ShapeStore
             return false;
         }
 
-        Commit(Without(shapes, index));
+        if (shape is TextNote { CircleId: > 0 } label && index > 0 && shapes[index - 1].Id == label.CircleId)
+        {
+            Commit(Without(shapes, index - 1, 2));
+        }
+        else if (shape is CircleShape && index + 1 < shapes.Length &&
+                 shapes[index + 1] is TextNote nextLabel && nextLabel.CircleId == shape.Id)
+        {
+            Commit(Without(shapes, index, 2));
+        }
+        else
+        {
+            Commit(Without(shapes, index, 1));
+        }
+
         return true;
     }
 
@@ -281,11 +310,11 @@ public sealed class ShapeStore
         Version++;
     }
 
-    private static MapShape[] Without(MapShape[] shapes, int index)
+    private static MapShape[] Without(MapShape[] shapes, int index, int count)
     {
-        var next = new MapShape[shapes.Length - 1];
+        var next = new MapShape[shapes.Length - count];
         Array.Copy(shapes, 0, next, 0, index);
-        Array.Copy(shapes, index + 1, next, index, shapes.Length - index - 1);
+        Array.Copy(shapes, index + count, next, index, next.Length - index);
         return next;
     }
 
