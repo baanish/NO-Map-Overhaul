@@ -8,7 +8,7 @@ Automated checks come first, then in-game checks. A screenshot from one flight s
 dotnet run --project tests/NoMapOverhaul.Tests -c Release
 ```
 
-527 tests pass. They cover:
+530 tests pass. They cover:
 
 - the approach: nothing beyond range, the closer end from either side and over the runway, a base leg flown side-on, the nearest of parallel and crossing runways, a one-way runway giving only its landing end, and a targeted end winning at any range or with no aircraft;
 - the approach line's layout: dashes, marks, and numbers in kilometres, nautical miles, and statute miles, the first mark's unit, the mark cap, and numbers and then marks hiding as the map zooms out;
@@ -30,7 +30,7 @@ dotnet run --project tests/NoMapOverhaul.Tests -c Release
 - the eraser with shared drawings: picking the nearest of shared and local shapes and breaking ties, skipping invisible geometry while a shape at alpha 1 stays selectable, refusing a read-only shape under an overlap, permission changing while the cursor stays still, refusing a stale reference, safe callback defaults, and remote requests keeping received drawings and local history;
 - who drew the drawing under the cursor: a teammate's owner by name, no one for your own, `Teammate` when the roster has no name, and one roster lookup per drawing pointed at;
 - the waypoint route: when a waypoint counts as reached or passed, advancing, restarting, progress across undo, an erase, and undoing back to an older route, progress coming back after the perf test, a destroyed unit's waypoints leaving the route with the same waypoint next from every place along it and on a route erased or replaced before the kill and undone back, no undo or redo bringing one back, a route left empty going, the numbered drawing, and the 3D label text;
-- the pen: point spacing, simplifying, the point budget, straight drags and switching to and from freehand, Shift-click extending only an existing stroke on the selected channel, and undo and erase;
+- the pen: point spacing, simplifying, the point budget, straight drags and switching to and from freehand, releasing Shift without moving the pointer, extending the current stroke after undo or cancellation, Shift-click with map drift or at the drawing limit, and erase;
 - text notes: typing, Escape, Backspace, the length cap, and placing;
 - notes on units: a click putting the note on a unit, following it, reading lost while stale and resuming, going when the unit is destroyed, and undo, redo, and undoing a Clear never bringing it back;
 - bearing and range, and circles: clicks and drags, cancelling, presets, holding the centre unit for the tooltip until completion or cancellation, the edge staying at the cursor beside a unit, following a unit and freezing when it's lost, the 3D labels and rings, and the Bearing/range key's double tap measuring from your aircraft;

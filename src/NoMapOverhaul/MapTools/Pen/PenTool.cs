@@ -23,7 +23,9 @@ public sealed class PenTool : MapTool
 
     private readonly List<Vector2> _points = new();
     private readonly Func<bool>? _straightModifier;
-    private PenStroke? _lastStroke;
+    private readonly Func<Vector2>? _screenPointer;
+    private int _lastStrokeId;
+    private Vector2 _mouseDown;
     private bool _shiftClick;
     private bool _straightEnd;
     private bool _drawing;
@@ -34,10 +36,11 @@ public sealed class PenTool : MapTool
     private float _gapSquared;
     private float _tolerance;
 
-    public PenTool(IMapToolContext context, Func<bool>? straightModifier = null)
+    public PenTool(IMapToolContext context, Func<bool>? straightModifier = null, Func<Vector2>? screenPointer = null)
         : base(context)
     {
         _straightModifier = straightModifier;
+        _screenPointer = screenPointer;
     }
 
     public override string Name => "Pen";
@@ -54,15 +57,14 @@ public sealed class PenTool : MapTool
 
     public override bool Warning => _stopped || _limitedAt == Context.Shapes.Version;
 
-    public override void OnDeactivate()
-    {
-        Drop();
-        _lastStroke = null;
-    }
+    public override void OnActivate() => _lastStrokeId = 0;
+
+    public override void OnDeactivate() => Drop();
 
     public override void OnMissionStart()
     {
         OnDeactivate();
+        _lastStrokeId = 0;
         _limitedAt = null;
     }
 
@@ -73,7 +75,8 @@ public sealed class PenTool : MapTool
         var shapes = Context.Shapes;
         _room = shapes.MaxPoints - shapes.PointCount;
         _limitedAt = _room < 1 ? shapes.Version : null;
-        if (_limitedAt != null || shapes.IsFull)
+        var shift = _straightModifier?.Invoke() == true;
+        if (_limitedAt != null || (shapes.IsFull && (!shift || LastStroke(shapes) == null)))
         {
             return;
         }
@@ -83,7 +86,8 @@ public sealed class PenTool : MapTool
         _gapSquared = MinPointGap * metersPerUnit * (MinPointGap * metersPerUnit);
         _tolerance = Tolerance * metersPerUnit;
         _points.Add(pointer.Position);
-        _shiftClick = _straightModifier?.Invoke() == true;
+        _shiftClick = shift;
+        _mouseDown = shift && _screenPointer != null ? _screenPointer() : pointer.Position;
         _drawing = true;
     }
 
@@ -105,8 +109,7 @@ public sealed class PenTool : MapTool
 
         MoveStroke(pointer.Position);
         var shapes = Context.Shapes;
-        var previous = _shiftClick && _lastStroke is { } last && last.Channel == shapes.DrawingChannel && shapes.Contains(last)
-            ? last : null;
+        var previous = _shiftClick ? LastStroke(shapes) : null;
         if (previous != null)
         {
             if (pointer.Position == previous.Points[previous.PointCount - 1])
@@ -121,6 +124,10 @@ public sealed class PenTool : MapTool
         }
         else
         {
+            if (_shiftClick)
+            {
+                _points[0] = pointer.Position;
+            }
             StrokeSimplifier.Simplify(_points, _tolerance);
         }
 
@@ -130,7 +137,7 @@ public sealed class PenTool : MapTool
         InvalidateOverlay();
         if (previous == null ? shapes.Add(stroke) : shapes.Replace(previous, stroke))
         {
-            _lastStroke = stroke;
+            _lastStrokeId = stroke.Id;
         }
         else if (!shapes.IsFull)
         {
@@ -143,10 +150,45 @@ public sealed class PenTool : MapTool
         }
     }
 
+    private PenStroke? LastStroke(ShapeStore shapes)
+    {
+        if (_lastStrokeId != 0)
+        {
+            var drawings = shapes.Shapes;
+            for (var i = drawings.Count - 1; i >= 0; i--)
+            {
+                if (drawings[i] is PenStroke pen && pen.Id == _lastStrokeId && pen.Channel == shapes.DrawingChannel)
+                {
+                    return pen;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    internal void ObserveModifier()
+    {
+        if ((_straightEnd || _shiftClick) && _straightModifier?.Invoke() != true)
+        {
+            _straightEnd = false;
+            _shiftClick = false;
+        }
+    }
+
     private void MoveStroke(Vector2 point)
     {
         var straight = _straightModifier?.Invoke() == true;
-        _shiftClick &= straight && Vector2.DistanceSquared(point, _points[0]) < _gapSquared;
+        if (_shiftClick)
+        {
+            var gap = _screenPointer == null ? _gapSquared : MinPointGap * MinPointGap;
+            _shiftClick = straight && Vector2.DistanceSquared(_screenPointer?.Invoke() ?? point, _mouseDown) < gap;
+            if (_shiftClick)
+            {
+                return;
+            }
+        }
+
         if (straight && _straightEnd)
         {
             var end = _points.Count - 1;

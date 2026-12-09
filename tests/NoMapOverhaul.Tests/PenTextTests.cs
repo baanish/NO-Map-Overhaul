@@ -22,8 +22,11 @@ internal static class PenTextTests
         ("a pen click leaves a dot", PenClickLeavesDot),
         ("Shift drag keeps the start and the cursor even with a two point budget", ShiftDragKeepsEndpoints),
         ("Shift during a drag keeps the freehand prefix and release resumes freehand", ShiftDuringDrag),
+        ("releasing Shift with the pointer still finishes the current segment", ShiftReleaseKeepsCorner),
         ("Shift click extends the same stroke and can be undone or erased", ShiftClickExtendsStroke),
         ("Shift click does not extend an erased stroke or one on another channel", ShiftClickNeedsCurrentStroke),
+        ("map drift under a still pointer does not turn a Shift click into a drag", ShiftClickWithMapDrift),
+        ("Shift click can extend a stroke at the drawing limit after cancelling a drag", ShiftClickAfterCancelAtCap),
         ("a pen stroke stops at the point cap and says so", PenStopsAtPointCap),
         ("a straight stroke past the budget simplifies and keeps going", StraightStrokeKeepsGoing),
         ("a spent point budget refuses the next stroke", SpentBudgetRefusesStroke),
@@ -165,8 +168,63 @@ internal static class PenTextTests
             "expected the extension to keep the original stroke's identity, channel, and colour");
         Expect(context.Shapes.Undo() && context.Shapes.Contains(original), "expected undo to remove only the extension");
         Expect(context.Shapes.Redo() && context.Shapes.Contains(extended), "expected redo to restore the extension");
-        new EraserTool(context).OnClick(At(150, 100));
+        Expect(context.Shapes.Undo(), "expected to undo the first extension");
+        pen.OnPointerDown(At(100, 200));
+        pen.OnPointerUp(At(100, 200));
+        var revised = OnlyStroke(context);
+        Expect(revised.Id == original.Id, "expected to retarget the restored stroke rather than add a dot");
+        ExpectPoints(revised.Points, new Vector2(0, 0), new Vector2(100, 100), new Vector2(100, 200));
+        new EraserTool(context).OnClick(At(100, 150));
         Expect(context.Shapes.Shapes.Count == 0, "expected erasing the extension to take the whole stroke");
+    }
+
+    private static void ShiftReleaseKeepsCorner()
+    {
+        var context = new FakeContext();
+        var shift = true;
+        var pen = new PenTool(context, () => shift);
+        pen.OnPointerDown(At(0, 0));
+        pen.OnPointerDrag(At(100, 100));
+        shift = false;
+        pen.ObserveModifier();
+        shift = true;
+        pen.OnPointerDrag(At(200, 0));
+        pen.OnPointerUp(At(200, 0));
+        ExpectPoints(OnlyStroke(context).Points, new Vector2(0, 0), new Vector2(100, 100), new Vector2(200, 0));
+    }
+
+    private static void ShiftClickWithMapDrift()
+    {
+        var context = new FakeContext();
+        var shift = false;
+        var pen = new PenTool(context, () => shift, () => Vector2.Zero);
+        pen.OnPointerDown(At(0, 0));
+        pen.OnPointerUp(At(100, 100));
+        var original = OnlyStroke(context);
+        shift = true;
+        pen.OnPointerDown(At(200, 100));
+        pen.OnPointerDrag(At(220, 100));
+        pen.OnPointerUp(At(240, 100));
+        var extended = OnlyStroke(context);
+        Expect(extended.Id == original.Id, "expected stationary screen pointer to extend the original stroke");
+        ExpectPoints(extended.Points, new Vector2(0, 0), new Vector2(100, 100), new Vector2(240, 100));
+    }
+
+    private static void ShiftClickAfterCancelAtCap()
+    {
+        var context = new FakeContext();
+        var shift = false;
+        var pen = new PenTool(context, () => shift);
+        pen.OnPointerDown(At(0, 0));
+        pen.OnPointerUp(At(100, 100));
+        pen.OnPointerDown(At(400, 400));
+        pen.OnPointerDrag(At(500, 500));
+        pen.OnDeactivate();
+        context.Shapes.MaxShapes = 1;
+        shift = true;
+        pen.OnPointerDown(At(200, 100));
+        pen.OnPointerUp(At(200, 100));
+        ExpectPoints(OnlyStroke(context).Points, new Vector2(0, 0), new Vector2(100, 100), new Vector2(200, 100));
     }
 
     private static void ShiftClickNeedsCurrentStroke()
