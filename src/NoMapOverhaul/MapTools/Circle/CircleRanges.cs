@@ -24,37 +24,92 @@ public readonly struct CircleRanges
 
     internal static string ShortUnitName(string name)
     {
+        var fullName = name;
         var classAt = name.IndexOf(" Class ", StringComparison.Ordinal);
         var space = name.IndexOf(' ');
+        var lastSpace = name.LastIndexOf(' ');
         if (classAt > 0)
         {
             name = name.Substring(0, classAt);
+        }
+        else if (name.Length > 3 && name[3] is ' ' or '-' &&
+                 (name.StartsWith("HLT", StringComparison.Ordinal) || name.StartsWith("MSV", StringComparison.Ordinal)))
+        {
+            name = name.Substring(4);
         }
         else if (name == "AeroSentry SPAAG")
         {
             name = "SPAAG";
         }
-        else if (space > 0 && name[0] is >= 'A' and <= 'Z')
+        else if (lastSpace > 0 && IsDesignation(name.AsSpan(lastSpace + 1), needsNumber: true))
         {
-            var designation = true;
-            for (var i = 1; i < space; i++)
+            name = name.Substring(0, lastSpace);
+        }
+        else if (space > 0 && IsDesignation(name.AsSpan(0, space)))
+        {
+            var designation = name.AsSpan(0, space);
+            var suffix = name.Substring(space + 1);
+            name = suffix switch
             {
-                designation &= name[i] is >= 'A' and <= 'Z' or >= '0' and <= '9' or '-' or '/';
-            }
+                "Emplacement" => name,
+                "AA" or "AT" or "APC" or "IFV" => ShortVehicleRole(designation, suffix) ?? name,
+                _ => suffix
+            };
+        }
 
-            if (designation)
+        if (TextTool.IsPlaceable(name) && !IsDesignation(name.AsSpan(), needsNumber: true))
+        {
+            return name;
+        }
+
+        return TextTool.IsPlaceable(fullName) ? fullName : "Unit";
+    }
+
+    private static string? ShortVehicleRole(ReadOnlySpan<char> designation, string role)
+    {
+        if (designation.Length <= 3)
+        {
+            return null;
+        }
+
+        var family = designation.Slice(0, 3);
+        if (!family.SequenceEqual("AFV".AsSpan()) && !family.SequenceEqual("LCV".AsSpan()))
+        {
+            return null;
+        }
+
+        foreach (var character in designation.Slice(3))
+        {
+            if (character is not (>= '0' and <= '9'))
             {
-                var suffix = name.Substring(space + 1);
-                name = suffix switch
-                {
-                    "Emplacement" => name.Substring(0, space),
-                    "AA" or "AT" or "APC" or "IFV" or "Fire Control" or "Flatbed" or "Fuel Tanker" or "Tractor" => name,
-                    _ => suffix
-                };
+                return null;
             }
         }
 
-        return TextTool.IsPlaceable(name) ? name : "Unit";
+        return family.ToString() + " " + role;
+    }
+
+    private static bool IsDesignation(ReadOnlySpan<char> token, bool needsNumber = false)
+    {
+        if (token.IsEmpty || token[0] is not (>= 'A' and <= 'Z'))
+        {
+            return false;
+        }
+
+        var hasNumber = false;
+        foreach (var character in token)
+        {
+            if (character is >= '0' and <= '9')
+            {
+                hasNumber = true;
+            }
+            else if (character is not (>= 'A' and <= 'Z' or '-' or '/'))
+            {
+                return false;
+            }
+        }
+
+        return !needsNumber || hasNumber;
     }
 
     internal float? Snap(float radius, bool free)

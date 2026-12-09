@@ -337,12 +337,38 @@ internal static class MeasureToolTests
     private static void CircleShortNames()
     {
         ExpectText(CircleRanges.ShortUnitName("T9K41 Boltstrike"), "Boltstrike");
+        ExpectText(CircleRanges.ShortUnitName("Alkyon AB-4"), "Alkyon");
         ExpectText(CircleRanges.ShortUnitName("Argus Class Frigate"), "Argus");
         ExpectText(CircleRanges.ShortUnitName("AeroSentry SPAAG"), "SPAAG");
         ExpectText(CircleRanges.ShortUnitName("HLT Radar Truck"), "Radar Truck");
-        ExpectText(CircleRanges.ShortUnitName("AFV6 APC"), "AFV6 APC");
-        ExpectText(CircleRanges.ShortUnitName("AFV8 APC"), "AFV8 APC");
-        ExpectText(CircleRanges.ShortUnitName("AT-145 Emplacement"), "AT-145");
+        ExpectText(CircleRanges.ShortUnitName("HLT Fire Control"), "Fire Control");
+        ExpectText(CircleRanges.ShortUnitName("HLT Flatbed"), "Flatbed");
+        ExpectText(CircleRanges.ShortUnitName("HLT Fuel Tanker"), "Fuel Tanker");
+        ExpectText(CircleRanges.ShortUnitName("HLT Tractor"), "Tractor");
+        ExpectText(CircleRanges.ShortUnitName("HLT-CRAM"), "CRAM");
+        ExpectText(CircleRanges.ShortUnitName("HLT-HEL"), "HEL");
+        ExpectText(CircleRanges.ShortUnitName("MSV CRAM"), "CRAM");
+        ExpectText(CircleRanges.ShortUnitName("MSV Fire Control"), "Fire Control");
+        ExpectText(CircleRanges.ShortUnitName("MSV Flatbed"), "Flatbed");
+        ExpectText(CircleRanges.ShortUnitName("MSV Fuel Tanker"), "Fuel Tanker");
+        ExpectText(CircleRanges.ShortUnitName("MSV Tractor"), "Tractor");
+        ExpectText(CircleRanges.ShortUnitName("AFV6 AA"), "AFV AA");
+        ExpectText(CircleRanges.ShortUnitName("LCV25 AA"), "LCV AA");
+        ExpectText(CircleRanges.ShortUnitName("LCV25 AT"), "LCV AT");
+        ExpectText(CircleRanges.ShortUnitName("LCV57 AT"), "LCV AT");
+        ExpectText(CircleRanges.ShortUnitName("LCV45 Recon Truck"), "Recon Truck");
+        ExpectText(CircleRanges.ShortUnitName("AFV6 APC"), "AFV APC");
+        ExpectText(CircleRanges.ShortUnitName("AFV8 APC"), "AFV APC");
+        ExpectText(CircleRanges.ShortUnitName("AFV8 IFV"), "AFV IFV");
+        ExpectText(CircleRanges.ShortUnitName("AFV70 IFV"), "AFV IFV");
+        ExpectText(CircleRanges.ShortUnitName("AFV8 Mobile Air Defense"), "Mobile Air Defense");
+        ExpectText(CircleRanges.ShortUnitName("Hexhound SAM"), "Hexhound SAM");
+        ExpectText(CircleRanges.ShortUnitName("Linebreaker IFV"), "Linebreaker IFV");
+        ExpectText(CircleRanges.ShortUnitName("AT-145 Emplacement"), "AT-145 Emplacement");
+        ExpectText(CircleRanges.ShortUnitName("Copper Finch"), "Copper Finch");
+        ExpectText(CircleRanges.ShortUnitName("KJ-42 Copper Finch"), "Copper Finch");
+        ExpectText(CircleRanges.ShortUnitName("KJ-42 AB-4"), "KJ-42 AB-4");
+        ExpectText(CircleRanges.ShortUnitName("HLT "), "HLT ");
     }
 
     private static void CircleLabelHistory()
