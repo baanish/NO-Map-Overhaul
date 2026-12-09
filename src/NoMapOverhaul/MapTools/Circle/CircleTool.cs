@@ -57,6 +57,8 @@ public sealed class CircleTool : MapTool
     /// <summary>A centre placed, or a preset armed for the next click.</summary>
     public override bool InProgress => _center is not null || _preset >= 0;
 
+    internal uint CenterUnitId => _center?.UnitId ?? 0;
+
     public override IReadOnlyList<string> Options => PresetLabels;
 
     /// <summary>The preset armed for the next click, shown picked in the menu.</summary>

@@ -111,6 +111,8 @@ Press on the centre and drag out to the radius, or click the centre and then the
 
 For a set size, pick **5**, **10**, or **20** in the menu, then click the centre. The sizes are in your distance unit. Put the centre on a unit and the circle follows it.
 
+The game's unit label and range rings still show when you hover with Tools open. If the circle's centre snaps to a unit with a tooltip, it keeps that tooltip visible while you set the radius. Finish or cancel the circle to release it.
+
 Each circle also shows in the 3D view as a thin ring, level with its centre: at the unit's altitude, or on the ground. Turn this off with **Circles in 3D view**. The 3D view shows the 16 newest circles.
 
 ## Eraser, undo, and clear
