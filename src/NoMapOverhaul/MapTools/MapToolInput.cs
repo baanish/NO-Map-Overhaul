@@ -68,6 +68,9 @@ internal sealed class MapToolInput
     /// <summary>Where the cursor is on the map, in meters, whatever covers it: for the closed rail, which has no catcher.</summary>
     public static FlatVector CursorMeters(DynamicMap map) => ToMeters(map, map.iconLayer.transform, Input.mousePosition);
 
+    public static float PixelsPerIconUnit(DynamicMap map) =>
+        map.iconLayer.transform.lossyScale.x / map.mapImage.transform.localScale.x;
+
     public bool CaptureMenuKeyboard() => TakeKeyboard(null);
 
     /// <summary>
@@ -419,7 +422,7 @@ internal sealed class MapToolInput
 
     private static (MapPoint? Unit, MapPoint? Aircraft) NearestUnits(DynamicMap map, Transform layer, Vector2 screen)
     {
-        var pixelsPerIconUnit = layer.lossyScale.x / map.mapImage.transform.localScale.x;
+        var pixelsPerIconUnit = PixelsPerIconUnit(map);
         var nearest = UnitReach * pixelsPerIconUnit * (UnitReach * pixelsPerIconUnit);
         var nearestAircraft = nearest;
         UnitMapIcon? found = null;

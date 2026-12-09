@@ -324,7 +324,8 @@ internal sealed class MapToolHost
             (new BearingRangeTool(_context), RailIcon.BearingRange, settings.MapToolBearingRangeKey),
             (new CircleTool(_context), RailIcon.Circle, settings.MapToolCircleKey),
             (new TextTool(_context), RailIcon.Text, settings.MapToolTextKey),
-            (new PenTool(_context), RailIcon.Pen, settings.MapToolPenKey),
+            (new PenTool(_context, () => settings.MapToolStraightPen.Value &&
+                (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)), ScreenPointerInIconUnits), RailIcon.Pen, settings.MapToolPenKey),
             (new WaypointTool(_context, settings), RailIcon.Waypoint, settings.MapToolWaypointKey),
             (_eraser, RailIcon.Eraser, settings.MapToolEraserKey),
             (new RecolorTool(_context, _layer), RailIcon.Recolor, settings.MapToolRecolorKey),
@@ -441,7 +442,12 @@ internal sealed class MapToolHost
                 _visibleReceived, _visibleReceivedVersion);
         }
 
-        _input.Update(map, _menu.Catcher, _active >= 0 ? _tools[_active] : null, MenuPanelOpen, _editingChannels);
+        var activeTool = _active >= 0 ? _tools[_active] : null;
+        if (activeTool is PenTool pen)
+        {
+            pen.ObserveModifier();
+        }
+        _input.Update(map, _menu.Catcher, activeTool, MenuPanelOpen, _editingChannels);
         // Without teammates' drawings there's nothing to name, so skip cursor projection and hit testing altogether.
         MapShape? hoveredAuthorShape = null;
         if (_erasableReceived.Count > 0)
@@ -690,6 +696,13 @@ internal sealed class MapToolHost
         {
             _tools[_active].InvalidateOverlay(); // a preview draws in the picked colour
         }
+    }
+
+    private System.Numerics.Vector2 ScreenPointerInIconUnits()
+    {
+        var mouse = Input.mousePosition;
+        var scale = _map != null ? MapToolInput.PixelsPerIconUnit(_map) : 1f;
+        return new System.Numerics.Vector2(mouse.x / scale, mouse.y / scale);
     }
 
     private void SetDrawingChannel(string channel)
