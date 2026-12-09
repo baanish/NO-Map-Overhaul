@@ -196,14 +196,14 @@ public static class NavFormat
         return tenths < 100 ? (tenths, Precision.Tenths) : ((long)Math.Round(inUnit, MidpointRounding.AwayFromZero), Precision.Whole);
     }
 
-    private static float MetersPer(DistanceUnit unit) => unit switch
+    internal static float MetersPer(DistanceUnit unit) => unit switch
     {
         DistanceUnit.Kilometres => 1000f,
         DistanceUnit.StatuteMiles => MetersPerStatuteMile,
         _ => MetersPerNauticalMile,
     };
 
-    private static string Suffix(DistanceUnit unit) => unit switch
+    internal static string Suffix(DistanceUnit unit) => unit switch
     {
         DistanceUnit.Kilometres => "km",
         DistanceUnit.StatuteMiles => "mi",
