@@ -27,6 +27,7 @@ internal static class PenTextTests
         ("Shift click does not extend an erased stroke or one on another channel", ShiftClickNeedsCurrentStroke),
         ("map drift under a still pointer does not turn a Shift click into a drag", ShiftClickWithMapDrift),
         ("Shift click can extend a stroke at the drawing limit after cancelling a drag", ShiftClickAfterCancelAtCap),
+        ("a drag can finish after Undo frees a shape slot", PenDragSurvivesRedoAtCap),
         ("a pen stroke stops at the point cap and says so", PenStopsAtPointCap),
         ("a straight stroke past the budget simplifies and keeps going", StraightStrokeKeepsGoing),
         ("a spent point budget refuses the next stroke", SpentBudgetRefusesStroke),
@@ -231,11 +232,34 @@ internal static class PenTextTests
         shift = true;
         pen.OnPointerDown(At(400, 400));
         pen.OnPointerDrag(At(500, 500));
-        Expect(!pen.InProgress, "expected a new drag at the drawing limit to stop previewing");
+        var canvas = new RecordingCanvas();
+        pen.DrawOverlay(canvas);
+        Expect(pen.InProgress && canvas.PolylinePoints == 0, "expected the capped drag to stay cancellable without a preview");
         pen.OnPointerUp(At(500, 500));
         pen.OnPointerDown(At(200, 100));
         pen.OnPointerUp(At(200, 100));
         ExpectPoints(OnlyStroke(context).Points, new Vector2(0, 0), new Vector2(100, 100), new Vector2(200, 100));
+    }
+
+    private static void PenDragSurvivesRedoAtCap()
+    {
+        var context = new FakeContext();
+        context.Shapes.MaxShapes = 2;
+        var pen = new PenTool(context);
+        pen.OnPointerDown(At(0, 0));
+        pen.OnPointerUp(At(100, 100));
+        pen.OnPointerDown(At(400, 400));
+        pen.OnPointerUp(At(500, 500));
+        Expect(context.Shapes.Undo(), "expected an open shape slot");
+
+        pen.OnPointerDown(At(200, 100));
+        Expect(context.Shapes.Redo() && context.Shapes.IsFull, "expected Redo to fill the last shape slot");
+        pen.OnPointerDrag(At(300, 200));
+        Expect(context.Shapes.Undo(), "expected Undo to reopen the shape slot");
+        pen.OnPointerUp(At(400, 100));
+        Expect(context.Shapes.IsFull, "expected the completed stroke to fill the reopened slot");
+        ExpectPoints(((PenStroke)context.Shapes.Shapes[1]).Points, new Vector2(200, 100),
+            new Vector2(300, 200), new Vector2(400, 100));
     }
 
     private static void ShiftClickNeedsCurrentStroke()

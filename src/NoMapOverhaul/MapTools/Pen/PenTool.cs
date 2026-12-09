@@ -108,11 +108,6 @@ public sealed class PenTool : MapTool
         }
 
         MoveStroke(pointer.Position);
-        if (!_drawing)
-        {
-            return;
-        }
-
         var shapes = Context.Shapes;
         var previous = _shiftClick ? LastStroke(shapes) : null;
         if (previous != null)
@@ -194,13 +189,6 @@ public sealed class PenTool : MapTool
             }
         }
 
-        if (Context.Shapes.IsFull)
-        {
-            Drop();
-            InvalidateOverlay();
-            return;
-        }
-
         if (straight && _straightEnd)
         {
             var end = _points.Count - 1;
@@ -226,7 +214,7 @@ public sealed class PenTool : MapTool
 
     public override void DrawOverlay(IMapCanvas canvas)
     {
-        if (_drawing)
+        if (_drawing && !Context.Shapes.IsFull)
         {
             canvas.Polyline(_points, Context.Color);
         }
