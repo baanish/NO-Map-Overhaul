@@ -373,7 +373,10 @@ internal static class MeasureToolTests
 
     private static void CircleLabelHistory()
     {
-        var store = new ShapeStore { DrawingChannel = "alpha" };
+        var map = new FakeMap();
+        map.Positions[9] = new Vector3(50f, 0f, 50f);
+        var store = map.Shapes;
+        store.DrawingChannel = "alpha";
         var color = ShapeColor.Palette[0];
         var circle = new CircleShape(new MapPoint(new Vector2(50, 50), 9), 15000f, 0f, color);
         var note = new TextNote(circle.Center, circle.CenterElevation, "Independent", color);
@@ -382,6 +385,15 @@ internal static class MeasureToolTests
         var label = store.Shapes[2];
         Expect(store.Undo() && store.Shapes is [TextNote surviving] && surviving == note, "expected one undo to take the whole pair");
         Expect(store.Redo() && store.Shapes is [TextNote, CircleShape, TextNote], "expected one redo to restore the whole pair");
+
+        var eraser = new EraserTool(map);
+        eraser.OnPointerMove(At(15050f, 50f));
+        eraser.OnFrame(new RecordingLabels());
+        var highlight = new RecordingCanvas(map);
+        eraser.DrawOverlay(highlight);
+        Expect(highlight.Circles is [{ Radius: 15000f }] && highlight.Labels.Exists(entry => entry.Text == "Boltstrike") &&
+            !highlight.Labels.Exists(entry => entry.Text == "Independent"), "expected the eraser to preview only the circle and its label");
+
         Expect(store.Remove(label) && store.Shapes is [TextNote], "expected erasing the label to take its circle only");
         Expect(store.Undo() && store.Remove(circle) && store.Shapes is [TextNote], "expected erasing the circle to take its label only");
     }
@@ -399,7 +411,12 @@ internal static class MeasureToolTests
         Click(tool, At(21000f, 1000f));
         Expect(map.Shapes.Shapes is [CircleShape { Radius: 20000f }] && !tool.Warning, "expected a free circle to use the last slot without a label");
 
+        map.Shapes.MaxShapes = 2;
+        Click(tool, OnUnit(map, 9));
+        Click(tool, At(26000f, 1000f));
+        Expect(tool.Warning, "expected the capacity warning while only one drawing fits");
         map.Shapes.MaxShapes = 3;
+        Expect(!tool.Warning, "expected raising the limit to clear the warning without changing any drawings");
         Click(tool, OnUnit(map, 9));
         Click(tool, At(26000f, 1000f));
         Expect(map.Shapes.Shapes is [CircleShape, CircleShape { Radius: 25000f }, TextNote { Text: "Radar Truck" }],

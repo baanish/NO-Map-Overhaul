@@ -90,7 +90,9 @@ public sealed class EraserTool : MapTool
     {
         if (_hovered is { } shape && CanErase(shape))
         {
-            shape.Draw(_highlight.Over(canvas, HighlightColor));
+            var highlight = _highlight.Over(canvas, HighlightColor);
+            shape.Draw(highlight);
+            Context.Shapes.CirclePartner(shape)?.Draw(highlight);
         }
     }
 

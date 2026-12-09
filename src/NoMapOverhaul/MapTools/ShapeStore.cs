@@ -117,22 +117,26 @@ public sealed class ShapeStore
             return false;
         }
 
-        if (shape is TextNote { CircleId: > 0 } label && index > 0 && shapes[index - 1].Id == label.CircleId)
-        {
-            Commit(Without(shapes, index - 1, 2));
-        }
-        else if (shape is CircleShape && index + 1 < shapes.Length &&
-                 shapes[index + 1] is TextNote nextLabel && nextLabel.CircleId == shape.Id)
-        {
-            Commit(Without(shapes, index, 2));
-        }
-        else
-        {
-            Commit(Without(shapes, index, 1));
-        }
-
+        var partner = CirclePartnerIndex(shapes, index);
+        Commit(partner < 0 ? Without(shapes, index, 1) : Without(shapes, Math.Min(index, partner), 2));
         return true;
     }
+
+    internal MapShape? CirclePartner(MapShape shape)
+    {
+        var shapes = _history[_current];
+        var index = Array.IndexOf(shapes, shape);
+        var partner = index < 0 ? -1 : CirclePartnerIndex(shapes, index);
+        return partner < 0 ? null : shapes[partner];
+    }
+
+    private static int CirclePartnerIndex(MapShape[] shapes, int index) => shapes[index] switch
+    {
+        TextNote { CircleId: > 0 } label when index > 0 && shapes[index - 1].Id == label.CircleId => index - 1,
+        CircleShape circle when index + 1 < shapes.Length &&
+            shapes[index + 1] is TextNote label && label.CircleId == circle.Id => index + 1,
+        _ => -1
+    };
 
     /// <summary>
     /// Takes a drawing out of the current shapes and out of every undo and redo step, so nothing brings it back: for a

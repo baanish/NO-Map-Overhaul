@@ -21,7 +21,7 @@ public sealed class CircleTool : MapTool
     private bool _pressPlacedCenter;
     private bool _threat;
     private bool _noWeaponRange;
-    private int _labelFullAt = -1;
+    private (int Version, int MaxShapes, int MaxPoints)? _labelFullAt;
     private bool _wasFree;
     private bool _usedRanges;
 
@@ -44,16 +44,19 @@ public sealed class CircleTool : MapTool
 
     internal uint CenterUnitId => _center?.UnitId ?? 0;
 
+    private (int Version, int MaxShapes, int MaxPoints) Capacity =>
+        (Context.Shapes.Version, Context.Shapes.MaxShapes, Context.Shapes.MaxPoints);
+
     public override string Status =>
         Context.Shapes.IsFull ? string.Empty
-        : _labelFullAt == Context.Shapes.Version ? "Make room for the circle and its label."
+        : Capacity == _labelFullAt ? "Make room for the circle and its label."
         : _threat && _noWeaponRange ? "No visible weapon range. Click another unit."
         : _threat ? "Threat circle: click a unit with a weapon ring."
         : _center is null ? "Drag from the centre, or click centre then edge."
         : RangesEnabled ? "Click the edge. Hold Alt for a free radius."
         : "Click the edge.";
 
-    public override bool Warning => _noWeaponRange || _labelFullAt == Context.Shapes.Version;
+    public override bool Warning => _noWeaponRange || Capacity == _labelFullAt;
 
     private bool RangesEnabled => _readRanges != null && _rangesEnabled?.Invoke() != false;
 
@@ -139,7 +142,7 @@ public sealed class CircleTool : MapTool
         _pressPlacedCenter = _center is null;
         if (_center is null)
         {
-            _labelFullAt = -1;
+            _labelFullAt = null;
             _center = pointer.Point;
             _ranges = ReadRanges(pointer.Point);
         }
@@ -224,7 +227,7 @@ public sealed class CircleTool : MapTool
         }
         else if (!Context.Shapes.AddLabeledCircle(circle, name))
         {
-            _labelFullAt = Context.Shapes.Version;
+            _labelFullAt = Capacity;
         }
     }
 
@@ -240,7 +243,7 @@ public sealed class CircleTool : MapTool
         _ranges = default;
         _threat = false;
         _noWeaponRange = false;
-        _labelFullAt = -1;
+        _labelFullAt = null;
         InvalidateOverlay();
     }
 }
