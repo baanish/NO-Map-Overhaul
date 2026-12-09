@@ -11,6 +11,8 @@ public sealed class DoubleTap
 
     private float? _lastPress;
 
+    internal void Reset() => _lastPress = null;
+
     /// <summary>A press at <paramref name="time"/>, in seconds. True when it completes a double tap.</summary>
     public bool Press(float time)
     {

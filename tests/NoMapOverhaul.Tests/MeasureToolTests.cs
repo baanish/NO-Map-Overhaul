@@ -28,7 +28,9 @@ internal static class MeasureToolTests
         ("dragging from the centre draws a circle", DraggingDrawsCircle),
         ("clicking the centre then the edge draws a circle", ClickCenterThenEdge),
         ("clicking the centre again cancels a circle", ClickingCenterAgainCancels),
-        ("a preset radius finishes a centre or places the next", PresetRadius),
+        ("circle range snap uses the nearest ring within ten percent", CircleSnapWindow),
+        ("circle preview and placement snap to the centre unit unless Alt is held", CircleAltBypassesSnap),
+        ("double-tapping Circle places the largest range ring in one click", ThreatCircleUsesLargestRing),
         ("a circle's centre follows its unit and freezes when lost", CircleFollowsUnit),
         ("a circle holds the centre unit while dragging and releases it on completion", CircleHoldsUnitDuringDrag),
         ("a circle holds the centre unit between clicks and releases it on cancellation", CircleHoldsUnitUntilCancelled),
@@ -37,7 +39,7 @@ internal static class MeasureToolTests
         ("the eraser and undo take measurements and circles", EraserAndUndoTakeBoth),
         ("the eraser's highlight moves off a measurement whose unit moves away", EraserHighlightFollowsMovingUnit),
         ("previews follow the cursor only once started", PreviewsFollowCursorOnceStarted),
-        ("a placed start, centre, or preset is in progress until dropped", PlacedPointsAreInProgress),
+        ("a placed start or centre is in progress until dropped", PlacedPointsAreInProgress),
         ("two key presses inside the window are a double tap, and a third starts over", DoubleTapNeedsTwoQuickPresses),
         ("a double tap measures from the player's aircraft", DoubleTapMeasuresFromOwnAircraft),
         ("a double tap with no aircraft only says so", DoubleTapWithoutAircraftSaysSo),
@@ -243,28 +245,68 @@ internal static class MeasureToolTests
         Expect(map.Shapes.Shapes.Count == 0, "expected the cancelled circle to start over from a new centre");
     }
 
-    private static void PresetRadius()
+    private static void CircleSnapWindow()
+    {
+        var ranges = new CircleRanges("Boltstrike", 15000f, 17000f);
+        Expect(ranges.Snap(13499f, false) is null, "expected no snap below the inner edge");
+        Expect(ranges.Snap(13500f, false) == 15000f, "expected the inner edge to count");
+        Expect(ranges.Snap(15999f, false) == 15000f, "expected the nearer weapon ring in the overlap");
+        Expect(ranges.Snap(16001f, false) == 17000f, "expected the nearer detection ring in the overlap");
+        Expect(ranges.Snap(18700f, false) == 17000f, "expected the outer edge to count");
+        Expect(ranges.Snap(18701f, false) is null, "expected no snap past the outer edge");
+        Expect(default(CircleRanges).Snap(0f, false) is null, "expected no snap without a ring");
+    }
+
+    private static void CircleAltBypassesSnap()
     {
         var map = new FakeMap { Units = DistanceUnit.Kilometres };
-        var tool = new CircleTool(map);
-        Expect(tool.Options.Count == 3 && tool.Options[1] == "10" && tool.OptionSuffix == "km", "expected presets in kilometres");
+        map.Positions[9] = Vector3.Zero;
+        var alt = false;
+        var tool = new CircleTool(map, id => id == 9 ? new CircleRanges("Boltstrike", 15000f, 22000f) : default,
+            freeRadius: () => alt);
+        Expect(tool.Options.Count == 0, "expected no preset buttons");
+        tool.OnPointerDown(OnUnit(map, 9));
+        var edge = At(14100, 0);
+        tool.OnPointerDrag(edge);
+        var snapped = new RecordingCanvas(map);
+        tool.DrawOverlay(snapped);
+        Expect(snapped.Circles is [{ Radius: 15000f }], "expected the drag to snap to the weapon ring");
+        ExpectText(snapped.Labels[0].Text, "Boltstrike range, 15km");
+        tool.OnPointerUp(edge);
+        Expect(Draw(map).Circles is [{ Radius: 15000f }], "expected the stored circle to keep the snapped radius");
 
-        Click(tool, At(0, 0));
-        tool.OnOption(1);
-        tool.OnOption(2);
-        Expect(tool.PickedOption == 2, "expected the preset armed for the next click to show picked");
-        Click(tool, At(500, 500));
-        Click(tool, At(9000, 500));
-        var canvas = Draw(map);
-        Expect(canvas.Circles.Count == 2, $"expected a preset to place one circle, got {canvas.Circles.Count}");
-        Expect(canvas.Circles[0].Center == Vector2.Zero && canvas.Circles[0].Radius == 10000f, "expected the preset to finish the placed centre");
-        Expect(canvas.Circles[1].Center == new Vector2(500, 500) && canvas.Circles[1].Radius == 20000f, "expected the next click to place the preset");
+        tool.OnPointerDown(OnUnit(map, 9));
+        tool.OnPointerDrag(edge);
+        TakeOverlayInvalid(tool);
+        alt = true;
+        tool.ObserveModifiers();
+        Expect(TakeOverlayInvalid(tool), "expected Alt to refresh the preview even without mouse movement");
+        var free = new RecordingCanvas(map);
+        tool.DrawOverlay(free);
+        Expect(free.Circles is [{ Radius: 14100f }], "expected Alt to keep the cursor radius");
+        ExpectText(free.Labels[0].Text, "14km");
+        tool.OnPointerUp(edge);
+        Expect(Draw(map).Circles is [{ Radius: 15000f }, { Radius: 14100f }], "expected Alt to keep the free radius on release");
+    }
 
-        var fresh = new CircleTool(map);
-        fresh.OnOption(0);
-        fresh.OnOption(0);
-        Click(fresh, At(0, 0));
-        Expect(map.Shapes.Shapes.Count == 2, "expected picking a preset twice to drop it");
+    private static void ThreatCircleUsesLargestRing()
+    {
+        var map = new FakeMap();
+        map.Positions[9] = new Vector3(1000, 0, 1000);
+        map.Positions[10] = new Vector3(2000, 0, 2000);
+        var enabled = true;
+        var tool = new CircleTool(map, id => id == 9 ? new CircleRanges("Boltstrike", 15000f, 22000f) : default,
+            () => enabled);
+        Expect(!tool.OnKeyPress(1f) && tool.CapturesDrag, "expected the first press to leave Circle in drag mode");
+        Expect(tool.OnKeyPress(1.2f) && !tool.CapturesDrag && tool.InProgress, "expected a double tap to arm a threat circle");
+        tool.OnClick(OnUnit(map, 10));
+        Expect(map.Shapes.Shapes.Count == 0 && tool.InProgress, "expected a unit without rings to leave threat mode armed");
+        tool.OnClick(OnUnit(map, 9));
+        Expect(map.Shapes.Shapes is [CircleShape { Radius: 22000f, Center.UnitId: 9 }], "expected the largest ring anchored to the clicked unit");
+        Expect(!tool.InProgress && tool.CapturesDrag, "expected to return to drag mode");
+
+        enabled = false;
+        Expect(!tool.OnKeyPress(2f) && !tool.OnKeyPress(2.2f) && tool.CapturesDrag, "expected assist off to block threat mode");
     }
 
     private static void CircleFollowsUnit()
@@ -272,8 +314,8 @@ internal static class MeasureToolTests
         var map = new FakeMap { Units = DistanceUnit.Kilometres };
         map.Positions[9] = new Vector3(1000, 0, 1000);
         var tool = new CircleTool(map);
-        tool.OnOption(0);
         Click(tool, OnUnit(map, 9));
+        Click(tool, At(6000, 1000));
         map.Positions[9] = new Vector3(2000, 0, 3000);
         var canvas = Draw(map);
         Expect(canvas.Circles[0].Center == new Vector2(2000, 3000), "expected the ring to follow the unit");
@@ -406,10 +448,11 @@ internal static class MeasureToolTests
 
         var circle = new CircleTool(map);
         circle.OnPointerMove(At(100, 0));
-        Expect(!TakeOverlayInvalid(circle), "expected no circle redraw before a centre or preset is picked");
-        circle.OnOption(0);
+        Expect(!TakeOverlayInvalid(circle), "expected no circle redraw before a centre is picked");
+        Click(circle, At(0, 0));
+        TakeOverlayInvalid(circle);
         circle.OnPointerMove(At(500, 0));
-        Expect(TakeOverlayInvalid(circle), "expected the preset circle preview to follow the cursor");
+        Expect(TakeOverlayInvalid(circle), "expected the circle preview to follow the cursor");
     }
 
     /// <summary>What a right-click cancels: the host drops it through OnDeactivate.</summary>
@@ -426,10 +469,7 @@ internal static class MeasureToolTests
         Click(circle, At(0, 0));
         Expect(circle.InProgress, "expected a placed centre to be in progress");
         circle.OnDeactivate();
-        circle.OnOption(0);
-        Expect(circle.InProgress, "expected an armed preset to be in progress");
-        circle.OnDeactivate();
-        Expect(!circle.InProgress && circle.PickedOption == -1, "expected a dropped preset to be gone");
+        Expect(!circle.InProgress, "expected a dropped centre to be gone");
     }
 
     private static void DoubleTapNeedsTwoQuickPresses()

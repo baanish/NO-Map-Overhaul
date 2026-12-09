@@ -322,7 +322,9 @@ internal sealed class MapToolHost
         var tools = new (MapTool Tool, RailIcon Icon, ConfigEntry<KeyboardShortcut> Key)[]
         {
             (new BearingRangeTool(_context), RailIcon.BearingRange, settings.MapToolBearingRangeKey),
-            (new CircleTool(_context), RailIcon.Circle, settings.MapToolCircleKey),
+            (new CircleTool(_context, id => _map != null ? _iconHover.ReadCircleRanges(_map, id) : default,
+                () => settings.MapToolCircleRanges.Value, () => Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt)),
+                RailIcon.Circle, settings.MapToolCircleKey),
             (new TextTool(_context), RailIcon.Text, settings.MapToolTextKey),
             (new PenTool(_context, () => settings.MapToolStraightPen.Value &&
                 (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)), ScreenPointerInIconUnits), RailIcon.Pen, settings.MapToolPenKey),
@@ -411,6 +413,10 @@ internal sealed class MapToolHost
                             {
                                 bearing.StartAtOwnAircraft();
                             }
+                            else if (_tools[i] is CircleTool circle && circle.OnKeyPress(UnityEngine.Time.unscaledTime))
+                            {
+                                _input.Cancel();
+                            }
 
                             break;
                         }
@@ -446,6 +452,10 @@ internal sealed class MapToolHost
         if (activeTool is PenTool pen)
         {
             pen.ObserveModifier();
+        }
+        else if (activeTool is CircleTool circle)
+        {
+            circle.ObserveModifiers();
         }
         _input.Update(map, _menu.Catcher, activeTool, MenuPanelOpen, _editingChannels);
         // Without teammates' drawings there's nothing to name, so skip cursor projection and hit testing altogether.

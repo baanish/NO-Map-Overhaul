@@ -121,7 +121,6 @@ internal sealed class MapToolMenu
     private TextMeshProUGUI _toolName = null!;
     private TextMeshProUGUI _counter = null!;
     private TextMeshProUGUI[] _hintLines = null!;
-    private TextMeshProUGUI _suffix = null!;
     private TextMeshProUGUI _sharingLabel = null!;
     private OptionButton _sharingSwitch = null!;
     private OptionButton _channelsButton = null!;
@@ -164,7 +163,6 @@ internal sealed class MapToolMenu
     private string _hint = string.Empty;
     private bool _warning;
     private int _pickedOption;
-    private string _optionSuffix = string.Empty;
     private string _count = string.Empty;
     private string _status = string.Empty;
     private string _drawTo = string.Empty;
@@ -293,7 +291,7 @@ internal sealed class MapToolMenu
                 _dirty = true;
             }
 
-            _dirty |= Set(ref _pickedOption, tool.PickedOption) | Set(ref _optionSuffix, tool.OptionSuffix) | Set(ref _count, tool.Counter);
+            _dirty |= Set(ref _pickedOption, tool.PickedOption) | Set(ref _count, tool.Counter);
         }
 
         var drawTo = store.DrawingChannel.Length == 0 ? "Local" : store.DrawingChannel;
@@ -636,14 +634,6 @@ internal sealed class MapToolMenu
             }
         }
 
-        var suffix = plan.Options.Count > 0 && _optionSuffix.Length > 0;
-        SetActive(_suffix.gameObject, suffix);
-        if (suffix)
-        {
-            _suffix.text = _optionSuffix;
-            PlaceLine(_suffix, plan.SuffixX, plan.SuffixY - (NameSize + 4f) * 0.5f, InnerWidth, NameSize);
-        }
-
         var top = plan.SharingTop;
         PlaceLine(_sharingLabel, IL, top + 6f, InnerWidth, LabelSize);
         Box(_sharingSwitch.Rect, IL, top + 20f, 64f, 24f);
@@ -980,9 +970,6 @@ internal sealed class MapToolMenu
             var index = i;
             _options.Add(NewButton(main, "Option", string.Empty, () => Record(MenuCommand.Option, index)));
         }
-
-        _suffix = NewText(main, string.Empty, NameSize, FontStyles.Normal, TextAlignmentOptions.Left);
-        _suffix.color = Green;
 
         _sharingLabel = NewText(main, "SHARING", LabelSize, FontStyles.Normal, TextAlignmentOptions.Left);
         _sharingLabel.color = Dim;

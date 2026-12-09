@@ -126,14 +126,11 @@ public abstract class MapTool
     /// <summary>True while <see cref="Status"/> says why the tool can't do what was asked, such as a limit reached. The strip turns amber and badges the tool.</summary>
     public virtual bool Warning => false;
 
-    /// <summary>Extra buttons in the menu while active, such as preset radii. Return the same list until a label changes: the menu reads it every frame.</summary>
+    /// <summary>Extra buttons in the menu while active. Return the same list until a label changes: the menu reads it every frame.</summary>
     public virtual IReadOnlyList<string> Options => Array.Empty<string>();
 
-    /// <summary>The option shown as picked, such as an armed preset radius, or -1.</summary>
+    /// <summary>The option shown as picked, or -1.</summary>
     public virtual int PickedOption => -1;
-
-    /// <summary>A unit written after the option buttons, such as "nm" after preset radii. Return a cached string.</summary>
-    public virtual string OptionSuffix => string.Empty;
 
     /// <summary>A short count at the end of the strip, such as characters typed out of the most allowed. Return a cached string.</summary>
     public virtual string Counter => string.Empty;

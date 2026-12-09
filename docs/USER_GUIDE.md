@@ -116,7 +116,7 @@ It's the mission's wind, the same for every player. A mission can make it shift 
 
 On the full map, the **Tools** button just outside the map's top-left corner, or the `H` key, opens a menu of planning tools beside the map. Keys `1` to `9` pick bearing and range measurements, range circles, text notes that can tag a contact, a pen, a waypoint route with markers in the 3D view, an eraser, a recolour tool, an ATC track tool that puts a data block on an aircraft, and the Runway tool, which targets a runway end (see [Targeting a runway](#targeting-a-runway)). `Z` and `Y` undo and redo. Drawings start local and clear when you leave the mission. The [map tools guide](MAP_TOOLS.md) covers every tool, the mouse and keys, and planning ideas.
 
-Hover a unit with Tools open to see the game's tooltip and range rings. Place a Circle centre on that unit to keep the rings visible while you set the radius.
+Hover a unit with Tools open to see the game's tooltip and range rings. Start a circle on that unit and drag to a ring to snap to its radius. Hold **Alt** to draw at the cursor. Double-tap the Circle key (`2` by default) and click a unit to draw its largest visible range.
 
 With Pen selected, hold Shift and drag to draw a straight line. Shift-click extends your last stroke if it is on the selected channel.
 
@@ -196,6 +196,7 @@ When a release changes a default, its first start moves a setting still at the o
 | Map Tools / Drawing | Other channels brightness | OtherChannelsBrightness | `0.6` | How bright those drawings show, as a share of their own colour. `1` keeps their colour. |
 | Map Tools / Drawing | Line width, *advanced* | LineWidth | `1.5` | Width of drawn lines. Arrowheads grow with it. |
 | Map Tools / Drawing | Straight pen lines | StraightPen | `true` | Hold either Shift key to draw straight segments with Pen. |
+| Map Tools / Drawing | Circle range assist | CircleRanges | `true` | Snap to a unit's range rings, or double-tap the Circle key and click a unit to draw its largest visible range. Hold Alt to skip snapping. |
 | Map Tools / Drawing | Text size, *advanced* | TextSize | `10` | Size of text the tools draw on the map. |
 | Map Tools / Waypoints | Reached within (km), *advanced* | WaypointReachKm | `2.5` | How close to a waypoint counts as reaching it. |
 | Map Tools / Waypoints | Passed within (km), *advanced* | WaypointPassedKm | `10` | How far behind you a waypoint still counts as reached. `0` turns it off. |
@@ -207,7 +208,7 @@ When a release changes a default, its first start moves a setting still at the o
 | Map Tools / Keys and Limits | Undo key | UndoKey | `Z` | Undo while the full map is open. |
 | Map Tools / Keys and Limits | Redo key | RedoKey | `Y` | Redo while the full map is open. |
 | Map Tools / Keys and Limits | Bearing/range key, *advanced* | BearingRangeKey | `Alpha1` | Pick Bearing/range while the full map is open, opening the menu if it's closed. |
-| Map Tools / Keys and Limits | Circle key, *advanced* | CircleKey | `Alpha2` | Pick Circle, the same way. |
+| Map Tools / Keys and Limits | Circle key, *advanced* | CircleKey | `Alpha2` | Pick Circle. Double-tap for a threat circle. |
 | Map Tools / Keys and Limits | Text key, *advanced* | TextKey | `Alpha3` | Pick Text, the same way. |
 | Map Tools / Keys and Limits | Pen key, *advanced* | PenKey | `Alpha4` | Pick Pen, the same way. |
 | Map Tools / Keys and Limits | Waypoint key, *advanced* | WaypointKey | `Alpha5` | Pick Waypoint, the same way. |

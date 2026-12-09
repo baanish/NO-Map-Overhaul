@@ -260,8 +260,6 @@ internal static class MenuPlanTests
             Channels("guard"), Measure);
         Expect(plan.Hint.Count == 0, $"expected no hint lines, got {plan.Hint.Count}");
         Expect(plan.Options.Count == 0, "expected no options");
-        ExpectNear(plan.SuffixX, 0f, "suffix x");
-        ExpectNear(plan.SuffixY, 0f, "suffix y");
         ExpectNear(plan.SharingTop, 282f, "sharing top");
         Expect(plan.Status.Count == 1, $"expected one status line, got {plan.Status.Count}");
         ExpectLine(plan.Status[0], "Sharing with 3 teammates.", -282f, 332f, 11f, false, "status");
@@ -297,8 +295,6 @@ internal static class MenuPlanTests
         ExpectBox(plan.Options[3], -282f, 371f, 62.8f, 28f, "Slot 3");
         ExpectBox(plan.Options[4], -213.2f, 371f, 62.8f, 28f, "Slot 4");
         ExpectBox(plan.Options[5], -282f, 403f, 109.6f, 28f, "Clear target");
-        ExpectNear(plan.SuffixX, -164.4f, "suffix x");
-        ExpectNear(plan.SuffixY, 417f, "suffix y");
         ExpectNear(plan.SharingTop, 439f, "sharing top");
     }
 

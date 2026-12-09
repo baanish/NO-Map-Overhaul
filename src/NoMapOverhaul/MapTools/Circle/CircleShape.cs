@@ -33,7 +33,7 @@ public sealed class CircleShape : MapShape
     public override MapShape WithColor(ShapeColor color) => new CircleShape(Center, Radius, CenterElevation, color);
 
     /// <summary>The ring and its label, shared with the tool's preview while the radius is still being picked.</summary>
-    public static void DrawRing(IMapCanvas canvas, MeasureLabel label, Vector2 center, float radius, bool onUnit, bool lost, ShapeColor color)
+    internal static void DrawRing(IMapCanvas canvas, Vector2 center, float radius, bool onUnit, string label, ShapeColor color)
     {
         canvas.Circle(center, radius, color);
         if (!onUnit)
@@ -43,13 +43,13 @@ public sealed class CircleShape : MapShape
             canvas.Line(center - new Vector2(0f, arm), center + new Vector2(0f, arm), color);
         }
 
-        canvas.Label(LabelAnchor.Ring(center, radius), label.Radius(radius, canvas.Units, lost), color);
+        canvas.Label(LabelAnchor.Ring(center, radius), label, color);
     }
 
     public override void Draw(IMapCanvas canvas)
     {
         var found = canvas.TryResolve(Center, out var center);
-        DrawRing(canvas, _label, center, Radius, Center.IsAnchored, !found, Color);
+        DrawRing(canvas, center, Radius, Center.IsAnchored, _label.Radius(Radius, canvas.Units, !found), Color);
     }
 
     /// <summary>The ring again in the 3D view, level with its centre: a unit's altitude, or the ground under a fixed point.</summary>
