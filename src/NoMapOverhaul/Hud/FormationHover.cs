@@ -13,7 +13,7 @@ namespace NoMapOverhaul.Hud;
 /// Shows range and relative altitude left of the triangle of the friendly aircraft the game names near the HUD's aim
 /// (<see cref="AllyInfo"/>), and closure and a rough ETA right of it. The two readout texts sit on a holder that is a
 /// child of the game's label, so they move with it, in its font and size and the theme's friendly colour, and they show
-/// exactly while the label does. The game's label itself is left as the game wrote it. Vanilla Icons Plus can stop the
+/// while the label does and the friendly is within range. The game's label itself is left as the game wrote it. Vanilla Icons Plus can stop the
 /// game naming friendlies (its Disable Vanilla Friendly Hover Names skips <c>AllyInfo.UpdateAllyInfoOnHover</c>); while
 /// it does, the readout makes the game's pick itself, by the game's rule, and puts the holder on the friendly's marker as
 /// the game would put its label. The game only ever hovers its own faction's aircraft, and the readout checks the faction
@@ -44,7 +44,7 @@ internal sealed class FormationHover
     private RectTransform? _holder;
     private TextMeshProUGUI? _left;
     private TextMeshProUGUI? _right;
-    private Aircraft? _shownAlly;
+    private Aircraft? _refreshedAlly;
     private Aircraft? _pickedAlly;
     private float _nextRefreshTime;
     private float _nextPickTime;
@@ -97,30 +97,38 @@ internal sealed class FormationHover
 
         if (ally == null)
         {
-            SetShown(false);
+            _refreshedAlly = null;
+            SetShown(null);
             return;
         }
 
-        if (ally == _shownAlly && Time.unscaledTime < _nextRefreshTime)
+        if (ally == _refreshedAlly && Time.unscaledTime < _nextRefreshTime)
         {
+            return;
+        }
+
+        if (ally.disabled || ally.NetworkHQ == null || ally.NetworkHQ != own!.NetworkHQ || hud!.jamAccumulation != 0f || hud.GetTargetList().Contains(ally))
+        {
+            _refreshedAlly = null;
+            SetShown(null);
             return;
         }
 
         _nextRefreshTime = Time.unscaledTime + RefreshSeconds;
-        _shownAlly = ally;
-        if (ally.disabled || ally.NetworkHQ == null || ally.NetworkHQ != own!.NetworkHQ || hud!.jamAccumulation != 0f || hud.GetTargetList().Contains(ally))
+        _refreshedAlly = ally;
+        var state = FormationReadout.Measure(Numerics(ally.GlobalPosition() - own.GlobalPosition()), Numerics(own.rb.velocity), Numerics(ally.rb.velocity));
+        if (!FormationRange.Includes(state.RangeMeters, _settings.FormationRangeNm.Value))
         {
-            SetShown(false);
+            SetShown(null);
             return;
         }
 
-        var state = FormationReadout.Measure(Numerics(ally.GlobalPosition() - own.GlobalPosition()), Numerics(own.rb.velocity), Numerics(ally.rb.velocity));
         var units = PlayerSettings.unitSystem == PlayerSettings.UnitSystem.Metric ? FormationUnits.Metric : FormationUnits.Imperial;
         var color = ThemeManager.Active?.ColorTheme.HudUnitFriendly ?? _label!.color;
         color.a = 1f;
         Refresh(_left!, FormationReadout.PositionLines(state, units), color);
         Refresh(_right!, FormationReadout.RateLines(state, units), color);
-        SetShown(true);
+        SetShown(ally);
     }
 
     /// <summary>
@@ -204,7 +212,7 @@ internal sealed class FormationHover
         _holder = null;
         _left = null;
         _right = null;
-        _shownAlly = null;
+        _refreshedAlly = null;
         _pickedAlly = null;
         ShownUnitId = 0;
     }
@@ -228,13 +236,10 @@ internal sealed class FormationHover
         }
     }
 
-    private void SetShown(bool shown)
+    private void SetShown(Aircraft? ally)
     {
-        ShownUnitId = shown && !HoverNameOff() ? _shownAlly!.persistentID.Id : 0;
-        if (!shown)
-        {
-            _shownAlly = null;
-        }
+        var shown = ally != null;
+        ShownUnitId = ally != null && !HoverNameOff() ? ally.persistentID.Id : 0;
 
         if (_left!.enabled != shown)
         {

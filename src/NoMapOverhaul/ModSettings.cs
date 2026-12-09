@@ -1,4 +1,5 @@
 using NoMapOverhaul.Diagnostics;
+using NoMapOverhaul.Hud;
 using NoMapOverhaul.MapTools;
 using BepInEx.Configuration;
 using UnityEngine;
@@ -74,6 +75,9 @@ internal sealed class ModSettings
         HudColor = Bind(SettingSections.HudRunwayCallout, "CalloutColor", new Color(0.2f, 1f, 0.2f, 1f), "Callout colour", "Colour of the HUD runway callout.");
 
         FormationInfo = Bind(SettingSections.HudFormationInfo, "ShowOnFriendlyHover", true, "Show formation info", "When the HUD names a friendly aircraft near your aim, add its range, closure rate, height above or below you, and a rough time to reach it. Never shown for enemy or neutral aircraft.");
+        FormationRangeNm = Bind(SettingSections.HudFormationInfo, "FormationRangeNm", FormationRange.DefaultNauticalMiles, "Formation range", "Farthest a friendly aircraft can be and still show formation info. The file uses nautical miles, from 0.1 to 50. Use 51 for Unlimited.",
+            new AcceptableValueRange<float>(FormationRange.MinNauticalMiles, FormationRange.UnlimitedNauticalMiles),
+            display: new ConfigurationManagerAttributes { CustomDrawer = DrawFormationRange });
         TargetEta = Bind(SettingSections.HudFormationInfo, "ShowTargetEta", true, "Show target ETA", "Beside the game's range under your target on the HUD, add a rough time to reach it. A ground target, or a target your side has lost track of, reads a dash.");
 
         ShowMapTools = Bind(SettingSections.MapToolsGeneral, "ShowTools", true, "Show map tools", "Show the Tools button on the full map and everything drawn with it. Off hides both; drawings come back when it's on again, until you leave the mission.");
@@ -226,6 +230,7 @@ internal sealed class ModSettings
     public ConfigEntry<Color> HudColor { get; }
 
     public ConfigEntry<bool> FormationInfo { get; }
+    public ConfigEntry<float> FormationRangeNm { get; }
     public ConfigEntry<bool> TargetEta { get; }
 
     public ConfigEntry<bool> ShowMapTools { get; }
@@ -275,6 +280,20 @@ internal sealed class ModSettings
     public ConfigEntry<bool> MapToolAtcMode { get; }
     public ConfigEntry<bool> MapToolGlideScale { get; }
     public ConfigEntry<int> MapToolMaxTracks { get; }
+
+    private void DrawFormationRange(ConfigEntryBase entry)
+    {
+        var range = (ConfigEntry<float>)entry;
+        var unit = NavFormat.Resolve(MapToolUnits.Value, PlayerSettings.unitSystem == PlayerSettings.UnitSystem.Metric);
+        var current = FormationRange.SliderStepAt(range.Value);
+        var selected = Mathf.RoundToInt(GUILayout.HorizontalSlider(current, 0, FormationRange.LastSliderStep, GUILayout.ExpandWidth(true)));
+        if (selected != current)
+        {
+            range.Value = FormationRange.NauticalMilesAtStep(selected);
+        }
+
+        GUILayout.Label(FormationRange.FormatLimit(range.Value, unit), GUILayout.Width(75f));
+    }
 
     /// <summary>
     /// Binds one setting with its F1 name, position, and advanced flag. <paramref name="display"/> carries any other F1

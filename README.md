@@ -58,7 +58,7 @@ The full map shows the wind above the grid square readout in its bottom-right co
 
 ## Formation info
 
-Look at a friendly aircraft and the HUD names it as usual. The mod adds its range and height above you left of its triangle, and the closure rate and a rough time to reach it right of it. Enemy and neutral aircraft get nothing.
+Look at a friendly aircraft and the HUD names it as usual. The mod adds its range and height above you left of its triangle, and the closure rate and a rough time to reach it right of it. Enemy and neutral aircraft get nothing. Formation info shows within 5 nautical miles by default. Change the limit with the **Formation range** slider in F1.
 
 ## Shared drawings
 

@@ -94,6 +94,7 @@
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\Runway\RunwayTool.cs" Link="MapTools\Runway\RunwayTool.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\Tracking\KnownPositions.cs" Link="Tracking\KnownPositions.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\Hud\FormationReadout.cs" Link="Hud\FormationReadout.cs" />
+    <Compile Include="..\..\src\NoMapOverhaul\Hud\FormationRange.cs" Link="Hud\FormationRange.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\Wind\WindReadout.cs" Link="Wind\WindReadout.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\SettingSections.cs" Link="SettingSections.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\SettingsMigration.cs" Link="SettingsMigration.cs" />
