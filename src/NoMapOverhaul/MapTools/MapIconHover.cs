@@ -51,7 +51,7 @@ internal sealed class MapIconHover
             _centerIcon = null;
         }
 
-        var next = catcher.Hovered && map.IsCursorInMapRectangle() ? Hit(catcher) : null;
+        var next = _centerIcon ?? (catcher.Hovered && map.IsCursorInMapRectangle() ? Hit(catcher) : null);
         if (!ReferenceEquals(_shown, next))
         {
             _shown = next;
@@ -98,8 +98,7 @@ internal sealed class MapIconHover
         MapIcon? next = null;
         if (_hits.Count > 0 && _hits[0].gameObject == catcher.gameObject)
         {
-            next = _centerIcon;
-            for (var i = 1; next == null && i < _hits.Count; i++)
+            for (var i = 1; i < _hits.Count; i++)
             {
                 var hit = _hits[i].gameObject;
                 if (hit.GetComponentInParent<MapToolTip>() != null)
