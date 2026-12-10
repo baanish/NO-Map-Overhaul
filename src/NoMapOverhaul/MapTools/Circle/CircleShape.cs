@@ -54,7 +54,8 @@ public sealed class CircleShape : MapShape
         DrawRing(canvas, center, Radius, Center.IsAnchored, _label.Radius(Radius, canvas.Units, !found, name), Color);
     }
 
-    internal string? NameOn(IMapView view) => Center.IsAnchored && view is ICircleNames names ? names.CircleName(this) : null;
+    internal string? NameOn(IMapView view, bool cockpit = false) =>
+        Center.IsAnchored && view is ICircleNames names ? names.CircleName(this, cockpit) : null;
 
     /// <summary>The ring again in the 3D view, level with its centre: a unit's altitude, or the ground under a fixed point.</summary>
     public void AddWorldRing(IMapToolContext context, IWorldLabels labels)
@@ -65,7 +66,7 @@ public sealed class CircleShape : MapShape
             world.Y = CenterElevation;
         }
 
-        var name = NameOn(context);
+        var name = NameOn(context, cockpit: true);
         if (labels.TryRing(world, Radius, Color, this) && name != null)
         {
             labels.Add(world + Vector3.UnitZ * Radius, found ? name : _lostName ??= name + MeasureLabel.LostLine, Color);

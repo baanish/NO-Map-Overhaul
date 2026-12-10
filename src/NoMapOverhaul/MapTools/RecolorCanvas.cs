@@ -15,7 +15,7 @@ internal sealed class RecolorCanvas : IMapCanvas, ICircleNames
     public float TextSize => _inner.TextSize;
     public MapPoint? OwnAircraft => _inner.OwnAircraft;
 
-    public string? CircleName(CircleShape circle) => circle.NameOn(_inner);
+    public string? CircleName(CircleShape circle, bool cockpit = false) => circle.NameOn(_inner, cockpit);
 
     public RecolorCanvas Over(IMapCanvas inner, ShapeColor color)
     {

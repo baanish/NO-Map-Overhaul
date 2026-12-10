@@ -437,19 +437,37 @@ internal static class MeasureToolTests
         var fixedCircle = new CircleShape(new MapPoint(Vector2.Zero), 20000f, 0f, White);
         var invisible = new CircleShape(at, 20000f, 0f, new ShapeColor(255, 255, 255, 0));
         var empty = new CircleShape(new MapPoint(Vector2.Zero, 11), 0f, 0f, White);
-        var own = new MapShape[] { local, fixedCircle, invisible, empty };
+        var store = new ShapeStore();
+        store.Add(local);
+        store.Add(fixedCircle);
+        store.Add(invisible);
+        store.Add(empty);
         var received = new MapShape[] { equal, remote, other };
         remote.Channel = "Wing";
-        names.Update(own, received, string.Empty, 0.5f);
+        names.Update(store, received, 0.5f);
         Expect(names.IsLargest(remote) && names.IsLargest(other) && !names.IsLargest(local) && !names.IsLargest(equal) &&
             !names.IsLargest(fixedCircle) && !names.IsLargest(invisible) && !names.IsLargest(empty),
             "expected one positive visible unit-anchored winner per unit");
-        names.Update(own, received, string.Empty, 0f);
+        names.Update(store, received, 0f);
         Expect(names.IsLargest(local) && !names.IsLargest(remote), "expected a hidden other-channel circle not to take the name");
-        names.Update(own, received, "Wing", 0f);
+        Expect(names.IsLargest(remote, cockpit: true), "expected the cockpit name to ignore map-only opacity");
+        store.DrawingChannel = "Wing";
+        names.Update(store, received, 0f);
         Expect(names.IsLargest(remote) && !names.IsLargest(local), "expected the visible circle to get the name after changing channels");
-        names.Update(own, new MapShape[] { equal, other }, string.Empty, 0.5f);
+        store.DrawingChannel = string.Empty;
+        names.Update(store, new MapShape[] { equal, other }, 0.5f);
         Expect(names.IsLargest(local) && !names.IsLargest(equal), "expected equal radii to prefer the local circle");
+
+        store.DrawingChannel = "Wing";
+        var larger = new CircleShape(at, 8500f, 0f, White);
+        store.Add(larger);
+        store.DrawingChannel = string.Empty;
+        var none = Array.Empty<MapShape>();
+        names.Update(store, none, 0f);
+        Expect(names.IsLargest(local), "expected the local circle to be named before leaving the team");
+        store.KeepLocal();
+        names.Update(store, none, 0f);
+        Expect(names.IsLargest(larger), "expected the largest circle to get the name once its channel becomes local");
     }
 
     private static void CircleNameFollowsRim()
@@ -742,11 +760,11 @@ internal static class MeasureToolTests
         public float TextSize => 10f;
         public MapPoint? OwnAircraft { get; set; }
 
-        public string? CircleName(CircleShape circle)
+        public string? CircleName(CircleShape circle, bool cockpit = false)
         {
-            _circleNames.Update(Shapes.Shapes, Received, Shapes.DrawingChannel, 0.5f);
+            _circleNames.Update(Shapes, Received, 0.5f);
             var unit = circle.Center.UnitId;
-            return _circleNames.IsLargest(circle) && Positions.ContainsKey(unit) && Names.TryGetValue(unit, out var name) ? name : null;
+            return _circleNames.IsLargest(circle, cockpit) && Positions.ContainsKey(unit) && Names.TryGetValue(unit, out var name) ? name : null;
         }
 
         public bool TryResolve(MapPoint point, out Vector2 position)
@@ -794,7 +812,7 @@ internal static class MeasureToolTests
         public float TextSize => _view.TextSize;
         public MapPoint? OwnAircraft => _view.OwnAircraft;
 
-        public string? CircleName(CircleShape circle) => circle.NameOn(_view);
+        public string? CircleName(CircleShape circle, bool cockpit = false) => circle.NameOn(_view, cockpit);
 
         public bool TryResolve(MapPoint point, out Vector2 position) => _view.TryResolve(point, out position);
         public bool TryResolveWorld(MapPoint point, out Vector3 position) => _view.TryResolveWorld(point, out position);

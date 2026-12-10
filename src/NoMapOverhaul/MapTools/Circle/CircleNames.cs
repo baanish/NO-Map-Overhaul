@@ -5,53 +5,63 @@ namespace NoMapOverhaul.MapTools.Circle;
 
 internal interface ICircleNames
 {
-    string? CircleName(CircleShape circle);
+    string? CircleName(CircleShape circle, bool cockpit = false);
 }
 
 internal sealed class CircleNames
 {
-    private readonly Dictionary<uint, CircleShape> _largest = new();
-    private IReadOnlyList<MapShape> _local = Array.Empty<MapShape>();
+    private readonly Dictionary<uint, CircleShape> _map = new();
+    private readonly Dictionary<uint, CircleShape> _cockpit = new();
+    private int _storeVersion = -1;
     private IReadOnlyList<MapShape> _received = Array.Empty<MapShape>();
     private string _channel = string.Empty;
     private float _otherOpacity;
 
-    public void Update(IReadOnlyList<MapShape> local, IReadOnlyList<MapShape> received, string channel, float otherOpacity)
+    public void Update(ShapeStore store, IReadOnlyList<MapShape> received, float otherOpacity)
     {
-        if (ReferenceEquals(local, _local) && ReferenceEquals(received, _received) &&
-            channel == _channel && otherOpacity == _otherOpacity)
+        if (store.Version == _storeVersion && ReferenceEquals(received, _received) &&
+            store.DrawingChannel == _channel && otherOpacity == _otherOpacity)
         {
             return;
         }
 
-        _local = local;
+        _storeVersion = store.Version;
         _received = received;
-        _channel = channel;
+        _channel = store.DrawingChannel;
         _otherOpacity = otherOpacity;
-        _largest.Clear();
-        Collect(local);
+        _map.Clear();
+        _cockpit.Clear();
+        Collect(store.Shapes);
         Collect(received);
     }
 
-    public bool IsLargest(CircleShape circle) =>
-        _largest.TryGetValue(circle.Center.UnitId, out var leader) && ReferenceEquals(leader, circle);
+    public bool IsLargest(CircleShape circle, bool cockpit = false) =>
+        (cockpit ? _cockpit : _map).TryGetValue(circle.Center.UnitId, out var leader) && ReferenceEquals(leader, circle);
 
     private void Collect(IReadOnlyList<MapShape> shapes)
     {
         for (var i = shapes.Count - 1; i >= 0; i--)
         {
             if (shapes[i] is not CircleShape circle || !circle.Center.IsAnchored || circle.Color.A == 0 ||
-                (circle.Channel != _channel && (byte)(circle.Color.A * _otherOpacity) == 0) ||
                 !float.IsFinite(circle.Radius) || circle.Radius <= 0f)
             {
                 continue;
             }
 
-            var unit = circle.Center.UnitId;
-            if (!_largest.TryGetValue(unit, out var leader) || circle.Radius > leader.Radius)
+            KeepLargest(_cockpit, circle);
+            if (circle.Channel == _channel || (byte)(circle.Color.A * _otherOpacity) != 0)
             {
-                _largest[unit] = circle;
+                KeepLargest(_map, circle);
             }
+        }
+    }
+
+    private static void KeepLargest(Dictionary<uint, CircleShape> largest, CircleShape circle)
+    {
+        var unit = circle.Center.UnitId;
+        if (!largest.TryGetValue(unit, out var leader) || circle.Radius > leader.Radius)
+        {
+            largest[unit] = circle;
         }
     }
 }

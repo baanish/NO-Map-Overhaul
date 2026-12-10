@@ -483,7 +483,7 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, ICircleNames
         return false;
     }
 
-    public string? CircleName(CircleShape circle) => circle.NameOn(_view);
+    public string? CircleName(CircleShape circle, bool cockpit = false) => circle.NameOn(_view, cockpit);
 
     public bool TryResolve(MapPoint point, out FlatVector position)
     {

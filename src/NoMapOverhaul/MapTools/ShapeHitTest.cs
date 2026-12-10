@@ -71,7 +71,7 @@ public sealed class ShapeHitTest : IMapCanvas, ICircleNames
 
     public bool TryResolve(MapPoint point, out Vector2 position) => _view.TryResolve(point, out position);
 
-    string? ICircleNames.CircleName(CircleShape circle) => circle.NameOn(_view);
+    string? ICircleNames.CircleName(CircleShape circle, bool cockpit) => circle.NameOn(_view, cockpit);
 
     public bool TryResolveWorld(MapPoint point, out Vector3 position) => _view.TryResolveWorld(point, out position);
 

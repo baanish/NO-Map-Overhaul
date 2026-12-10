@@ -37,9 +37,9 @@ internal sealed class MapToolContext : IMapToolContext, ICircleNames
     public ShapeStore Shapes { get; }
 
     public void UpdateCircleNames(IReadOnlyList<MapShape> received) =>
-        _circleNames.Update(Shapes.Shapes, received, Shapes.DrawingChannel, Mathf.Clamp01(_settings.OtherChannelsOpacity.Value));
+        _circleNames.Update(Shapes, received, Mathf.Clamp01(_settings.OtherChannelsOpacity.Value));
 
-    public string? CircleName(CircleShape circle)
+    public string? CircleName(CircleShape circle, bool cockpit = false)
     {
         var unitId = circle.Center.UnitId;
         if (!_circleUnitNames.TryGetValue(unitId, out var name))
@@ -54,7 +54,7 @@ internal sealed class MapToolContext : IMapToolContext, ICircleNames
             _circleUnitNames.Add(unitId, name);
         }
 
-        return _circleNames.IsLargest(circle) ? name : null;
+        return _circleNames.IsLargest(circle, cockpit) ? name : null;
     }
 
     /// <summary>
