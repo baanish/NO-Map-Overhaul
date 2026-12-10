@@ -1,31 +1,42 @@
 # Changelog
 
-## 0.7.0 - Unreleased
+## 0.7.0 beta 7
 
 ### Added
 
+- Hover over a unit with a map tool selected to see its tooltip and range rings.
+- Hold Shift and drag with Pen for a straight line, or Shift-click to extend your last stroke.
+- The HUD formation readout defaults to 5 nautical miles. Change **Formation range** in F1 or choose **Unlimited**.
 - Formation info. When the HUD names a friendly aircraft near your aim, its range and height above you show left of its triangle, and the closure rate and a rough time to reach it show right of it. **HUD / Formation Info → Show formation info** turns it off.
-- Formation info defaults to a 5 nautical mile limit. The **Formation range** slider lets you set it from 0.1 to 50 nautical miles or choose Unlimited.
 - Wind on the full map. A compass above the grid square readout points the way the wind blows, with the bearing it blows from and its speed under it, such as `270° 12kt`, or `CALM` under 1 kt.
 - Target ETA. A rough time to reach your target shows right of its HUD marker, beside the game's range. Enemies you haven't targeted get none. **HUD / Formation Info → Show target ETA** turns it off.
+- A Track tool, the eighth, on key `8`. Click a friendly aircraft, or an enemy your side has an accurate fix on, to put a ring and a data block on it: type, callsign and name, altitude and climb trend, speed, heading, and the map grid square it's in. A player's aircraft also gets the airbase, end and range of the runway end they target. Tracks show on the minimap and in the 3D view, and teammates on your channel see them.
 - A Runway tool, the ninth, on key `9`. Click a runway or carrier deck end to target it: its approach line and traffic pattern show at any range, with upwind beside the runway and the turns drawn as flown and dashes from your aircraft to the way in. On a carrier deck, **Orbit** swaps the circuit for its orbit and the turn in from astern: a left-hand circuit 2.5 nm wide for aeroplanes, and a right-hand one 1 nm wide, orbited clockwise, for VTOL aircraft. **Flip** moves the pattern to the other side, **Slot** sets your place in line for a flight landing together, turning base 10 seconds later per slot, and **Clear** or a right click on the target goes back to the nearest runway. The HUD callout for a targeted end adds your distance to its threshold, such as `AGRPL RWY 32 4.2nm`. The lines draw under the runway numbers and airbase names. **Map / Approach Pattern** sets its size.
 - ATC mode, switched on by **ATC mode** at the bottom of the tools menu, in the cockpit or out of an aircraft, on the full map and the minimap. Each friendly airbase gets its own colour, the Runway tool sets each airbase's runway in use and shows its pattern, and aircraft within 10 nm of an airbase are tracked automatically. The controller sees the runway end any tracked pilot targets, whatever channel the pilot is on, as a pattern and on the pilot's data block, and one off the runway in use turns white. Broadcasting on a channel named `ATC` no longer turns it on, as it did in the betas.
 - A tracked pilot's data block reads `MAYDAY`, `PAN PAN` or `MIN FUEL` when their own game finds an engine out or damaged, parts gone, or 15% fuel or less, in red for `MAYDAY` and `PAN PAN` and amber for `MIN FUEL`. It reaches every teammate on any channel. Sharing moves to protocol version 10, so both players need this version.
+- A glide path scale beside a tracked pilot's data block in ATC mode, while the pilot is on final for the runway end they picked. A caret above or below the centre tick shows them high or low against the game's glide path, beside their height off it, such as `+120ft`. **Map Tools / Tracks → Glide path scale** turns it off.
+- Pilots see each runway in use that ATC sets, whatever channels they list: its traffic pattern shows on their map in their drawing colour, and turns a contrasting colour, red or green, while they target another end at that airbase.
 - Blocking. **Players** in the tools menu lists every teammate you share with and what they do on your channels. **Block** hides everything that player shares with you, their drawings, tracks, runway picks, runways in use and emergencies, until you press **Unblock**. They aren't told. The Diagnostics setting **Show teammates on channel** from the betas is gone.
 
 ### Changed
 
+- Drag or click to size a circle, snap to a range ring, or double-tap `2` and click a unit for its weapon ring. The largest visible circle on a unit shows its short name on the rim. Older compatible builds see the shared circle without the name.
 - One tools menu, hanging from the **Tools** button left of the map, replaces the icon rail beside the map, the strip above it, and the Draw to bar in its corner. Every tool cell shows its key. The picked tool's hint and buttons sit under the colours, and sharing's switch, status and channel lists come last. **Channels** opens the channel lists in the same panel.
 - The menu's top band names the channel you draw to. With two or more Broadcast channels, its arrows or the mouse wheel step through them, going round at either end. A channel key pressed with the menu closed shows the band for a moment.
-- Drag or click to size a circle, snap to a range ring's outer edge, or double-tap Circle to place a weapon ring. The largest circle on a unit shows its short name on the rim. Older compatible builds still see the shared circle, but not the name.
 - A destroyed unit takes the bearing and range arrows, circles, and notes on it off your map and your teammates' maps, and Undo can't bring them back. A waypoint on it leaves your route, which joins up and keeps the same waypoint next. A unit that only leaves the game, such as an aircraft that lands back or one whose player disconnects, keeps its drawings, reading `lost`, notes included.
+- The Tools menu's text matches the game's HUD text, larger than before. **Map Tools / General → Menu scale** sets its size from `0.75` to `1.5`.
+- Joining from the side away from the pattern, the way in leads on to downwind after you cross the runway, instead of ending at its centre line.
 - The approach line has a mark at every kilometre or mile from the threshold, numbered when zoomed in, and comes off friendly carrier decks too.
 - The approach line, traffic pattern and way in are easier to see: 70% opacity instead of 40%. **Border width** in **Map / Approach Line** sets their dark border, 1 by default, apart from the runways' outline. The first start moves the line's colour to the new default once if it's still at the old one. Anything you changed stays as you set it.
 
 ### Fixed
 
 - Map notes keep their chosen colour in the cockpit.
-- Fixed a map tool error when quitting the game with the mouse button held.
+- Fixed a map tool error when quitting with the mouse button held.
+- Formation info no longer causes a hitch every second while you're out of an aircraft.
+- The full map costs less per frame with many tracks: every data block refreshes on the same second.
+- The map's labels, rings, lines and track blocks cost less per frame: they keep their meshes between refreshes and rebuild only what changed.
+- The map's labels, drawings and sharing cost less per frame.
 - A drawing put on a unit your side has lost sight of sits on the unit's map icon. If your side had seen the unit again somewhere else since an earlier drawing on it, the new drawing could land at the older spot.
 
 ## 0.6.1 - 2026-11-12
