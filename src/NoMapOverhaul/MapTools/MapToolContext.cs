@@ -36,30 +36,25 @@ internal sealed class MapToolContext : IMapToolContext, ICircleNames
 
     public ShapeStore Shapes { get; }
 
-    public void UpdateCircleNames(IReadOnlyList<MapShape> received) => _circleNames.Update(Shapes.Shapes, received);
+    public void UpdateCircleNames(IReadOnlyList<MapShape> received) =>
+        _circleNames.Update(Shapes.Shapes, received, Shapes.DrawingChannel, Mathf.Clamp01(_settings.OtherChannelsOpacity.Value));
 
     public string? CircleName(CircleShape circle)
     {
-        if (!_circleNames.IsLargest(circle))
-        {
-            return null;
-        }
-
         var unitId = circle.Center.UnitId;
-        if (_circleUnitNames.TryGetValue(unitId, out var name))
+        if (!_circleUnitNames.TryGetValue(unitId, out var name))
         {
-            return name;
+            ResolveUnit(unitId, out _, out var hasKnown);
+            if (!hasKnown || !TryGetUnit(unitId, out var unit) || unit.definition == null)
+            {
+                return null;
+            }
+
+            name = CircleRanges.ShortUnitName(unit.definition.unitName ?? "Unit");
+            _circleUnitNames.Add(unitId, name);
         }
 
-        ResolveUnit(unitId, out _, out var hasKnown);
-        if (!hasKnown || !TryGetUnit(unitId, out var unit) || unit.definition == null)
-        {
-            return null;
-        }
-
-        name = CircleRanges.ShortUnitName(unit.definition.unitName ?? "Unit");
-        _circleUnitNames.Add(unitId, name);
-        return name;
+        return _circleNames.IsLargest(circle) ? name : null;
     }
 
     /// <summary>

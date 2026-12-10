@@ -46,6 +46,7 @@ internal sealed class MapToolHost
     /// <summary>The Bearing/range key pressed twice puts the measurement's start on the player's aircraft.</summary>
     private readonly DoubleTap _bearingKeyTap = new();
     private readonly WorldLabelPool _worldLabels;
+    private readonly CircleTool _circle;
     private readonly EraserTool _eraser;
     private readonly TrackTool _track;
     private readonly DrawingAuthor _author = new();
@@ -173,6 +174,7 @@ internal sealed class MapToolHost
     private readonly List<RunwayInUse> _receivedInUse = new();
     private readonly Dictionary<uint, Emergency> _receivedEmergencies = new();
     private readonly List<MapShape> _receivedDynamic = new();
+    private readonly List<CircleShape> _receivedCircles = new();
     private int _indexedReceivedVersion = -1;
 
     /// <summary>Has sharing send <paramref name="pick"/> ahead of the player's drawings, or stop sending one when null.</summary>
@@ -318,13 +320,13 @@ internal sealed class MapToolHost
         _eraser = new EraserTool(_context, _layer, () => _erasableReceived, CanEraseReceived,
             shape => RequestSharedErase?.Invoke(shape) ?? false);
         _track = new TrackTool(_context, new GameTrackSource(settings, runways, _receivedEmergencies));
+        _circle = new CircleTool(_context, id => _map != null ? _iconHover.ReadCircleRanges(_map, id) : default,
+            () => settings.MapToolCircleRanges.Value, () => Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt));
         // Rail order, each with its icon and the key that picks it, 1 to 9 by default. Each tool lives in its own folder under MapTools.
         var tools = new (MapTool Tool, RailIcon Icon, ConfigEntry<KeyboardShortcut> Key)[]
         {
             (new BearingRangeTool(_context), RailIcon.BearingRange, settings.MapToolBearingRangeKey),
-            (new CircleTool(_context, id => _map != null ? _iconHover.ReadCircleRanges(_map, id) : default,
-                () => settings.MapToolCircleRanges.Value, () => Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt)),
-                RailIcon.Circle, settings.MapToolCircleKey),
+            (_circle, RailIcon.Circle, settings.MapToolCircleKey),
             (new TextTool(_context), RailIcon.Text, settings.MapToolTextKey),
             (new PenTool(_context, () => settings.MapToolStraightPen.Value &&
                 (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)), ScreenPointerInIconUnits), RailIcon.Pen, settings.MapToolPenKey),
@@ -502,7 +504,10 @@ internal sealed class MapToolHost
 
         foreach (var tool in _tools)
         {
-            tool.OnFrame(_worldLabels);
+            if (tool != _circle)
+            {
+                tool.OnFrame(_worldLabels);
+            }
         }
 
         for (var i = 0; i < _receivedDynamic.Count; i++)
@@ -511,9 +516,14 @@ internal sealed class MapToolHost
             {
                 case BearingRangeShape bearing: bearing.AddWorldLabel(_context, _worldLabels); break;
                 case TextNote note: note.AddWorldLabel(_context, _worldLabels); break;
-                case CircleShape circle: circle.AddWorldRing(_context, _worldLabels); break;
                 case TrackMark track: _track.FollowReceived(track, _worldLabels); break;
             }
+        }
+
+        _circle.OnFrame(_worldLabels);
+        foreach (var circle in _receivedCircles)
+        {
+            circle.AddWorldRing(_context, _worldLabels);
         }
 
         _worldLabels.End();
@@ -540,6 +550,7 @@ internal sealed class MapToolHost
         _receivedInUse.Clear();
         _receivedEmergencies.Clear();
         _receivedDynamic.Clear();
+        _receivedCircles.Clear();
         _indexedReceivedVersion = -1;
         _emergency = null;
         _editingChannels = false;
@@ -937,6 +948,7 @@ internal sealed class MapToolHost
         _receivedPicks.Clear();
         _receivedInUse.Clear();
         _receivedDynamic.Clear();
+        _receivedCircles.Clear();
         for (var i = 0; i < _visibleReceived.Count; i++)
         {
             var shape = _visibleReceived[i];
@@ -951,7 +963,10 @@ internal sealed class MapToolHost
                 case RunwayInUse inUse:
                     _receivedInUse.Add(inUse);
                     break;
-                case BearingRangeShape or TextNote or CircleShape or TrackMark:
+                case CircleShape circle:
+                    _receivedCircles.Add(circle);
+                    break;
+                case BearingRangeShape or TextNote or TrackMark:
                     _receivedDynamic.Add(shape);
                     break;
             }

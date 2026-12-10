@@ -65,7 +65,8 @@ public sealed class CircleShape : MapShape
             world.Y = CenterElevation;
         }
 
-        if (labels.TryRing(world, Radius, Color, this) && NameOn(context) is { } name)
+        var name = NameOn(context);
+        if (labels.TryRing(world, Radius, Color, this) && name != null)
         {
             labels.Add(world + Vector3.UnitZ * Radius, found ? name : _lostName ??= name + MeasureLabel.LostLine, Color);
         }

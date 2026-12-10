@@ -438,11 +438,17 @@ internal static class MeasureToolTests
         var invisible = new CircleShape(at, 20000f, 0f, new ShapeColor(255, 255, 255, 0));
         var empty = new CircleShape(new MapPoint(Vector2.Zero, 11), 0f, 0f, White);
         var own = new MapShape[] { local, fixedCircle, invisible, empty };
-        names.Update(own, new MapShape[] { equal, remote, other });
+        var received = new MapShape[] { equal, remote, other };
+        remote.Channel = "Wing";
+        names.Update(own, received, string.Empty, 0.5f);
         Expect(names.IsLargest(remote) && names.IsLargest(other) && !names.IsLargest(local) && !names.IsLargest(equal) &&
             !names.IsLargest(fixedCircle) && !names.IsLargest(invisible) && !names.IsLargest(empty),
             "expected one positive visible unit-anchored winner per unit");
-        names.Update(own, new MapShape[] { equal, other });
+        names.Update(own, received, string.Empty, 0f);
+        Expect(names.IsLargest(local) && !names.IsLargest(remote), "expected a hidden other-channel circle not to take the name");
+        names.Update(own, received, "Wing", 0f);
+        Expect(names.IsLargest(remote) && !names.IsLargest(local), "expected the visible circle to get the name after changing channels");
+        names.Update(own, new MapShape[] { equal, other }, string.Empty, 0.5f);
         Expect(names.IsLargest(local) && !names.IsLargest(equal), "expected equal radii to prefer the local circle");
     }
 
@@ -738,7 +744,7 @@ internal static class MeasureToolTests
 
         public string? CircleName(CircleShape circle)
         {
-            _circleNames.Update(Shapes.Shapes, Received);
+            _circleNames.Update(Shapes.Shapes, Received, Shapes.DrawingChannel, 0.5f);
             var unit = circle.Center.UnitId;
             return _circleNames.IsLargest(circle) && Positions.ContainsKey(unit) && Names.TryGetValue(unit, out var name) ? name : null;
         }
