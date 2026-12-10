@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using NoMapOverhaul.Diagnostics;
 using NoMapOverhaul.Drawing;
+using NoMapOverhaul.MapTools.Circle;
 using TMPro;
 using UnityEngine;
 using FlatVector = System.Numerics.Vector2;
@@ -24,7 +25,7 @@ namespace NoMapOverhaul.MapTools;
 /// while it moves each label keeps its slot. On the minimap they keep clear of each other only, and move with it as it
 /// turns.
 /// </summary>
-internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements
+internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, ICircleNames
 {
     /// <summary>
     /// How the mod's other map layers are named (BaanishRunwayLayer, BaanishAirbaseLabelLayer,
@@ -250,11 +251,12 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements
 
             foreach (var graphics in _graphics.Values)
             {
+                var circleName = (graphics.Shape as CircleShape)?.NameOn(_view);
                 // A drawing on units redraws only when one of them moved, its track changed or the drawing itself changed
                 // (its Revision), not on every refresh: a parked, lost or destroyed unit leaves it as it was, and
                 // teammates' drawings on such units pile up. One out of view redraws only once its units could have
                 // brought it near.
-                if (graphics.Undrawn || restyle ||
+                if (graphics.Undrawn || restyle || circleName != graphics.DrawnCircleName ||
                     ((graphics.Shape!.Revision != graphics.DrawnRevision || (tick && graphics.Live && AnchorsMoved(graphics))) &&
                      (graphics.InView || AnchorsNearView(graphics))))
                 {
@@ -264,6 +266,7 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements
                     Begin(graphics, !graphics.Undrawn && !restyle && !synced);
                     _dimmed = shape.Channel != store.DrawingChannel && shape is not Track.TrackMark { OffNorm: true };
                     shape.Draw(this);
+                    graphics.DrawnCircleName = circleName;
                     _dimmed = false;
                     End();
                 }
@@ -479,6 +482,8 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements
         box = default;
         return false;
     }
+
+    public string? CircleName(CircleShape circle, bool cockpit = false) => circle.NameOn(_view, cockpit);
 
     public bool TryResolve(MapPoint point, out FlatVector position)
     {
@@ -939,6 +944,7 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements
 
         /// <summary>The shape's <see cref="MapShape.Revision"/> when it was last drawn.</summary>
         public int DrawnRevision { get; private set; }
+        public string? DrawnCircleName { get; set; }
 
         /// <summary>The stored shape this draws, or null for a tool's overlay. A different one draws on the next render.</summary>
         public MapShape? Shape

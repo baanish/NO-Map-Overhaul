@@ -16,7 +16,7 @@ namespace NoMapOverhaul.MapTools;
 /// projects, clips, and extrudes it from a few numbers set each frame. Otherwise each is a flat
 /// <see cref="StrokeGraphic"/> that <see cref="RingProjection"/> projects and clips on the CPU, and a ring whose mesh
 /// was the whole ring in view is moved rather than rebuilt while the camera or its unit only slides it across the
-/// screen (see <see cref="Add"/>). Nothing is projected while the HUD's canvas is switched off.
+/// screen (see <see cref="TryAdd"/>). Nothing is projected while the HUD's canvas is switched off.
 /// </summary>
 internal sealed class WorldRingPool
 {
@@ -117,18 +117,18 @@ internal sealed class WorldRingPool
     /// so a ring far off is rebuilt only now and then in flight, and one the camera nears is rebuilt as it changes
     /// shape. A ring cut by the screen's edge or the near plane is rebuilt whenever the camera moves.
     /// </summary>
-    /// <param name="center">Global meters, as <see cref="IWorldLabels.Ring"/> takes it.</param>
+    /// <param name="center">Global meters, as <see cref="IWorldLabels.TryRing"/> takes it.</param>
     /// <param name="owner">The drawing, which keeps its slot while it stays in view.</param>
-    public void Add(NumericsVector3 center, float radius, ShapeColor color, object owner)
+    public bool TryAdd(NumericsVector3 center, float radius, ShapeColor color, object owner)
     {
         if (!_drawing)
         {
-            return;
+            return false;
         }
 
         if (_cameraFrame != _frame && !TakeCamera())
         {
-            return;
+            return false;
         }
 
         var local = new GlobalPosition(center.X, center.Y, center.Z).ToLocalPosition();
@@ -136,7 +136,7 @@ internal sealed class WorldRingPool
         if (!GeometryUtility.TestPlanesAABB(_frustum, new Bounds(local, new Vector3(2f * radius, 1f, 2f * radius))) ||
             Claim(owner) is not { } ring)
         {
-            return;
+            return false;
         }
 
         var scene = new NumericsVector3(local.x, local.y, local.z);
@@ -144,7 +144,7 @@ internal sealed class WorldRingPool
         {
             RingProjection.ToCamera(scene, radius, _view, out var middle, out var east, out var north);
             gpu.Draw(middle, east, north, color, _view, _settings.MapToolLineWidth.Value * 0.5f * _scale);
-            return;
+            return true;
         }
 
         var key = new RingKey(scene, radius, color, _settings.MapToolLineWidth.Value, _scale);
@@ -160,7 +160,7 @@ internal sealed class WorldRingPool
         {
             if (ring.View.Equals(_view) && ring.Center == key.Center)
             {
-                return;
+                return true;
             }
 
             ring.View = _view;
@@ -177,7 +177,7 @@ internal sealed class WorldRingPool
                     rect.localPosition = position;
                 }
 
-                return;
+                return true;
             }
         }
 
@@ -203,6 +203,7 @@ internal sealed class WorldRingPool
         graphic.Apply();
         ring.BuiltAt = graphic.rectTransform.localPosition;
         ring.Movable = _projection.Closed && RingProjection.TrySample(key.Center, radius, _view, ring.Samples);
+        return true;
     }
 
     /// <summary>Hides the rings no circle asked for this frame, freeing their slots.</summary>

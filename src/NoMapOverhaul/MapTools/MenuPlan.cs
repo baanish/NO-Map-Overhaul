@@ -128,7 +128,7 @@ internal readonly struct RosterLine
 /// <summary>The open body's text and boxes, laid out downward from the tool grid to the panel's bottom edge.</summary>
 internal sealed class MainPlan
 {
-    public MainPlan(IReadOnlyList<PlanLine> hint, IReadOnlyList<PixelBox> options, float suffixX, float suffixY, float sharingTop,
+    public MainPlan(IReadOnlyList<PlanLine> hint, IReadOnlyList<PixelBox> options, float sharingTop,
         IReadOnlyList<PlanLine> status, float broadcastLabelY, IReadOnlyList<PlanLine> broadcast, float receiveLabelY,
         IReadOnlyList<PlanLine> receive, float atcTop, float bottom, float rosterLabelY, IReadOnlyList<RosterLine> roster,
         IReadOnlyList<PlanLine> rosterNone, string rosterPage, float pagerY)
@@ -140,8 +140,6 @@ internal sealed class MainPlan
         PagerY = pagerY;
         Hint = hint;
         Options = options;
-        SuffixX = suffixX;
-        SuffixY = suffixY;
         SharingTop = sharingTop;
         Status = status;
         BroadcastLabelY = broadcastLabelY;
@@ -157,12 +155,6 @@ internal sealed class MainPlan
 
     /// <summary>The tool's buttons, in order, wrapping to further rows where a row runs out.</summary>
     public IReadOnlyList<PixelBox> Options { get; }
-
-    /// <summary>The left edge of the text after the last button, or 0 with no buttons.</summary>
-    public float SuffixX { get; }
-
-    /// <summary>The vertical centre of the last button's row, or 0 with no buttons.</summary>
-    public float SuffixY { get; }
 
     /// <summary>The shared top edge the sharing row and the channel lists flow from, in design pixels.</summary>
     public float SharingTop { get; }
@@ -360,7 +352,7 @@ internal static class MenuPlan
     }
 
     /// <summary>
-    /// The open body's flow below the swatches: the hint, the tool's buttons and their suffix text, the sharing status,
+    /// The open body's flow below the swatches: the hint, the tool's buttons, the sharing status,
     /// then the PLAYERS roster's page <paramref name="rosterPage"/> when <paramref name="roster"/> isn't null, then the broadcast and
     /// receive lists, then the ATC mode switch.
     /// </summary>
@@ -378,8 +370,6 @@ internal static class MenuPlan
 
         var optionBoxes = new List<PixelBox>(options.Count);
         var x = IL;
-        var lastRight = IL;
-        var lastTop = y;
         foreach (var label in options)
         {
             var width = Math.Max(32f, measure(label, NameSize) + 16f);
@@ -390,18 +380,12 @@ internal static class MenuPlan
             }
 
             optionBoxes.Add(new PixelBox(x, y, width, 28f));
-            lastRight = x + width;
-            lastTop = y;
             x += width + 6f;
         }
 
-        var suffixX = 0f;
-        var suffixY = 0f;
         if (options.Count > 0)
         {
-            suffixX = lastRight + 8f;
-            suffixY = lastTop + 14f;
-            y = lastTop + 28f + 8f;
+            y += 28f + 8f;
         }
 
         var sharingTop = y;
@@ -468,7 +452,7 @@ internal static class MenuPlan
         var atcTop = y;
         y += 44f;
 
-        return new MainPlan(planHint, optionBoxes, suffixX, suffixY, sharingTop, planStatus, broadcastLabelY, broadcastLines,
+        return new MainPlan(planHint, optionBoxes, sharingTop, planStatus, broadcastLabelY, broadcastLines,
             receiveLabelY, receiveLines, atcTop, y + 4f, rosterLabelY, rosterLines, rosterNone, pageText, pagerY);
     }
 

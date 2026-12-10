@@ -1,10 +1,11 @@
 using System.Collections.Generic;
 using System.Numerics;
+using NoMapOverhaul.MapTools.Circle;
 
 namespace NoMapOverhaul.MapTools;
 
 /// <summary>Passes draw calls through with one colour, to draw a stored shape again: the eraser's highlight, the recolour tool's preview.</summary>
-internal sealed class RecolorCanvas : IMapCanvas
+internal sealed class RecolorCanvas : IMapCanvas, ICircleNames
 {
     private IMapCanvas _inner = null!;
     private ShapeColor _color;
@@ -13,6 +14,8 @@ internal sealed class RecolorCanvas : IMapCanvas
     public float MetersPerIconUnit => _inner.MetersPerIconUnit;
     public float TextSize => _inner.TextSize;
     public MapPoint? OwnAircraft => _inner.OwnAircraft;
+
+    public string? CircleName(CircleShape circle, bool cockpit = false) => circle.NameOn(_inner, cockpit);
 
     public RecolorCanvas Over(IMapCanvas inner, ShapeColor color)
     {

@@ -13,6 +13,7 @@ public sealed class CircleShape : MapShape
     public const float CrossArm = 4f;
 
     private readonly MeasureLabel _label = new();
+    private string? _lostName;
 
     /// <param name="centerElevation">Ground height under a fixed centre, for its 3D ring. An anchored centre uses the unit's altitude.</param>
     public CircleShape(MapPoint center, float radius, float centerElevation, ShapeColor color)
@@ -33,7 +34,7 @@ public sealed class CircleShape : MapShape
     public override MapShape WithColor(ShapeColor color) => new CircleShape(Center, Radius, CenterElevation, color);
 
     /// <summary>The ring and its label, shared with the tool's preview while the radius is still being picked.</summary>
-    public static void DrawRing(IMapCanvas canvas, MeasureLabel label, Vector2 center, float radius, bool onUnit, bool lost, ShapeColor color)
+    internal static void DrawRing(IMapCanvas canvas, Vector2 center, float radius, bool onUnit, string label, ShapeColor color)
     {
         canvas.Circle(center, radius, color);
         if (!onUnit)
@@ -43,24 +44,32 @@ public sealed class CircleShape : MapShape
             canvas.Line(center - new Vector2(0f, arm), center + new Vector2(0f, arm), color);
         }
 
-        canvas.Label(LabelAnchor.Ring(center, radius), label.Radius(radius, canvas.Units, lost), color);
+        canvas.Label(LabelAnchor.Ring(center, radius), label, color);
     }
 
     public override void Draw(IMapCanvas canvas)
     {
         var found = canvas.TryResolve(Center, out var center);
-        DrawRing(canvas, _label, center, Radius, Center.IsAnchored, !found, Color);
+        var name = NameOn(canvas);
+        DrawRing(canvas, center, Radius, Center.IsAnchored, _label.Radius(Radius, canvas.Units, !found, name), Color);
     }
+
+    internal string? NameOn(IMapView view, bool cockpit = false) =>
+        Center.IsAnchored && view is ICircleNames names ? names.CircleName(this, cockpit) : null;
 
     /// <summary>The ring again in the 3D view, level with its centre: a unit's altitude, or the ground under a fixed point.</summary>
     public void AddWorldRing(IMapToolContext context, IWorldLabels labels)
     {
-        context.TryResolveWorld(Center, out var world);
+        var found = context.TryResolveWorld(Center, out var world);
         if (!Center.IsAnchored)
         {
             world.Y = CenterElevation;
         }
 
-        labels.Ring(world, Radius, Color, this);
+        var name = NameOn(context, cockpit: true);
+        if (labels.TryRing(world, Radius, Color, this) && name != null)
+        {
+            labels.Add(world + Vector3.UnitZ * Radius, found ? name : _lostName ??= name + MeasureLabel.LostLine, Color);
+        }
     }
 }

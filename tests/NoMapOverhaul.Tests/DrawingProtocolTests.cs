@@ -321,6 +321,15 @@ internal static class DrawingProtocolTests
         Expect(BitConverter.ToSingle(fixedBytes, 72) == 4f && BitConverter.ToSingle(fixedBytes, 76) == -5f &&
             BitConverter.ToUInt32(fixedBytes, 80) == 0 && BitConverter.ToSingle(fixedBytes, 84) == 6f,
             "fixed note keeps its position and elevation");
+
+        var circle = Stamp(new CircleShape(new MapPoint(new Vector2(4, -5), 42), 15833.33f, 19f, Color));
+        var circleBytes = Encode(Packet(circle));
+        Expect(circleBytes.Length == 92 && circleBytes[4] == 10 &&
+            BitConverter.ToSingle(circleBytes, 72) == 0f && BitConverter.ToSingle(circleBytes, 76) == 0f &&
+            BitConverter.ToUInt32(circleBytes, 80) == 42 && BitConverter.ToSingle(circleBytes, 84) == circle.Radius &&
+            BitConverter.ToSingle(circleBytes, 88) == 0f, "anchored circles still send only their unit id and radius on version 10");
+        Expect(Decode(circleBytes).Shapes is [CircleShape { Center.UnitId: 42, Radius: var radius }] && radius == circle.Radius,
+            "expected the receiver to have the anchor and exact radius without a note");
     }
 
     private static void PenDots()

@@ -39,8 +39,10 @@
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\BearingRange\BearingRangeShape.cs" Link="MapTools\BearingRange\BearingRangeShape.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\BearingRange\BearingRangeTool.cs" Link="MapTools\BearingRange\BearingRangeTool.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\BearingRange\MeasureLabel.cs" Link="MapTools\BearingRange\MeasureLabel.cs" />
+    <Compile Include="..\..\src\NoMapOverhaul\MapTools\Circle\CircleNames.cs" Link="MapTools\Circle\CircleNames.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\Circle\CircleShape.cs" Link="MapTools\Circle\CircleShape.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\Circle\CircleTool.cs" Link="MapTools\Circle\CircleTool.cs" />
+    <Compile Include="..\..\src\NoMapOverhaul\MapTools\Circle\CircleRanges.cs" Link="MapTools\Circle\CircleRanges.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\Circle\RingProjection.cs" Link="MapTools\Circle\RingProjection.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\Circle\RingMesh.cs" Link="MapTools\Circle\RingMesh.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\Drawing\StrokeReuse.cs" Link="Drawing\StrokeReuse.cs" />

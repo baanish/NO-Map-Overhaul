@@ -23,6 +23,7 @@ public sealed class MeasureLabel
     private long _key = -1;
     private long _altitudeKey = NoAltitude;
     private string _text = string.Empty;
+    private string? _rangeUnitName;
 
     /// <summary>The last distance part and its <see cref="NavFormat.DistanceKey"/>, which is never negative and carries the unit.</summary>
     private long _distanceKey = -1;
@@ -55,15 +56,17 @@ public sealed class MeasureLabel
     }
 
     /// <summary>"10nm": a circle's radius.</summary>
-    public string Radius(float meters, DistanceUnit unit, bool lost)
+    public string Radius(float meters, DistanceUnit unit, bool lost, string? rangeUnitName = null)
     {
         var distanceKey = NavFormat.DistanceKey(meters, unit);
         var key = (distanceKey << 11) | RadiusFlag | (lost ? 1L : 0L);
-        if (key != _key)
+        if (key != _key || rangeUnitName != _rangeUnitName)
         {
             _key = key;
+            _rangeUnitName = rangeUnitName;
             var distance = DistanceText(meters, unit, distanceKey);
-            _text = lost ? distance + LostLine : distance;
+            var label = rangeUnitName == null ? distance : $"{rangeUnitName} range, {distance}";
+            _text = lost ? label + LostLine : label;
         }
 
         return _text;

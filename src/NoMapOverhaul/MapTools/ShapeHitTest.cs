@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using NoMapOverhaul.MapTools.Circle;
 
 namespace NoMapOverhaul.MapTools;
 
@@ -18,7 +19,7 @@ public interface ILabelPlacements
 /// Finds the shape under a click by drawing each shape into itself and measuring how close every stroke passes, so any
 /// shape a tool can draw can be picked without the picker knowing its type. Distances are meters.
 /// </summary>
-public sealed class ShapeHitTest : IMapCanvas
+public sealed class ShapeHitTest : IMapCanvas, ICircleNames
 {
     private static readonly float BarbCos = MathF.Cos(MapCanvasMetrics.ArrowBarbDegrees * MathF.PI / 180f);
     private static readonly float BarbSin = MathF.Sin(MapCanvasMetrics.ArrowBarbDegrees * MathF.PI / 180f);
@@ -69,6 +70,8 @@ public sealed class ShapeHitTest : IMapCanvas
     }
 
     public bool TryResolve(MapPoint point, out Vector2 position) => _view.TryResolve(point, out position);
+
+    string? ICircleNames.CircleName(CircleShape circle, bool cockpit) => circle.NameOn(_view, cockpit);
 
     public bool TryResolveWorld(MapPoint point, out Vector3 position) => _view.TryResolveWorld(point, out position);
 

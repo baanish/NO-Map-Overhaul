@@ -3,6 +3,7 @@ using NoMapOverhaul.MapTools;
 using NoMapOverhaul.MapTools.BearingRange;
 using NoMapOverhaul.MapTools.Circle;
 using NoMapOverhaul.MapTools.Eraser;
+using NoMapOverhaul.MapTools.Text;
 using NoMapOverhaul.Tracking;
 using static NoMapOverhaul.Tests.Program;
 
@@ -28,7 +29,15 @@ internal static class MeasureToolTests
         ("dragging from the centre draws a circle", DraggingDrawsCircle),
         ("clicking the centre then the edge draws a circle", ClickCenterThenEdge),
         ("clicking the centre again cancels a circle", ClickingCenterAgainCancels),
-        ("a preset radius finishes a centre or places the next", PresetRadius),
+        ("stock gradient edges project from the ring rect, not the configured ranges", CircleGradientEdges),
+        ("circle range snap uses the nearest ring within ten percent", CircleSnapWindow),
+        ("circle preview and placement snap to the centre unit unless Alt is held", CircleAltBypassesSnap),
+        ("double-tapping Circle places the weapon ring, not the detection ring", ThreatCircleUsesWeaponRing),
+        ("range labels use short names without losing unit distinctions", CircleShortNames),
+        ("undo, redo and erasing a rim label move the name between circles without changing notes", CircleLabelHistory),
+        ("one free drawing slot fits a named circle", CircleLabelAtCap),
+        ("the largest visible circle gets the name across local and received drawings", LargestVisibleCircle),
+        ("a circle name follows its unit on the rim and shows in the cockpit only with the ring", CircleNameFollowsRim),
         ("a circle's centre follows its unit and freezes when lost", CircleFollowsUnit),
         ("a circle holds the centre unit while dragging and releases it on completion", CircleHoldsUnitDuringDrag),
         ("a circle holds the centre unit between clicks and releases it on cancellation", CircleHoldsUnitUntilCancelled),
@@ -37,7 +46,7 @@ internal static class MeasureToolTests
         ("the eraser and undo take measurements and circles", EraserAndUndoTakeBoth),
         ("the eraser's highlight moves off a measurement whose unit moves away", EraserHighlightFollowsMovingUnit),
         ("previews follow the cursor only once started", PreviewsFollowCursorOnceStarted),
-        ("a placed start, centre, or preset is in progress until dropped", PlacedPointsAreInProgress),
+        ("a placed start or centre is in progress until dropped", PlacedPointsAreInProgress),
         ("two key presses inside the window are a double tap, and a third starts over", DoubleTapNeedsTwoQuickPresses),
         ("a double tap measures from the player's aircraft", DoubleTapMeasuresFromOwnAircraft),
         ("a double tap with no aircraft only says so", DoubleTapWithoutAircraftSaysSo),
@@ -243,28 +252,259 @@ internal static class MeasureToolTests
         Expect(map.Shapes.Shapes.Count == 0, "expected the cancelled circle to start over from a new centre");
     }
 
-    private static void PresetRadius()
+    private static void CircleGradientEdges()
+    {
+        const float mapWidthMeters = 100000f;
+        const float stockUnitsPerMeter = 950f / mapWidthMeters;
+        const float iconUnitsPerMeter = 900f / mapWidthMeters;
+        var weapon = CircleRanges.GradientEdgeRadius(2f * 15000f * stockUnitsPerMeter, iconUnitsPerMeter);
+        var detection = CircleRanges.GradientEdgeRadius(2f * 25000f * stockUnitsPerMeter, iconUnitsPerMeter);
+        Expect(MathF.Abs(weapon - 15833.333f) < 0.01f, "expected the weapon gradient to end at 15,833.33 m");
+        Expect(MathF.Abs(detection - 26388.889f) < 0.01f, "expected the detection gradient to end at 26,388.89 m");
+        var ranges = new CircleRanges("Boltstrike", weapon, detection);
+        Expect(ranges.Snap(17200f, false) == weapon, "expected the snap window above the configured weapon range");
+        Expect(ranges.Snap(14000f, false) is null, "expected no snap inside the old window but too far from the visible rim");
+    }
+
+    private static void CircleSnapWindow()
+    {
+        var ranges = new CircleRanges("Boltstrike", 15000f, 17000f);
+        Expect(ranges.Snap(13499f, false) is null, "expected no snap below the inner edge");
+        Expect(ranges.Snap(13500f, false) == 15000f, "expected the inner edge to count");
+        Expect(ranges.Snap(15999f, false) == 15000f, "expected the nearer weapon ring in the overlap");
+        Expect(ranges.Snap(16001f, false) == 17000f, "expected the nearer detection ring in the overlap");
+        Expect(ranges.Snap(18700f, false) == 17000f, "expected the outer edge to count");
+        Expect(ranges.Snap(18701f, false) is null, "expected no snap past the outer edge");
+        Expect(default(CircleRanges).Snap(0f, false) is null, "expected no snap without a ring");
+    }
+
+    private static void CircleAltBypassesSnap()
     {
         var map = new FakeMap { Units = DistanceUnit.Kilometres };
-        var tool = new CircleTool(map);
-        Expect(tool.Options.Count == 3 && tool.Options[1] == "10" && tool.OptionSuffix == "km", "expected presets in kilometres");
+        map.Positions[9] = Vector3.Zero;
+        map.Names[9] = "Boltstrike";
+        var alt = false;
+        var weapon = CircleRanges.GradientEdgeRadius(285f, 0.009f);
+        var tool = new CircleTool(map, id => id == 9 ? new CircleRanges("T9K41 Boltstrike", weapon, 22000f) : default,
+            freeRadius: () => alt);
+        Expect(tool.Options.Count == 0, "expected no preset buttons");
+        tool.OnPointerDown(OnUnit(map, 9));
+        var edge = At(17200, 0);
+        tool.OnPointerDrag(edge);
+        var snapped = new RecordingCanvas(map);
+        tool.DrawOverlay(snapped);
+        Expect(snapped.Circles is [{ Radius: var previewRadius }] && previewRadius == weapon, "expected the drag to snap to the weapon rim");
+        ExpectText(snapped.Labels[0].Text, "Boltstrike range, 16km");
+        tool.OnPointerUp(edge);
+        Expect(Draw(map).Circles is [{ Radius: var placedRadius }] && placedRadius == weapon, "expected the stored circle to keep the snapped radius");
+        Expect(map.Shapes.Shapes is [CircleShape], "expected one drawing for the named circle");
+        ExpectText(Draw(map).Labels[0].Text, "Boltstrike range, 16km");
 
-        Click(tool, At(0, 0));
-        tool.OnOption(1);
-        tool.OnOption(2);
-        Expect(tool.PickedOption == 2, "expected the preset armed for the next click to show picked");
-        Click(tool, At(500, 500));
-        Click(tool, At(9000, 500));
-        var canvas = Draw(map);
-        Expect(canvas.Circles.Count == 2, $"expected a preset to place one circle, got {canvas.Circles.Count}");
-        Expect(canvas.Circles[0].Center == Vector2.Zero && canvas.Circles[0].Radius == 10000f, "expected the preset to finish the placed centre");
-        Expect(canvas.Circles[1].Center == new Vector2(500, 500) && canvas.Circles[1].Radius == 20000f, "expected the next click to place the preset");
+        tool.OnPointerDown(OnUnit(map, 9));
+        tool.OnPointerDrag(edge);
+        TakeOverlayInvalid(tool);
+        alt = true;
+        tool.ObserveModifiers();
+        Expect(TakeOverlayInvalid(tool), "expected Alt to refresh the preview even without mouse movement");
+        var free = new RecordingCanvas(map);
+        tool.DrawOverlay(free);
+        Expect(free.Circles is [{ Radius: 17200f }], "expected Alt to keep the cursor radius");
+        ExpectText(free.Labels[0].Text, "17km");
+        tool.OnPointerUp(edge);
+        Expect(Draw(map).Circles is [{ Radius: var savedWeapon }, { Radius: 17200f }] && savedWeapon == weapon,
+            "expected Alt to keep the free radius on release");
+        Expect(map.Shapes.Shapes is [CircleShape, CircleShape], "expected no separately stored name");
+        Expect(Draw(map).Labels.Select(label => label.Text).SequenceEqual(new[] { "16km", "Boltstrike range, 17km" }),
+            "expected the larger Alt circle to take the name");
+    }
 
-        var fresh = new CircleTool(map);
-        fresh.OnOption(0);
-        fresh.OnOption(0);
-        Click(fresh, At(0, 0));
-        Expect(map.Shapes.Shapes.Count == 2, "expected picking a preset twice to drop it");
+    private static void ThreatCircleUsesWeaponRing()
+    {
+        var map = new FakeMap();
+        map.Positions[9] = new Vector3(1000, 0, 1000);
+        map.Positions[10] = new Vector3(2000, 0, 2000);
+        var enabled = true;
+        var tool = new CircleTool(map, id => id == 9 ? new CircleRanges("Boltstrike", 15000f, 25000f)
+            : new CircleRanges("Radar", 0f, 25000f), () => enabled);
+        Expect(!tool.OnKeyPress(1f) && tool.CapturesDrag, "expected the first press to leave Circle in drag mode");
+        Expect(tool.OnKeyPress(1.2f) && !tool.CapturesDrag && tool.InProgress, "expected a double tap to arm a threat circle");
+        tool.OnClick(OnUnit(map, 10));
+        Expect(map.Shapes.Shapes.Count == 0 && tool.InProgress && tool.Warning, "expected a detection-only unit to warn and leave threat mode armed");
+        ExpectText(tool.Status, "No visible weapon range. Click another unit.");
+        tool.OnClick(OnUnit(map, 9));
+        Expect(map.Shapes.Shapes is [CircleShape { Radius: 15000f, Center.UnitId: 9 }],
+            "expected a single weapon ring anchored to the clicked unit");
+        Expect(!tool.InProgress && tool.CapturesDrag && !tool.Warning, "expected to clear the warning and return to drag mode");
+
+        enabled = false;
+        Expect(!tool.OnKeyPress(2f) && !tool.OnKeyPress(2.2f) && tool.CapturesDrag, "expected assist off to block threat mode");
+    }
+
+    private static void CircleShortNames()
+    {
+        ExpectText(CircleRanges.ShortUnitName("T9K41 Boltstrike"), "Boltstrike");
+        ExpectText(CircleRanges.ShortUnitName("Alkyon AB-4"), "Alkyon");
+        ExpectText(CircleRanges.ShortUnitName("Argus Class Frigate"), "Argus");
+        ExpectText(CircleRanges.ShortUnitName("AeroSentry SPAAG"), "SPAAG");
+        ExpectText(CircleRanges.ShortUnitName("HLT Radar Truck"), "Radar Truck");
+        ExpectText(CircleRanges.ShortUnitName("HLT Fire Control"), "Fire Control");
+        ExpectText(CircleRanges.ShortUnitName("HLT Flatbed"), "Flatbed");
+        ExpectText(CircleRanges.ShortUnitName("HLT Fuel Tanker"), "Fuel Tanker");
+        ExpectText(CircleRanges.ShortUnitName("HLT Tractor"), "Tractor");
+        ExpectText(CircleRanges.ShortUnitName("HLT-CRAM"), "CRAM");
+        ExpectText(CircleRanges.ShortUnitName("HLT-HEL"), "HEL");
+        ExpectText(CircleRanges.ShortUnitName("MSV CRAM"), "CRAM");
+        ExpectText(CircleRanges.ShortUnitName("MSV Fire Control"), "Fire Control");
+        ExpectText(CircleRanges.ShortUnitName("MSV Flatbed"), "Flatbed");
+        ExpectText(CircleRanges.ShortUnitName("MSV Fuel Tanker"), "Fuel Tanker");
+        ExpectText(CircleRanges.ShortUnitName("MSV Tractor"), "Tractor");
+        ExpectText(CircleRanges.ShortUnitName("AFV6 AA"), "AFV AA");
+        ExpectText(CircleRanges.ShortUnitName("LCV25 AA"), "LCV AA");
+        ExpectText(CircleRanges.ShortUnitName("LCV25 AT"), "LCV AT");
+        ExpectText(CircleRanges.ShortUnitName("LCV57 AT"), "LCV AT");
+        ExpectText(CircleRanges.ShortUnitName("LCV45 Recon Truck"), "Recon Truck");
+        ExpectText(CircleRanges.ShortUnitName("AFV6 APC"), "AFV APC");
+        ExpectText(CircleRanges.ShortUnitName("AFV8 APC"), "AFV APC");
+        ExpectText(CircleRanges.ShortUnitName("AFV8 IFV"), "AFV IFV");
+        ExpectText(CircleRanges.ShortUnitName("AFV70 IFV"), "AFV IFV");
+        ExpectText(CircleRanges.ShortUnitName("AFV8 Mobile Air Defense"), "Mobile Air Defense");
+        ExpectText(CircleRanges.ShortUnitName("Hexhound SAM"), "Hexhound SAM");
+        ExpectText(CircleRanges.ShortUnitName("Linebreaker IFV"), "Linebreaker IFV");
+        ExpectText(CircleRanges.ShortUnitName("AT-145 Emplacement"), "AT-145 Emplacement");
+        ExpectText(CircleRanges.ShortUnitName("Copper Finch"), "Copper Finch");
+        ExpectText(CircleRanges.ShortUnitName("KJ-42 Copper Finch"), "Copper Finch");
+        ExpectText(CircleRanges.ShortUnitName("KJ-42 AB-4"), "KJ-42 AB-4");
+        ExpectText(CircleRanges.ShortUnitName("HLT "), "HLT ");
+    }
+
+    private static void CircleLabelHistory()
+    {
+        var map = new FakeMap { Units = DistanceUnit.Kilometres };
+        map.Positions[9] = new Vector3(50f, 0f, 50f);
+        map.Names[9] = "Boltstrike";
+        var store = map.Shapes;
+        var color = ShapeColor.Palette[0];
+        var center = new MapPoint(new Vector2(50, 50), 9);
+        var small = new CircleShape(center, 10000f, 0f, color);
+        var large = new CircleShape(center, 15000f, 0f, color);
+        var note = new TextNote(center, 0f, "Boltstrike", color);
+        Expect(store.Add(note) && store.Add(small) && store.Add(large), "expected three drawings");
+        ExpectText(Draw(map).Labels[2].Text, "Boltstrike range, 15km");
+        Expect(store.Undo() && store.Shapes is [TextNote, CircleShape], "expected one undo to remove the large circle");
+        ExpectText(Draw(map).Labels[1].Text, "Boltstrike range, 10km");
+        Expect(store.Redo() && store.Shapes is [TextNote, CircleShape, CircleShape], "expected one redo to restore the large circle");
+        ExpectText(Draw(map).Labels[2].Text, "Boltstrike range, 15km");
+
+        var eraser = new EraserTool(map);
+        var labelPoint = new Vector2(50f, 15100f);
+        Expect(ReferenceEquals(new ShapeHitTest(map).Find(store.Shapes, labelPoint, 1f), large), "expected to pick the label 50 m beyond the stroke");
+        eraser.OnPointerMove(At(labelPoint.X, labelPoint.Y));
+        eraser.OnFrame(new RecordingLabels());
+        var highlight = new RecordingCanvas(map);
+        eraser.DrawOverlay(highlight);
+        Expect(highlight.Circles is [{ Radius: 15000f }] && highlight.Labels is [{ Text: "Boltstrike range, 15km" }],
+            "expected the highlighted circle to keep its label");
+        eraser.OnClick(At(labelPoint.X, labelPoint.Y));
+        Expect(store.Shapes is [TextNote surviving, CircleShape remaining] && surviving == note && remaining == small,
+            "expected erasing the labelled circle to leave the note and the smaller circle");
+        Expect(Draw(map).Labels.Select(label => label.Text).SequenceEqual(new[] { "Boltstrike", "Boltstrike range, 10km" }),
+            "expected the hand-typed note to stay and the name to move");
+    }
+
+    private static void CircleLabelAtCap()
+    {
+        var map = new FakeMap { Units = DistanceUnit.Kilometres };
+        map.Shapes.MaxShapes = 1;
+        map.Positions[9] = new Vector3(1000, 0, 1000);
+        map.Names[9] = "Radar Truck";
+        var tool = new CircleTool(map, _ => new CircleRanges("HLT Radar Truck", 0f, 25000f));
+        Click(tool, OnUnit(map, 9));
+        Click(tool, At(26000f, 1000f));
+        Expect(map.Shapes.Shapes is [CircleShape { Radius: 25000f }] && map.Shapes.IsFull,
+            "expected a snapped circle to use the last slot");
+        ExpectText(Draw(map).Labels[0].Text, "Radar Truck range, 25km");
+        Expect(map.Shapes.Undo() && map.Shapes.Shapes.Count == 0, "expected undo to free the slot");
+    }
+
+    private static void LargestVisibleCircle()
+    {
+        var names = new CircleNames();
+        var at = new MapPoint(Vector2.Zero, 9);
+        var local = new CircleShape(at, 5000f, 0f, White);
+        var equal = new CircleShape(at, 5000f, 0f, White);
+        var remote = new CircleShape(at, 7500f, 0f, White);
+        var other = new CircleShape(new MapPoint(Vector2.Zero, 10), 3000f, 0f, White);
+        var fixedCircle = new CircleShape(new MapPoint(Vector2.Zero), 20000f, 0f, White);
+        var invisible = new CircleShape(at, 20000f, 0f, new ShapeColor(255, 255, 255, 0));
+        var empty = new CircleShape(new MapPoint(Vector2.Zero, 11), 0f, 0f, White);
+        var store = new ShapeStore();
+        store.Add(local);
+        store.Add(fixedCircle);
+        store.Add(invisible);
+        store.Add(empty);
+        var received = new MapShape[] { equal, remote, other };
+        remote.Channel = "Wing";
+        names.Update(store, received, 0.5f);
+        Expect(names.IsLargest(remote) && names.IsLargest(other) && !names.IsLargest(local) && !names.IsLargest(equal) &&
+            !names.IsLargest(fixedCircle) && !names.IsLargest(invisible) && !names.IsLargest(empty),
+            "expected one positive visible unit-anchored winner per unit");
+        names.Update(store, received, 0f);
+        Expect(names.IsLargest(local) && !names.IsLargest(remote), "expected a hidden other-channel circle not to take the name");
+        Expect(names.IsLargest(remote, cockpit: true), "expected the cockpit name to ignore map-only opacity");
+        store.DrawingChannel = "Wing";
+        names.Update(store, received, 0f);
+        Expect(names.IsLargest(remote) && !names.IsLargest(local), "expected the visible circle to get the name after changing channels");
+        store.DrawingChannel = string.Empty;
+        names.Update(store, new MapShape[] { equal, other }, 0.5f);
+        Expect(names.IsLargest(local) && !names.IsLargest(equal), "expected equal radii to prefer the local circle");
+
+        store.DrawingChannel = "Wing";
+        var larger = new CircleShape(at, 8500f, 0f, White);
+        store.Add(larger);
+        store.DrawingChannel = string.Empty;
+        var none = Array.Empty<MapShape>();
+        names.Update(store, none, 0f);
+        Expect(names.IsLargest(local), "expected the local circle to be named before leaving the team");
+        store.KeepLocal();
+        names.Update(store, none, 0f);
+        Expect(names.IsLargest(larger), "expected the largest circle to get the name once its channel becomes local");
+    }
+
+    private static void CircleNameFollowsRim()
+    {
+        var map = new FakeMap { Units = DistanceUnit.Kilometres };
+        var circle = new CircleShape(new MapPoint(Vector2.Zero, 9), 15833.33f, 0f, White);
+        map.Received = new MapShape[] { circle };
+        map.Names[9] = "Boltstrike";
+        var canvas = new RecordingCanvas(map);
+        circle.Draw(canvas);
+        ExpectText(canvas.Labels[0].Text, "16km\nlost");
+
+        foreach (var position in new[] { new Vector3(1000, 120, 2500), new Vector3(2000, 225, 3500) })
+        {
+            map.Positions[9] = position;
+            canvas = new RecordingCanvas(map);
+            circle.Draw(canvas);
+            var (anchor, text) = canvas.Labels.Single();
+            ExpectText(text, "Boltstrike range, 16km");
+            LabelLayout.Candidate(anchor, Vector2.One, 0, out _, out var labelCenter);
+            Expect(labelCenter == new Vector2(position.X, position.Z + circle.Radius), "expected the name on the exact north rim");
+            var hud = new RecordingLabels();
+            circle.AddWorldRing(map, hud);
+            Expect(hud.Added is [{ Position: var labelAt, Text: "Boltstrike" }] && labelAt == position + Vector3.UnitZ * circle.Radius,
+                "expected the cockpit name on the same world rim at unit altitude");
+        }
+
+        var noRing = new RecordingLabels { AcceptRings = false };
+        circle.AddWorldRing(map, noRing);
+        Expect(noRing.Added.Count == 0, "expected no floating name when its cockpit ring is hidden");
+        map.States[9] = TrackState.Stale;
+        canvas = new RecordingCanvas(map);
+        circle.Draw(canvas);
+        ExpectText(canvas.Labels[0].Text, "Boltstrike range, 16km\nlost");
+        var lost = new RecordingLabels();
+        circle.AddWorldRing(map, lost);
+        ExpectText(lost.Added.Single().Text, "Boltstrike\nlost");
     }
 
     private static void CircleFollowsUnit()
@@ -272,8 +512,8 @@ internal static class MeasureToolTests
         var map = new FakeMap { Units = DistanceUnit.Kilometres };
         map.Positions[9] = new Vector3(1000, 0, 1000);
         var tool = new CircleTool(map);
-        tool.OnOption(0);
         Click(tool, OnUnit(map, 9));
+        Click(tool, At(6000, 1000));
         map.Positions[9] = new Vector3(2000, 0, 3000);
         var canvas = Draw(map);
         Expect(canvas.Circles[0].Center == new Vector2(2000, 3000), "expected the ring to follow the unit");
@@ -406,10 +646,11 @@ internal static class MeasureToolTests
 
         var circle = new CircleTool(map);
         circle.OnPointerMove(At(100, 0));
-        Expect(!TakeOverlayInvalid(circle), "expected no circle redraw before a centre or preset is picked");
-        circle.OnOption(0);
+        Expect(!TakeOverlayInvalid(circle), "expected no circle redraw before a centre is picked");
+        Click(circle, At(0, 0));
+        TakeOverlayInvalid(circle);
         circle.OnPointerMove(At(500, 0));
-        Expect(TakeOverlayInvalid(circle), "expected the preset circle preview to follow the cursor");
+        Expect(TakeOverlayInvalid(circle), "expected the circle preview to follow the cursor");
     }
 
     /// <summary>What a right-click cancels: the host drops it through OnDeactivate.</summary>
@@ -426,10 +667,7 @@ internal static class MeasureToolTests
         Click(circle, At(0, 0));
         Expect(circle.InProgress, "expected a placed centre to be in progress");
         circle.OnDeactivate();
-        circle.OnOption(0);
-        Expect(circle.InProgress, "expected an armed preset to be in progress");
-        circle.OnDeactivate();
-        Expect(!circle.InProgress && circle.PickedOption == -1, "expected a dropped preset to be gone");
+        Expect(!circle.InProgress, "expected a dropped centre to be gone");
     }
 
     private static void DoubleTapNeedsTwoQuickPresses()
@@ -505,11 +743,14 @@ internal static class MeasureToolTests
     /// Units sit at the global positions their side reports (X east, Y altitude, Z north), live unless
     /// <see cref="States"/> says otherwise. Resolved through <see cref="KnownPositions"/>, as the game side does.
     /// </summary>
-    private sealed class FakeMap : IMapToolContext
+    private sealed class FakeMap : IMapToolContext, ICircleNames
     {
         private readonly KnownPositions _known = new();
+        private readonly CircleNames _circleNames = new();
 
         public Dictionary<uint, Vector3> Positions { get; } = new();
+        public Dictionary<uint, string> Names { get; } = new();
+        public IReadOnlyList<MapShape> Received { get; set; } = Array.Empty<MapShape>();
         public Dictionary<uint, TrackState> States { get; } = new();
         public ShapeStore Shapes { get; } = new();
         public ShapeColor Color => White;
@@ -518,6 +759,13 @@ internal static class MeasureToolTests
         public float MetersPerIconUnit => 10f;
         public float TextSize => 10f;
         public MapPoint? OwnAircraft { get; set; }
+
+        public string? CircleName(CircleShape circle, bool cockpit = false)
+        {
+            _circleNames.Update(Shapes, Received, 0.5f);
+            var unit = circle.Center.UnitId;
+            return _circleNames.IsLargest(circle, cockpit) && Positions.ContainsKey(unit) && Names.TryGetValue(unit, out var name) ? name : null;
+        }
 
         public bool TryResolve(MapPoint point, out Vector2 position)
         {
@@ -548,7 +796,7 @@ internal static class MeasureToolTests
         public float GroundElevation(Vector2 position) => 120f;
     }
 
-    private sealed class RecordingCanvas : IMapCanvas
+    private sealed class RecordingCanvas : IMapCanvas, ICircleNames
     {
         private readonly IMapView _view;
 
@@ -563,6 +811,8 @@ internal static class MeasureToolTests
         public float MetersPerIconUnit => _view.MetersPerIconUnit;
         public float TextSize => _view.TextSize;
         public MapPoint? OwnAircraft => _view.OwnAircraft;
+
+        public string? CircleName(CircleShape circle, bool cockpit = false) => circle.NameOn(_view, cockpit);
 
         public bool TryResolve(MapPoint point, out Vector2 position) => _view.TryResolve(point, out position);
         public bool TryResolveWorld(MapPoint point, out Vector3 position) => _view.TryResolveWorld(point, out position);
@@ -580,11 +830,17 @@ internal static class MeasureToolTests
 
     private sealed class RecordingLabels : IWorldLabels
     {
+        public bool AcceptRings { get; init; } = true;
         public List<(Vector3 Position, string Text)> Added { get; } = new();
         public List<(Vector3 Center, float Radius)> Rings { get; } = new();
 
         public void Add(Vector3 position, string text, ShapeColor color) => Added.Add((position, text));
         public void AddBelow(Vector3 position, string text, ShapeColor color, LineAccent? accent = null) => Added.Add((position, text));
-        public void Ring(Vector3 center, float radius, ShapeColor color, object owner) => Rings.Add((center, radius));
+        public bool TryRing(Vector3 center, float radius, ShapeColor color, object owner)
+        {
+            if (!AcceptRings) return false;
+            Rings.Add((center, radius));
+            return true;
+        }
     }
 }

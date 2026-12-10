@@ -859,8 +859,6 @@ internal static class PenTextTests
 
         public void AddBelow(Vector3 position, string text, ShapeColor color, LineAccent? accent = null) => Add(position, text, color);
 
-        public void Ring(Vector3 center, float radius, ShapeColor color, object owner)
-        {
-        }
+        public bool TryRing(Vector3 center, float radius, ShapeColor color, object owner) => false;
     }
 }

@@ -44,7 +44,7 @@ The menu stands left of the map, hanging from the **Tools** button. Its top band
 
 Under the swatches is a row for up to six colours of your own. Click **+** to open the colour picker in the map's top-left corner. Drag around the wheel to pick the hue, out from its centre for a stronger colour, and along **Brightness** for a lighter or darker one. The swatch beside **Add** shows the result. **Add** puts the colour in the next free slot and draws with it. If a swatch already has that exact colour, **Add** picks that swatch instead. **Cancel**, Escape, or closing the map leaves the row as it was. Your colours work like the six above and are kept for your next game. Right click one to remove it. The colour you're drawing with stays until you pick another. Once all six slots are used, the **+** disappears until you remove one.
 
-Under the colours, the menu names the picked tool and says what your next click does. It also holds that tool's buttons, such as **Skip** and **Restart** for a route, or the preset circle sizes. When something can't be done, such as when a limit is reached, the name and hint turn amber and say why. Sharing's switch, its status, and your channels come last.
+Under the colours, the menu names the picked tool and says what your next click does. It also holds that tool's buttons, such as **Skip** and **Restart** for a route. When something can't be done, such as when a limit is reached, the name and hint turn amber and say why. Sharing's switch, its status, and your channels come last.
 
 When the screen leaves no room left of the map, as on a 4:3 or 5:4 screen, the menu moves inside the map's top-left corner instead. **Menu scale**, under Map Tools / General in the settings, makes the whole menu and its text larger or smaller, from 0.75 to 1.5, where 1 is the default. Above about 1.25 a very full menu can run off the bottom of a smaller screen.
 
@@ -114,11 +114,13 @@ Press on the centre and drag out to the radius, or click the centre and then the
 
 ![A range circle drawn as a ring on the ground in the 3D view](images/hud-ring.jpg)
 
-For a set size, pick **5**, **10**, or **20** in the menu, then click the centre. The sizes are in your distance unit. Put the centre on a unit and the circle follows it.
+Put the centre on a unit and the circle follows it. The game's tooltip and range rings stay visible while you set the radius. Move the edge near either ring to snap to the outside edge of its glow. This leaves a small margin beyond the game's range. The preview shows the unit's short name and the radius you'll draw. Hold **Alt** to draw at the cursor instead.
 
-The game's unit label and range rings still show when you hover with Tools open. If the circle's centre snaps to a unit with a tooltip, it keeps that tooltip visible while you set the radius. Finish or cancel the circle to release it.
+Double-tap the Circle key (`2` by default), then click a unit to draw a threat circle at the outside edge of its red weapon ring. If no weapon ring is visible, Circle tells you and leaves threat mode armed. Right click to cancel. Turn off **Circle range assist** to draw without snapping or threat circles.
 
-Each circle also shows in the 3D view as a thin ring, level with its centre: at the unit's altitude, or on the ground. Turn this off with **Circles in 3D view**. The 3D view shows the 16 newest circles.
+The largest circle on each unit shows its short name on the rim, including circles drawn with Alt. Smaller circles still show their radius. Undo or erase the largest circle and its name moves to the next-largest. Teammates on this version see the name too. Older compatible builds see the circle without the name.
+
+Each circle also shows in the 3D view as a thin ring, level with its centre: at the unit's altitude, or on the ground. The named circle shows the name on its north rim. Turn both off with **Circles in 3D view**. The 3D view draws up to 16 rings.
 
 ## Eraser, undo, and clear
 
@@ -158,7 +160,7 @@ The Runway tool targets one end of a friendly runway or carrier deck, so its app
 
 ## Planning ideas
 
-- **Stay out of a SAM's reach.** Put a circle on the SAM's icon, sized to its range. Its ring then shows in the 3D view, so you can see the edge of the threat from the cockpit.
+- **Mark a SAM's range.** Double-tap the Circle key and click the SAM's icon. Its ring also shows in the 3D view.
 - **Time on target from two sides.** Each pilot puts a circle of the same size around the target and picks an entry point on it, on opposite sides. Measure from each entry point to the target, and call "in" together so both arrive at once. Unless you share drawings, each pilot draws their own.
 - **Keep a target's bearing handy.** Measure from your aircraft to a moving target, with both ends on units. The label keeps updating as you both move, while your side tracks the target.
 - **Brief a route.** Drop waypoints over the ingress, add notes such as `IP` or `EGRESS`, and fly it with the 3D labels.
