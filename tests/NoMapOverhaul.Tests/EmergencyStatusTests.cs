@@ -13,6 +13,7 @@ internal static class EmergencyStatusTests
         ("any part off is pan pan, more than 12% of parts off is mayday", Structure),
         ("mayday outranks pan pan, which outranks min fuel, and landing clears every status", Precedence),
         ("the data block names each status, and none adds no line", BlockLines),
+        ("persistent low fuel stays quiet with map tools off", ToolsOff),
         ("mayday and pan pan draw red, min fuel amber, and none no colour", LineColors),
     };
 
@@ -55,6 +56,20 @@ internal static class EmergencyStatusTests
     {
         Expect(EmergencyRules.BlockLine(Emergency.Mayday) == "MAYDAY" && EmergencyRules.BlockLine(Emergency.PanPan) == "PAN PAN" &&
             EmergencyRules.BlockLine(Emergency.MinFuel) == "MIN FUEL" && EmergencyRules.BlockLine(Emergency.None) == null, "block lines");
+    }
+
+    private static void ToolsOff()
+    {
+        for (var refresh = 0; refresh < 3; refresh++)
+        {
+            var status = EmergencyStatus.Update(null, false, 42, Emergency.MinFuel, default, out var log);
+            Expect(log == null && status == null, $"refresh {refresh}: {log}");
+        }
+
+        var active = EmergencyStatus.Update(null, true, 42, Emergency.MinFuel, default, out var change);
+        Expect(active != null && change == "Emergency MIN FUEL active for unit 42.", "report the condition, not delivery");
+        var same = EmergencyStatus.Update(active, true, 42, Emergency.MinFuel, default, out var repeat);
+        Expect(ReferenceEquals(active, same) && repeat == null, "unchanged status stays quiet");
     }
 
     private static void LineColors()

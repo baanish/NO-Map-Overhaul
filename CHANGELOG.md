@@ -26,6 +26,7 @@
 ### Fixed
 
 - Runway picks and runways in use reach teammates whatever channels you list, and ATC mode no longer puts you on the `atc` drawing channel, as it did in the betas.
+- Low fuel and damage no longer fill the log with false send notices when map tools are off.
 - Map notes keep their chosen colour in the cockpit.
 - Fixed a map tool error when quitting the game with the mouse button held.
 - A drawing put on a unit your side has lost sight of sits on the unit's map icon. If your side had seen the unit again somewhere else since an earlier drawing on it, the new drawing could land at the older spot.
