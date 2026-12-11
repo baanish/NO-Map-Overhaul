@@ -606,6 +606,8 @@ public sealed class Plugin : BaseUnityPlugin
     /// </summary>
     private void ShareRunwaysInUse(string? channel)
     {
+        var sent = _mapTools.RunwaysInUse;
+        var changed = false;
         _inUseShared.Clear();
         if (channel != null)
         {
@@ -613,22 +615,16 @@ public sealed class Plugin : BaseUnityPlugin
             {
                 if (pair.Key.NetworknetworkUniqueName is { Length: > 0 and <= RunwayPick.MaxAirbaseLength } name)
                 {
-                    _inUseShared.Add(new RunwayInUse(name, pair.Value.Runway.index, pair.Value.Reverse, _mapTools.Context.Color)
-                    {
-                        Id = RunwayInUse.FirstShapeId - _inUseShared.Count, Channel = channel,
-                    });
+                    var slot = _inUseShared.Count;
+                    var previous = slot < sent.Count ? sent[slot] : null;
+                    var choice = RunwayInUse.ForSharing(previous, slot, channel, name, pair.Value.Runway.index, pair.Value.Reverse, _mapTools.Context.Color);
+                    changed |= choice != previous;
+                    _inUseShared.Add(choice);
                 }
             }
         }
 
-        var sent = _mapTools.RunwaysInUse;
-        var same = sent.Count == _inUseShared.Count;
-        for (var i = 0; same && i < sent.Count; i++)
-        {
-            same = sent[i].Channel == _inUseShared[i].Channel && sent[i].Matches(_inUseShared[i].Airbase, _inUseShared[i].Runway, _inUseShared[i].Reverse);
-        }
-
-        if (!same)
+        if (changed || sent.Count != _inUseShared.Count)
         {
             _mapTools.SetRunwaysInUse(_inUseShared.ToArray());
         }
