@@ -44,8 +44,41 @@ internal static class ChannelTests
         Expect(ReferenceEquals(DrawingChannels.WithAtc(full, none, "atc"), full), "a full list comes back as it is");
     }
 
+    private static void AtcDrawingPermissions()
+    {
+        string[] teammate = { "atc" };
+        var none = Array.Empty<string>();
+        var channels = new DrawingChannels();
+        Expect(channels.TryConfigure("atc,viper", out _), "join atc");
+        var green = ShapeColor.Palette[0];
+        var note = new TextNote(new MapPoint(Vector2.Zero), 0, "hold short", green) { Channel = channels.Selected };
+        Check(channels.Names, true, "joined");
+        Expect(channels.TryConfigure("viper", out _), "leave atc");
+        Check(channels.Names, false, "removed");
+        var advertised = DrawingChannels.WithAtc(channels.Names, none, "atc");
+        var inUse = new RunwayInUse("Sandrift", 0, false, green) { Channel = "atc" };
+        Expect(ChannelRouting.CanSend(inUse, advertised, none, none), "ATC still sends runways in use");
+        var pick = new RunwayPick(new MapPoint(Vector2.Zero, 55), "Sandrift", 0, false, 1, true, false, false, green) { Channel = "atc" };
+        Expect(ChannelRouting.CanSend(note, teammate, advertised, none) && ChannelRouting.CanSend(pick, teammate, advertised, none),
+            "a mixed snapshot is valid on the advertised channel");
+        Expect(ChannelRouting.CanDisplay(pick, advertised, none), "keep the runway pick from the mixed snapshot");
+        Check(advertised, false, "ATC on");
+        Check(advertised, false, "ATC off with advertisement retained");
+        Check(channels.Names, false, "advertisement expired");
+        Expect(channels.TryConfigure("atc,viper", out _), "rejoin atc");
+        Check(channels.Names, true, "rejoined");
+
+        void Check(IReadOnlyList<string> broadcast, bool joined, string state)
+        {
+            Expect(ChannelRouting.CanSend(note, broadcast, teammate, none) == joined, $"{state}: send old note");
+            Expect(ChannelRouting.CanCollaborate(note.Channel, broadcast, teammate) == joined, $"{state}: erase notes");
+            Expect(ChannelRouting.CanDisplay(note, broadcast, none) == joined, $"{state}: display incoming note");
+        }
+    }
+
     public static readonly (string Name, Action Test)[] All =
     {
+        ("ATC mode does not restore drawing or erase rights after leaving atc", AtcDrawingPermissions),
         ("ATC mode advertises the ATC channel only where it's missing and fits", AtcAdvertised),
         ("channels normalize names and deduplicate in first occurrence order", Normalize),
         ("a canonical channel name is exactly what configuring it keeps", CanonicalNames),

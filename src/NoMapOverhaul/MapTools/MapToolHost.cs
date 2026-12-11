@@ -911,6 +911,7 @@ internal sealed class MapToolHost
         _receivedCandidates.Clear();
         var received = Received.Shapes;
         var testing = _settings.PerfTestShowsDrawings;
+        var broadcast = SharingBroadcast;
         for (var i = 0; i < received.Count; i++) // foreach over the interface would allocate an enumerator every frame
         {
             if (testing && !(PerfShowsReceived && received[i].Channel == PerfSharing.Channel))
@@ -918,7 +919,8 @@ internal sealed class MapToolHost
                 continue;
             }
 
-            if (SharedShapeVisibility.HasKnownAnchors(received[i], _knowsSharedUnit) && !UnitDeath.TakesShape(received[i], _isKilledUnit))
+            if (ChannelRouting.CanDisplay(received[i], broadcast, SharingReceive) &&
+                SharedShapeVisibility.HasKnownAnchors(received[i], _knowsSharedUnit) && !UnitDeath.TakesShape(received[i], _isKilledUnit))
             {
                 _receivedCandidates.Add(received[i]);
             }

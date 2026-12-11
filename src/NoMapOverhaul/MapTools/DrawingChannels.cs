@@ -111,9 +111,19 @@ public sealed class DrawingChannels
             return broadcast;
         }
 
-        var names = new List<string>(broadcast) { atc };
-        return names.AsReadOnly();
+        return new AtcAdvertisement(broadcast, atc);
     }
+
+    private sealed class AtcAdvertisement : System.Collections.ObjectModel.ReadOnlyCollection<string>
+    {
+        public AtcAdvertisement(IReadOnlyList<string> broadcast, string atc)
+            : base(new List<string>(broadcast) { atc }) => Broadcast = broadcast;
+
+        public IReadOnlyList<string> Broadcast { get; }
+    }
+
+    public static IReadOnlyList<string> ExplicitBroadcast(IReadOnlyList<string> advertised) =>
+        advertised is AtcAdvertisement atc ? atc.Broadcast : advertised;
 
     /// <summary>
     /// A name exactly as <see cref="TryConfigure"/> keeps it: 1 to 32 allowed characters, lower case, no space at either

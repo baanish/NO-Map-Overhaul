@@ -8,7 +8,7 @@ Automated checks come first, then in-game checks. A screenshot from one flight s
 dotnet run --project tests/NoMapOverhaul.Tests -c Release
 ```
 
-544 tests pass. They cover:
+545 tests pass. They cover:
 
 - the approach: nothing beyond range, the closer end from either side and over the runway, a base leg flown side-on, the nearest of parallel and crossing runways, a one-way runway giving only its landing end, and a targeted end winning at any range or with no aircraft;
 - the approach line's layout: dashes, marks, and numbers in kilometres, nautical miles, and statute miles, the first mark's unit, the mark cap, and numbers and then marks hiding as the map zooms out;
@@ -18,6 +18,7 @@ dotnet run --project tests/NoMapOverhaul.Tests -c Release
 - ATC mode: a click putting a runway end in use and clicking it again or a right click clearing it, each airbase keeping its own colour on every refresh, an aircraft tracked inside 10 nm of its nearest airbase and dropped outside, a pilot counted as tracked by any track on the map, the controller's own, a teammate's or an automatic one, and a pick off the norm only when another end is in use at its airbase, with no airbase colour near the off-norm white, and the contrast colour a pilot sees for another end pinned for every palette colour and a custom blue;
 - callout text, a targeted end's distance after it in each unit and rebuilt only when it shows differently, painted-number overrides, L, C and R on parallel runways (Feldspar and Harmony Sands from the game data, and three lines), the abbreviation table, and the fallback abbreviation rule;
 - the drawing store: undo and redo, Clear as one step, the shape and point caps, replace, reset, save and restore, the 100-step history, and a destroyed unit taking its arrows, circles, and notes out of every step, and its waypoint out of a route under the same id, while other drawings stay;
+- leaving `atc` stops drawing and erasing until you rejoin, even when ATC mode still receives runway picks;
 - channel key modifiers: either Shift key or both matching a Shift binding, missing or extra keys blocking it, combinations requiring every other bound key, and non-Shift modifiers keeping their bound side;
 - bearing, distance, and altitude text in each unit, which unit the game's setting picks, and the straight-line range, so a target overhead reads its height;
 - the eraser and right-click: hit testing lines, rings, and labels where the map placed them, the topmost shape winning, reach, undoing an erase, and when a right-click is the game's, cancels, removes the tool's own mark, or deletes;

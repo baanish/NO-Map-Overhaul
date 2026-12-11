@@ -9,7 +9,7 @@ public static class ChannelRouting
 {
     public static bool CanSend(string channel, IReadOnlyList<string> localBroadcast,
         IReadOnlyList<string> remoteBroadcast, IReadOnlyList<string> remoteReceiveOnly) =>
-        Contains(localBroadcast, channel) && CanReceive(channel, remoteBroadcast, remoteReceiveOnly);
+        Contains(DrawingChannels.ExplicitBroadcast(localBroadcast), channel) && CanReceive(channel, remoteBroadcast, remoteReceiveOnly);
 
     /// <summary>
     /// Whether a sender's drawing reaches a recipient. A runway pick is for ATC, so it reaches a recipient on its channel
@@ -30,9 +30,13 @@ public static class ChannelRouting
     public static bool CanReceive(string channel, IReadOnlyList<string> broadcast,
         IReadOnlyList<string> receiveOnly) => Contains(broadcast, channel) || Contains(receiveOnly, channel);
 
+    public static bool CanDisplay(MapShape shape, IReadOnlyList<string> broadcast, IReadOnlyList<string> receiveOnly) =>
+        shape is EmergencyStatus or RunwayPick or RunwayInUse ||
+        CanReceive(shape.Channel, DrawingChannels.ExplicitBroadcast(broadcast), receiveOnly);
+
     public static bool CanCollaborate(string channel, IReadOnlyList<string> localBroadcast,
         IReadOnlyList<string> remoteBroadcast) =>
-        Contains(localBroadcast, channel) && Contains(remoteBroadcast, channel);
+        Contains(DrawingChannels.ExplicitBroadcast(localBroadcast), channel) && Contains(remoteBroadcast, channel);
 
     private static bool Contains(IReadOnlyList<string> names, string name)
     {
