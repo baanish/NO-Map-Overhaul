@@ -243,7 +243,7 @@ The **+** beside the menu's swatches adds up to six colours of your own. Right c
 
 Sharing's channels aren't in F1. On the full map, open the tools menu, click **Channels**, edit **Broadcast** and **Receive only**, turn sharing on, and press **Apply**. The [sharing guide](SHARING_GUIDE.md) covers setting it up with your flight, picking a channel with the channel keys, erasing a teammate's drawing, and troubleshooting. [Sharing](SHARING.md) is the technical reference.
 
-With sharing on and both lists empty, `DRAW TO Local` means only your drawings stay local. Your emergencies still go to all paired teammates and your runway picks to paired teammates on `ATC`. Turn **Sharing** off to stop both.
+With sharing on and both lists empty, `DRAW TO Local` means new drawings stay on your map. Your emergencies still go to all paired teammates and your runway picks to paired teammates on `ATC`. To stop both, turn **Sharing** off and stop any multiplayer perf test.
 
 With sharing on, **Players** under the sharing status lists every teammate you share with and blocks one with **Block**. The [sharing guide](SHARING_GUIDE.md#blocking-a-player) covers it.
 
@@ -383,7 +383,7 @@ While it runs, the test shows your drawings on the minimap and switches the mod 
 
 To run it, join a Steam multiplayer mission on the same team on both PCs, then start the test on each within the same half minute. Slices start on the next half-minute mark of the clock, so the two PCs measure the same condition at the same time. A test that sends replaces one note every half second while its drawings show, about as often as a busy teammate changes one.
 
-The test uses a `perf-test` channel of its own and needs no channel set up. With Sharing on, your own drawings and your teammates' keep travelling as before. With Sharing off, only the test's drawings go out.
+The test uses a `perf-test` channel of its own and needs no channel set up. With Sharing on, your own drawings and your teammates' keep travelling as before. With Sharing off, your own drawings stay local, but the test can still send emergencies and runway picks.
 
 Every test logs a **Sharing and memory** table. For each condition it gives sharing traffic per second, the time the game spends inside Steam's calls, managed memory allocated per frame (the game's too), garbage collections, and how many teammates' drawings showed.
 
