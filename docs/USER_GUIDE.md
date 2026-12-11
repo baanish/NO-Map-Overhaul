@@ -243,6 +243,8 @@ The **+** beside the menu's swatches adds up to six colours of your own. Right c
 
 Sharing's channels aren't in F1. On the full map, open the tools menu, click **Channels**, edit **Broadcast** and **Receive only**, turn sharing on, and press **Apply**. The [sharing guide](SHARING_GUIDE.md) covers setting it up with your flight, picking a channel with the channel keys, erasing a teammate's drawing, and troubleshooting. [Sharing](SHARING.md) is the technical reference.
 
+With sharing on and both lists empty, `DRAW TO Local` means only your drawings stay local. Your emergencies still go to all paired teammates and your runway picks to paired teammates on `ATC`. Turn **Sharing** off to stop both.
+
 With sharing on, **Players** under the sharing status lists every teammate you share with and blocks one with **Block**. The [sharing guide](SHARING_GUIDE.md#blocking-a-player) covers it.
 
 The config file keeps the keys `Enabled`, `BroadcastChannels`, `ReceiveChannels`, and `BlockedPlayers` in `[Map Tools / Sharing]`, hidden from F1. `BlockedPlayers` holds the Steam IDs of the players you've blocked, separated by commas. Sharing starts off, with both lists empty. Invalid channel names in the file turn sharing off until you correct them.

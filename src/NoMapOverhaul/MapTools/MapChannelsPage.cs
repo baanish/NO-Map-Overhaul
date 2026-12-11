@@ -13,7 +13,7 @@ namespace NoMapOverhaul.MapTools;
 internal sealed class MapChannelsPage
 {
     private const float PageWidth = 208f;
-    private const float PageHeight = 344f;
+    private const float PageHeight = MenuPlan.ChannelsBottom - MenuPlan.BandHeight;
     private const float Pad = 8f;
     private static readonly Color Green = Rgb(0x41FF52, 1f);
     private static readonly Color Dim = Rgb(0x41FF52, 0.75f);
@@ -78,10 +78,17 @@ internal sealed class MapChannelsPage
         _status.alignment = TextAlignmentOptions.TopLeft;
         Box(_status.rectTransform, 8f, 244f, 192f, 42f);
 
+        var pilotInfo = NewText(_root,
+            "When sharing is on, emergencies go to all paired teammates and runway picks to those on ATC, even with no channels.",
+            11f, Hint);
+        pilotInfo.enableWordWrapping = true;
+        pilotInfo.alignment = TextAlignmentOptions.TopLeft;
+        Box(pilotInfo.rectTransform, 8f, 300f, 192f, 78f);
+
         var apply = NewButton(_root, "Apply", "Apply", true, () => _apply = true);
-        Box(apply.Rect, 8f, 300f, 92f, 28f);
+        Box(apply.Rect, 8f, 384f, 92f, 28f);
         var cancel = NewButton(_root, "Cancel", "Cancel", false, Close);
-        Box(cancel.Rect, 108f, 300f, 92f, 28f);
+        Box(cancel.Rect, 108f, 384f, 92f, 28f);
 
         SetActive(_root.gameObject, false);
     }

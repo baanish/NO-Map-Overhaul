@@ -35,7 +35,7 @@ internal static class MenuPlanTests
         ("four or more channel names fold into a count", MainManyChannels),
         ("the players roster sits between the status and the broadcast list", MainRoster),
         ("past six players the roster pages and shows one page", MainRosterPages),
-        ("sharing follows what the drawing does", ShareStates),
+        ("sharing shows the connection with empty channel lists", ShareStates),
     };
 
     /// <summary>A fixed-width measure, 0.6 of the size per character.</summary>
@@ -371,7 +371,8 @@ internal static class MenuPlanTests
     {
         Expect(MenuPlan.Share(false, true, true, true) == ShareState.Off, "disabled is off");
         Expect(MenuPlan.Share(true, false, true, true) == ShareState.ReceiveOnly, "receiving only is receive only");
-        Expect(MenuPlan.Share(true, false, false, true) == ShareState.Off, "no channel and no receive is off");
+        Expect(MenuPlan.Share(true, false, false, true) == ShareState.On, "connected with local drawings is on");
+        Expect(MenuPlan.Share(true, false, false, false) == ShareState.Waiting, "local drawings without a connection wait");
         Expect(MenuPlan.Share(true, true, false, false) == ShareState.Waiting, "drawing without a connection waits");
         Expect(MenuPlan.Share(true, true, false, true) == ShareState.On, "drawing and connected is on");
     }

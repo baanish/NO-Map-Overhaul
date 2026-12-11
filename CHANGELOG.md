@@ -28,6 +28,7 @@
 - The map uses less temporary memory while ATC has a runway in use.
 - Runway picks and runways in use reach teammates whatever channels you list, and ATC mode no longer puts you on the `atc` drawing channel, as it did in the betas.
 - With map tools off, low fuel and damage no longer fill the log with emergency send lines.
+- The tools menu shows your connection instead of `SHARING OFF` when both channel lists are empty and sharing is on.
 - Map notes keep their chosen colour in the cockpit.
 - Fixed a map tool error when quitting the game with the mouse button held.
 - A drawing put on a unit your side has lost sight of sits on the unit's map icon. If your side had seen the unit again somewhere else since an earlier drawing on it, the new drawing could land at the older spot.
