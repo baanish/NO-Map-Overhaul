@@ -61,20 +61,18 @@ internal sealed class DrawingPeerState
 
     public bool CanTransmit(double now) => now >= _retryAt;
 
-    internal static bool IsUniqueTeammate<T>(IEnumerable<T> players, ulong id,
-        Func<T, ulong> steamId, Func<T, bool> isTeammate)
+    internal struct TeammateCandidate
     {
-        if (id == 0) return false;
-        var found = false;
-        var eligible = false;
-        foreach (var player in players)
+        private int _matches;
+        private bool _teammate;
+
+        public void Match(ulong id, bool isLocal, bool sameFaction)
         {
-            if (steamId(player) != id) continue;
-            if (found) return false;
-            found = true;
-            eligible = isTeammate(player);
+            _matches++;
+            _teammate = id != 0 && !isLocal && sameFaction;
         }
-        return found && eligible;
+
+        public bool IsUniqueTeammate => _matches == 1 && _teammate;
     }
 
     /// <summary>Counts every dequeued frame, including unauthorized and superseded ones, before any payload decode.</summary>

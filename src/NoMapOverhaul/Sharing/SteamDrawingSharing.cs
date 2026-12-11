@@ -405,18 +405,14 @@ internal sealed class SteamDrawingSharing : IDisposable
 
     private bool UniqueTeammate(ulong id, Player local)
     {
-        if (id == 0) return false;
-        var found = false;
-        var eligible = false;
+        var candidate = new DrawingPeerState.TeammateCandidate();
         foreach (var player in UnitRegistry.playerLookup.Values)
         {
             if (player == null || _transport.IdOf(player) != id) continue;
-            if (found) return false;
-            found = true;
-            eligible = player != local && player.HQ == local.HQ;
+            candidate.Match(id, player == local, player.HQ == local.HQ);
         }
 
-        return found && eligible;
+        return candidate.IsUniqueTeammate;
     }
 
     /// <summary>

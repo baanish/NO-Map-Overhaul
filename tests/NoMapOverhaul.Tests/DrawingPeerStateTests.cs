@@ -28,10 +28,15 @@ internal static class DrawingPeerStateTests
         var local = (Id: 1UL, Faction: 7, Local: true);
         var teammate = (Id: 2UL, Faction: 7, Local: false);
         var enemy = (Id: 2UL, Faction: 9, Local: false);
-        bool Eligible(ulong id, params (ulong Id, int Faction, bool Local)[] players) =>
-            DrawingPeerState.IsUniqueTeammate(players, id, player => player.Id,
-                player => !player.Local && player.Faction == local.Faction);
+        bool Eligible(ulong id, params (ulong Id, int Faction, bool Local)[] players)
+        {
+            var candidate = new DrawingPeerState.TeammateCandidate();
+            foreach (var player in players)
+                if (player.Id == id) candidate.Match(id, player.Local, player.Faction == local.Faction);
+            return candidate.IsUniqueTeammate;
+        }
         Expect(Eligible(2, local, teammate), "one same-faction player is eligible");
+        Expect(!Eligible(2, local, enemy, teammate), "a teammate cannot claim an opponent's Steam ID");
         Expect(!Eligible(2, local, teammate, enemy), "a duplicate account across factions is excluded");
         Expect(!Eligible(2, local, teammate, teammate), "two same-faction entries for one account are excluded");
         Expect(!Eligible(1, local, (1UL, 7, false)), "the local player's account counts toward duplicates");
