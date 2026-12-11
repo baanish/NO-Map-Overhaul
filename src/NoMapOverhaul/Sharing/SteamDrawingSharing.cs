@@ -217,7 +217,7 @@ internal sealed class SteamDrawingSharing : IDisposable
                 {
                     var peer = entry.Value;
                     if (!Authorized(entry.Key)) continue;
-                    if (peer.OtherVersion) otherVersion++;
+                    if (_discovery.IsOtherVersion(entry.Key)) otherVersion++;
                     if (!peer.CanTransmit(now)) continue;
                     peer.ObserveHandshake();
                     if (_discovery.IsConfirmed(entry.Key) ? peer.TryHello(now)
@@ -556,8 +556,7 @@ internal sealed class SteamDrawingSharing : IDisposable
                 }
                 if (version != DrawingProtocol.Version)
                 {
-                    if (!peer.OtherVersion && _networkLog.Enabled) _networkLog.Write(now, $"peer {peer.DiagnosticId}: runs protocol {version}, this build {DrawingProtocol.Version}; ignoring it until it matches.");
-                    peer.OtherVersion = true;
+                    if (_discovery.RecordOtherVersion(id) && _networkLog.Enabled) _networkLog.Write(now, $"peer {peer.DiagnosticId}: runs protocol {version}, this build {DrawingProtocol.Version}; ignoring it until it matches.");
                     continue;
                 }
                 var size = message.Size;
@@ -590,6 +589,7 @@ internal sealed class SteamDrawingSharing : IDisposable
                         var removed = RemoveOwnedShape(packet.TargetShapeId, packet.TargetChannel, peer);
                         if (_networkLog.Enabled) _networkLog.Write(Time.unscaledTimeAsDouble, $"peer {peer.DiagnosticId}: erase request accepted; seq={packet.Sequence}; removed={removed}.");
                         peer.LastReceived = Time.unscaledTimeAsDouble;
+                        _discovery.Accepted(id, packet.Kind, peer.Protocol.IsReady);
                     }
                     else if (_networkLog.Enabled) _networkLog.Write(Time.unscaledTimeAsDouble, $"peer {peer.DiagnosticId}: erase request rejected by block, session, replay, ownership or collaboration checks; seq={packet.Sequence}.");
                     continue;
@@ -614,7 +614,6 @@ internal sealed class SteamDrawingSharing : IDisposable
                     continue;
                 }
                 peer.LastReceived = Time.unscaledTimeAsDouble;
-                peer.OtherVersion = false;
                 _discovery.Accepted(id, packet.Kind, peer.Protocol.IsReady);
                 if (_networkLog.Enabled) _networkLog.Write(Time.unscaledTimeAsDouble, $"peer {peer.DiagnosticId}: rx {packet.Kind} accepted; seq={packet.Sequence}; bytes={size}.");
                 if (revision != peer.Protocol.Revision)

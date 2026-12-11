@@ -14,6 +14,7 @@ internal sealed class DrawingDiscovery
 {
     private readonly HashSet<ulong> _probed = new();
     private readonly HashSet<ulong> _confirmed = new();
+    private readonly HashSet<ulong> _otherVersion = new();
     private SharedMissionEpoch _epoch;
 
     public void Begin(SharedMissionEpoch epoch)
@@ -22,9 +23,12 @@ internal sealed class DrawingDiscovery
         _epoch = epoch;
         _probed.Clear();
         _confirmed.Clear();
+        _otherVersion.Clear();
     }
 
     public bool IsConfirmed(ulong id) => _confirmed.Contains(id);
+    public bool IsOtherVersion(ulong id) => _otherVersion.Contains(id);
+    public bool RecordOtherVersion(ulong id) => _otherVersion.Add(id);
 
     /// <summary>
     /// An accepted packet. Only the mod sends a valid Hello, so its sender is confirmed as soon as one arrives, before
@@ -32,6 +36,7 @@ internal sealed class DrawingDiscovery
     /// </summary>
     public void Accepted(ulong id, DrawingPacketKind kind, bool paired)
     {
+        _otherVersion.Remove(id);
         if (paired || kind == DrawingPacketKind.Hello) Confirm(id);
     }
 

@@ -9,6 +9,7 @@ internal static class DrawingDiscoveryTests
     {
         ("an unconfirmed teammate is probed once per mission", ProbeOnce),
         ("channel changes don't renew an unconfirmed teammate's probe", SurvivesChannelChanges),
+        ("a version warning survives a channel change until a compatible packet arrives", VersionWarning),
         ("a confirmed teammate leaves the sparse schedule", Confirmed),
         ("a new mission or faction starts discovery over", NewEpoch),
         ("a teammate whose Hello arrives after our probe went unanswered still pairs when our acknowledgement is lost", LostConfirmation),
@@ -68,6 +69,20 @@ internal static class DrawingDiscoveryTests
         ExpectText(sent.ToString(), "1");
     }
 
+    private static void VersionWarning()
+    {
+        var discovery = new DrawingDiscovery();
+        discovery.Begin(Epoch);
+        Expect(discovery.TryProbe(1), "first probe");
+        discovery.RecordOtherVersion(1);
+
+        discovery.Begin(Epoch);
+        Expect(discovery.IsOtherVersion(1), "channel change lost the version warning");
+        Expect(!discovery.IsConfirmed(1) && !discovery.TryProbe(1), "no heartbeat or second probe");
+        discovery.Accepted(1, DrawingPacketKind.Hello, false);
+        Expect(!discovery.IsOtherVersion(1), "a compatible Hello clears the warning");
+    }
+
     private static void Confirmed()
     {
         var discovery = new DrawingDiscovery();
@@ -85,7 +100,9 @@ internal static class DrawingDiscoveryTests
         discovery.Begin(Epoch);
         Probes(discovery, 1, 10);
         discovery.Confirm(2);
+        discovery.RecordOtherVersion(1);
         discovery.Begin(new SharedMissionEpoch(43, 200, 7));
+        Expect(!discovery.IsOtherVersion(1), "a new mission forgets version warnings");
         Expect(!discovery.IsConfirmed(2), "a new mission forgets confirmations");
         Expect(discovery.TryProbe(1), "a new mission probes again");
     }

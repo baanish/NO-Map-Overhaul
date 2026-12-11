@@ -25,6 +25,7 @@
 
 ### Fixed
 
+- Changing channels no longer hides the warning that a teammate has a different mod version.
 - The map uses less temporary memory while ATC has a runway in use.
 - Runway picks and runways in use reach teammates whatever channels you list, and ATC mode no longer puts you on the `atc` drawing channel, as it did in the betas.
 - With map tools off, low fuel and damage no longer fill the log with emergency send lines.
