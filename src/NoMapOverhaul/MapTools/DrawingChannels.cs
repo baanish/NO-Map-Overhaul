@@ -100,32 +100,6 @@ public sealed class DrawingChannels
     }
 
     /// <summary>
-    /// The Broadcast list sharing advertises with ATC mode on: the player's own with <paramref name="atc"/> added last, so
-    /// pilots' runway picks, which go to the ATC channel, reach this player, and its runways in use go out on it. The
-    /// list comes back unchanged, the same object, when the channel is already in either list or the list is full.
-    /// </summary>
-    public static IReadOnlyList<string> WithAtc(IReadOnlyList<string> broadcast, IReadOnlyList<string> receive, string atc)
-    {
-        if (broadcast.Count >= MaxChannels || broadcast.Contains(atc) || receive.Contains(atc))
-        {
-            return broadcast;
-        }
-
-        return new AtcAdvertisement(broadcast, atc);
-    }
-
-    private sealed class AtcAdvertisement : System.Collections.ObjectModel.ReadOnlyCollection<string>
-    {
-        public AtcAdvertisement(IReadOnlyList<string> broadcast, string atc)
-            : base(new List<string>(broadcast) { atc }) => Broadcast = broadcast;
-
-        public IReadOnlyList<string> Broadcast { get; }
-    }
-
-    public static IReadOnlyList<string> ExplicitBroadcast(IReadOnlyList<string> advertised) =>
-        advertised is AtcAdvertisement atc ? atc.Broadcast : advertised;
-
-    /// <summary>
     /// A name exactly as <see cref="TryConfigure"/> keeps it: 1 to 32 allowed characters, lower case, no space at either
     /// end. Allocates nothing, since every drawing in every teammate's snapshot is checked.
     /// </summary>

@@ -10,7 +10,7 @@
 - Target ETA. A rough time to reach your target shows right of its HUD marker, beside the game's range. Enemies you haven't targeted get none. **HUD / Formation Info → Show target ETA** turns it off.
 - A Runway tool, the ninth, on key `9`. Click a runway or carrier deck end to target it: its approach line and traffic pattern show at any range, with upwind beside the runway and the turns drawn as flown and dashes from your aircraft to the way in. On a carrier deck, **Orbit** swaps the circuit for its orbit and the turn in from astern: a left-hand circuit 2.5 nm wide for aeroplanes, and a right-hand one 1 nm wide, orbited clockwise, for VTOL aircraft. **Flip** moves the pattern to the other side, **Slot** sets your place in line for a flight landing together, turning base 10 seconds later per slot, and **Clear** or a right click on the target goes back to the nearest runway. The HUD callout for a targeted end adds your distance to its threshold, such as `AGRPL RWY 32 4.2nm`. The lines draw under the runway numbers and airbase names. **Map / Approach Pattern** sets its size.
 - ATC mode, switched on by **ATC mode** at the bottom of the tools menu, in the cockpit or out of an aircraft, on the full map and the minimap. Each friendly airbase gets its own colour, the Runway tool sets each airbase's runway in use and shows its pattern, and aircraft within 10 nm of an airbase are tracked automatically. The controller sees the runway end any tracked pilot targets, whatever channel the pilot is on, as a pattern and on the pilot's data block, and one off the runway in use turns white. Broadcasting on a channel named `ATC` no longer turns it on, as it did in the betas.
-- A tracked pilot's data block reads `MAYDAY`, `PAN PAN` or `MIN FUEL` when their own game finds an engine out or damaged, parts gone, or 15% fuel or less, in red for `MAYDAY` and `PAN PAN` and amber for `MIN FUEL`. It reaches every teammate on any channel. Sharing moves to protocol version 10, so both players need this version.
+- A tracked pilot's data block reads `MAYDAY`, `PAN PAN` or `MIN FUEL` when their own game finds an engine out or damaged, parts gone, or 15% fuel or less, in red for `MAYDAY` and `PAN PAN` and amber for `MIN FUEL`. It reaches every teammate on any channel.
 - Blocking. **Players** in the tools menu lists every teammate you share with and what they do on your channels. **Block** hides everything that player shares with you, their drawings, tracks, runway picks, runways in use and emergencies, until you press **Unblock**. They aren't told. The Diagnostics setting **Show teammates on channel** from the betas is gone.
 
 ### Changed
@@ -24,7 +24,7 @@
 
 ### Fixed
 
-- ATC mode no longer shares drawings or lets players erase them after you leave the `atc` channel.
+- Pilots and controllers now share runway choices without joining a drawing channel. ATC mode no longer shares drawings or restores erase rights on `atc`. Sharing uses protocol 11. Teammates on older versions must update to share.
 - Map notes keep their chosen colour in the cockpit.
 - Fixed a map tool error when quitting the game with the mouse button held.
 - A drawing put on a unit your side has lost sight of sits on the unit's map icon. If your side had seen the unit again somewhere else since an earlier drawing on it, the new drawing could land at the older spot.

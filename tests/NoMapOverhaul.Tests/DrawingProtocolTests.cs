@@ -324,10 +324,10 @@ internal static class DrawingProtocolTests
 
         var circle = Stamp(new CircleShape(new MapPoint(new Vector2(4, -5), 42), 15833.33f, 19f, Color));
         var circleBytes = Encode(Packet(circle));
-        Expect(circleBytes.Length == 92 && circleBytes[4] == 10 &&
+        Expect(circleBytes.Length == 92 && circleBytes[4] == 11 &&
             BitConverter.ToSingle(circleBytes, 72) == 0f && BitConverter.ToSingle(circleBytes, 76) == 0f &&
             BitConverter.ToUInt32(circleBytes, 80) == 42 && BitConverter.ToSingle(circleBytes, 84) == circle.Radius &&
-            BitConverter.ToSingle(circleBytes, 88) == 0f, "anchored circles still send only their unit id and radius on version 10");
+            BitConverter.ToSingle(circleBytes, 88) == 0f, "anchored circles still send only their unit id and radius on version 11");
         Expect(Decode(circleBytes).Shapes is [CircleShape { Center.UnitId: 42, Radius: var radius }] && radius == circle.Radius,
             "expected the receiver to have the anchor and exact radius without a note");
     }
@@ -438,10 +438,11 @@ internal static class DrawingProtocolTests
         foreach (var packet in packets)
         {
             var bytes = Encode(packet);
-            Expect(bytes[4] == 10, "runways in use and emergencies sent to every teammate need protocol version ten");
+            Expect(bytes[4] == 11, "channel-independent runway sharing needs protocol version eleven");
             Expect(BitConverter.ToUInt32(bytes, DrawingProtocol.SequenceOffset) == packet.Sequence,
                 "the receiver reads a snapshot's sequence before decoding it");
             Decode(bytes);
+            Reject(Replace(bytes, 4, new byte[] { 10 }));
             Reject(Replace(bytes, 4, new byte[] { 9 }));
             Reject(Replace(bytes, 4, new byte[] { 8 }));
             Reject(Replace(bytes, 4, new byte[] { 7 }));
@@ -453,7 +454,8 @@ internal static class DrawingProtocolTests
             Expect(!DrawingProtocol.IsOtherVersion(bytes) && DrawingProtocol.IsOtherVersion(Replace(bytes, 4, new byte[] { 3 })) &&
                 DrawingProtocol.IsOtherVersion(Replace(bytes, 4, new byte[] { 8 })) &&
                 DrawingProtocol.IsOtherVersion(Replace(bytes, 4, new byte[] { 9 })) &&
-                DrawingProtocol.IsOtherVersion(Replace(bytes, 4, new byte[] { 11 })), "another release's frames are told apart from malformed data");
+                DrawingProtocol.IsOtherVersion(Replace(bytes, 4, new byte[] { 10 })) &&
+                DrawingProtocol.IsOtherVersion(Replace(bytes, 4, new byte[] { 12 })), "another release's frames are told apart from malformed data");
             Expect(!DrawingProtocol.IsOtherVersion(Replace(bytes, 0, new byte[] { 0 })), "a frame without the magic is malformed, not another version");
         }
     }
