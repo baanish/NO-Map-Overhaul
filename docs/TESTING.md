@@ -8,7 +8,7 @@ Automated checks come first, then in-game checks. A screenshot from one flight s
 dotnet run --project tests/NoMapOverhaul.Tests -c Release
 ```
 
-549 tests pass. They cover:
+552 tests pass. They cover:
 
 - the approach: nothing beyond range, the closer end from either side and over the runway, a base leg flown side-on, the nearest of parallel and crossing runways, a one-way runway giving only its landing end, and a targeted end winning at any range or with no aircraft;
 - the approach line's layout: dashes, marks, and numbers in kilometres, nautical miles, and statute miles, the first mark's unit, the mark cap, and numbers and then marks hiding as the map zooms out;
@@ -51,6 +51,7 @@ dotnet run --project tests/NoMapOverhaul.Tests -c Release
 - the wind readout: the arrow pointing downwind, the label's from bearing and speed in each unit, and `CALM` under 1 kt;
 - formation info on hover: range, closure, and relative altitude from the offset and both velocities, closing, opening, abeam, and crossing; range, closure, and altitude text in both unit families; the ETA policy's dash below 5 kt of closure, opening, and from an hour up; and two pinned readouts;
 - the formation range limit: the exact distance cutoff, no cutoff at Unlimited, the slider's finer steps near the player, and the same limit displayed in all three distance units;
+- weapon ETA: the `BOMB` and `MSL` labels to one decimal place, the difference between an empty bomb station and the last missile in flight, and no timer for guns or a selection other than one target;
 - sharing's security checks: a Steam ID listed twice or on another faction getting no drawings, a flooding teammate or stranger leaving the receive budget to honest teammates, and a snapshot with the wrong session or an old sequence rejected before its drawings are decoded or cached;
 - note text: line and paragraph separators and text-direction controls rejected when typed, sent, and received, and characters the font lacks shown as one question mark each, surrogate pairs included;
 - settings migration from a real 0.4.0 file, a new value winning, and dropping a removed setting;
@@ -92,6 +93,10 @@ pwsh ./tools/Test-SteamConnectionOwnership.ps1
 Its seven offline cases cover owned, foreign, invalid, and terminal callbacks. It makes no native Steam calls and applies no Harmony detours, since installing the patches needs the game's Mono runtime.
 
 The suite doesn't start Unity or the game. It doesn't cover drawing, map scale, font borrowing, input handling, 3D label stacking, the perf test switching the mod and map, or game-version compatibility.
+
+## Weapon ETA
+
+With no target, neither timer showed. A targeted CI-22 showed `BOMB 11.5s` left of its marker and `ETA 0:31` right of it. Show weapon ETA and Show target ETA each turned off and back on independently. With the gun or a missile not yet fired selected, the left side stayed blank. `MSL` appeared beside `ETA` after launch, disappeared when the gun was selected and came back when the missile was. A ground vehicle read `BOMB 24.4s` beside `ETA -`, matching the bombing HUD's `ToF` of 24.4. The log had no errors from the mod.
 
 ## Runway selection after respawn and service
 

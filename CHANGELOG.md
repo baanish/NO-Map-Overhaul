@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.2 - Unreleased
+
+### Added
+
+- Weapon ETA. Left of your target's HUD marker, `BOMB 12.3s` shows the bombing HUD's fall time. `MSL 8.4s` shows the time the map gives for your missile already in flight. **HUD / Formation Info → Show weapon ETA** turns it off.
+
 ## 0.7.1 - 2026-12-12
 
 ### Fixed

@@ -1,0 +1,38 @@
+using NoMapOverhaul.Hud;
+using static NoMapOverhaul.Tests.Program;
+
+namespace NoMapOverhaul.Tests;
+
+internal static class WeaponReadoutTests
+{
+    public static readonly (string Name, Action Test)[] All =
+    {
+        ("weapon ETA needs one target and a bomb or missile station", Selection),
+        ("the last bomb leaves no fall time, but the last missile can still be in flight", EmptyStation),
+        ("weapon ETA labels distinguish fall time from time remaining and show tenths of a second", Labels),
+    };
+
+    private static void Selection()
+    {
+        Expect(WeaponReadout.Select(0, true, false, 1) == WeaponTimer.None, "no target");
+        Expect(WeaponReadout.Select(2, false, true, 1) == WeaponTimer.None, "several targets");
+        Expect(WeaponReadout.Select(1, false, false, 80) == WeaponTimer.None, "gun");
+        Expect(WeaponReadout.Select(1, true, false, 1) == WeaponTimer.Bomb, "loaded bomb");
+        Expect(WeaponReadout.Select(1, false, true, 1) == WeaponTimer.Missile, "missile station");
+    }
+
+    private static void EmptyStation()
+    {
+        Expect(WeaponReadout.Select(1, true, false, 0) == WeaponTimer.None, "no bomb left");
+        Expect(WeaponReadout.Select(1, false, true, 0) == WeaponTimer.Missile, "last missile in flight");
+    }
+
+    private static void Labels()
+    {
+        ExpectText(WeaponReadout.Line(WeaponTimer.Bomb, 12.34f), "BOMB 12.3s");
+        ExpectText(WeaponReadout.Line(WeaponTimer.Missile, 8.36f), "MSL 8.4s");
+        ExpectText(WeaponReadout.Line(WeaponTimer.Missile, 60f), "MSL 60.0s");
+        ExpectText(WeaponReadout.Line(WeaponTimer.Bomb, -1f), "");
+        ExpectText(WeaponReadout.Line(WeaponTimer.None, 0f), "");
+    }
+}

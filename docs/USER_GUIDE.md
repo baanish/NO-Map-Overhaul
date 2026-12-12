@@ -92,6 +92,13 @@ Formation info shows within 5 nautical miles by default. In F1, open **HUD / For
 
 With a target selected, the mod adds a rough time to reach it right of its HUD marker, beside the game's type and range: `ETA 0:46`. It uses the same rule as formation info and shows only what the game's target screen already gives: an aircraft or missile your side is tracking gets a time, while a ground target, a target your side has lost track of, or a selection of several targets reads `ETA -`, as the target screen's `REL` does. Enemies you haven't targeted get no time. **HUD / Formation Info → Show target ETA** turns it off.
 
+Left of the same marker, a second time shows only while you have one target selected, the target isn't on your side, and your side is tracking it:
+
+- `BOMB 12.3s` with a bomb selected: how long a bomb released now would take to fall to the target's height, raised for a bomb set to burst in the air. The game works out the bombing HUD's `ToF` the same way. It isn't the countdown to release, and it doesn't include a glide bomb's glide.
+- `MSL 8.4s` once a missile of the selected type is in the air toward that target: the time the game's map shows when you point at that missile. With several in the air, it follows the last one you fired at that target.
+
+Nothing shows on the left for a missile you haven't fired, for guns, or for other weapons. **HUD / Formation Info → Show weapon ETA** turns it off independently of **Show target ETA**.
+
 ### The airbase boundary
 
 **Map / Airbase Boundary → Show landing zone**, on by default, shades each friendly airbase's landing zone with a faint circle and a thin edge line, in the game's friendly map colour.
@@ -186,6 +193,7 @@ When a release changes a default, its first start moves a setting still at the o
 | HUD / Formation Info | Show formation info | ShowOnFriendlyHover | `true` | When the HUD names a friendly aircraft near your aim, add its range, closure rate, height above or below you, and a rough time to reach it. Never shown for enemy or neutral aircraft. |
 | HUD / Formation Info | Formation range | FormationRangeNm | `5` | Maximum straight-line distance for formation info. The file uses nautical miles from `0.1` to `50`, or `51` for Unlimited. The slider displays the limit in the selected **Distance units**. |
 | HUD / Formation Info | Show target ETA | ShowTargetEta | `true` | Beside the game's range under your target on the HUD, add a rough time to reach it. A ground target, or a target your side has lost track of, reads a dash. |
+| HUD / Formation Info | Show weapon ETA | ShowWeaponEta | `true` | Left of your target on the HUD, show a selected bomb's fall time, or the time to target of a missile you have already fired at it. Nothing shows before a missile is fired. |
 | Map Tools / General | Show map tools | ShowTools | `true` | Show the Tools button on the full map and everything drawn with it. Off hides both. Drawings come back when it's on again, until you leave the mission. |
 | Map Tools / General | Show on minimap | ShowOnMinimap | `true` | Show drawings on the minimap as well as the full map. Off keeps the minimap clear. The full map and the 3D labels still show them. |
 | Map Tools / General | Circles in 3D view | ShowCirclesIn3D | `true` | Draw circles and their names in the 3D view, level with the circle's centre. |

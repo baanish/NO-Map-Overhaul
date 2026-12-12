@@ -16,7 +16,7 @@ Plugin.LateUpdate   (every frame)
   ├─ PerfTest.Update                    idle unless the player started the perf test
   ├─ RunwayHudCallout.Render            "RWY 27" follows the camera
   ├─ FormationHover.Update              range, closure, altitude, and ETA either side of a hovered friendly
-  ├─ TargetEta.Update                   ETA right of the first target's marker
+  ├─ TargetEta.Update                   weapon time left of the target marker, target ETA right of it
   ├─ RunwayMapOverlay.KeepLabelsUpright numbers counter-rotate the minimap
   └─ MapToolHost.Update                 the map tools (see Map tools)
 ```
@@ -114,9 +114,16 @@ After choosing the friendly, the mod compares its straight-line distance with `F
 
 ## Target ETA
 
-The game labels the first target in the target list on the HUD with `CombatHUD.targetInfo`: the type above the marker and the range below it, from the faction's known position (`ShowTargetInfo`), moved onto the marker every frame and shown while the target is on screen. `Hud/TargetEta` adds one TextMeshPro text of its own, a child of that label, left-aligned with its left edge 40 canvas units right of the label's centre, in the label's font, size, and colour. It shows while the label is enabled and the target is not on the player's side, on the same first target the label marks.
+The game labels the first target in the target list on the HUD with `CombatHUD.targetInfo`: the type above the marker and the range below it, from the faction's known position (`ShowTargetInfo`), moved onto the marker every frame and shown while the target is on screen. `Hud/TargetEta` adds two TextMeshPro texts as children of that label, each with its near edge 40 canvas units from the label's centre, in the label's font, size, and colour. The time to reach the target shows on the right while the label is enabled and the target is not on the player's side.
 
-The time follows formation info's rule and dash policy (`FormationReadout.EtaLine`). It uses only what the game already gives the player about the target. The cockpit target screen (`TargetScreenUI`) shows a target's closure (`REL`) only for a single aircraft or missile target whose tracked position is within 20 m (`FactionHQ.IsTargetPositionAccurate`), from its real position and velocity, and a dash otherwise. The ETA uses the same test and values and also asks that the side is spotting the target now (`FactionHQ.IsTargetBeingTracked`), since a stale track still passes the 20 m test while the unit stays near its frozen position. So a ground target, a stale or lost track, or a selection of several targets reads `ETA -`. It reads `targetInfo` by reflection, recomputes four times a second or when the first target changes, and sets the text only when it changed. A new mission brings a new HUD and the text is built again on it. Turning the setting or the mod off destroys the text.
+The time follows formation info's rule and dash policy (`FormationReadout.EtaLine`). It uses only what the game already gives the player about the target. The cockpit target screen (`TargetScreenUI`) shows a target's closure (`REL`) only for a single aircraft or missile target whose tracked position is within 20 m (`FactionHQ.IsTargetPositionAccurate`), from its real position and velocity, and a dash otherwise. The ETA uses the same test and values and also asks that the side is spotting the target now (`FactionHQ.IsTargetBeingTracked`), since a stale track still passes the 20 m test while the unit stays near its frozen position. So a ground target, a stale or lost track, or a selection of several targets reads `ETA -`. The mod reads `targetInfo` by reflection, recomputes four times a second or when the first target, selection count or weapon station changes, and sets the text only when it changed. A new mission brings a new HUD and the texts are built again on it. Turning both settings or the mod off destroys the texts.
+
+## Weapon ETA
+
+The left side shows one of two times, in seconds to one decimal place, for a single live target your side is tracking:
+
+- With a loaded bomb selected, `BOMB` shows the same fall time the bombing HUD shows as `ToF`, not the release countdown. It uses the aircraft's height and vertical speed and the target's known elevation, raised by the selected weapon's airburst height.
+- With a missile selected, `MSL` shows the same time the map shows when you point at your missile in flight. It follows the most recently registered missile of the selected type on that target. There is no pre-launch estimate.
 
 ## Wind
 
@@ -451,6 +458,7 @@ What the mod reads, and why each is fair:
 | The unit a click lands on | Active `UnitMapIcon`s in `DynamicMap.mapIcons`, at their on-screen position | Only units whose icon the player can see |
 | Your aircraft | `CombatHUD.aircraft` | Your own |
 | Range, closure, relative altitude, and ETA of a hovered friendly | Both aircraft's `GlobalPosition` and `rb.velocity`, only for an aircraft of your own faction that the game's `AllyInfo` already names | Your side knows its own aircraft where they are (`FactionHQ.GetKnownPosition`), and the cockpit MFD shows the same relative values for a target (`TargetScreenUI`) |
+| A selected bomb's fall time or your fired missile's time to target | The aircraft's height and vertical speed or your missile's position and `rb.velocity`, against the target's known position from `FactionHQ.TryGetKnownPosition` while `IsTargetBeingTracked` | The bombing HUD shows the same fall time as `ToF`, and the map tooltip shows the same missile time when you point at your missile |
 | A track's data block, on the map and in the 3D view | `definition.unitName`, the pilot's `Player.GetPlayerName().SanitizedName`, `Unit.speed`, the heading of `unit.transform`, the unit's global position, for an `Aircraft` with no `NetworkHQ` or whose `NetworkHQ` is `DynamicMap.HQ`, any aircraft while `HQ` is null, or an enemy while `HQ.IsTargetPositionAccurate(unit, 20f)` | The game's own map tooltip shows the same speed, altitude, and heading under the same rule (`MapToolTip.RefreshAirUnitTooltip`), and its title shows the type and the player's name for any aircraft (`UnitMapIcon.GetInfoText`). An enemy's track goes the moment the fix stops being accurate, where the tooltip turns to dashes, and a teammate's track on it hides the same way. The callsign comes from that name, or from the Renamer list's row for that player, which this player's own machine holds |
 | A pilot's emergency, sent to teammates | `Aircraft.GetFuelLevel`, `PartDamageTracker.GetDetachedRatio`, and the `IEngine` damage and failure events, on `CombatHUD.aircraft` only | Your own aircraft, as your cockpit's fuel and engine displays show it. A teammate's game only shows what yours sent |
 | Ground height under a fixed point | A ray down that passes through units | Terrain and sea only, so a hidden ship or building doesn't lift a label |
