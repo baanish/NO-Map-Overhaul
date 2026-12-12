@@ -27,6 +27,13 @@ internal sealed class MissileEta
     /// <summary>How much of each frame's time goes into the recent average, about the last ten frames.</summary>
     private const float FrameAverageWeight = 0.1f;
 
+    /// <summary>
+    /// A level 5 km shot flown once per missile type at spawn, so the runtime compiles the flight code then, in a frame
+    /// that already hitches, instead of on the first estimate, whose frame took 7 ms in game.
+    /// </summary>
+    private static readonly MissileLaunch WarmUpShot = new(new Numerics.Vector3(0f, 3000f, 0f), new Numerics.Vector3(0f, 0f, 250f),
+        Numerics.Vector3.UnitZ, new Numerics.Vector3(0f, 3000f, 5000f), Numerics.Vector3.Zero, Numerics.Vector3.Zero, 0.02f, false);
+
     private readonly ModSettings _settings;
     private readonly ManualLogSource _log;
     private readonly Dictionary<Missile, (float? Predicted, string Shot)> _launched = new();
@@ -81,7 +88,7 @@ internal sealed class MissileEta
     /// <summary>Forgets the prediction and stops listening to the aircraft; the next update starts again.</summary>
     public void Reset() => StartSortie(null);
 
-    /// <summary>A new aircraft: read its missiles' values now, so the first prediction doesn't, and listen for its launches.</summary>
+    /// <summary>A new aircraft: read its missiles' values and fly each once now, so the first prediction doesn't, and listen for its launches.</summary>
     private void StartSortie(Aircraft? own)
     {
         if (_aircraft != null)
@@ -105,9 +112,9 @@ internal sealed class MissileEta
         own.onDeregisterMissile += OnMissileEnd;
         foreach (var station in own.weaponStations)
         {
-            if (station?.WeaponInfo != null && station.WeaponInfo.missile)
+            if (station?.WeaponInfo != null && station.WeaponInfo.missile && MissileProfiles.For(station.WeaponInfo, _log) is { } profile)
             {
-                MissileProfiles.For(station.WeaponInfo, _log);
+                MissileFlight.TimeOfFlight(profile, WarmUpShot);
             }
         }
     }
