@@ -1,3 +1,4 @@
+using System;
 using System.Globalization;
 
 namespace NoMapOverhaul.Hud;
@@ -35,4 +36,8 @@ internal static class WeaponReadout
 
         return (timer == WeaponTimer.Bomb ? "BOMB " : "MSL ") + seconds.ToString("F1", CultureInfo.InvariantCulture) + "s";
     }
+
+    /// <summary>The beta estimate for a missile not yet fired, whole seconds after a "~": <c>MSL ~23s</c>.</summary>
+    public static string Estimate(float seconds) =>
+        !float.IsFinite(seconds) || seconds < 0f ? "" : "MSL ~" + ((int)MathF.Round(seconds)).ToString(CultureInfo.InvariantCulture) + "s";
 }

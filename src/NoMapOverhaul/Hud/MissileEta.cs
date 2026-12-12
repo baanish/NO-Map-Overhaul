@@ -1,0 +1,174 @@
+using System.Collections.Generic;
+using System.Globalization;
+using BepInEx.Logging;
+using UnityEngine;
+using Numerics = System.Numerics;
+
+namespace NoMapOverhaul.Hud;
+
+/// <summary>
+/// The beta pre-launch missile time: with a missile station selected and an enemy target, how long a missile fired now
+/// would take to reach it, flown by <see cref="MissileFlight"/> from the selected weapon's own values
+/// (<see cref="MissileProfiles"/>) and the aircraft's state, twice a second, for <see cref="TargetEta"/> to show. It reads only what this client already has
+/// and sends nothing. A weapon or a shot the model can't follow reads blank. With it on, each of the player's launches
+/// logs the time predicted at launch beside the time the missile flew, so a player's log shows how close it was.
+/// </summary>
+internal sealed class MissileEta
+{
+    /// <summary>Two predictions a second: each flies the missile to the target step by step, a few hundred physics steps for a short shot and nearly two thousand for a 35 s one.</summary>
+    public const float RefreshSeconds = 0.5f;
+
+    private readonly ModSettings _settings;
+    private readonly ManualLogSource _log;
+    private readonly Dictionary<Missile, (float? Predicted, string Shot)> _launched = new();
+    private Aircraft? _aircraft;
+    private WeaponInfo? _info;
+    private Unit? _target;
+    private float _nextRefreshTime;
+
+    public MissileEta(ModSettings settings, ManualLogSource log)
+    {
+        _settings = settings;
+        _log = log;
+    }
+
+    /// <summary>The last prediction in seconds, or null for none; it stands between refreshes, and a new weapon or target refreshes it at once.</summary>
+    public float? Seconds { get; private set; }
+
+    public void Update()
+    {
+        var hud = _settings.MissileEta.Value ? SceneSingleton<CombatHUD>.i : null;
+        if (hud == null)
+        {
+            Reset();
+            return;
+        }
+
+        var own = hud.aircraft;
+        if (own != _aircraft)
+        {
+            StartSortie(own);
+        }
+
+        var targets = own != null ? hud.GetTargetList() : null;
+        var target = targets != null && targets.Count > 0 ? targets[0] : null;
+        var info = target != null ? hud.GetWeaponStation()?.WeaponInfo : null;
+        if (Time.unscaledTime >= _nextRefreshTime || info != _info || target != _target)
+        {
+            _nextRefreshTime = Time.unscaledTime + RefreshSeconds;
+            _info = info;
+            _target = target;
+            Seconds = own != null && own.rb != null && info != null && info.missile && target != null && target.NetworkHQ != own.NetworkHQ
+                ? Predict(own, info, target, own.GlobalPosition(), own.rb.velocity)
+                : null;
+        }
+    }
+
+    /// <summary>Forgets the prediction and stops listening to the aircraft; the next update starts again.</summary>
+    public void Reset() => StartSortie(null);
+
+    /// <summary>A new aircraft: read its missiles' values now, so the first prediction doesn't, and listen for its launches.</summary>
+    private void StartSortie(Aircraft? own)
+    {
+        if (_aircraft != null)
+        {
+            _aircraft.onRegisterMissile -= OnLaunch;
+            _aircraft.onDeregisterMissile -= OnMissileEnd;
+        }
+
+        _launched.Clear();
+        _aircraft = own;
+        Seconds = null;
+        _info = null;
+        _target = null;
+        _nextRefreshTime = 0f;
+        if (own == null)
+        {
+            return;
+        }
+
+        own.onRegisterMissile += OnLaunch;
+        own.onDeregisterMissile += OnMissileEnd;
+        foreach (var station in own.weaponStations)
+        {
+            if (station?.WeaponInfo != null && station.WeaponInfo.missile)
+            {
+                MissileProfiles.For(station.WeaponInfo, _log);
+            }
+        }
+    }
+
+    private float? Predict(Aircraft own, WeaponInfo info, Unit target, GlobalPosition from, Vector3 velocity)
+    {
+        var profile = MissileProfiles.For(info, _log);
+        var hq = own.NetworkHQ;
+        if (profile == null || hq == null || !hq.TryGetKnownPosition(target, out var known) || !Guided(profile, hq, target) ||
+            OutOfRange(own, info, target, from, known))
+        {
+            return null;
+        }
+
+        var targetVelocity = target.rb != null && hq.IsTargetBeingTracked(target) ? target.rb.velocity : Vector3.zero;
+        var level = NetworkSceneSingleton<LevelInfo>.i;
+        var launch = new MissileLaunch(Vector(from), Vector(velocity), Vector(own.transform.forward), Vector(known), Vector(targetVelocity),
+            level != null ? Vector(level.GetWind()) : Numerics.Vector3.Zero, Time.fixedDeltaTime,
+            profile.Seeker == MissileSeekerKind.Optical && MissileProfiles.UsesTopAttack(info, target));
+        return MissileFlight.TimeOfFlight(profile, launch);
+    }
+
+    /// <summary>
+    /// Past the range the game's HUD gives as MAX, where it reads OUT OF RANGE. The flight model alone would still time a
+    /// shot there that the seeker can't make, so the estimate leaves it blank and never contradicts the game's own call.
+    /// </summary>
+    private static bool OutOfRange(Aircraft own, WeaponInfo info, Unit target, GlobalPosition from, GlobalPosition known)
+    {
+        var range = FastMath.Distance(from, known);
+        return info.weaponPrefab.TryGetComponent<Missile>(out var prefab) && range > prefab.CalcRange(own.speed, from.y, known.y, range, target.speed, out _);
+    }
+
+    /// <summary>The seekers that need something from outside the missile to guide at all: a lased target, or a radar to home on.</summary>
+    private static bool Guided(MissileProfile profile, FactionHQ hq, Unit target) => profile.Seeker switch
+    {
+        MissileSeekerKind.Laser => hq.IsTargetLased(target),
+        MissileSeekerKind.AntiRadiation => target.radar is Radar { activated: true },
+        _ => true,
+    };
+
+    private void OnLaunch(Missile missile)
+    {
+        var own = _aircraft;
+        if (own == null || !UnitRegistry.TryGetUnit(missile.targetID, out var target) || missile.GetWeaponInfo() is not { } info)
+        {
+            return;
+        }
+
+        var from = own.GlobalPosition() + missile.startOffsetFromOwner;
+        var range = own.NetworkHQ != null && own.NetworkHQ.TryGetKnownPosition(target, out var known) ? FastMath.Distance(from, known) : float.NaN;
+        var targetVelocity = target.rb != null ? target.rb.velocity : Vector3.zero;
+        var shot = string.Format(CultureInfo.InvariantCulture, "at {0} {1:0} m away, from {2:0} m and {3:0} m/s to {4:0} m; launch {5} moving {6} nose {7}, target {8} moving {9}",
+            target.definition.unitName, range, from.y, missile.startingVelocity.magnitude, target.GlobalPosition().y,
+            Text(Vector(from)), Text(missile.startingVelocity), Text(own.transform.forward), Text(Vector(target.GlobalPosition())), Text(targetVelocity));
+        _launched[missile] = (Predict(own, info, target, from, missile.startingVelocity), shot);
+    }
+
+    private void OnMissileEnd(Missile missile)
+    {
+        if (!_launched.TryGetValue(missile, out var launch))
+        {
+            return;
+        }
+
+        _launched.Remove(missile);
+        var guess = launch.Predicted.HasValue ? launch.Predicted.Value.ToString("0.0", CultureInfo.InvariantCulture) + " s" : "none";
+        var flew = missile.timeSinceSpawn.ToString("0.0", CultureInfo.InvariantCulture);
+        _log.LogInfo($"Missile ETA: {missile.GetWeaponInfo().weaponName} {launch.Shot}: predicted {guess} at launch, flew {flew} s.");
+    }
+
+    private static Numerics.Vector3 Vector(Vector3 v) => new(v.x, v.y, v.z);
+
+    private static string Text(Numerics.Vector3 v) => string.Format(CultureInfo.InvariantCulture, "({0:0.###},{1:0.###},{2:0.###})", v.X, v.Y, v.Z);
+
+    private static string Text(Vector3 v) => Text(Vector(v));
+
+    private static Numerics.Vector3 Vector(GlobalPosition p) => new(p.x, p.y, p.z);
+}

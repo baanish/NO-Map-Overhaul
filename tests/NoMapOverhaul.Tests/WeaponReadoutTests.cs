@@ -34,5 +34,7 @@ internal static class WeaponReadoutTests
         ExpectText(WeaponReadout.Line(WeaponTimer.Missile, 60f), "MSL 60.0s");
         ExpectText(WeaponReadout.Line(WeaponTimer.Bomb, -1f), "");
         ExpectText(WeaponReadout.Line(WeaponTimer.None, 0f), "");
+        ExpectText(WeaponReadout.Estimate(22.6f), "MSL ~23s");
+        ExpectText(WeaponReadout.Estimate(float.NaN), "");
     }
 }

@@ -80,6 +80,7 @@ internal sealed class ModSettings
             display: new ConfigurationManagerAttributes { CustomDrawer = DrawFormationRange });
         TargetEta = Bind(SettingSections.HudFormationInfo, "ShowTargetEta", true, "Show target ETA", "Beside the game's range under your target on the HUD, add a rough time to reach it. A ground target, or a target your side has lost track of, reads a dash.");
         WeaponEta = Bind(SettingSections.HudFormationInfo, "ShowWeaponEta", true, "Show weapon ETA", "Left of your target on the HUD, show a selected bomb's fall time, or the time to target of a missile you have already fired at it. Nothing shows before a missile is fired.");
+        MissileEta = Bind(SettingSections.HudFormationInfo, "MissileEtaBeta", false, "Missile ETA (beta)", "With a missile selected, show left of your target on the HUD about how long that missile would take to reach it if fired now, like MSL ~23s. It's an estimate from the missile's motor, drag and guidance, and stays blank for missiles it can't follow, such as cruise missiles and guided bombs. A missile already fired shows its own time with Show weapon ETA.");
 
         ShowMapTools = Bind(SettingSections.MapToolsGeneral, "ShowTools", true, "Show map tools", "Show the Tools button on the full map and everything drawn with it. Off hides both; drawings come back when it's on again, until you leave the mission.");
         MapToolShowOnMinimap = Bind(SettingSections.MapToolsGeneral, "ShowOnMinimap", true, "Show on minimap", "Show drawings on the minimap as well as the full map. Off keeps the minimap clear; the full map and the 3D labels still show them.");
@@ -235,6 +236,7 @@ internal sealed class ModSettings
     public ConfigEntry<float> FormationRangeNm { get; }
     public ConfigEntry<bool> TargetEta { get; }
     public ConfigEntry<bool> WeaponEta { get; }
+    public ConfigEntry<bool> MissileEta { get; }
 
     public ConfigEntry<bool> ShowMapTools { get; }
     public ConfigEntry<bool> MapSharingEnabled { get; }

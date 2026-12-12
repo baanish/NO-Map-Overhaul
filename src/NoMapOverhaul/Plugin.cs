@@ -51,6 +51,7 @@ public sealed class Plugin : BaseUnityPlugin
     private RunwayHudCallout _hudCallout = null!;
     private FormationHover _formationHover = null!;
     private TargetEta _targetEta = null!;
+    private MissileEta _missileEta = null!;
     private WindIndicator _wind = null!;
     private AirbaseBoundaryOverlay _boundaryOverlay = null!;
     private AirbaseLabelOverlay _labelOverlay = null!;
@@ -84,7 +85,8 @@ public sealed class Plugin : BaseUnityPlugin
         _mapOverlay = new RunwayMapOverlay(_settings);
         _hudCallout = new RunwayHudCallout(_settings);
         _formationHover = new FormationHover(_settings);
-        _targetEta = new TargetEta(_settings);
+        _missileEta = new MissileEta(_settings, Logger);
+        _targetEta = new TargetEta(_settings, _missileEta);
         _wind = new WindIndicator(_settings);
         _boundaryOverlay = new AirbaseBoundaryOverlay(_settings);
         _labelOverlay = new AirbaseLabelOverlay(_settings);
@@ -237,6 +239,7 @@ public sealed class Plugin : BaseUnityPlugin
                 _mapOverlay.UpdateHover(SceneSingleton<DynamicMap>.i, _approaches.Hovered);
                 ModTimings.Stop(ModSection.RunwayOverlays, runways);
                 _formationHover.Update();
+                _missileEta.Update();
                 _targetEta.Update();
                 _wind.Update();
                 _mapTools.Update(_hudCallout.HudStyle);
@@ -376,6 +379,7 @@ public sealed class Plugin : BaseUnityPlugin
         ShutdownStep(_hudCallout.Reset);
         ShutdownStep(_formationHover.Reset);
         ShutdownStep(_targetEta.Reset);
+        ShutdownStep(_missileEta.Reset);
         ShutdownStep(_wind.Reset);
         ShutdownStep(_boundaryOverlay.Reset);
         ShutdownStep(_labelOverlay.Reset);
@@ -405,6 +409,7 @@ public sealed class Plugin : BaseUnityPlugin
         _hudCallout.Reset();
         _formationHover.Reset();
         _targetEta.Reset();
+        _missileEta.Reset();
         _wind.Reset();
         _boundaryOverlay.Reset();
         _labelOverlay.Reset();

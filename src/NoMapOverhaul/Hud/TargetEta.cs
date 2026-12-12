@@ -40,14 +40,20 @@ internal sealed class TargetEta
     private int _targetCount;
     private float _nextRefreshTime;
 
-    public TargetEta(ModSettings settings) => _settings = settings;
+    private readonly MissileEta _missileEta;
+
+    public TargetEta(ModSettings settings, MissileEta missileEta)
+    {
+        _settings = settings;
+        _missileEta = missileEta;
+    }
 
     /// <summary>False when this game version renamed the target readout's field: no target ETA.</summary>
     public static bool FieldFound => LabelField is not null;
 
     public void Update()
     {
-        if ((!_settings.TargetEta.Value && !_settings.WeaponEta.Value) || !FieldFound)
+        if ((!_settings.TargetEta.Value && !_settings.WeaponEta.Value && !_settings.MissileEta.Value) || !FieldFound)
         {
             Reset();
             return;
@@ -90,12 +96,13 @@ internal sealed class TargetEta
             ? EtaLine(own, target)
             : "ETA " + FormationReadout.NoEta;
         SetLine(_eta!, _settings.TargetEta.Value ? line : "");
-        SetLine(_weaponEta!, _settings.WeaponEta.Value ? WeaponLine(own, target, station, targets.Count) : "");
+        SetLine(_weaponEta!, WeaponLine(own, target, station, targets.Count));
     }
 
-    private static string WeaponLine(Aircraft own, Unit target, WeaponStation? station, int targets)
+    /// <summary>The selected bomb's fall time or the in-flight missile's time (Show weapon ETA), else the beta estimate for a missile not yet fired (Missile ETA).</summary>
+    private string WeaponLine(Aircraft own, Unit target, WeaponStation? station, int targets)
     {
-        if (station == null || station.WeaponInfo == null)
+        if (station == null || station.WeaponInfo == null || (!_settings.WeaponEta.Value && !_settings.MissileEta.Value))
         {
             return "";
         }
@@ -111,25 +118,33 @@ internal sealed class TargetEta
 
         if (timer == WeaponTimer.Bomb)
         {
+            if (!_settings.WeaponEta.Value)
+            {
+                return "";
+            }
+
             var height = own.GlobalPosition().y - (known.y + info.airburstHeight);
             return height > 0f ? WeaponReadout.Line(timer, Kinematics.FallTime(height, own.rb.velocity.y)) : "";
         }
 
-        var units = UnitRegistry.allUnits;
-        for (var i = units.Count - 1; i >= 0; i--)
+        if (_settings.WeaponEta.Value)
         {
-            if (units[i] is not Missile missile || missile.owner != own || missile.targetID != target.persistentID ||
-                missile.GetWeaponInfo() != info || missile.disabled)
+            var units = UnitRegistry.allUnits;
+            for (var i = units.Count - 1; i >= 0; i--)
             {
-                continue;
-            }
+                if (units[i] is not Missile missile || missile.owner != own || missile.targetID != target.persistentID ||
+                    missile.GetWeaponInfo() != info || missile.disabled)
+                {
+                    continue;
+                }
 
-            var position = missile.GlobalPosition();
-            var speed = Vector3.Dot(missile.rb.velocity, FastMath.NormalizedDirection(position, known));
-            return WeaponReadout.Line(timer, FastMath.Distance(position, known) / Mathf.Max(speed, 0.1f));
+                var position = missile.GlobalPosition();
+                var speed = Vector3.Dot(missile.rb.velocity, FastMath.NormalizedDirection(position, known));
+                return WeaponReadout.Line(timer, FastMath.Distance(position, known) / Mathf.Max(speed, 0.1f));
+            }
         }
 
-        return "";
+        return _settings.MissileEta.Value && station.Ammo > 0 && _missileEta.Seconds is { } seconds ? WeaponReadout.Estimate(seconds) : "";
     }
 
     private void SetLine(TextMeshProUGUI text, string line)

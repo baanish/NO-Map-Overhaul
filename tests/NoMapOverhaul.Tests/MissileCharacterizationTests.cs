@@ -1,0 +1,143 @@
+using System.Globalization;
+using System.Numerics;
+using System.Text.RegularExpressions;
+using NoMapOverhaul.Hud;
+using static NoMapOverhaul.Tests.Program;
+
+namespace NoMapOverhaul.Tests;
+
+/// <summary>
+/// Stock missiles against launches recorded in game. <c>Fixtures/missile-profiles.txt</c> holds the mod's own log lines for
+/// each missile type (its "Missile ETA profile" line) and the air density, read from the game by <see cref="MissileProfiles"/>.
+/// Each shot below is one recorded launch from a KR-67 holding 3,000 m and heading north: where the missile left, how it
+/// and the aircraft's nose were moving, where the target was and how it moved, all as the mod logged them at launch, and
+/// the time the missile flew until it hit.
+/// </summary>
+internal static class MissileCharacterizationTests
+{
+    public static readonly (string Name, Action Test)[] All =
+    {
+        ("missile flight pins stock missiles' predicted times within 5% (at least 0.5 s) of recorded launches", MatchesRecordedLaunches),
+    };
+
+    /// <summary>The tolerance: 5% of the flown time, and never tighter than half a second.</summary>
+    private static float Tolerance(float flown) => MathF.Max(0.05f * flown, 0.5f);
+
+    private sealed record RecordedShot(string Missile, Vector3 From, Vector3 Velocity, Vector3 Nose, Vector3 Target, Vector3 TargetVelocity, float Predicted, float Flown);
+
+    /// <summary>
+    /// The recorded launches. <c>Predicted</c> is the model's time for the shot, pinned to a hundredth of a second so a
+    /// change to the model shows here; <c>Flown</c> is the time the missile flew in game. The air shots are at CI-22s, flying
+    /// away from IRM-S2 shots and at the launching aircraft for AAM-29 shots. The ground targets stood still; their launches
+    /// were logged by range and heights alone, so they're placed straight ahead of a level aircraft.
+    /// </summary>
+    private static readonly RecordedShot[] Shots =
+    {
+        new("IRM-S2", new(27342.96f, 2998.283f, -24991.75f), new(-0.059f, -2.102f, 233.208f), new(0f, 0.031f, 1f),
+            new(27341.55f, 2992.049f, -22197.19f), new(0.211f, 0.539f, 118.842f), 4.59f, 4.6f),
+        new("IRM-S2", new(27342.92f, 2999.289f, -24857.2f), new(-0.058f, -3.706f, 236.084f), new(0f, 0.027f, 1f),
+            new(27341.39f, 2994.401f, -19157.19f), new(0.141f, 0.798f, 120.403f), 10.31f, 10.3f),
+        new("AAM-29 Scythe", new(27341.84f, 2999.07f, -24979.37f), new(-0.063f, -1.171f, 233.566f), new(0f, 0.03f, 1f),
+            new(27338.32f, 2991.937f, -10724.49f), new(-0.239f, 0.613f, -118.737f), 13.47f, 13.6f),
+        new("AAM-29 Scythe", new(27341.88f, 2998.895f, -25094.73f), new(-0.047f, -0.962f, 231.314f), new(0f, 0.034f, 0.999f),
+            new(27335.51f, 2993.54f, 9249.063f), new(-0.246f, 0.407f, -119.074f), 35.03f, 35.6f),
+        Ahead("ARAD-116", 14238f, 2998f, 242f, 102f, 16.67f, 16.7f),
+        Ahead("AGM-68", 5273f, 3000f, 278f, 123f, 9.75f, 9.9f),
+        Ahead("AGM-68", 5987f, 2999f, 325f, 102f, 10.23f, 10.5f),
+    };
+
+    private static RecordedShot Ahead(string missile, float range, float fromAltitude, float speed, float toAltitude, float predicted, float flown)
+    {
+        var climb = toAltitude - fromAltitude;
+        return new(missile, new(0f, fromAltitude, 0f), new(0f, 0f, speed), Vector3.UnitZ,
+            new(0f, toAltitude, MathF.Sqrt(range * range - climb * climb)), Vector3.Zero, predicted, flown);
+    }
+
+    private static void MatchesRecordedLaunches()
+    {
+        var profiles = LoadProfiles();
+        var failures = new List<string>();
+        foreach (var shot in Shots)
+        {
+            var launch = new MissileLaunch(shot.From, shot.Velocity, shot.Nose, shot.Target, shot.TargetVelocity, Vector3.Zero, 0.02f, topAttack: false);
+            var time = MissileFlight.TimeOfFlight(profiles[shot.Missile], launch);
+            var line = $"{shot.Missile} at {Vector3.Distance(shot.From, shot.Target):0} m: predicted {(time.HasValue ? time.Value.ToString("0.00", CultureInfo.InvariantCulture) : "blank")}, pinned {shot.Predicted:0.00}, flew {shot.Flown:0.0}";
+            Console.WriteLine("  " + line);
+            if (!time.HasValue || MathF.Abs(time.Value - shot.Predicted) > 0.01f || MathF.Abs(time.Value - shot.Flown) > Tolerance(shot.Flown))
+            {
+                failures.Add(line);
+            }
+        }
+
+        Expect(failures.Count == 0, "outside tolerance or off its pin: " + string.Join("; ", failures));
+    }
+
+    private static Dictionary<string, MissileProfile> LoadProfiles()
+    {
+        var lines = File.ReadAllLines(Path.Combine(AppContext.BaseDirectory, "Fixtures", "missile-profiles.txt"));
+        var density = Curve(0f, 40f, lines.Single(l => l.StartsWith("Missile ETA air density every 250 m: ", StringComparison.Ordinal)).Split(": ")[1]);
+        var profiles = new Dictionary<string, MissileProfile>();
+        foreach (var line in lines.Where(l => l.StartsWith("Missile ETA profile ", StringComparison.Ordinal)))
+        {
+            var profile = Parse(line, density);
+            profiles[profile.Name] = profile;
+        }
+
+        return profiles;
+    }
+
+    /// <summary>Reads one "Missile ETA profile" log line, the format <c>MissileProfiles.Describe</c> writes.</summary>
+    private static MissileProfile Parse(string line, SampledCurve density)
+    {
+        var name = Regex.Match(line, "^Missile ETA profile (.+?): ").Groups[1].Value;
+        float F(string pattern) => float.Parse(Regex.Match(line, pattern).Groups[1].Value, CultureInfo.InvariantCulture);
+        const string number = @"([-0-9.E+]+)";
+        var motors = Regex.Match(line, @"motors \[(.*?)\]").Groups[1].Value.Split("; ").Select(m =>
+        {
+            var v = Regex.Match(m, $"^{number} N {number} s {number} kg top {number} delay {number}$").Groups;
+            float G(int i) => float.Parse(v[i].Value, CultureInfo.InvariantCulture);
+            return new MissileMotor(G(1), G(2), G(3), G(4), G(5));
+        }).ToArray();
+        var pid = Regex.Match(line, $"PID {number}/{number}/{number}").Groups;
+        var damping = Regex.Match(line, $"damping {number}/{number}").Groups;
+        var topAttack = Regex.Match(line, $"top attack {number} {number} {number} {number}").Groups;
+        return new MissileProfile
+        {
+            Name = name,
+            Seeker = Enum.Parse<MissileSeekerKind>(Regex.Match(line, @"^Missile ETA profile .+?: (\w+),").Groups[1].Value),
+            Mass = F($"mass {number}"),
+            FinArea = F($"fins {number}"),
+            FoldingFins = line.Contains(" folding,", StringComparison.Ordinal),
+            SupersonicDrag = F($"supersonic {number}"),
+            LinearDamping = float.Parse(damping[1].Value, CultureInfo.InvariantCulture),
+            AngularDamping = float.Parse(damping[2].Value, CultureInfo.InvariantCulture),
+            MaxAngularSpeed = F($"max spin {number}"),
+            Gravity = F($"gravity {number}"),
+            Torque = F($"torque {number}"),
+            GLimit = F($", g {number}"),
+            MaxTurnRateDegrees = F($"turn {number}"),
+            PidP = float.Parse(pid[1].Value, CultureInfo.InvariantCulture),
+            PidI = float.Parse(pid[2].Value, CultureInfo.InvariantCulture),
+            PidD = float.Parse(pid[3].Value, CultureInfo.InvariantCulture),
+            Motors = motors,
+            GuidanceDelay = F($"guidance {number}"),
+            FinDelay = F($"fins at {number}"),
+            ArmDelay = F($"arm {number}"),
+            LoftAmount = F($"loft {number}"),
+            MaxLead = F($"lead {number}"),
+            MaxTargetSpeed = F($"max target speed {number}"),
+            SeekerTopSpeed = F($"seeker top {number}"),
+            SelfDestructSpeed = F($"self-destruct {number}"),
+            TopAttackAmount = float.Parse(topAttack[1].Value, CultureInfo.InvariantCulture),
+            TopAttackMinRange = float.Parse(topAttack[2].Value, CultureInfo.InvariantCulture),
+            TopAttackMaxRange = float.Parse(topAttack[3].Value, CultureInfo.InvariantCulture),
+            TopAttackTooCloseRange = float.Parse(topAttack[4].Value, CultureInfo.InvariantCulture),
+            Lift = Curve(0f, MathF.PI, Regex.Match(line, "lift ([^ ]+), drag").Groups[1].Value),
+            Drag = Curve(0f, MathF.PI, Regex.Match(line, "drag ([^ ]+)$").Groups[1].Value),
+            AirDensity = density,
+        };
+    }
+
+    private static SampledCurve Curve(float from, float to, string samples) =>
+        new(from, to, samples.Split(',').Select(s => float.Parse(s, CultureInfo.InvariantCulture)).ToArray());
+}

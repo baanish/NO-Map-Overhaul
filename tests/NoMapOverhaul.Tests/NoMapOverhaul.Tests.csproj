@@ -97,12 +97,14 @@
     <Compile Include="..\..\src\NoMapOverhaul\Tracking\KnownPositions.cs" Link="Tracking\KnownPositions.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\Hud\FormationReadout.cs" Link="Hud\FormationReadout.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\Hud\FormationRange.cs" Link="Hud\FormationRange.cs" />
+    <Compile Include="..\..\src\NoMapOverhaul\Hud\MissileFlight.cs" Link="Hud\MissileFlight.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\Hud\WeaponReadout.cs" Link="Hud\WeaponReadout.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\Wind\WindReadout.cs" Link="Wind\WindReadout.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\SettingSections.cs" Link="SettingSections.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\SettingsMigration.cs" Link="SettingsMigration.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\LookUpgrade.cs" Link="LookUpgrade.cs" />
     <None Include="Fixtures\*.cfg" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Fixtures\*.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <!-- The version the game ships, which the plugin compiles against for the Track tool's Renamer list. -->
