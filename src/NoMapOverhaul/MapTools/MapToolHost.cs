@@ -92,6 +92,10 @@ internal sealed class MapToolHost
     public DrawingChannels Channels { get; } = new();
     public DrawingChannels ReceiveChannels { get; } = new();
     public bool ChannelsValid { get; private set; }
+    public bool ShowNames => _settings.MapSharingEnabled.Value && _settings.ShowDisplayNames.Value;
+    public string OutgoingName => _settings.MapSharingEnabled.Value && _settings.SendDisplayName.Value
+        ? PeerDisplayName.Normalize(_settings.MyDisplayName.Value) : string.Empty;
+
     public string ChannelError { get; private set; } = string.Empty;
     /// <summary>Holds with no channels too, so a pilot sharing on none still sends ATC their runway pick.</summary>
     public bool SharingEligible => (PerfOnlyLists || ChannelsValid) &&
@@ -429,7 +433,7 @@ internal sealed class MapToolHost
             }
         }
 
-        _author.Hover(hoveredAuthorShape, Received, OwnerName);
+        _author.Hover(hoveredAuthorShape, Received, OwnerName, (int)(UnityEngine.Time.unscaledTime * 2));
         if (open)
         {
             _menu.ShowAuthor(_author.Name, hudStyle);

@@ -30,6 +30,10 @@ internal static class DrawingAuthorTests
         var author = new DrawingAuthor();
         author.Hover(maverick, received, Roster);
         ExpectText(author.Name, "Maverick");
+        author.Hover(maverick, received, _ => "Maverick (self-chosen: A)", 1);
+        ExpectText(author.Name, "Maverick (self-chosen: A)");
+        author.Hover(maverick, received, Roster, 2);
+        ExpectText(author.Name, "Maverick");
         author.Hover(goose, received, Roster);
         ExpectText(author.Name, "Goose");
         author.Hover(Stroke(1), received, Roster);

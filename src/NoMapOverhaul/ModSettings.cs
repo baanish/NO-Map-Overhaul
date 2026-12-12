@@ -86,6 +86,9 @@ internal sealed class ModSettings
         MapToolUnits = Bind(SettingSections.MapToolsGeneral, "DistanceUnits", UnitsSetting.Game, "Distance units", "Units for distances the tools show. Game setting follows the game: kilometres for metric, nautical miles for imperial.");
         MapToolMenuScale = Bind(SettingSections.MapToolsGeneral, "MenuScale", 1f, "Menu scale", "Size of the full map's Tools menu, its colour picker and the drawing author label, text and layout together. 1 matches the game's HUD text, and 0.75 is the menu's earlier, smaller size.", new AcceptableValueRange<float>(MenuPlan.MinScale, MenuPlan.MaxScale));
 
+        MyDisplayName = Bind(SettingSections.MapToolsSharing, "MyDisplayName", string.Empty, "My display name", "A name teammates can see beside your Steam name: 1 to 24 ASCII letters, digits, spaces, hyphens or underscores. Empty or invalid sends no name.");
+        SendDisplayName = Bind(SettingSections.MapToolsSharing, "SendDisplayName", false, "Send my display name", "With sharing on, send My display name to every paired teammate, whatever channels you share. Off withdraws it.");
+        ShowDisplayNames = Bind(SettingSections.MapToolsSharing, "ShowDisplayNames", false, "Show teammate display names", "With sharing on, show teammates' display names beside their Steam names under Players and on their drawings, marked as self-chosen.");
         MapSharingEnabled = Bind(SettingSections.MapToolsSharing, "Enabled", false, "Share drawings", "Managed by Channels in the full map's Tools menu. Off stops sending and receiving drawings.", display: new ConfigurationManagerAttributes { Browsable = false });
         MapBroadcastChannels = Bind(SettingSections.MapToolsSharing, "BroadcastChannels", string.Empty, "Broadcast channels", "Managed by Channels in the full map's Tools menu. Comma-separated channels where you send, receive and collaborate, up to 10. Empty keeps your drawings local. Channel keys choose the channel for new drawings, defaulting to Shift+1 to Shift+9 and Shift+0. Rebind them in F1.", display: new ConfigurationManagerAttributes { Browsable = false });
         MapBlockedPlayers = Bind(SettingSections.MapToolsSharing, "BlockedPlayers", string.Empty, "Blocked players", "Managed by Block and Unblock under Players in the full map's Tools menu. Comma-separated Steam IDs of players whose shared drawings, tracks, runway picks and emergencies you don't see. They aren't told.", display: new ConfigurationManagerAttributes { Browsable = false });
@@ -235,6 +238,9 @@ internal sealed class ModSettings
     public ConfigEntry<bool> TargetEta { get; }
 
     public ConfigEntry<bool> ShowMapTools { get; }
+    public ConfigEntry<string> MyDisplayName { get; }
+    public ConfigEntry<bool> SendDisplayName { get; }
+    public ConfigEntry<bool> ShowDisplayNames { get; }
     public ConfigEntry<bool> MapSharingEnabled { get; }
     public ConfigEntry<string> MapBroadcastChannels { get; }
     public ConfigEntry<string> MapReceiveChannels { get; }

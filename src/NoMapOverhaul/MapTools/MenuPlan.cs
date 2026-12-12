@@ -108,15 +108,18 @@ internal sealed class BandPlan
 /// <summary>One player on the PLAYERS roster: the name, the line under it, and the Block or Unblock button.</summary>
 internal readonly struct RosterLine
 {
-    public RosterLine(PlanLine name, PlanLine detail, PixelBox button, bool blocked)
+    public RosterLine(PlanLine name, PlanLine detail, PixelBox button, bool blocked, string? label)
     {
         Name = name;
+        Label = label;
         Detail = detail;
         Button = button;
         Blocked = blocked;
     }
 
     public PlanLine Name { get; }
+
+    public string? Label { get; }
 
     public PlanLine Detail { get; }
 
@@ -429,10 +432,11 @@ internal static class MenuPlan
             {
                 var row = roster[i];
                 var width = InnerWidth - RosterButtonWidth - 6f;
+                var label = row.Label == null ? null : "Self-chosen: " + row.Label;
                 rosterLines.Add(new RosterLine(new PlanLine(OneLine(row.Name, NameSize, width, measure), IL, y + 1f, NameSize, false),
                     new PlanLine(OneLine(row.Detail, LabelSize, width, measure), IL, y + 17f, LabelSize, true),
-                    new PixelBox(IR - RosterButtonWidth, y + 5f, RosterButtonWidth, 20f), row.Blocked));
-                y += RosterRowHeight;
+                    new PixelBox(IR - RosterButtonWidth, y + 5f, RosterButtonWidth, 20f), row.Blocked, label));
+                y += RosterRowHeight + (label == null ? 0 : 15f);
             }
 
             y += 6f;

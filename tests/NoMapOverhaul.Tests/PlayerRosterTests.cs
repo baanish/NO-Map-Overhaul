@@ -27,6 +27,13 @@ internal static class PlayerRosterTests
 
     private static void Order()
     {
+        var labelled = PlayerRoster.Rows("", List(), List(), new[] {
+            (1UL, true, List(), List()), (2UL, true, List(), List()), (3UL, true, List(), List())
+        }, Name, id => id == 2, _ => "Same");
+        ExpectText(Names(labelled), "Maverick,viper,Goose");
+        Expect(labelled[0].Label == "Same" && labelled[1].Label == "Same" && labelled[2].Label == null,
+            "duplicate labels preserve personas and blocks follow Steam IDs");
+
         var rows = Rows("alpha", id => id == 2,
             (1, true, List("bravo"), List()),
             (2, true, List("alpha"), List()),

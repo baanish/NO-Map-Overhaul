@@ -214,6 +214,7 @@ internal sealed class SteamDrawingSharing : IDisposable
                     }
                 }
                 Receive();
+                var outgoingName = _transport is SteamDrawingTransport ? _host.OutgoingName : string.Empty;
                 foreach (var entry in _peers)
                 {
                     var peer = entry.Value;
@@ -227,6 +228,13 @@ internal sealed class SteamDrawingSharing : IDisposable
                         Send(entry.Key, peer, peer.Protocol.CreateHello(peer.Sequence));
                         peer.Advertised = peer.Sequence;
                     }
+                    if (!peer.Protocol.IsReady) continue;
+                    var protocol = peer.Protocol;
+                    var compatible = !_discovery.IsOtherVersion(entry.Key);
+                    protocol.Name.Visible(now, compatible && _host.ShowNames && !_received.IsBlocked(entry.Key));
+                    if (compatible && protocol.NameUpdate(outgoingName, now) is { } update &&
+                        DrawingProtocol.TryEncode(update, out var bytes) && SendBytes(entry.Key, peer, bytes, update.Kind))
+                        protocol.Name.Published(outgoingName, now);
                     if (!peer.Protocol.IsReady) continue;
                     ready++;
                     if (now >= peer.NextSnapshot && peer.SentVersion != _host.OutgoingVersion)
@@ -418,24 +426,25 @@ internal sealed class SteamDrawingSharing : IDisposable
         return candidate.IsUniqueTeammate;
     }
 
-    /// <summary>
-    /// The name the game shows for the one player on the roster with this ID, or null when none or several have it, or
-    /// Steam hasn't named them yet. Read from the game's name cache rather than <c>Player.GetPlayerName</c>, which logs
-    /// the Steam ID and name whenever it resolves one. The game escapes <c>&lt;</c> for its rich-text labels; the
-    /// label beside the cursor shows text as written, so that's undone.
-    /// </summary>
-    public string? OwnerName(ulong id)
+    internal string? TeammateName(ulong id)
     {
-        Player? owner = null;
-        foreach (var player in UnitRegistry.playerLookup.Values)
-        {
-            if (player == null || _transport.IdOf(player) != id) continue;
-            if (owner != null) return null;
-            owner = player;
-        }
-        return owner != null && UnitRegistry.cachedPlayerNames.TryGetValue(owner.CSteamID, out var name)
-            ? name.GetDisplayName(PlayerNameContext.Other).Replace("<<i></i>", "<") : null;
+        if (_transport is not SteamDrawingTransport || !_host.ShowNames || _received.IsBlocked(id) ||
+            _discovery.IsOtherVersion(id) || !_peers.TryGetValue(id, out var peer) || !peer.Protocol.IsReady ||
+            !Authorized(id)) return null;
+        return peer.Protocol.Name.Visible(Time.unscaledTimeAsDouble, true) is { } name
+            ? StringHelper.ProfanityFilter(name) : null;
     }
+
+    // Bypass patched game name resolvers. Both map surfaces render plain text.
+    private string Persona(ulong id)
+    {
+        if (_transport is not SteamDrawingTransport || !SteamManager.ClientInitialized) return id.ToString();
+        var name = Steamworks.SteamFriends.GetFriendPersonaName(new Steamworks.CSteamID(id));
+        return string.IsNullOrWhiteSpace(name) || name == "[unknown]" ? id.ToString() : StringHelper.ProfanityFilter(name);
+    }
+
+    public string OwnerName(ulong id) => TeammateName(id) is { } label
+        ? $"{Persona(id)} (self-chosen: {label})" : Persona(id);
 
     /// <summary>The paired teammates for the menu's PLAYERS roster (<see cref="PlayerRoster"/>); none while sharing is off.</summary>
     public List<RosterRow> Roster(string drawingChannel)
@@ -451,7 +460,7 @@ internal sealed class SteamDrawingSharing : IDisposable
             }
         }
 
-        return PlayerRoster.Rows(drawingChannel, _host.SharingBroadcast, _host.SharingReceive, peers, OwnerName, _received.IsBlocked);
+        return PlayerRoster.Rows(drawingChannel, _host.SharingBroadcast, _host.SharingReceive, peers, Persona, _received.IsBlocked, TeammateName);
     }
 
     private void OnSessionRequest(ulong id)
@@ -558,6 +567,7 @@ internal sealed class SteamDrawingSharing : IDisposable
                 }
                 if (version != DrawingProtocol.Version)
                 {
+                    peer.Protocol.Name.Visible(now, false);
                     if (_discovery.RecordOtherVersion(id) && _networkLog.Enabled) _networkLog.Write(now, $"peer {peer.DiagnosticId}: runs protocol {version}, this build {DrawingProtocol.Version}; ignoring it until it matches.");
                     continue;
                 }
@@ -580,6 +590,12 @@ internal sealed class SteamDrawingSharing : IDisposable
                     }
                     if (_networkLog.Enabled) _networkLog.Write(Time.unscaledTimeAsDouble, $"peer {peer.DiagnosticId}: decode rejected; bytes={size}; wireVersion={(size > 4 ? ReceiveScratch[4] : -1)}; expectedVersion={DrawingProtocol.Version}.");
                     RejectPeer(id, "invalid packet or incompatible protocol");
+                    continue;
+                }
+                if (packet.Kind == DrawingPacketKind.DisplayName)
+                {
+                    if (_transport is SteamDrawingTransport && !_discovery.IsOtherVersion(id))
+                        peer.Protocol.ReceiveName(packet, now, _host.ShowNames && !_received.IsBlocked(id));
                     continue;
                 }
                 if (packet.Kind == DrawingPacketKind.DeleteRequest)

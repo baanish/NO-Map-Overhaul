@@ -79,9 +79,15 @@ You fly one route, whatever Draw to says. New waypoints, **Skip**, and **Restart
 
 ## Seeing who drew what
 
-On the full map, point at a teammate's drawing. Their in-game name shows beside the cursor, such as `Maverick`. It works with the tools menu open or closed. The name comes from the game's player list, so nobody can pass a drawing off as someone else's.
+On the full map, point at a teammate's drawing. Their Steam name shows beside the cursor, such as `Maverick`. It works with the tools menu open or closed. The name comes straight from Steam, so nobody can pass a drawing off as someone else's, even with a mod that renames players.
 
-Your own drawings show no name. A drawing reads `Teammate` when the game can't name its owner yet, usually because Steam hasn't sent the name or the player has just left.
+Your own drawings show no name. A drawing shows its owner's SteamID64, a long number, when Steam hasn't sent their name yet.
+
+### Display names
+
+Teammates can also pick a display name, such as a callsign. In **F1 → Map Tools / Sharing**, type yours in **My display name** and turn on **Send my display name**. To see your teammates' names, turn on **Show teammate display names**. Both switches start off, and they work only with sharing on.
+
+A display name shows beside the Steam name, never instead of it, such as `Maverick (self-chosen: Viper 1)`. Under **Players** it shows on its own line as `Self-chosen: Viper 1`. Anyone can pick any name, so trust the Steam name. To stop sending yours, clear it or turn sending off, and teammates stop seeing it within 15 seconds at most.
 
 ![A teammate's pen line, with their in-game name, blurred here, beside the cursor](images/sharing-author.jpg)
 

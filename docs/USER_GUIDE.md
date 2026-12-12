@@ -198,6 +198,9 @@ When a release changes a default, its first start moves a setting still at the o
 | Map Tools / Drawing | Straight pen lines | StraightPen | `true` | Hold either Shift key to draw straight segments with Pen. |
 | Map Tools / Drawing | Circle range assist | CircleRanges | `true` | Snap to the outer edge of a unit's range ring. Double-tap the Circle key for a threat circle at the red weapon ring. Hold Alt to skip snapping. |
 | Map Tools / Drawing | Text size, *advanced* | TextSize | `10` | Size of text the tools draw on the map. |
+| Map Tools / Sharing | My display name | MyDisplayName | empty | A name teammates can see beside your Steam name: 1 to 24 ASCII letters, digits, spaces, hyphens or underscores. Empty or invalid sends no name. See [Display names](SHARING_GUIDE.md#display-names). |
+| Map Tools / Sharing | Send my display name | SendDisplayName | `false` | With sharing on, send **My display name** to every paired teammate, whatever channels you share. Off withdraws it. |
+| Map Tools / Sharing | Show teammate display names | ShowDisplayNames | `false` | With sharing on, show teammates' display names beside their Steam names under **Players** and on their drawings, marked as self-chosen. |
 | Map Tools / Waypoints | Reached within (km), *advanced* | WaypointReachKm | `2.5` | How close to a waypoint counts as reaching it. |
 | Map Tools / Waypoints | Passed within (km), *advanced* | WaypointPassedKm | `10` | How far behind you a waypoint still counts as reached. `0` turns it off. |
 | Map Tools / Tracks | Tracks in HUD | ShowInHud | `true` | Show each track's data block in the 3D view too, under the aircraft, without the type and altitude while formation info shows on it under the game's name label. Off keeps tracks to the maps. |
@@ -247,7 +250,7 @@ With sharing on and both lists empty, `DRAW TO Local` means new drawings stay on
 
 With sharing on, **Players** under the sharing status lists every teammate you share with and blocks one with **Block**. The [sharing guide](SHARING_GUIDE.md#blocking-a-player) covers it.
 
-The config file keeps the keys `Enabled`, `BroadcastChannels`, `ReceiveChannels`, and `BlockedPlayers` in `[Map Tools / Sharing]`, hidden from F1. `BlockedPlayers` holds the Steam IDs of the players you've blocked, separated by commas. Sharing starts off, with both lists empty. Invalid channel names in the file turn sharing off until you correct them.
+The config file keeps the keys `Enabled`, `BroadcastChannels`, `ReceiveChannels`, and `BlockedPlayers` in `[Map Tools / Sharing]`, hidden from F1. The display name settings in the same section do show in F1. `BlockedPlayers` holds the Steam IDs of the players you've blocked, separated by commas. Sharing starts off, with both lists empty. Invalid channel names in the file turn sharing off until you correct them.
 
 A perf test keeps sharing your drawings and showing your teammates' as before. Its own drawings stay local unless **Perf test sharing** sends them. A team or mission change during a test cancels it and discards the test drawings.
 

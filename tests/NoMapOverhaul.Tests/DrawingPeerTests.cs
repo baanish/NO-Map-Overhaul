@@ -8,6 +8,8 @@ internal static class DrawingPeerTests
 {
     public static readonly (string Name, Action Test)[] All =
     {
+        ("display names use bounded canonical text and a dedicated packet", DisplayNameWire),
+        ("display names follow the pairing independently of channels and snapshots", DisplayNameSession),
         ("one hello completes both drawing peers without an ack loop", OneHello),
         ("simultaneous and repeated drawing hellos converge", Simultaneous),
         ("drawing snapshots require readiness matching sessions and increasing sequences", Snapshots),
@@ -158,7 +160,67 @@ internal static class DrawingPeerTests
         Guid? recipient = null, uint? sequence = null, string[]? channels = null, string[]? broadcast = null) =>
         new(packet.Kind, epoch ?? packet.Epoch, sender ?? packet.SenderSession, recipient ?? packet.RecipientSession,
             sequence ?? packet.Sequence, channels ?? packet.Channels, packet.Shapes,
-            broadcast ?? packet.BroadcastChannels, packet.TargetShapeId, packet.TargetChannel);
+            broadcast ?? packet.BroadcastChannels, packet.TargetShapeId, packet.TargetChannel, packet.DisplayName);
+
+    private static void DisplayNameWire()
+    {
+        var sender = Peer();
+        var receiver = Peer();
+        Connect(sender, receiver);
+        DrawingPacket Packet(string name, uint sequence = 1) => new(DrawingPacketKind.DisplayName, Epoch,
+            sender.LocalSession, receiver.LocalSession, sequence, Array.Empty<string>(), Array.Empty<MapShape>(), displayName: name);
+
+        ExpectText(PeerDisplayName.Normalize("  A-b_9 Z  "), "A-b_9 Z");
+        ExpectText(PeerDisplayName.Normalize("  "), "");
+        ExpectText(PeerDisplayName.Normalize("<b>"), "");
+        foreach (var bad in new[] { " A", "A ", " ", "a.b", "a/b", "<b>", "a\\nb", "é", new string('a', 25) })
+            Expect(!DrawingProtocol.TryEncode(Packet(bad), out _), "invalid display name");
+        Expect(!DrawingProtocol.TryEncode(Packet("A", 0), out _), "zero sequence");
+        foreach (var name in new[] { "", "A", "A-b_9 Z", new string('a', 24) })
+        {
+            Expect(DrawingProtocol.TryEncode(Packet(name), out var bytes), "encode display name");
+            Expect(bytes[5] == 6 && bytes.Length == DrawingProtocol.HeaderBytes + 2 + name.Length &&
+                DrawingProtocol.TryDecode(bytes, out var decoded) && decoded!.DisplayName == name, "round trip");
+            Expect(!DrawingProtocol.TryDecode(bytes[..^1], out _) &&
+                !DrawingProtocol.TryDecode(bytes.Append((byte)0).ToArray(), out _), "strict frame length");
+            if (name.Length == 0) continue;
+            bytes[^1] = (byte)'<';
+            Expect(!DrawingProtocol.TryDecode(bytes, out _), "reject markup on receive");
+        }
+    }
+
+    private static void DisplayNameSession()
+    {
+        var sender = Peer("a");
+        var receiver = Peer("b");
+        Expect(sender.NameUpdate("A", 0) == null, "no name before pairing");
+        Connect(sender, receiver);
+        Expect(sender.NameUpdate("", 0) == null, "nothing to withdraw");
+        var first = sender.NameUpdate("A", 0)!;
+        sender.Name.Published("A", 0);
+        Expect(!receiver.ReceiveName(Rewrite(first, epoch: new SharedMissionEpoch(42, 100.25, 8)), 0, true) &&
+            !receiver.ReceiveName(Rewrite(first, sender: Guid.NewGuid()), 0, true) &&
+            !receiver.ReceiveName(Rewrite(first, recipient: Guid.NewGuid()), 0, true), "epoch and both sessions");
+        Expect(receiver.ReceiveName(first, 0, true) && receiver.Name.Visible(0, true) == "A", "paired");
+        Expect(receiver.Receive(Snapshot(sender, receiver, 1), out _, out _), "independent snapshot sequence");
+        Expect(sender.NameUpdate("B", 1) == null, "coalesce edits");
+        var clear = sender.NameUpdate("", 1)!;
+        sender.Name.Published("", 1);
+        Expect(receiver.ReceiveName(clear, 1, true) && receiver.Name.Visible(1, true) == null &&
+            !receiver.ReceiveName(first, 1, true), "withdraw immediately and reject replay");
+        var next = sender.NameUpdate("B", 3)!;
+        sender.Name.Published("B", 3);
+        Expect(!receiver.ReceiveName(Rewrite(first, sequence: 3), 1.5, true), "rate limit after withdrawal");
+        Expect(!receiver.ReceiveName(next, 3, true), "a throttled sequence cannot be replayed");
+        next = sender.NameUpdate("B", 8)!;
+        sender.Name.Published("B", 8);
+        Expect(receiver.ReceiveName(next, 8, false) && receiver.Name.Visible(8, true) == null, "hidden");
+        Expect(sender.NameUpdate("B", 12) == null && receiver.ReceiveName(sender.NameUpdate("B", 13)!, 13, true) &&
+            receiver.Name.Visible(27, true) == "B" && receiver.Name.Visible(28, true) == null, "refresh and expire");
+        Expect(receiver.ReceiveName(sender.NameUpdate("C", 29)!, 29, true), "new label");
+        ReceiveReply(receiver, Peer().CreateHello());
+        Expect(receiver.Name.Visible(29, true) == null && !receiver.ReceiveName(next, 30, true), "session reset");
+    }
 
     private static void OneHello()
     {
