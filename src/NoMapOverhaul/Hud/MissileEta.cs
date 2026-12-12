@@ -137,17 +137,18 @@ internal sealed class MissileEta
     private void OnLaunch(Missile missile)
     {
         var own = _aircraft;
-        if (own == null || !UnitRegistry.TryGetUnit(missile.targetID, out var target) || missile.GetWeaponInfo() is not { } info)
+        var hq = own != null ? own.NetworkHQ : null;
+        if (own == null || hq == null || !UnitRegistry.TryGetUnit(missile.targetID, out var target) || missile.GetWeaponInfo() is not { } info ||
+            !hq.TryGetKnownPosition(target, out var known))
         {
             return;
         }
 
         var from = own.GlobalPosition() + missile.startOffsetFromOwner;
-        var range = own.NetworkHQ != null && own.NetworkHQ.TryGetKnownPosition(target, out var known) ? FastMath.Distance(from, known) : float.NaN;
-        var targetVelocity = target.rb != null ? target.rb.velocity : Vector3.zero;
+        var targetVelocity = target.rb != null && hq.IsTargetBeingTracked(target) ? target.rb.velocity : Vector3.zero;
         var shot = string.Format(CultureInfo.InvariantCulture, "at {0} {1:0} m away, from {2:0} m and {3:0} m/s to {4:0} m; launch {5} moving {6} nose {7}, target {8} moving {9}",
-            target.definition.unitName, range, from.y, missile.startingVelocity.magnitude, target.GlobalPosition().y,
-            Text(Vector(from)), Text(missile.startingVelocity), Text(own.transform.forward), Text(Vector(target.GlobalPosition())), Text(targetVelocity));
+            target.definition.unitName, FastMath.Distance(from, known), from.y, missile.startingVelocity.magnitude, known.y,
+            Text(Vector(from)), Text(missile.startingVelocity), Text(own.transform.forward), Text(Vector(known)), Text(targetVelocity));
         _launched[missile] = (Predict(own, info, target, from, missile.startingVelocity), shot);
     }
 
