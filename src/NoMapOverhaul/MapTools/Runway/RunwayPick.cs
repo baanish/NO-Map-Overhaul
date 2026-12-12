@@ -1,7 +1,7 @@
 namespace NoMapOverhaul.MapTools.Runway;
 
 /// <summary>
-/// A pilot's runway pick, sent to teammates on the ATC channel whatever channel the pilot broadcasts on: the runway end
+/// A pilot's runway pick, sent to teammates independently of drawing channels: the runway end
 /// they target, their pattern slot and side, and their aircraft. It draws nothing: the controller's map highlights the
 /// runway from its own airbase data, so the wire carries the airbase's unique name and the runway's index in it, never
 /// geometry. It rides beside the pilot's drawings rather than in their store, so undo and the eraser never see it.

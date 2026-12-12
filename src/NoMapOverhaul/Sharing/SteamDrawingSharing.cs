@@ -5,6 +5,7 @@ using BepInEx.Logging;
 using Mirage;
 using NoMapOverhaul.Diagnostics;
 using NoMapOverhaul.MapTools;
+using NoMapOverhaul.MapTools.Runway;
 using NuclearOption.Networking;
 using UnityEngine;
 
@@ -800,6 +801,7 @@ internal sealed class SteamDrawingSharing : IDisposable
         var version = _host.OutgoingVersion;
         foreach (var shape in outgoing)
         {
+            if (shape is RunwayPick or RunwayInUse && _host.PerfOnlyLists) continue;
             if (!SharedShapeVisibility.CanShare(shape)) { localOnly++; continue; }
             if (ChannelRouting.CanSend(shape, _host.SharingBroadcast,
                 peer.Protocol.RemoteBroadcastChannels, peer.Protocol.RemoteChannels))

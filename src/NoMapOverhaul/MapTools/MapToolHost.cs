@@ -110,51 +110,9 @@ internal sealed class MapToolHost
     private static readonly IReadOnlyList<string> NoChannels = System.Array.AsReadOnly(System.Array.Empty<string>());
 
     /// <summary>A perf test runs with Sharing off: sharing gets the test's channel alone.</summary>
-    private bool PerfOnlyLists => PerfSharing != null && !_settings.MapSharingEnabled.Value;
+    public bool PerfOnlyLists => PerfSharing != null && !_settings.MapSharingEnabled.Value;
 
-    /// <summary>
-    /// The Broadcast channels sharing advertises and sends on: the player's, with the ATC channel added once ATC mode's
-    /// switch has been on since the lists last changed, or during a test with Sharing off, the test's.
-    /// </summary>
-    public IReadOnlyList<string> SharingBroadcast => PerfOnlyLists ? (PerfSharing!.Sends ? PerfChannelOnly : NoChannels) : PlayerBroadcast;
-
-    private IReadOnlyList<string> _playerBroadcast = NoChannels;
-    private (IReadOnlyList<string>? Broadcast, IReadOnlyList<string>? Receive, bool Atc) _playerBroadcastKey;
-    private float _atcOffAt = -1f;
-    private const float AtcKeptSeconds = 60f;
-
-    /// <summary>
-    /// Rebuilt only when a list changes or the switch goes on, or a minute after it goes off, since sharing restarts its
-    /// peer sessions on a new list object and a teammate accepts only a few restarts in a short time. Flicking the
-    /// switch on and off within that minute keeps the ATC channel advertised, so it restarts sessions once.
-    /// </summary>
-    private IReadOnlyList<string> PlayerBroadcast
-    {
-        get
-        {
-            var listsChanged = !ReferenceEquals(Channels.Names, _playerBroadcastKey.Broadcast) ||
-                !ReferenceEquals(ReceiveChannels.Names, _playerBroadcastKey.Receive);
-            var now = UnityEngine.Time.unscaledTime;
-            if (_settings.MapToolAtcMode.Value || !_playerBroadcastKey.Atc)
-            {
-                _atcOffAt = -1f;
-            }
-            else if (_atcOffAt < 0f)
-            {
-                _atcOffAt = now;
-            }
-
-            var keep = !listsChanged && _playerBroadcastKey.Atc && _atcOffAt >= 0f && now - _atcOffAt < AtcKeptSeconds;
-            var key = (Channels.Names, ReceiveChannels.Names, _settings.MapToolAtcMode.Value || keep);
-            if (listsChanged || key.Item3 != _playerBroadcastKey.Atc)
-            {
-                _playerBroadcastKey = key;
-                _playerBroadcast = key.Item3 ? DrawingChannels.WithAtc(key.Item1, key.Item2, AtcChannelName) : key.Item1;
-            }
-
-            return _playerBroadcast;
-        }
-    }
+    public IReadOnlyList<string> SharingBroadcast => PerfOnlyLists ? (PerfSharing!.Sends ? PerfChannelOnly : NoChannels) : Channels.Names;
 
     /// <summary>The Receive only channels sharing advertises, chosen as <see cref="SharingBroadcast"/> is.</summary>
     public IReadOnlyList<string> SharingReceive => PerfOnlyLists ? (PerfSharing!.Sends ? NoChannels : PerfChannelOnly) : ReceiveChannels.Names;
@@ -194,17 +152,13 @@ internal sealed class MapToolHost
 
     public EmergencyStatus? OwnEmergency => _emergency;
 
-    /// <summary>
-    /// The channel runway picks and runways in use travel on. It no longer switches ATC mode on, the ATC switch does, but
-    /// it stays the same on the wire so players on older builds keep pairing.
-    /// </summary>
     public const string AtcChannelName = "atc";
 
     /// <summary>True while the plugin has ATC mode on, shown in the channel status.</summary>
     public bool AtcMode { get; set; }
 
 
-    /// <summary>The runway picks teammates send to the ATC channel when this player listens on it, gathered each frame.</summary>
+    /// <summary>The runway picks shared by teammates, gathered each frame.</summary>
     public IReadOnlyList<RunwayPick> ReceivedPicks => _receivedPicks;
     private int _outgoingVersion;
 

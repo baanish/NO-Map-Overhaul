@@ -26,27 +26,52 @@ internal static class ChannelTests
         Expect(!DrawingChannels.IsCanonicalName(null), "null is not a name");
     }
 
-    /// <summary>ATC mode adds the ATC channel to the advertised Broadcast list only where it's missing and fits.</summary>
     private static void AtcAdvertised()
     {
-        var none = new List<string>();
-        var added = DrawingChannels.WithAtc(new List<string> { "viper" }, none, "atc");
-        Expect(added.Count == 2 && added[0] == "viper" && added[1] == "atc", $"expected viper then atc, got {string.Join(",", added)}");
-        Expect(DrawingChannels.WithAtc(none, none, "atc") is { Count: 1 } alone && alone[0] == "atc", "an empty list gets atc alone");
+        var channels = new DrawingChannels();
+        var none = Array.Empty<string>();
+        string[] teammate = { "atc" };
+        Expect(channels.TryConfigure("atc,viper", out _), "join atc");
+        var green = ShapeColor.Palette[0];
+        var note = new TextNote(new MapPoint(Vector2.Zero), 0, "hold short", green) { Channel = channels.Selected };
+        var inUse = new RunwayInUse("Sandrift", 0, false, green) { Channel = "atc" };
+        Check(true, "joined", note);
+        Expect(channels.TryConfigure("viper", out _), "leave atc");
+        Check(false, "removed", note);
+        Check(false, "ATC on", inUse, note);
+        Check(false, "ATC off", note);
+        Expect(channels.TryConfigure("atc,viper", out _), "rejoin atc");
+        Check(true, "rejoined", note);
 
-        var listed = new List<string> { "atc", "viper" };
-        Expect(ReferenceEquals(DrawingChannels.WithAtc(listed, none, "atc"), listed), "a list with atc comes back as it is");
-        var plain = new List<string> { "viper" };
-        Expect(ReferenceEquals(DrawingChannels.WithAtc(plain, new List<string> { "atc" }, "atc"), plain),
-            "atc in Receive only leaves Broadcast as it is");
-        var full = new List<string>();
-        for (var i = 0; i < DrawingChannels.MaxChannels; i++) full.Add("c" + i);
-        Expect(ReferenceEquals(DrawingChannels.WithAtc(full, none, "atc"), full), "a full list comes back as it is");
+        void Check(bool joined, string state, params MapShape[] outgoing)
+        {
+            foreach (var shape in outgoing)
+                Expect(ChannelRouting.CanSend(shape, channels.Names, teammate, none) == (joined || shape == inUse), $"{state}: send {shape.GetType().Name}");
+            Expect(ChannelRouting.CanSend(note, teammate, channels.Names, none) == joined, $"{state}: receive note");
+            Expect(ChannelRouting.CanCollaborate(note.Channel, channels.Names, teammate) == joined, $"{state}: erase notes");
+        }
+    }
+
+    private static void RunwaysWithoutChannels()
+    {
+        var none = Array.Empty<string>();
+        var full = Enumerable.Range(1, DrawingChannels.MaxChannels).Select(i => $"flight{i}").ToArray();
+        var green = ShapeColor.Palette[0];
+        var pick = new RunwayPick(new MapPoint(Vector2.Zero, 55), "Sandrift", 0, false, 1, true, false, false, green) { Channel = "atc" };
+        var inUse = new RunwayInUse("Sandrift", 0, false, green) { Channel = "atc" };
+        foreach (var broadcast in new[] { none, full })
+        {
+            Expect(ChannelRouting.CanSend(inUse, broadcast, none, none), "a controller reaches another controller without atc");
+            Expect(ChannelRouting.CanSend(inUse, none, broadcast, none), "the other controller can reply");
+            Expect(ChannelRouting.CanSend(pick, none, broadcast, none), "the pilot reaches the controller");
+            Expect(ChannelRouting.CanSend(pick, none, broadcast, new[] { "atc" }), "receive-only atc still gets picks");
+        }
     }
 
     public static readonly (string Name, Action Test)[] All =
     {
-        ("ATC mode advertises the ATC channel only where it's missing and fits", AtcAdvertised),
+        ("controllers exchange runways and receive pilot picks without drawing channels", RunwaysWithoutChannels),
+        ("ATC mode does not restore drawing or erase rights after leaving atc", AtcAdvertised),
         ("channels normalize names and deduplicate in first occurrence order", Normalize),
         ("a canonical channel name is exactly what configuring it keeps", CanonicalNames),
         ("empty channel settings select local drawings", Empty),
@@ -308,14 +333,14 @@ internal static class ChannelTests
         var pick = new RunwayPick(new MapPoint(Vector2.Zero, 55), "Sandrift", 0, false, 1, true, false, false, green) { Channel = "atc" };
         Expect(ChannelRouting.CanSend(pick, viper, atc, empty), "a pilot broadcasting viper reaches a controller broadcasting atc");
         Expect(ChannelRouting.CanSend(pick, empty, atc, empty), "a pilot broadcasting nothing reaches ATC too");
-        Expect(!ChannelRouting.CanSend(pick, viper, viper, empty), "a teammate off the ATC channel gets no pick");
+        Expect(ChannelRouting.CanSend(pick, viper, viper, empty), "picks reach controllers off the ATC channel");
         var note = new TextNote(new MapPoint(Vector2.Zero), 0, "hold short", green) { Channel = "atc" };
         Expect(!ChannelRouting.CanSend(note, viper, atc, empty), "a drawing on atc still needs its sender to broadcast atc");
         Expect(ChannelRouting.CanSend(note, atc, atc, empty), "a drawing on atc reaches ATC from a sender broadcasting it");
         var inUse = new RunwayInUse("Sandrift", 0, false, green) { Channel = "atc" };
         Expect(ChannelRouting.CanSend(inUse, atc, viper, empty), "a runway in use reaches a pilot broadcasting viper");
         Expect(ChannelRouting.CanSend(inUse, atc, empty, empty), "a runway in use reaches a pilot listing no channels");
-        Expect(!ChannelRouting.CanSend(inUse, viper, viper, empty), "a runway in use needs its sender to broadcast atc");
+        Expect(ChannelRouting.CanSend(inUse, viper, viper, empty), "a runway in use needs no atc subscription");
     }
 
     private static void EmergencyAnyChannel()

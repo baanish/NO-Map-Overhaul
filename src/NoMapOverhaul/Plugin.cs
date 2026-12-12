@@ -72,7 +72,7 @@ public sealed class Plugin : BaseUnityPlugin
     private readonly List<(uint UnitId, FlatVector Position, ShapeColor Color)> _autoTracks = new();
     private readonly HashSet<uint> _atcTracked = new();
     private readonly List<RunwayInUse> _inUseShared = new();
-    private readonly HashSet<Airbase> _inUseShown = new();
+    private readonly Dictionary<Airbase, Airbase.Runway.RunwayUsage> _inUseShown = new();
     private Aircraft? _checkedAircraft;
     private bool _checkedIsHelicopter;
 
@@ -440,8 +440,7 @@ public sealed class Plugin : BaseUnityPlugin
     }
 
     /// <summary>
-    /// Shares the targeted runway end with ATC while flying, whatever channel the pilot broadcasts on: pilots stay off
-    /// the ATC channel, since their drawings would clutter it. The last pick is kept until something in it changes,
+    /// Shares the targeted runway end while flying, independently of drawing channels. The last pick is kept until something in it changes,
     /// since sharing sends again whenever the pick is a new object.
     /// </summary>
     private void ShareRunwayPick(Aircraft? aircraft, FlatVector? flying)
@@ -522,15 +521,14 @@ public sealed class Plugin : BaseUnityPlugin
         _approaches.Atc = atc;
         _mapTools.AtcMode = atc;
         ShareRunwaysInUse(atc && _mapTools.SharingEligible ? MapToolHost.AtcChannelName : null);
+        if (hq != null)
+        {
+            CollectRunwaysInUse(hq);
+        }
         if (!atc)
         {
             _atcColorSlots.Clear();
             _mapTools.SetAutoTracks(_autoTracks);
-            if (hq != null)
-            {
-                CollectRunwaysInUse(hq);
-            }
-
             return;
         }
 
@@ -550,8 +548,9 @@ public sealed class Plugin : BaseUnityPlugin
                 _atcAirbaseColors.Add(color);
             }
 
-            if (_approaches.InUse.TryGetValue(airbase, out var usage))
+            if (_approaches.InUse.TryGetValue(airbase, out var usage) || _inUseShown.TryGetValue(airbase, out usage))
             {
+                _inUseShown[airbase] = usage;
                 var side = airbase.AttachedAirbase ? string.Empty : RunwayMapOverlay.ParallelSide(usage.Runway);
                 var left = ApproachPattern.DefaultLeft(airbase.AttachedAirbase, false, usage.Reverse ? RunwayNames.Mirrored(side) : side);
                 _atcPatterns.Add(new AtcPattern(usage, left, airbase.AttachedAirbase, false, false, 1, color.ToColor32()));
@@ -580,7 +579,7 @@ public sealed class Plugin : BaseUnityPlugin
                     if (runway?.Start != null && runway.End != null && runway.index == pick.Runway)
                     {
                         var usage = new Airbase.Runway.RunwayUsage(runway, pick.Reverse);
-                        var offNorm = AtcView.IsOffNorm(_approaches.InUse.TryGetValue(airbase, out var inUse) ? (inUse.Runway.index, inUse.Reverse) : null,
+                        var offNorm = AtcView.IsOffNorm(_inUseShown.TryGetValue(airbase, out var inUse) ? (inUse.Runway.index, inUse.Reverse) : null,
                             runway.index, pick.Reverse);
                         _approaches.PilotPicks[pick.Aircraft.UnitId] = (usage, offNorm);
                         if (!airbase.AttachedAirbase || _settings.ApproachCarriers.Value)
@@ -652,9 +651,8 @@ public sealed class Plugin : BaseUnityPlugin
     }
 
     /// <summary>
-    /// Out of ATC mode: each runway in use a controller shares draws its pattern in the player's drawing colour, or in
-    /// <see cref="AtcView.ContrastColor"/> while the player targets another end at that airbase. The first controller to
-    /// name an airbase wins.
+    /// Keeps the first shared runway at each airbase. Pilots see it in their drawing colour or in
+    /// <see cref="AtcView.ContrastColor"/> if they target another end. Controllers draw it with their own choices.
     /// </summary>
     private void CollectRunwaysInUse(FactionHQ hq)
     {
@@ -670,7 +668,7 @@ public sealed class Plugin : BaseUnityPlugin
             foreach (var airbase in hq.GetAirbases())
             {
                 if (airbase.NetworknetworkUniqueName != inUse.Airbase || airbase.runways == null || (airbase.AttachedAirbase && !_settings.ApproachCarriers.Value) ||
-                    !_inUseShown.Add(airbase))
+                    _inUseShown.ContainsKey(airbase))
                 {
                     continue;
                 }
@@ -679,13 +677,17 @@ public sealed class Plugin : BaseUnityPlugin
                 {
                     if (runway?.Start != null && runway.End != null && runway.index == inUse.Runway)
                     {
+                        var usage = new Airbase.Runway.RunwayUsage(runway, inUse.Reverse);
+                        _inUseShown.Add(airbase, usage);
+                        if (_approaches.Atc) break;
                         var offNorm = targeted.Runway != null && targeted.Runway.airbase == airbase &&
                                       AtcView.IsOffNorm((inUse.Runway, inUse.Reverse), targeted.Runway.index, targeted.Reverse);
                         var side = airbase.AttachedAirbase ? string.Empty : RunwayMapOverlay.ParallelSide(runway);
                         var left = ApproachPattern.DefaultLeft(airbase.AttachedAirbase, _approaches.Vtol, inUse.Reverse ? RunwayNames.Mirrored(side) : side);
                         var color = offNorm ? AtcView.ContrastColor(_mapTools.Context.Color) : _mapTools.Context.Color;
-                        _atcPatterns.Add(new AtcPattern(new Airbase.Runway.RunwayUsage(runway, inUse.Reverse), left, airbase.AttachedAirbase, false,
+                        _atcPatterns.Add(new AtcPattern(usage, left, airbase.AttachedAirbase, false,
                             _approaches.Vtol, 1, color.ToColor32()));
+                        break;
                     }
                 }
             }
