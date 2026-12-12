@@ -61,6 +61,7 @@ internal sealed class ApproachLineGraphic
     private readonly FeatheredRectBatch _line;
     private readonly FeatheredRectBatch _guidance;
     private readonly FeatheredRectBatch _hover;
+    private OutlinedText? _queue;
     private readonly List<OutlinedText> _numbers = new();
     private readonly FlatVector[] _corners = new FlatVector[ApproachPattern.CornerCount];
     private readonly float[] _cuts = new float[ApproachPattern.CornerCount];
@@ -91,8 +92,9 @@ internal sealed class ApproachLineGraphic
     /// <param name="colorOverride">A colour in place of the approach line's setting, as ATC mode gives each pattern its own.</param>
     public void Update(Airbase.Runway.RunwayUsage? approach, bool? patternLeft, bool carrier, bool orbit, int slot, bool vtol, FlatVector? aircraft, ModSettings settings,
         float factor,
-        float inverseScale, TextMeshProUGUI? hudStyle, Color? colorOverride = null)
+        float inverseScale, TextMeshProUGUI? hudStyle, Color? colorOverride = null, string? queue = null)
     {
+        if (_queue != null) _queue.Visible = approach != null && queue != null;
         if (approach is not { } usage)
         {
             Rebuild(default);
@@ -133,6 +135,14 @@ internal sealed class ApproachLineGraphic
         var labelSize = DynamicMap.mapMaximized ? settings.RunwayLabelSize.Value : settings.MinimapRunwayLabelSize.Value;
         var color = lineColor;
         color.a = 1f;
+        if (queue != null)
+        {
+            _queue ??= new OutlinedText("LandingQueue", _layer, new Vector2(0.5f, 0.5f), TextAlignmentOptions.Center);
+            _queue.Rect.rotation = Quaternion.identity;
+            TransformWrites.SetLocalScale(_queue.Rect, Vector3.one * inverseScale);
+            TransformWrites.SetLocalPosition(_queue.Rect, threshold + Vector2.up * (labelSize * 2f * inverseScale));
+            _queue.Set(queue, labelSize, color, settings.OutlineColor.Value, hudStyle, settings.TextOutlineWidth.Value);
+        }
         for (var mark = 1; mark <= numbered; mark++)
         {
             if (_numbers.Count < mark)
@@ -162,6 +172,7 @@ internal sealed class ApproachLineGraphic
     /// <summary>Called as the heading-up minimap turns, like the runway numbers.</summary>
     public void KeepLabelsUpright()
     {
+        if (_queue != null) _queue.Rect.rotation = Quaternion.identity;
         foreach (var label in _numbers)
         {
             label.Rect.rotation = Quaternion.identity;

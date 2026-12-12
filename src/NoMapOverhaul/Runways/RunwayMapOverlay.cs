@@ -60,7 +60,7 @@ internal sealed class RunwayMapOverlay
     /// <param name="aircraft">The flying aircraft, in meters, for a targeted end's way in; null while not flying.</param>
     /// <param name="atcPatterns">In ATC mode, the runway ends drawn with their patterns in their own colours; empty otherwise.</param>
     public void Render(DynamicMap map, IReadOnlyList<Airbase.Runway> runways, Airbase.Runway.RunwayUsage? approach, bool? patternLeft, bool carrier,
-        bool orbit, int slot, bool vtol, System.Numerics.Vector2? aircraft, TextMeshProUGUI? hudStyle, IReadOnlyList<AtcPattern> atcPatterns)
+        bool orbit, int slot, bool vtol, System.Numerics.Vector2? aircraft, TextMeshProUGUI? hudStyle, IReadOnlyList<AtcPattern> atcPatterns, string? queue)
     {
         var layer = EnsureLayer(map);
         var factor = map.mapDisplayFactor;
@@ -103,7 +103,7 @@ internal sealed class RunwayMapOverlay
 
         KeepLineLayerUnderNames();
         _approachLine ??= new ApproachLineGraphic(_lineLayer!);
-        _approachLine.Update(approach, patternLeft, carrier, orbit, slot, vtol, aircraft, _settings, factor, inverseScale, hudStyle);
+        _approachLine.Update(approach, patternLeft, carrier, orbit, slot, vtol, aircraft, _settings, factor, inverseScale, hudStyle, queue: queue);
 
         while (_atcLines.Count < atcPatterns.Count)
         {

@@ -143,7 +143,10 @@ internal sealed class SteamDrawingSharing : IDisposable
         });
     }
 
-    public void Update(bool enabled, bool logNetwork)
+    public RunwayQueue Queue { get; } = new();
+    public string? QueueText { get; private set; }
+
+    public void Update(bool enabled, bool logNetwork, int manualSlot)
     {
         var now = Time.unscaledTimeAsDouble;
         if (_lastUpdate > 0 && now - _lastUpdate > FrameGapSeconds)
@@ -214,6 +217,7 @@ internal sealed class SteamDrawingSharing : IDisposable
                     }
                 }
                 Receive();
+                UpdateQueue(_transport.IdOf(local), manualSlot, now);
                 foreach (var entry in _peers)
                 {
                     var peer = entry.Value;
@@ -228,6 +232,12 @@ internal sealed class SteamDrawingSharing : IDisposable
                         peer.Advertised = peer.Sequence;
                     }
                     if (!peer.Protocol.IsReady) continue;
+                    if (!_received.IsBlocked(entry.Key) && !_discovery.IsOtherVersion(entry.Key) &&
+                        peer.Protocol.QueueUpdate(Queue.Local, now) is { } update)
+                    {
+                        Send(entry.Key, peer, update);
+                        if (!peer.Protocol.IsReady) continue;
+                    }
                     ready++;
                     if (now >= peer.NextSnapshot && peer.SentVersion != _host.OutgoingVersion)
                     {
@@ -494,6 +504,41 @@ internal sealed class SteamDrawingSharing : IDisposable
         }
     }
 
+    private void UpdateQueue(ulong self, int manualSlot, double now)
+    {
+        var channel = _host.Channels.Selected;
+        var eligible = self != 0 && (!_idCounts.TryGetValue(self, out var count) || count == 1) &&
+            ChannelRouting.CanCollaborate(channel, _host.SharingBroadcast, _host.Channels.Names);
+        Queue.Begin(eligible ? _host.RunwayPick : null, channel, manualSlot, DateTime.UtcNow.Ticks);
+        foreach (var entry in _peers)
+        {
+            var peer = entry.Value;
+            if (!Authorized(entry.Key) || _received.IsBlocked(entry.Key) || _discovery.IsOtherVersion(entry.Key) ||
+                !peer.CanTransmit(now) || !peer.Protocol.IsReady)
+            {
+                peer.Protocol.ForgetQueue();
+                continue;
+            }
+            Queue.Add(entry.Key, peer.Protocol.ClaimAt(now));
+        }
+        Queue.Resolve(self);
+        QueueText = null;
+        if (Queue.Count < 2) return;
+        var text = new System.Text.StringBuilder();
+        for (var i = 0; i < Queue.Slots.Count; i++)
+        {
+            var id = Queue.Slots[i];
+            if (id == 0) continue;
+            var name = id == self ? "YOU" : OwnerName(id) ?? "Pilot";
+            text.Append('#').Append(i + 1).Append(' ');
+            for (var j = 0; j < Math.Min(16, name.Length); j++)
+                text.Append(char.IsControl(name[j]) ? ' ' : name[j]);
+            text.Append(' ');
+        }
+        if (Queue.Waiting) text.Append("FULL - WAIT");
+        QueueText = text.ToString();
+    }
+
     private void Receive()
     {
         try
@@ -580,6 +625,12 @@ internal sealed class SteamDrawingSharing : IDisposable
                     }
                     if (_networkLog.Enabled) _networkLog.Write(Time.unscaledTimeAsDouble, $"peer {peer.DiagnosticId}: decode rejected; bytes={size}; wireVersion={(size > 4 ? ReceiveScratch[4] : -1)}; expectedVersion={DrawingProtocol.Version}.");
                     RejectPeer(id, "invalid packet or incompatible protocol");
+                    continue;
+                }
+                if (packet.Kind == DrawingPacketKind.RunwayQueue)
+                {
+                    if (!_received.IsBlocked(id) && !_discovery.IsOtherVersion(id) && peer.Protocol.ReceiveQueue(packet, now))
+                        peer.LastReceived = now;
                     continue;
                 }
                 if (packet.Kind == DrawingPacketKind.DeleteRequest)
@@ -898,6 +949,8 @@ internal sealed class SteamDrawingSharing : IDisposable
         // Update resets every frame while sharing can't run (single player, menus, sharing off): once is enough.
         if (!_active && _peers.Count == 0 && !_transport.Listening && _received.Shapes.Count == 0) return;
         if (_networkLog.Enabled && (_active || _peers.Count > 0)) _networkLog.Write(Time.unscaledTimeAsDouble, $"reset: {reason}; closing {_peers.Count} drawing channels; clearing {_received.Shapes.Count} received shapes.");
+        Queue.Begin(null, string.Empty, 1, 0);
+        QueueText = null;
         _active = false;
         _transport.StopListening();
         foreach (var id in _peers.Keys)

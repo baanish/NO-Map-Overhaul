@@ -114,6 +114,8 @@ public sealed class DrawingPeer
                 IsReady = false;
                 _lastSequence = 0;
                 _lastDeleteSequence = 0;
+                _lastQueueSequence = _queueSequence = 0;
+                _claim = _sentClaim = null;
                 _sentShapeIds.Clear();
             }
 
@@ -172,6 +174,42 @@ public sealed class DrawingPeer
 
         _lastDeleteSequence = packet.Sequence;
         return true;
+    }
+
+    private uint _lastQueueSequence, _queueSequence;
+    private RunwayClaim? _claim, _sentClaim;
+    private double _expires, _refresh;
+
+    internal RunwayClaim? ClaimAt(double now) => now < _expires ? _claim : null;
+
+    internal void ForgetQueue() => _claim = _sentClaim = null;
+
+    internal bool ReceiveQueue(DrawingPacket packet, double now)
+    {
+        if (!IsReady || packet.Kind != DrawingPacketKind.RunwayQueue || !packet.Epoch.Equals(_epoch) ||
+            packet.SenderSession != RemoteSession || packet.RecipientSession != LocalSession ||
+            packet.Sequence <= _lastQueueSequence || packet.TargetShapeId != 0 || packet.Shapes.Length != 0 ||
+            packet.Channels.Length != 0 || packet.BroadcastChannels.Length != 0 ||
+            !ChannelRouting.CanCollaborate(packet.TargetChannel, _localBroadcastChannels, RemoteBroadcastChannels) ||
+            packet.Claim is { } claim && (!claim.Valid || claim.Channel != packet.TargetChannel)) return false;
+
+        _lastQueueSequence = packet.Sequence;
+        _claim = packet.Claim;
+        _expires = now + 7;
+        return true;
+    }
+
+    internal DrawingPacket? QueueUpdate(RunwayClaim? local, double now)
+    {
+        if (!IsReady || _queueSequence == uint.MaxValue) return null;
+        if (local != null && !ChannelRouting.CanCollaborate(local.Channel, _localBroadcastChannels, RemoteBroadcastChannels))
+            local = null;
+        if (local == _sentClaim && (local == null || now < _refresh)) return null;
+        var channel = local?.Channel ?? _sentClaim!.Channel;
+        _sentClaim = local;
+        _refresh = now + 2;
+        return new DrawingPacket(DrawingPacketKind.RunwayQueue, _epoch, LocalSession, RemoteSession,
+            ++_queueSequence, Array.Empty<string>(), Array.Empty<MapShape>(), targetChannel: channel) { Claim = local };
     }
 
     private DrawingPacket Handshake(DrawingPacketKind kind, Guid recipient, uint sequence = 0) =>
