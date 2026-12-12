@@ -119,11 +119,12 @@ internal sealed class MissileEta
         }
     }
 
+    /// <summary>The estimate, or none. A ship stays blank on purpose: no shot at one has been timed in game at the ranges anti-ship missiles fly, and the model reads them far off.</summary>
     private float? Predict(Aircraft own, WeaponInfo info, Unit target, GlobalPosition from, Vector3 velocity)
     {
         var profile = MissileProfiles.For(info, _log);
         var hq = own.NetworkHQ;
-        if (profile == null || hq == null || !hq.TryGetKnownPosition(target, out var known) || !Guided(profile, hq, target) ||
+        if (profile == null || hq == null || target is Ship || !hq.TryGetKnownPosition(target, out var known) || !Guided(profile, hq, target) ||
             OutOfRange(own, info, target, from, known))
         {
             return null;
