@@ -193,8 +193,8 @@ public static class MissileFlight
     public const float MaxSeconds = 180f;
 
     /// <summary>
-    /// The game's physics steps the estimate flies as one. Two halve the cost of an estimate, and every recorded launch
-    /// stays as close to the time it flew as at one; at three the 10 s IRM-S2 and 35 s AAM-29 shots drift a further 0.2 to 0.3 s.
+    /// The game's physics steps a <see cref="SteepDiveDegrees"/> shot flies as one. Two halve its cost, and every recorded
+    /// launch stays as close to the time it flew as at one; at three the 10 s IRM-S2 and 35 s AAM-29 shots drift a further 0.2 to 0.3 s.
     /// </summary>
     public const int GameStepsPerStep = 2;
 
@@ -214,6 +214,13 @@ public static class MissileFlight
 
     /// <inheritdoc cref="CoarseStep"/>
     public const float FineLastSeconds = 2f;
+
+    /// <summary>
+    /// A target this far below the launch line, in degrees, is flown <see cref="GameStepsPerStep"/> physics steps at a
+    /// time with the game's steering controller: settled steering pitches over too slowly in a steep close dive, such as an
+    /// ARAD-116 at a radar 3 km ahead from 7 km up, and gave such shots 4 to 7 s too long.
+    /// </summary>
+    public const float SteepDiveDegrees = 45f;
 
     /// <summary>How long the settled nose takes to close most of the way on where the controller would hold it, standing in for the controller's own lag.</summary>
     private const float NoseLagSeconds = 0.3f;
@@ -351,12 +358,14 @@ public static class MissileFlight
             _speed = _vel.Length();
             _finArea = 0.1f * missile.FinArea;
             _loft = missile.LoftAmount;
+            var toTarget = _target - _pos;
             _maxNoseLead = missile.Lift.PeakAt();
+            _coarse = !(toTarget.Y < 0f && -toTarget.Y > toTarget.Length() * MathF.Sin(SteepDiveDegrees * Deg2Rad));
             InitializeSeeker();
         }
 
-        /// <summary>Flown at <see cref="CoarseStep"/> with settled steering rather than a physics step at a time with the game's controller.</summary>
-        private readonly bool _coarse = true;
+        /// <summary>Flown at <see cref="CoarseStep"/> with settled steering, or, for a steep dive, a physics step at a time with the game's controller.</summary>
+        private readonly bool _coarse;
 
         /// <summary>Whether the missile was closing on the target after the last step: a coarse step can carry it from closing to past the fuse's reach, and the pass still counts.</summary>
         private bool _closing;
