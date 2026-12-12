@@ -132,6 +132,8 @@ It ignores heading on purpose. The line exists to judge the turn onto final, so 
 
 A pilot who wants another end targets it with the Runway map tool (`MapTools/Runway/RunwayTool`), and `Select` returns that end at any range, with or without an aircraft. The tool picks the end with the same rule, measured from the cursor. `Runways/ApproachRunways` holds the list the selector reads, rebuilt each refresh, and keeps the target as the game's `Airbase.Runway` rather than an index, so it survives the rebuild. A refresh that no longer has that runway drops the target for good: the airbase was lost or the mission ended. A one-way runway (`Reversable` false) only ever gives its `Start`, the end the game lands at.
 
+`RunwayServicePatch` clears the pilot's target when `CombatHUD.onSetAircraft` assigns the local aircraft or the game services it. The rearm check runs when the game applies the result on each client, including partial deliveries and countermeasures alone. Refuelling needs a supplier and a successful fill. Neither check changes the controller's runways in use. Touchdown stops sharing the pick while on the ground but keeps the target for a touch-and-go.
+
 Carriers count only through their `Landing` lane. Each carrier prefab has exactly one, one-way, from the stern (`Flight Deck` on the Assault and Fleet carriers, `Short Landing` on the small one); its takeoff and ski-jump lanes overlap it and are skipped. A carrier gets no strip, number, or HUD callout, since its lanes are named rather than numbered.
 
 ## The approach line and pattern

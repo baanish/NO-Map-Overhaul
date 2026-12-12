@@ -123,6 +123,7 @@ public sealed class Plugin : BaseUnityPlugin
 
         AutopilotRightClickPatch.Apply(_mapTools, Logger);
         UnitKillPatch.Apply(_mapTools, Logger);
+        RunwayServicePatch.Apply(_approaches, Logger);
         RingShader.Load(Logger);
 
         Logger.LogInfo($"{PluginName} {PluginVersion} loaded.");
@@ -370,6 +371,7 @@ public sealed class Plugin : BaseUnityPlugin
         ShutdownStep(() => DynamicMap.onMapChanged -= OnMapChanged);
         ShutdownStep(AutopilotRightClickPatch.Remove);
         ShutdownStep(UnitKillPatch.Remove);
+        ShutdownStep(RunwayServicePatch.Remove);
         ShutdownStep(_mapOverlay.Reset);
         ShutdownStep(_hudCallout.Reset);
         ShutdownStep(_formationHover.Reset);
@@ -706,8 +708,8 @@ public sealed class Plugin : BaseUnityPlugin
     /// Re-read on every map refresh so captured or lost airbases need no event wiring. Carriers get no airbase entry
     /// or runway strip: a ship has one deck, its unit icon already marks it, and its runways carry names rather than
     /// headings. Their landing runways can still carry the approach line. Helicopters still get airbases, for the
-    /// landing-zone boundary, but no runway strips; the approach runways are read for them too, so a target survives a
-    /// helicopter sortie. Takeoff-only runways are skipped: the one in the stock game (Harmony Sands' "Runway14L Short")
+    /// landing-zone boundary, but no runway strips; pilots can still target an end in a helicopter.
+    /// Takeoff-only runways are skipped: the one in the stock game (Harmony Sands' "Runway14L Short")
     /// lies on top of a landing runway, and carriers launch from theirs.
     /// </summary>
     private void CollectFriendlyAirbases(FactionHQ? hq, bool includeRunways)

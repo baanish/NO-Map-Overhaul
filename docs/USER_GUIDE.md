@@ -46,7 +46,7 @@ The dashes turn onto the leg they join, the same way as the pattern's corners. O
 
 Near a boundary between two of these, the choice can switch as you move.
 
-The target clears when its airbase stops being friendly or you leave the mission.
+Your target clears when you respawn, rearm, refuel, leave the mission, or lose the airbase. Touchdown alone keeps it, so you can fly a touch-and-go without picking the runway again.
 
 ### ATC mode
 
