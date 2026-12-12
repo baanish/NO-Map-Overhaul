@@ -142,7 +142,7 @@ The status line sits under **Sharing** in the tools menu, and on the Channels pa
 | `Waiting for a Steam team session.` | You're not yet on a side in a Steam multiplayer mission, the mission is still loading, or the server runs in UDP mode. |
 | `Waiting for teammates with sharing enabled.` | Your game is looking, but no teammate has answered yet. |
 | `Sharing with 3 teammate(s).` | Your game has paired with three teammates. Whether you see their drawings depends on your channels. |
-| `2 teammate(s) on another NO Map Overhaul version.` | Those two run a version that can't pair with yours. |
+| `2 teammate(s) on another mod version.` | Those two run a version that can't pair with yours. |
 | `Sharing limit reached: ...` | You have more than 100 drawings. Erase some to share the newest. |
 | `Sharing unavailable; toggle sharing to retry.` | Sharing hit an error. Turn it off and on with the menu's sharing switch. |
 | `Sharing unavailable on this game build.` | A game update changed something the mod relies on. Report it with your log. |

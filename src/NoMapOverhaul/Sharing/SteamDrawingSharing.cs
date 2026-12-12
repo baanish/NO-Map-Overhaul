@@ -170,6 +170,7 @@ internal sealed class SteamDrawingSharing : IDisposable
                 LogState(reason);
                 Reset(reason);
                 _host.SharingConnected = false;
+                _host.OtherVersionCount = 0;
                 _host.SharingStatus = _faulted ? "Sharing unavailable; toggle sharing to retry."
                     : !SteamConnectionOwnershipPatch.IsApplied ? "Sharing unavailable on this game build."
                     : "Waiting for a Steam team session.";
@@ -217,7 +218,7 @@ internal sealed class SteamDrawingSharing : IDisposable
                 {
                     var peer = entry.Value;
                     if (!Authorized(entry.Key)) continue;
-                    if (peer.OtherVersion) otherVersion++;
+                    if (_discovery.IsOtherVersion(entry.Key)) otherVersion++;
                     if (!peer.CanTransmit(now)) continue;
                     peer.ObserveHandshake();
                     if (_discovery.IsConfirmed(entry.Key) ? peer.TryHello(now)
@@ -241,9 +242,9 @@ internal sealed class SteamDrawingSharing : IDisposable
                 _inTick = false;
             }
             _host.SharingConnected = !_faulted;
+            _host.OtherVersionCount = _faulted ? 0 : otherVersion;
             _host.SharingStatus = _faulted ? "Sharing unavailable; toggle sharing to retry."
                 : unshared > 0 ? $"Sharing limit reached: your newest {unshared} drawing(s) aren't shared."
-                : otherVersion > 0 ? $"{ReadyStatuses[ready]} {otherVersion} teammate(s) on another NO Map Overhaul version."
                 : ReadyStatuses[ready];
             if (_networkLog.Enabled && now >= _nextDiagnosticSummary)
             {
@@ -265,6 +266,7 @@ internal sealed class SteamDrawingSharing : IDisposable
         _faulted = true;
         Reset("exception");
         _host.SharingConnected = false;
+        _host.OtherVersionCount = 0;
         _host.SharingStatus = "Sharing unavailable; toggle sharing to retry.";
     }
 
@@ -556,8 +558,7 @@ internal sealed class SteamDrawingSharing : IDisposable
                 }
                 if (version != DrawingProtocol.Version)
                 {
-                    if (!peer.OtherVersion && _networkLog.Enabled) _networkLog.Write(now, $"peer {peer.DiagnosticId}: runs protocol {version}, this build {DrawingProtocol.Version}; ignoring it until it matches.");
-                    peer.OtherVersion = true;
+                    if (_discovery.RecordOtherVersion(id) && _networkLog.Enabled) _networkLog.Write(now, $"peer {peer.DiagnosticId}: runs protocol {version}, this build {DrawingProtocol.Version}; ignoring it until it matches.");
                     continue;
                 }
                 var size = message.Size;
@@ -590,6 +591,7 @@ internal sealed class SteamDrawingSharing : IDisposable
                         var removed = RemoveOwnedShape(packet.TargetShapeId, packet.TargetChannel, peer);
                         if (_networkLog.Enabled) _networkLog.Write(Time.unscaledTimeAsDouble, $"peer {peer.DiagnosticId}: erase request accepted; seq={packet.Sequence}; removed={removed}.");
                         peer.LastReceived = Time.unscaledTimeAsDouble;
+                        _discovery.Accepted(id, packet.Kind, peer.Protocol.IsReady);
                     }
                     else if (_networkLog.Enabled) _networkLog.Write(Time.unscaledTimeAsDouble, $"peer {peer.DiagnosticId}: erase request rejected by block, session, replay, ownership or collaboration checks; seq={packet.Sequence}.");
                     continue;
@@ -614,7 +616,6 @@ internal sealed class SteamDrawingSharing : IDisposable
                     continue;
                 }
                 peer.LastReceived = Time.unscaledTimeAsDouble;
-                peer.OtherVersion = false;
                 _discovery.Accepted(id, packet.Kind, peer.Protocol.IsReady);
                 if (_networkLog.Enabled) _networkLog.Write(Time.unscaledTimeAsDouble, $"peer {peer.DiagnosticId}: rx {packet.Kind} accepted; seq={packet.Sequence}; bytes={size}.");
                 if (revision != peer.Protocol.Revision)

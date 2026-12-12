@@ -541,7 +541,7 @@ internal sealed class PerfTest
                 _shown[(int)DrawingSet.Typical], System.Math.Min(units, StressDrawings.TypicalAnchors), _shown[(int)DrawingSet.Heavy], units, MaxAnchors);
         var sharing = string.Format(CultureInfo.InvariantCulture, "{0}{1}. Sharing: {2}", _mode,
             _mapTools.PerfSharing?.Sends == true ? ", one note changed every " + ChurnSeconds.ToString("0.0", CultureInfo.InvariantCulture) + " s" : string.Empty,
-            _mapTools.SharingStatus);
+            MenuPlan.WithVersionWarning(_mapTools.SharingStatus, _mapTools.OtherVersionCount));
         var table = PerfReport.Table(results, method, drawings, sharing) + PerfReport.Cycles(Names(measured), _cycles);
         _log.LogInfo(note == null ? table : table + "\n" + note);
         Restore(moveMap: true);

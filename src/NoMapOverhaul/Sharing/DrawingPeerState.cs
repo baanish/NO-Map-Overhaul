@@ -42,8 +42,6 @@ internal sealed class DrawingPeerState
     public double NextDelete;
     /// <summary>Newest drawings left out of the last snapshot to fit the wire limits.</summary>
     public int Unshared;
-    /// <summary>The last frame came from another protocol version; cleared by the next frame that decodes.</summary>
-    public bool OtherVersion { get; set; }
     public double NextAccept = 0;
     /// <summary>This teammate's traffic since the performance log last took it; kept across restarts, since the teammate stays.</summary>
     public DrawingTraffic LogTraffic = default;
