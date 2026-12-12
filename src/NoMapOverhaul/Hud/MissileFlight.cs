@@ -10,6 +10,7 @@ public sealed class SampledCurve
     private readonly float[] _values;
     private readonly float _from;
     private readonly float _step;
+    private readonly float _invStep;
 
     public SampledCurve(float from, float to, float[] values)
     {
@@ -21,6 +22,7 @@ public sealed class SampledCurve
         _values = values;
         _from = from;
         _step = (to - from) / (values.Length - 1);
+        _invStep = 1f / _step;
     }
 
     /// <summary>The input where the curve first reaches its highest value.</summary>
@@ -53,7 +55,7 @@ public sealed class SampledCurve
     {
         get
         {
-            var at = (x - _from) / _step;
+            var at = (x - _from) * _invStep;
             if (!(at > 0f))
             {
                 return _values[0];
@@ -217,13 +219,19 @@ public static class MissileFlight
 
     /// <summary>
     /// A target this far below the launch line, in degrees, is flown <see cref="GameStepsPerStep"/> physics steps at a
-    /// time with the game's steering controller: settled steering pitches over too slowly in a steep close dive, such as an
-    /// ARAD-116 at a radar 3 km ahead from 7 km up, and gave such shots 4 to 7 s too long.
+    /// time with the game's steering controller: settled steering pitches over far tighter than the controller does in a
+    /// steep close dive, and read an ARAD-116 at a radar 2 km ahead from 7 km up 11 s against the controller's 19 s.
     /// </summary>
     public const float SteepDiveDegrees = 45f;
 
     /// <summary>How long the settled nose takes to close most of the way on where the controller would hold it, standing in for the controller's own lag.</summary>
     private const float NoseLagSeconds = 0.3f;
+
+    /// <summary>How far the settled nose closes on where the controller would hold it in one coarse step, and in one fine step.</summary>
+    private static readonly float CoarseLag = 1f - MathF.Exp(-CoarseStep / NoseLagSeconds);
+
+    /// <inheritdoc cref="CoarseLag"/>
+    private static readonly float FineLag = 1f - MathF.Exp(-FineStep / NoseLagSeconds);
 
     /// <summary>
     /// The closest pass that counts as a hit. The game's fuses act once the missile is within a quarter second of flight
@@ -878,7 +886,7 @@ public static class MissileFlight
                 limit = MathF.Min(limit, MathF.Min(_m.MaxTurnRateDegrees * Deg2Rad, 9.81f * _m.GLimit / MathF.Max(_speed, 1f)));
             }
 
-            want = Normalized(_forward + (want - _forward) * (1f - MathF.Exp(-_dt / NoseLagSeconds)));
+            want = Normalized(_forward + (want - _forward) * (_dt == CoarseStep ? CoarseLag : FineLag));
             var angle = AngleBetween(_forward, want);
             _noseRate = MathF.Min(MathF.Min(limit, _noseRate + _m.Torque * _dt), MathF.Sqrt(2f * _m.Torque * angle));
             _forward = RotateTowards(_forward, want, _noseRate * _dt);
@@ -907,7 +915,6 @@ public static class MissileFlight
                 _finArea += (_m.FinArea - _finArea) * (1f - MathF.Pow(0.9f, _dt * 60f));
             }
 
-            var up = Up;
             var air = _vel - _launch.Wind;
             var airSquared = air.LengthSquared();
             var angleOfAttack = AngleBetween(_forward, air);
@@ -919,9 +926,9 @@ public static class MissileFlight
             {
                 var airSpeed = MathF.Sqrt(airSquared);
                 var x = MathF.Abs(liftForce) / _mass / airSpeed / angleOfAttack * _dt;
-                var follow = x > 1e-4f ? 1f - MathF.Exp(-x) : x;
-                liftForce = Math.Sign(liftForce) * angleOfAttack * follow * airSpeed / _dt * _mass;
-                dragAngle = x > 1e-4f ? angleOfAttack * follow / x : angleOfAttack;
+                var scale = x > 1e-4f ? (1f - MathF.Exp(-x)) / x : 1f;
+                liftForce *= scale;
+                dragAngle *= scale;
             }
 
             var lift = liftDirection * liftForce;
@@ -943,6 +950,16 @@ public static class MissileFlight
                 }
             }
 
+            var acceleration = (thrust + lift + drag) / _mass - _m.Gravity * Vector3.UnitY;
+            var before = _vel;
+            _vel = (_vel + acceleration * _dt) / (1f + _dt * _m.LinearDamping);
+            _pos += (_coarse ? (before + _vel) * 0.5f : _vel) * _dt;
+            if (_coarse)
+            {
+                return;
+            }
+
+            var up = Up;
             var localAngular = new Vector2(Vector3.Dot(_angularVelocity, _right), Vector3.Dot(_angularVelocity, up));
             var torque = inputs * _m.Torque;
             if (_m.MaxTurnRateDegrees > 0f || _m.GLimit > 0f)
@@ -953,11 +970,6 @@ public static class MissileFlight
                 var overY = MathF.Max(MathF.Abs(next.Y) - limit, 0f);
                 torque -= new Vector2(Sign(torque.X) * overX / _dt, Sign(torque.Y) * overY / _dt);
             }
-
-            var acceleration = (thrust + lift + drag) / _mass - _m.Gravity * Vector3.UnitY;
-            var before = _vel;
-            _vel = (_vel + acceleration * _dt) / (1f + _dt * _m.LinearDamping);
-            _pos += (_coarse ? (before + _vel) * 0.5f : _vel) * _dt;
 
             _angularVelocity += (torque.X * _right + torque.Y * up) * _dt;
             _angularVelocity /= 1f + _dt * _m.AngularDamping;
