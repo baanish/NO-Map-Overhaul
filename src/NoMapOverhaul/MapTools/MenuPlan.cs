@@ -500,8 +500,9 @@ internal static class MenuPlan
                 var (piece, tail) = name ? SplitPiece(word, size, width, measure) : SplitFitting(word, size, width, measure);
                 if (piece.Length == 0)
                 {
-                    piece = word.Substring(0, 1);
-                    tail = word.Substring(1);
+                    var length = char.IsSurrogatePair(word, 0) ? 2 : 1;
+                    piece = word.Substring(0, length);
+                    tail = word.Substring(length);
                 }
 
                 lines.Add(piece);
@@ -528,12 +529,15 @@ internal static class MenuPlan
         var last = lines[maxLines - 1];
         while (last.Length > 0 && measure(last + "..", size) > width)
         {
-            last = last.Substring(0, last.Length - 1);
+            last = last.Substring(0, PreviousCharacter(last, last.Length));
         }
 
         lines[maxLines - 1] = last + "..";
         return lines;
     }
+
+    private static int PreviousCharacter(string text, int end) =>
+        end >= 2 && char.IsSurrogatePair(text, end - 2) ? end - 2 : end - 1;
 
     /// <summary>The longest start of a word that fits, and the rest of it.</summary>
     private static (string Piece, string Tail) SplitFitting(string word, float size, float width, MeasureText measure)
@@ -541,7 +545,7 @@ internal static class MenuPlan
         var n = word.Length;
         while (n > 1 && measure(word.Substring(0, n), size) > width)
         {
-            n--;
+            n = PreviousCharacter(word, n);
         }
 
         return (word.Substring(0, n), word.Substring(n));
@@ -556,7 +560,7 @@ internal static class MenuPlan
         var n = word.Length;
         while (n > 1 && measure(word.Substring(0, n), size) > width)
         {
-            n--;
+            n = PreviousCharacter(word, n);
         }
 
         for (var i = n; i > 0; i--)

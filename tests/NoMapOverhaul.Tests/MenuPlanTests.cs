@@ -15,11 +15,14 @@ internal static class MenuPlanTests
         ("a short text is one line", WrapShort),
         ("a long text wraps at the right words", WrapLong),
         ("past the line limit the last line ends in two dots", WrapTruncates),
+        ("truncation removes a whole surrogate pair", WrapTruncatesSurrogatePair),
         ("a word wider than the width breaks where it fits", WrapBreaksWord),
+        ("a word wraps before a surrogate pair", WrapSurrogatePair),
         ("empty text gives no lines", WrapEmpty),
         ("a hyphenated name breaks after a hyphen", WrapNameAtHyphen),
         ("a short name is one line", WrapNameShort),
         ("a name with no break characters breaks anywhere", WrapNameAnywhere),
+        ("a name wraps before a surrogate pair", WrapNameSurrogatePair),
         ("the menu sits outside the map at 1440p", PlaceOutside1440),
         ("at 5:4 the menu sits inside the map", PlaceInside5x4),
         ("on a narrow screen the menu sits inside the map", PlaceInsideNarrow),
@@ -66,6 +69,13 @@ internal static class MenuPlanTests
         Expect(lines[1] == "bbbbbbbbbbbb..", $"got {lines[1]}");
     }
 
+    private static void WrapTruncatesSurrogatePair()
+    {
+        var lines = MenuPlan.Wrap("abcdefghi\U0001F680 more", MenuPlan.NameSize, 100f, 1, Measure);
+        Expect(lines.Count == 1, $"expected one line, got {lines.Count}");
+        Expect(lines[0] == "abcdefghi..", $"got {lines[0]}");
+    }
+
     /// <summary>12 characters fit in 100 dp at size 13, so the 20-character word splits 12 and 8.</summary>
     private static void WrapBreaksWord()
     {
@@ -73,6 +83,14 @@ internal static class MenuPlanTests
         Expect(lines.Count == 2, $"expected two lines, got {lines.Count}");
         Expect(lines[0] == "abcdefghijkl", $"first line {lines[0]}");
         Expect(lines[1] == "mnopqrst", $"second line {lines[1]}");
+    }
+
+    private static void WrapSurrogatePair()
+    {
+        var lines = MenuPlan.Wrap("abcdefghijk\U0001F680xyz", MenuPlan.NameSize, 100f, 5, Measure);
+        Expect(lines.Count == 2, $"expected two lines, got {lines.Count}");
+        Expect(lines[0] == "abcdefghijk", $"first line {lines[0]}");
+        Expect(lines[1] == "\U0001F680xyz", $"second line {lines[1]}");
     }
 
     private static void WrapEmpty()
@@ -105,6 +123,14 @@ internal static class MenuPlanTests
         Expect(lines.Count == 2, $"expected two lines, got {lines.Count}");
         Expect(lines[0] == "abcdefghijklmnopqrstuvwx", $"first line {lines[0]}");
         Expect(lines[1] == "yzabcd", $"second line {lines[1]}");
+    }
+
+    private static void WrapNameSurrogatePair()
+    {
+        var lines = MenuPlan.WrapName("abcdefghijk\U0001F680xyz", MenuPlan.NameSize, 100f, 5, Measure);
+        Expect(lines.Count == 2, $"expected two lines, got {lines.Count}");
+        Expect(lines[0] == "abcdefghijk", $"first line {lines[0]}");
+        Expect(lines[1] == "\U0001F680xyz", $"second line {lines[1]}");
     }
 
     private static void PlaceOutside1440()
