@@ -379,7 +379,7 @@ The third table splits the mod's own time per frame:
 - **Input** is the tools menu and its input.
 - **Runways** is the HUD callout and runway numbers.
 - **Sharing** is sending and receiving teammates' drawings.
-- **Missile** is the beta missile estimate flying the selected missile to the target. It runs twice a second, so its worst frame is the cost of one estimate.
+- **Missile** is the beta missile estimate flying the selected missile to the target. It runs at least twice a second, on a frame quicker than average when one comes, so its worst frame is the cost of one estimate.
 - **Meshes** is rebuilding the mod's own meshes. Unity does that in its canvas update, so it counts in Canvas ms, not Mod ms.
 - **Other** is whatever Mod ms the named parts don't cover.
 

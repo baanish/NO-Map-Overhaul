@@ -9,14 +9,23 @@ namespace NoMapOverhaul.Hud;
 /// <summary>
 /// The beta pre-launch missile time: with a missile station selected and an enemy target, how long a missile fired now
 /// would take to reach it, flown by <see cref="MissileFlight"/> from the selected weapon's own values
-/// (<see cref="MissileProfiles"/>) and the aircraft's state, twice a second, for <see cref="TargetEta"/> to show. It reads only what this client already has
+/// (<see cref="MissileProfiles"/>) and the aircraft's state, at least twice a second, for <see cref="TargetEta"/> to show. It reads only what this client already has
 /// and sends nothing. A weapon or a shot the model can't follow reads blank. With it on, each of the player's launches
 /// logs the time predicted at launch beside the time the missile flew, so a player's log shows how close it was.
 /// </summary>
 internal sealed class MissileEta
 {
-    /// <summary>Two predictions a second: each flies the missile to the target step by step, a few hundred physics steps for a short shot and nearly two thousand for a 35 s one.</summary>
-    public const float RefreshSeconds = 0.5f;
+    /// <summary>
+    /// A new prediction is due this long after the last, and waits for a light frame: one that took less time than the
+    /// recent average, so the estimate doesn't add to a frame that already ran long.
+    /// </summary>
+    public const float SoonestRefreshSeconds = 0.25f;
+
+    /// <summary>The longest a prediction waits for a light frame: past it, the next frame runs one regardless, so the time stays at least twice a second.</summary>
+    public const float LatestRefreshSeconds = 0.5f;
+
+    /// <summary>How much of each frame's time goes into the recent average, about the last ten frames.</summary>
+    private const float FrameAverageWeight = 0.1f;
 
     private readonly ModSettings _settings;
     private readonly ManualLogSource _log;
@@ -24,7 +33,8 @@ internal sealed class MissileEta
     private Aircraft? _aircraft;
     private WeaponInfo? _info;
     private Unit? _target;
-    private float _nextRefreshTime;
+    private float _lastRefreshTime;
+    private float _averageFrameSeconds;
 
     public MissileEta(ModSettings settings, ManualLogSource log)
     {
@@ -53,9 +63,13 @@ internal sealed class MissileEta
         var targets = own != null ? hud.GetTargetList() : null;
         var target = targets != null && targets.Count > 0 ? targets[0] : null;
         var info = target != null ? hud.GetWeaponStation()?.WeaponInfo : null;
-        if (Time.unscaledTime >= _nextRefreshTime || info != _info || target != _target)
+        var frame = Time.unscaledDeltaTime;
+        var light = frame < _averageFrameSeconds;
+        _averageFrameSeconds += (frame - _averageFrameSeconds) * FrameAverageWeight;
+        var sinceRefresh = Time.unscaledTime - _lastRefreshTime;
+        if (sinceRefresh >= LatestRefreshSeconds || (light && sinceRefresh >= SoonestRefreshSeconds) || info != _info || target != _target)
         {
-            _nextRefreshTime = Time.unscaledTime + RefreshSeconds;
+            _lastRefreshTime = Time.unscaledTime;
             _info = info;
             _target = target;
             Seconds = own != null && own.rb != null && info != null && info.missile && target != null && target.NetworkHQ != own.NetworkHQ
@@ -81,7 +95,7 @@ internal sealed class MissileEta
         Seconds = null;
         _info = null;
         _target = null;
-        _nextRefreshTime = 0f;
+        _lastRefreshTime = float.NegativeInfinity;
         if (own == null)
         {
             return;
