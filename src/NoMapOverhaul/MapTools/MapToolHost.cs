@@ -814,6 +814,7 @@ internal sealed class MapToolHost
         _mission = mission;
         _missionStart = start;
         MissionVersion++;
+        _pick = null;
         Select(-1);
         FinishDeactivation();
         if (newMission) _store.Reset();

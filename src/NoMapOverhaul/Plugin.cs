@@ -215,7 +215,7 @@ public sealed class Plugin : BaseUnityPlugin
             _perfTest.Update();
             // The real switch, not the perf test's: its mod-off slices leave sharing running, so teammates stay paired.
             var sharing = ModTimings.Start();
-            _sharing.Update(_settings.Enabled.Value && (_settings.ShowMapTools.Value || _settings.PerfTestShowsDrawings), _settings.LogNetwork.Value);
+            _sharing.Update(_settings.Enabled.Value && (_settings.ShowMapTools.Value || _settings.PerfTestShowsDrawings), _settings.LogNetwork.Value, _approaches.ManualSlot);
             ModTimings.Stop(ModSection.Sharing, sharing);
             if (!ModOn)
             {
@@ -429,11 +429,11 @@ public sealed class Plugin : BaseUnityPlugin
         _approaches.ToolsShown = _settings.ShowMapTools.Value || _settings.PerfTestShowsDrawings;
         _approaches.Vtol = aircraft != null && aircraft.GetControlsFilter() is { } controls && controls.HasAutoHover();
         _approach = SelectApproach(rotary ? null : flying);
-        ShareRunwayPick(aircraft, flying);
+        var queueText = ShareRunwayPick(aircraft, flying);
         ShareEmergency(aircraft);
         CollectAtcPatterns(map.HQ, aircraft);
         _mapOverlay.Render(map, _runways, _approach, _approaches.Targeted is null ? null : _approaches.PatternLeft, _approaches.TargetedOnShip,
-            _approaches.TargetedOnShip && _approaches.Orbit, _approaches.Slot, _approaches.Vtol, flying, _hudCallout.HudStyle, _atcPatterns);
+            _approaches.TargetedOnShip && _approaches.Orbit, _approaches.Slot, _approaches.Vtol, flying, _hudCallout.HudStyle, _atcPatterns, queueText);
 
         // The boundary keeps the icon layer's first slot and the names the one after it, so both draw under the runways.
         CollectNamedAirbases();
@@ -445,22 +445,26 @@ public sealed class Plugin : BaseUnityPlugin
     /// Shares the targeted runway end while flying, independently of drawing channels. The last pick is kept until something in it changes,
     /// since sharing sends again whenever the pick is a new object.
     /// </summary>
-    private void ShareRunwayPick(Aircraft? aircraft, FlatVector? flying)
+    private string? ShareRunwayPick(Aircraft? aircraft, FlatVector? flying)
     {
         if (aircraft == null || flying is not { } at || _approaches.Targeted is not { } targeted ||
             _approaches.Runways[targeted.RunwayIndex] is not { airbase: { } airbase } runway ||
             airbase.NetworknetworkUniqueName is not { Length: > 0 and <= RunwayPick.MaxAirbaseLength } name)
         {
+            _approaches.SharedSlot = 0;
             _mapTools.SetRunwayPick(null);
-            return;
+            return null;
         }
 
         var id = aircraft.persistentID.Id;
+        var queue = _sharing.Queue;
+        var queued = queue.Local != null && queue.Local.Matches(_mapTools.Channels.Selected, name, runway.index, targeted.Reverse);
+        _approaches.SharedSlot = queued ? queue.Slot : 0;
         var orbit = _approaches.TargetedOnShip && _approaches.Orbit;
         if (_mapTools.RunwayPick is { } kept && kept.Color == _mapTools.Context.Color &&
             kept.Matches(id, name, runway.index, targeted.Reverse, _approaches.Slot, _approaches.PatternLeft, orbit, _approaches.Vtol))
         {
-            return;
+            return queued ? _sharing.QueueText : null;
         }
 
         _mapTools.SetRunwayPick(new RunwayPick(new MapPoint(at, id), name, runway.index, targeted.Reverse, _approaches.Slot,
@@ -468,6 +472,7 @@ public sealed class Plugin : BaseUnityPlugin
         {
             Id = RunwayPick.ShapeId, Channel = MapToolHost.AtcChannelName,
         });
+        return queued ? _sharing.QueueText : null;
     }
 
     /// <summary>

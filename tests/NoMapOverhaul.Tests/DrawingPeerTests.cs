@@ -1,4 +1,5 @@
 using NoMapOverhaul.MapTools;
+using NoMapOverhaul.MapTools.Runway;
 using NoMapOverhaul.Sharing;
 using static NoMapOverhaul.Tests.Program;
 
@@ -8,6 +9,9 @@ internal static class DrawingPeerTests
 {
     public static readonly (string Name, Action Test)[] All =
     {
+        ("runway queue resolves ties, gaps, manual slots and overflow", LandingOrder),
+        ("runway queue renews, leaves and rejects replay across sessions", QueueSession),
+        ("runway queue requires mutual broadcast and strictly bounded frames", QueueWire),
         ("one hello completes both drawing peers without an ack loop", OneHello),
         ("simultaneous and repeated drawing hellos converge", Simultaneous),
         ("drawing snapshots require readiness matching sessions and increasing sequences", Snapshots),
@@ -159,6 +163,111 @@ internal static class DrawingPeerTests
         new(packet.Kind, epoch ?? packet.Epoch, sender ?? packet.SenderSession, recipient ?? packet.RecipientSession,
             sequence ?? packet.Sequence, channels ?? packet.Channels, packet.Shapes,
             broadcast ?? packet.BroadcastChannels, packet.TargetShapeId, packet.TargetChannel);
+
+    private static void LandingOrder()
+    {
+        var pick = new RunwayPick(new MapPoint(default, 42), "Base", 2, true, 1, false, false, false, default);
+        var queue = new RunwayQueue();
+        var other = new RunwayQueue();
+        var claim = new RunwayClaim("blue", "Base", 2, true, 10, 1);
+        queue.Begin(pick, "blue", 1, 10);
+        other.Begin(pick, "blue", 1, 10);
+        queue.Resolve(2);
+        other.Resolve(1);
+        queue.Begin(pick, "blue", 1, 11);
+        other.Begin(pick, "blue", 1, 11);
+        queue.Add(1, other.Local);
+        other.Add(2, queue.Local);
+        queue.Resolve(2);
+        other.Resolve(1);
+        Expect(queue.Slot == 2 && other.Slot == 1 && queue.Slots.SequenceEqual(other.Slots), "same tie result at both pilots");
+
+        queue.Begin(pick, "blue", 1, 20);
+        queue.Add(4, new RunwayClaim("blue", "Base", 2, false, 1, 2));
+        queue.Add(5, new RunwayClaim("red", "Base", 2, true, 1, 2));
+        queue.Add(6, new RunwayClaim("blue", "Base", 1, true, 1, 2));
+        queue.Add(7, new RunwayClaim("blue", "Other", 2, true, 1, 2));
+        queue.Resolve(2);
+        Expect(queue.Count == 1 && queue.Slot == 2, "unrelated pilots excluded, earlier departure leaves a gap");
+
+        queue.Begin(pick, "blue", 4, 30);
+        queue.Add(1, claim);
+        queue.Resolve(2);
+        Expect(queue.Slot == 4 && queue.Local!.Joined == 30, "manual change rejoins at a free preference");
+        queue.Begin(pick, "red", 1, 40);
+        queue.Resolve(2);
+        Expect(queue.Local!.Channel == "red" && queue.Local.Joined == 40, "channel switch starts afresh");
+        queue.Begin(pick, "blue", 1, 5);
+        for (ulong id = 4; id > 0; id--) queue.Add(id, claim);
+        queue.Resolve(5);
+        Expect(queue.Local!.Joined > 10 && queue.Waiting && queue.Slots.SequenceEqual(new ulong[] { 1, 2, 3, 4 }), "fifth waits without a duplicate");
+        queue.Begin(pick, "blue", 1, 60);
+        queue.Add(1, claim);
+        queue.Add(3, new RunwayClaim("blue", "Base", 2, true, 10, 3));
+        queue.Add(4, new RunwayClaim("blue", "Base", 2, true, 10, 4));
+        queue.Add(6, new RunwayClaim("blue", "Base", 2, true, 55, 1));
+        queue.Resolve(5);
+        Expect(queue.Slot == 2 && !queue.Waiting, "first waiting pilot fills the gap ahead of a newcomer");
+        queue.Begin(null, "blue", 1, 70);
+        queue.Resolve(5);
+        Expect(queue.Local == null && queue.Count == 0 && !queue.Waiting, "landing or clearing drops the claim");
+    }
+
+    private static DrawingPeer Broadcaster() => new(Epoch, Array.Empty<string>(), new[] { "blue" });
+
+    private static void QueueSession()
+    {
+        var a = Broadcaster();
+        var b = Broadcaster();
+        var claim = new RunwayClaim("blue", "Base", 2, true, 10, 1);
+        Expect(a.QueueUpdate(claim, 0) == null, "no claims before pairing");
+        Connect(a, b);
+        var first = a.QueueUpdate(claim, 1)!;
+        Expect(b.ReceiveQueue(first, 1) && b.ClaimAt(7) == claim, "late pairing gets the active claim");
+        Expect(!b.ReceiveQueue(first, 7) && b.ClaimAt(8) == null, "replay cannot extend expiry");
+        Expect(a.QueueUpdate(claim, 2) == null && b.ReceiveQueue(a.QueueUpdate(claim, 3)!, 9), "bounded renewal");
+        var leave = a.QueueUpdate(null, 4)!;
+        Expect(DrawingProtocol.TryEncode(leave, out var bytes) && DrawingProtocol.TryDecode(bytes, out var decoded) &&
+            b.ReceiveQueue(decoded!, 10) && b.ClaimAt(10) == null && !b.ReceiveQueue(first, 11), "leave survives stale claims");
+        var again = a.QueueUpdate(claim, 5)!;
+        Expect(b.ReceiveQueue(again, 11), "rejoin");
+        b.ForgetQueue();
+        Expect(b.ClaimAt(11) == null && !b.ReceiveQueue(again, 12), "blocking clears state and keeps replay protection");
+        var stale = a.QueueUpdate(claim, 7)!;
+        Connect(Broadcaster(), b);
+        Expect(!b.ReceiveQueue(stale, 13), "new handshake rejects previous sender and recipient");
+    }
+
+    private static void QueueWire()
+    {
+        var a = Broadcaster();
+        var b = Peer("blue");
+        Connect(a, b);
+        var claim = new RunwayClaim("blue", "Base", 2, true, 10, 4);
+        Expect(a.QueueUpdate(claim, 1) == null && b.QueueUpdate(claim, 1) == null, "receive only cannot collaborate");
+        var forged = new DrawingPacket(DrawingPacketKind.RunwayQueue, Epoch, a.LocalSession, b.LocalSession, 1,
+            Array.Empty<string>(), Array.Empty<MapShape>(), targetChannel: "blue") { Claim = claim };
+        Expect(!b.ReceiveQueue(forged, 1), "inbound checks mutual broadcast too");
+        a = Broadcaster();
+        b = Broadcaster();
+        Connect(a, b);
+        var packet = a.QueueUpdate(claim, 1)!;
+        var wrongEpoch = new DrawingPacket(DrawingPacketKind.RunwayQueue, new SharedMissionEpoch(42, 100.25, 8),
+            a.LocalSession, b.LocalSession, 1, Array.Empty<string>(), Array.Empty<MapShape>(), targetChannel: "blue") { Claim = claim };
+        Expect(!b.ReceiveQueue(wrongEpoch, 0), "another faction cannot consume the sequence");
+        Expect(DrawingProtocol.TryEncode(packet, out var bytes) && bytes[5] == 5, "queue has its own kind");
+        Expect(DrawingProtocol.TryDecode(bytes, out var decoded) && b.ReceiveQueue(decoded!, 1) &&
+            b.ClaimAt(1) is { Slot: 4, Joined: 10, Reverse: true, Runway: 2, Airbase: "Base" }, "claim round trip");
+        Expect(!DrawingProtocol.TryDecode(bytes[..^1], out _) && !DrawingProtocol.TryDecode(bytes.Append((byte)0).ToArray(), out _),
+            "exact length required");
+        foreach (var (index, value) in new[] { (4, 11), (DrawingProtocol.SequenceOffset, 0), (bytes.Length - 10, 2),
+            (bytes.Length - 1, 0), (bytes.Length - 1, 5), (DrawingProtocol.HeaderBytes + 6, 2) })
+        {
+            var invalid = (byte[])bytes.Clone();
+            invalid[index] = (byte)value;
+            Expect(!DrawingProtocol.TryDecode(invalid, out _), "invalid queue field at " + index);
+        }
+    }
 
     private static void OneHello()
     {

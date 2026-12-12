@@ -15,7 +15,7 @@ using NoMapOverhaul.MapTools.Waypoint;
 
 namespace NoMapOverhaul.Sharing;
 
-public enum DrawingPacketKind : byte { Hello = 1, Acknowledgement = 2, Snapshot = 3, DeleteRequest = 4 }
+public enum DrawingPacketKind : byte { Hello = 1, Acknowledgement = 2, Snapshot = 3, DeleteRequest = 4, RunwayQueue = 5 }
 
 public readonly struct SharedMissionEpoch : IEquatable<SharedMissionEpoch>
 {
@@ -52,6 +52,7 @@ public sealed class DrawingPacket
     public string[] BroadcastChannels { get; }
     public int TargetShapeId { get; }
     public string TargetChannel { get; }
+    internal RunwayClaim? Claim { get; set; }
     internal Dictionary<int, DrawingProtocol.ShapeRecord>? SnapshotRecords { get; set; }
 }
 
@@ -59,7 +60,7 @@ public sealed class DrawingPacket
 public static class DrawingProtocol
 {
     public const uint Magic = 0x444F4D4E;
-    public const byte Version = 11;
+    public const byte Version = 12;
     public const int MaxPacketBytes = 65536;
     /// <summary>Per owner snapshot. The local drawing and pen-point settings top out at 100 and 2,500, so they fit.</summary>
     public const int MaxShapes = 100;
@@ -176,9 +177,10 @@ public static class DrawingProtocol
             CheckHeader(packet.Kind, packet.Epoch, packet.SenderSession, packet.RecipientSession);
             Require(packet.Shapes.Length <= MaxShapes && packet.Channels.Length <= DrawingChannels.MaxChannels &&
                 packet.BroadcastChannels.Length <= DrawingChannels.MaxChannels);
+            Require(packet.Kind == DrawingPacketKind.RunwayQueue || packet.Claim == null);
             var capacity = packet.Kind switch
             {
-                DrawingPacketKind.Snapshot => MaxPacketBytes,
+                DrawingPacketKind.Snapshot or DrawingPacketKind.RunwayQueue => MaxPacketBytes,
                 DrawingPacketKind.DeleteRequest => HeaderBytes + 4 + MaxChannelBytes,
                 _ => HeaderBytes + 2 + (packet.Channels.Length + packet.BroadcastChannels.Length) * MaxChannelBytes
             };
@@ -202,6 +204,20 @@ public static class DrawingProtocol
                     Require(shape is not WaypointRoute || ++routes <= MaxRoutes);
                     Require(shape != null && shape.Id > 0 && ids.Add(shape.Id));
                     WriteShape(writer, shape!, ref points);
+                }
+            }
+            else if (packet.Kind == DrawingPacketKind.RunwayQueue)
+            {
+                Require(packet.Sequence != 0 && packet.Shapes.Length == 0 && packet.Channels.Length == 0 &&
+                    packet.BroadcastChannels.Length == 0 && packet.TargetShapeId == 0 && CanonicalChannel(packet.TargetChannel));
+                WriteText(writer, packet.TargetChannel, DrawingChannels.MaxNameLength);
+                writer.Write(packet.Claim != null);
+                if (packet.Claim is { } claim)
+                {
+                    Require(claim.Valid && claim.Channel == packet.TargetChannel);
+                    WriteText(writer, claim.Airbase, RunwayPick.MaxAirbaseLength);
+                    writer.Write((byte)claim.Runway); writer.Write(claim.Reverse);
+                    writer.Write(claim.Joined); writer.Write((byte)claim.Slot);
                 }
             }
             else if (packet.Kind == DrawingPacketKind.DeleteRequest)
@@ -278,6 +294,7 @@ public static class DrawingProtocol
             var channels = Array.Empty<string>();
             var shapes = Array.Empty<MapShape>();
             var broadcastChannels = Array.Empty<string>();
+            RunwayClaim? claim = null;
             var targetShapeId = 0;
             var targetChannel = string.Empty;
             Dictionary<int, ShapeRecord>? records = null;
@@ -297,6 +314,20 @@ public static class DrawingProtocol
                     Require(records.TryAdd(shapes[i].Id, record) && (shapes[i] is not WaypointRoute || ++routes <= MaxRoutes));
                 }
             }
+            else if (kind == DrawingPacketKind.RunwayQueue)
+            {
+                targetChannel = ReadText(reader, DrawingChannels.MaxNameLength);
+                Require(sequence != 0 && CanonicalChannel(targetChannel));
+                var present = reader.ReadByte(); Require(present <= 1);
+                if (present == 1)
+                {
+                    var airbase = ReadText(reader, RunwayPick.MaxAirbaseLength);
+                    var runway = reader.ReadByte();
+                    var reverse = reader.ReadByte(); Require(reverse <= 1);
+                    claim = new RunwayClaim(targetChannel, airbase, runway, reverse == 1, reader.ReadInt64(), reader.ReadByte());
+                    Require(claim.Valid);
+                }
+            }
             else if (kind == DrawingPacketKind.DeleteRequest)
             {
                 targetShapeId = reader.ReadInt32(); Require(targetShapeId > 0);
@@ -310,7 +341,7 @@ public static class DrawingProtocol
             }
             Require(stream.Position == stream.Length);
             packet = new DrawingPacket(kind, epoch, sender, recipient, sequence, channels, shapes,
-                broadcastChannels, targetShapeId, targetChannel) { SnapshotRecords = records };
+                broadcastChannels, targetShapeId, targetChannel) { SnapshotRecords = records, Claim = claim };
             return true;
         }
         catch (Exception error) when (InvalidFrame(error)) { return false; }
@@ -318,7 +349,7 @@ public static class DrawingProtocol
 
     private static void CheckHeader(DrawingPacketKind kind, SharedMissionEpoch epoch, Guid sender, Guid recipient)
     {
-        Require(kind is DrawingPacketKind.Hello or DrawingPacketKind.Acknowledgement or DrawingPacketKind.Snapshot or DrawingPacketKind.DeleteRequest);
+        Require(kind is DrawingPacketKind.Hello or DrawingPacketKind.Acknowledgement or DrawingPacketKind.Snapshot or DrawingPacketKind.DeleteRequest or DrawingPacketKind.RunwayQueue);
         Require(epoch.NetworkId != 0 && epoch.FactionId != 0 && epoch.StartTime > 0 && !double.IsInfinity(epoch.StartTime));
         Require(sender != Guid.Empty && (kind == DrawingPacketKind.Hello || recipient != Guid.Empty));
     }

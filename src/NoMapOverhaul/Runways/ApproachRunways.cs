@@ -58,7 +58,13 @@ internal sealed class ApproachRunways : IRunwayTarget
 
     public bool Orbit { get; set; }
 
-    public int Slot { get; set; } = 1;
+    public int ManualSlot { get; private set; } = 1;
+    public int SharedSlot { get; set; }
+    public int Slot
+    {
+        get => SharedSlot == 0 ? ManualSlot : SharedSlot;
+        set { ManualSlot = value; SharedSlot = 0; }
+    }
 
     /// <summary>True in ATC mode, set on each map refresh. The player's own target is held back meanwhile, as with Show map tools off.</summary>
     public bool Atc { get; set; }
