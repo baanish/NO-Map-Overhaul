@@ -101,18 +101,19 @@ With no target, neither timer showed. A targeted CI-22 showed `BOMB 11.5s` left 
 
 ## Missile ETA (beta)
 
-With the setting on, a KR-67 holding 3,000 m and heading north fired at targets ahead. Each launch's log line gave the time predicted at launch and the time the missile flew:
+With the setting on, a KR-67 holding 3,000 m and heading north fired at targets ahead. Each launch's log line gave the time the missile flew and the launch it flew from. The predicted times below are the ones the characterization test pins for those logged launches:
 
 | Missile | Target | Range | Predicted | Flew |
 | --- | --- | --- | --- | --- |
 | IRM-S2 | CI-22 flying away | 2,795 m | 4.6 s | 4.6 s |
 | IRM-S2 | CI-22 flying away | 5,700 m | 10.3 s | 10.3 s |
 | AAM-29 Scythe | CI-22 head on | 14,255 m | 13.5 s | 13.6 s |
-| AAM-29 Scythe | CI-22 head on | 34,344 m | 35.1 s | 35.6 s |
+| AAM-29 Scythe | CI-22 head on | 34,344 m | 35.0 s | 35.6 s |
 | ARAD-116 | T9K41 Boltstrike | 14,238 m | 16.7 s | 16.7 s |
 | AGM-68 | Spearhead MBT | 5,273 m | 9.8 s | 9.9 s |
+| AGM-68 | Spearhead MBT | 5,987 m | 10.2 s | 10.5 s |
 
-Every missile hit. An ARAD-116 fired from about 20 km was predicted at 21.6 s and missed after 21.0 s. At a CI-22 10.7 nm ahead, the AAM-29 read `MSL ~18s` left of the marker. Switching to the IRM-S2, which the HUD called `OUT OF RANGE`, blanked it at once, and the gun left it blank. The log had no errors from the mod.
+The ground launches were logged by range and heights alone, so the test places them straight ahead of a level aircraft. An ARAD-116 fired from about 20 km was predicted at 21.6 s and missed after 21.0 s. At a CI-22 10.7 nm ahead, the AAM-29 read `MSL ~18s` left of the marker. Switching to the IRM-S2, which the HUD called `OUT OF RANGE`, blanked it at once, and the gun left it blank. The log had no errors from the mod.
 
 ## Runway selection after respawn and service
 
