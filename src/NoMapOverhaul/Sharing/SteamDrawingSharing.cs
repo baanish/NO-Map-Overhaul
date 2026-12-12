@@ -170,6 +170,7 @@ internal sealed class SteamDrawingSharing : IDisposable
                 LogState(reason);
                 Reset(reason);
                 _host.SharingConnected = false;
+                _host.OtherVersionCount = 0;
                 _host.SharingStatus = _faulted ? "Sharing unavailable; toggle sharing to retry."
                     : !SteamConnectionOwnershipPatch.IsApplied ? "Sharing unavailable on this game build."
                     : "Waiting for a Steam team session.";
@@ -241,9 +242,9 @@ internal sealed class SteamDrawingSharing : IDisposable
                 _inTick = false;
             }
             _host.SharingConnected = !_faulted;
+            _host.OtherVersionCount = _faulted ? 0 : otherVersion;
             _host.SharingStatus = _faulted ? "Sharing unavailable; toggle sharing to retry."
                 : unshared > 0 ? $"Sharing limit reached: your newest {unshared} drawing(s) aren't shared."
-                : otherVersion > 0 ? $"{ReadyStatuses[ready]} {otherVersion} teammate(s) on another NO Map Overhaul version."
                 : ReadyStatuses[ready];
             if (_networkLog.Enabled && now >= _nextDiagnosticSummary)
             {
@@ -265,6 +266,7 @@ internal sealed class SteamDrawingSharing : IDisposable
         _faulted = true;
         Reset("exception");
         _host.SharingConnected = false;
+        _host.OtherVersionCount = 0;
         _host.SharingStatus = "Sharing unavailable; toggle sharing to retry.";
     }
 

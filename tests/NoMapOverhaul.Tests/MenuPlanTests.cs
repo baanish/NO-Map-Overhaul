@@ -31,6 +31,7 @@ internal static class MenuPlanTests
         ("the band's name takes the room before the sharing label", BandShort),
         ("the band's name wraps to two lines past the step buttons", BandTwoLines),
         ("with no hint or buttons the body starts at 282", MainMinimal),
+        ("the version warning leads the two status lines with Broadcast set", VersionWarning),
         ("the buttons wrap to a third row below a three-line hint", MainButtons),
         ("four or more channel names fold into a count", MainManyChannels),
         ("the players roster sits between the status and the broadcast list", MainRoster),
@@ -252,6 +253,14 @@ internal static class MenuPlanTests
         Expect(band.Name.Count == 2, $"expected two lines, got {band.Name.Count}");
         ExpectLine(band.Name[0], "squadron-alpha-", -246f, 19f, 13f, false, "first");
         ExpectLine(band.Name[1], "strike-package..", -246f, 32f, 13f, false, "second");
+    }
+
+    private static void VersionWarning()
+    {
+        var status = MenuPlan.WithVersionWarning("Broadcast: viper. Waiting for teammates with sharing enabled.", 1);
+        var plan = MenuPlan.Body(string.Empty, Array.Empty<string>(), status, Channels("viper"), Channels(), Measure);
+        var visible = string.Join(" ", plan.Status.Select(line => line.Text));
+        Expect(visible.StartsWith("1 teammate(s) on another mod version.", StringComparison.Ordinal), visible);
     }
 
     private static void MainMinimal()

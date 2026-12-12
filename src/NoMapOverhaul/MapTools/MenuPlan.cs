@@ -456,6 +456,9 @@ internal static class MenuPlan
             receiveLabelY, receiveLines, atcTop, y + 4f, rosterLabelY, rosterLines, rosterNone, pageText, pagerY);
     }
 
+    public static string WithVersionWarning(string status, int count) =>
+        count > 0 ? $"{count} teammate(s) on another mod version. {status}" : status;
+
     /// <summary>What the sharing row says about the local drawing's reach.</summary>
     public static ShareState Share(bool enabled, bool drawsToChannel, bool receives, bool connected)
     {

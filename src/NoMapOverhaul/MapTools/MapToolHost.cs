@@ -70,7 +70,7 @@ internal sealed class MapToolHost
     private string? _broadcastConfiguration;
     private string? _receiveConfiguration;
     private PerfSharing? _configuredPerf;
-    private (string Channel, bool Receives, string Error, bool Enabled, string Transport, bool Atc) _sharingStatusKey;
+    private (string Channel, bool Receives, string Error, bool Enabled, string Transport, bool Atc, int OtherVersion) _sharingStatusKey;
     private string _sharingStatus = string.Empty;
     private List<RosterRow>? _roster;
     private string _rosterChannel = string.Empty;
@@ -249,6 +249,7 @@ internal sealed class MapToolHost
     /// </summary>
     public bool PerfShowsReceived { get; set; }
     public string SharingStatus { get; set; } = "waiting for session";
+    public int OtherVersionCount { get; set; }
 
     /// <summary>Whether sharing has a team session to send to and receive from.</summary>
     public bool SharingConnected { get; set; }
@@ -778,7 +779,7 @@ internal sealed class MapToolHost
     private string ChannelStatus()
     {
         var receives = ReceiveChannels.Names.Count > 0;
-        var key = (_store.DrawingChannel, receives, ChannelError, _settings.MapSharingEnabled.Value, SharingStatus, AtcMode);
+        var key = (_store.DrawingChannel, receives, ChannelError, _settings.MapSharingEnabled.Value, SharingStatus, AtcMode, OtherVersionCount);
         if (key != _sharingStatusKey || _sharingStatus.Length == 0)
         {
             _sharingStatusKey = key;
@@ -786,6 +787,8 @@ internal sealed class MapToolHost
             _sharingStatus = !ChannelsValid ? "Local. " + ChannelError
                 : _store.DrawingChannel.Length == 0 ? (receives ? "Receive only. " : "Local. ") + status
                 : (AtcMode ? "ATC mode. " : string.Empty) + "Broadcast: " + _store.DrawingChannel + ". " + status;
+            if (ChannelsValid && _settings.MapSharingEnabled.Value)
+                _sharingStatus = MenuPlan.WithVersionWarning(_sharingStatus, OtherVersionCount);
         }
 
         return _sharingStatus;
