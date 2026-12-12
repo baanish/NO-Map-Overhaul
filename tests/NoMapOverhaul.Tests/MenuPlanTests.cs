@@ -31,7 +31,7 @@ internal static class MenuPlanTests
         ("the band's name takes the room before the sharing label", BandShort),
         ("the band's name wraps to two lines past the step buttons", BandTwoLines),
         ("with no hint or buttons the body starts at 282", MainMinimal),
-        ("the version warning leads the two status lines with Broadcast set", VersionWarning),
+        ("the version warning and connection state fit with Broadcast set", VersionWarning),
         ("the buttons wrap to a third row below a three-line hint", MainButtons),
         ("four or more channel names fold into a count", MainManyChannels),
         ("the players roster sits between the status and the broadcast list", MainRoster),
@@ -257,10 +257,19 @@ internal static class MenuPlanTests
 
     private static void VersionWarning()
     {
-        var status = MenuPlan.WithVersionWarning("Broadcast: viper. Waiting for teammates with sharing enabled.", 1);
-        var plan = MenuPlan.Body(string.Empty, Array.Empty<string>(), status, Channels("viper"), Channels(), Measure);
-        var visible = string.Join(" ", plan.Status.Select(line => line.Text));
-        Expect(visible.StartsWith("1 teammate(s) on another mod version.", StringComparison.Ordinal), visible);
+        foreach (var (connection, shown) in new[]
+        {
+            ("Waiting for teammates with sharing enabled.", "Waiting for teammates"),
+            ("Sharing with 1 teammate(s).", "Sharing with 1 teammate(s).")
+        })
+        {
+            var status = MenuPlan.WithVersionWarning("Broadcast: viper. " + connection, 1);
+            var plan = MenuPlan.Body("Click the map to measure from.", Array.Empty<string>(), status,
+                Channels("viper"), Channels("guard"), Measure, new[] { Row(1, "Goose") });
+            var visible = string.Join(" ", plan.Status.Select(line => line.Text));
+            Expect(visible.StartsWith("1 teammate(s) on another mod version. Broadcast: viper. " + shown, StringComparison.Ordinal), visible);
+            Expect(plan.Status[^1].Y + 14f <= plan.RosterLabelY, "status overlaps Players");
+        }
     }
 
     private static void MainMinimal()

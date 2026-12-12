@@ -159,7 +159,7 @@ internal sealed class MainPlan
     /// <summary>The shared top edge the sharing row and the channel lists flow from, in design pixels.</summary>
     public float SharingTop { get; }
 
-    /// <summary>The sharing status, wrapped to at most two lines.</summary>
+    /// <summary>The sharing status, wrapped to at most three lines.</summary>
     public IReadOnlyList<PlanLine> Status { get; }
 
     /// <summary>The top edge of the PLAYERS label, or -1 while sharing is off and the menu doesn't list them.</summary>
@@ -234,6 +234,7 @@ internal static class MenuPlan
 
     /// <summary>The size of the sharing status.</summary>
     public const float StatusSize = 11f;
+    public const int MaxStatusLines = 3;
 
     /// <summary>The size of a section label.</summary>
     public const float LabelSize = 10f;
@@ -260,9 +261,7 @@ internal static class MenuPlan
     public const float MinScale = 0.75f;
 
     /// <summary>
-    /// The largest menu scale. Above about 1.25 the tallest column (five hint lines, two rows of options, a two-line
-    /// status and both channel lists full) runs off the bottom of a 16:9 screen beside the map, which the player
-    /// accepts by choosing larger text.
+    /// The largest menu scale. A full column can run off the bottom of the screen at larger scales.
     /// </summary>
     public const float MaxScale = 1.5f;
 
@@ -390,7 +389,7 @@ internal static class MenuPlan
 
         var sharingTop = y;
 
-        var statusLines = Wrap(status, StatusSize, InnerWidth, 2, measure);
+        var statusLines = Wrap(status, StatusSize, InnerWidth, MaxStatusLines, measure);
         var planStatus = new List<PlanLine>(statusLines.Count);
         for (var n = 0; n < statusLines.Count; n++)
         {

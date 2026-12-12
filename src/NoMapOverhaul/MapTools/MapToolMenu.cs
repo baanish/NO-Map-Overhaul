@@ -975,7 +975,7 @@ internal sealed class MapToolMenu
         _sharingLabel.color = Dim;
         _sharingSwitch = NewButton(main, "Sharing", "Off", () => Record(MenuCommand.ToggleSharing, 0));
         _channelsButton = NewButton(main, "EditChannels", "Channels", () => Record(MenuCommand.EditChannels, 0));
-        _statusLines = NewLines(main, 2);
+        _statusLines = NewLines(main, MaxStatusLines);
         _rosterLabel = NewText(main, string.Empty, LabelSize, FontStyles.Normal, TextAlignmentOptions.Left);
         _rosterLabel.color = Dim;
         _rosterNone = NewLines(main, 1);
