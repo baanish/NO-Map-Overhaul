@@ -239,7 +239,9 @@ public sealed class Plugin : BaseUnityPlugin
                 _mapOverlay.UpdateHover(SceneSingleton<DynamicMap>.i, _approaches.Hovered);
                 ModTimings.Stop(ModSection.RunwayOverlays, runways);
                 _formationHover.Update();
+                var missile = ModTimings.Start();
                 _missileEta.Update();
+                ModTimings.Stop(ModSection.MissileEstimate, missile);
                 _targetEta.Update();
                 _wind.Update();
                 _mapTools.Update(_hudCallout.HudStyle);

@@ -277,7 +277,7 @@ Reproduce the issue, then save both players' `BepInEx/LogOutput.log` files befor
 With **Diagnostics → Log performance** on (an advanced setting), the mod writes two lines to `BepInEx/LogOutput.log` every 5 seconds, and a third while you share with teammates. The first looks like this:
 
 ```text
-[Info   :NO Map Overhaul] Perf 5.0 s, mod on: 1679 frames, 335.7 fps avg (2.98 ms), 1% low 216.7 fps, worst frame 17.7 ms. Mod per frame 0.022 ms avg, 0.141 ms worst. Map refresh 49x, 0.054 ms avg, 0.089 ms worst. Mod allocated 0.1 KB per frame. GC 1x, heap 93 of 104 MB. Drawings 0 own, 0 received, 0 shown. Mod graphics 26 drawn, 8 TMP, 34 held. Sharing sent 0 (0.0 KB), received 0 (0.0 KB), 0 snapshots applied, Steam calls 0.0 ms, worst 0.0 ms. Mod ms per frame by part: Draw 0.004, Labels 0.001, Upright 0.001, 3D text 0.003, 3D rings 0.003, Input 0.002, Runways 0.002, Sharing 0.003, Meshes 0.000.
+[Info   :NO Map Overhaul] Perf 5.0 s, mod on: 1679 frames, 335.7 fps avg (2.98 ms), 1% low 216.7 fps, worst frame 17.7 ms. Mod per frame 0.022 ms avg, 0.141 ms worst. Map refresh 49x, 0.054 ms avg, 0.089 ms worst. Mod allocated 0.1 KB per frame. GC 1x, heap 93 of 104 MB. Drawings 0 own, 0 received, 0 shown. Mod graphics 26 drawn, 8 TMP, 34 held. Sharing sent 0 (0.0 KB), received 0 (0.0 KB), 0 snapshots applied, Steam calls 0.0 ms, worst 0.0 ms. Mod ms per frame by part: Draw 0.004, Labels 0.001, Upright 0.001, 3D text 0.003, 3D rings 0.003, Input 0.002, Runways 0.002, Sharing 0.003, Missile 0.000, Meshes 0.000.
 ```
 
 - **mod on** or **mod off** is whether Enabled was on for those 5 seconds, or **on and off** if you flipped it partway.
@@ -310,7 +310,7 @@ When the frame rate drops, compare the lines from before the drop with those dur
 Here is an example from the host of a four-player test on one PC, just after every player ran the perf test. Its teammates connect over the loopback test build, so Steam has nothing to report.
 
 ```text
-[Info   :NO Map Overhaul] Perf 5.0 s, mod on: 297 frames, 59.4 fps avg (16.84 ms), 1% low 59.3 fps, worst frame 65.4 ms. Mod per frame 0.049 ms avg, 0.409 ms worst. Map refresh 46x, 0.079 ms avg, 0.120 ms worst. Mod allocated 0.3 KB per frame. GC 0x, heap 136 of 168 MB. Drawings 0 own, 0 received, 0 shown. Mod graphics 26 drawn, 8 TMP, 34 held. Sharing sent 6 (0.4 KB), received 6 (0.4 KB), 0 snapshots applied, Steam calls 0.5 ms, worst 0.1 ms. Mod ms per frame by part, average/worst frame: Draw 0.011/0.06, Labels 0.001/0.01, Upright 0.001/0.00, 3D text 0.005/0.02, 3D rings 0.005/0.03, Input 0.003/0.00, Runways 0.003/0.01, Sharing 0.013/0.36, Meshes 0.000/0.00.
+[Info   :NO Map Overhaul] Perf 5.0 s, mod on: 297 frames, 59.4 fps avg (16.84 ms), 1% low 59.3 fps, worst frame 65.4 ms. Mod per frame 0.049 ms avg, 0.409 ms worst. Map refresh 46x, 0.079 ms avg, 0.120 ms worst. Mod allocated 0.3 KB per frame. GC 0x, heap 136 of 168 MB. Drawings 0 own, 0 received, 0 shown. Mod graphics 26 drawn, 8 TMP, 34 held. Sharing sent 6 (0.4 KB), received 6 (0.4 KB), 0 snapshots applied, Steam calls 0.5 ms, worst 0.1 ms. Mod ms per frame by part, average/worst frame: Draw 0.011/0.06, Labels 0.001/0.01, Upright 0.001/0.00, 3D text 0.005/0.02, 3D rings 0.005/0.03, Input 0.003/0.00, Runways 0.003/0.01, Sharing 0.013/0.36, Missile 0.000/0.00, Meshes 0.000/0.00.
 [Info   :NO Map Overhaul] Perf detail: Unity canvas update 0.67 ms avg, 1.15 ms worst frame; per frame 300 batches, 205 SetPass calls, 300 draw calls, 387720 vertices. Rebuilt label layouts 0x, meshes 0x, received drawings 0x. 3D rings 0 at most, on the GPU. Multiplayer, 4 on the team, 47 map icons, minimap, mission time 3:42.
 [Info   :NO Map Overhaul] Perf teammates: peer 7 ready: drawings 0 held, 0 shown; 0 snapshots applied; in 2 (0.1 KB), out 2 (0.1 KB); Steam n/a. peer 8 ready: drawings 0 held, 0 shown; 0 snapshots applied; in 2 (0.1 KB), out 2 (0.1 KB); Steam n/a. peer 9 ready: drawings 0 held, 0 shown; 0 snapshots applied; in 2 (0.1 KB), out 2 (0.1 KB); Steam n/a.
 ```
@@ -358,12 +358,12 @@ Phase                                 Canvas ms  BuildBatch ms  WillRender ms  B
 Minimap, mod off                          0.310            n/a            n/a      212       64        240     410233               0/0
 ...
 Mod ms per frame by part. Meshes is the mod's graphics rebuilding their meshes, which counts in Canvas ms, not Mod ms. Other is the rest of Mod ms.
-Phase                                     Draw    Labels   Upright   3D text  3D rings     Input   Runways   Sharing    Meshes     Other
-Minimap, mod on                          0.004     0.002     0.001     0.003     0.000     0.004     0.010     0.003     0.004     0.014
+Phase                                     Draw    Labels   Upright   3D text  3D rings     Input   Runways   Sharing   Missile    Meshes     Other
+Minimap, mod on                          0.004     0.002     0.001     0.003     0.000     0.004     0.010     0.003     0.000     0.004     0.014
 ...
 Worst frame ms by part: each part's costliest single frame without a garbage collection, the spikes behind a 1% low.
-Phase                                     Draw    Labels   Upright   3D text  3D rings     Input   Runways   Sharing    Meshes
-Minimap, mod on                          0.120     0.210     0.004     0.140     0.020     0.020     0.020     0.300     0.050
+Phase                                     Draw    Labels   Upright   3D text  3D rings     Input   Runways   Sharing   Missile    Meshes
+Minimap, mod on                          0.120     0.210     0.004     0.140     0.020     0.020     0.020     0.300     0.000     0.050
 ...
 ```
 
@@ -379,6 +379,7 @@ The third table splits the mod's own time per frame:
 - **Input** is the tools menu and its input.
 - **Runways** is the HUD callout and runway numbers.
 - **Sharing** is sending and receiving teammates' drawings.
+- **Missile** is the beta missile estimate flying the selected missile to the target. It runs twice a second, so its worst frame is the cost of one estimate.
 - **Meshes** is rebuilding the mod's own meshes. Unity does that in its canvas update, so it counts in Canvas ms, not Mod ms.
 - **Other** is whatever Mod ms the named parts don't cover.
 
