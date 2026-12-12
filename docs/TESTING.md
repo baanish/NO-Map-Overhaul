@@ -107,8 +107,8 @@ With the setting on, a KR-67 holding 3,000 m and heading north fired at targets 
 | --- | --- | --- | --- | --- |
 | IRM-S2 | CI-22 flying away | 2,795 m | 4.6 s | 4.6 s |
 | IRM-S2 | CI-22 flying away | 5,700 m | 10.4 s | 10.3 s |
-| AAM-29 Scythe | CI-22 head on | 14,255 m | 13.7 s | 13.6 s |
-| AAM-29 Scythe | CI-22 head on | 34,344 m | 37.1 s | 35.6 s |
+| AAM-29 Scythe | CI-22 head on | 14,255 m | 13.5 s | 13.6 s |
+| AAM-29 Scythe | CI-22 head on | 34,344 m | 35.1 s | 35.6 s |
 | ARAD-116 | T9K41 Boltstrike | 14,238 m | 16.7 s | 16.7 s |
 | AGM-68 | Spearhead MBT | 5,273 m | 9.8 s | 9.9 s |
 | AGM-68 | Spearhead MBT | 5,987 m | 10.3 s | 10.5 s |

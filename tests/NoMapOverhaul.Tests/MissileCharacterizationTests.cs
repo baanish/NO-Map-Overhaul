@@ -39,12 +39,12 @@ internal static class MissileCharacterizationTests
         new("IRM-S2", new(27342.92f, 2999.289f, -24857.2f), new(-0.058f, -3.706f, 236.084f), new(0f, 0.027f, 1f),
             new(27341.39f, 2994.401f, -19157.19f), new(0.141f, 0.798f, 120.403f), 10.37f, 10.3f),
         new("AAM-29 Scythe", new(27341.84f, 2999.07f, -24979.37f), new(-0.063f, -1.171f, 233.566f), new(0f, 0.03f, 1f),
-            new(27338.32f, 2991.937f, -10724.49f), new(-0.239f, 0.613f, -118.737f), 13.73f, 13.6f),
+            new(27338.32f, 2991.937f, -10724.49f), new(-0.239f, 0.613f, -118.737f), 13.50f, 13.6f),
         new("AAM-29 Scythe", new(27341.88f, 2998.895f, -25094.73f), new(-0.047f, -0.962f, 231.314f), new(0f, 0.034f, 0.999f),
-            new(27335.51f, 2993.54f, 9249.063f), new(-0.246f, 0.407f, -119.074f), 37.12f, 35.6f),
+            new(27335.51f, 2993.54f, 9249.063f), new(-0.246f, 0.407f, -119.074f), 35.12f, 35.6f),
         Ahead("ARAD-116", 14238f, 2998f, 242f, 102f, 16.68f, 16.7f),
-        Ahead("AGM-68", 5273f, 3000f, 278f, 123f, 9.84f, 9.9f),
-        Ahead("AGM-68", 5987f, 2999f, 325f, 102f, 10.28f, 10.5f),
+        Ahead("AGM-68", 5273f, 3000f, 278f, 123f, 9.79f, 9.9f),
+        Ahead("AGM-68", 5987f, 2999f, 325f, 102f, 10.26f, 10.5f),
     };
 
     private static RecordedShot Ahead(string missile, float range, float fromAltitude, float speed, float toAltitude, float predicted, float flown)

@@ -224,6 +224,14 @@ public static class MissileFlight
     /// </summary>
     public const float SteepDiveDegrees = 45f;
 
+    /// <summary>
+    /// How far the settled nose leads the aim point once on target, as a share of the controller's lead: the controller
+    /// points the nose as far past the aim point as the flight path is short of it. At the full share a settled step
+    /// overcorrects, the nose swings from side to side of the aim, and the drag of that swing read long AAM-29 tail chases
+    /// up to 19 s late; at 0.4 the worst is under 1 s.
+    /// </summary>
+    private const float OnTargetLead = 0.4f;
+
     /// <summary>How long the settled nose takes to close most of the way on where the controller would hold it, standing in for the controller's own lag.</summary>
     private const float NoseLagSeconds = 0.3f;
 
@@ -867,8 +875,8 @@ public static class MissileFlight
         /// <summary>
         /// Where the game's steering controller settles the nose, for steps too long for the controller itself, which
         /// overshoots and swings at them: on the aim point, or, once on target, where the blend of nose and flight path the
-        /// controller steers points at it. The nose turns there no faster than the turn-rate and g limits allow, gathering
-        /// speed at the controller's torque, and lags it by <see cref="NoseLagSeconds"/>.
+        /// controller steers points at it, with <see cref="OnTargetLead"/> of its lead. The nose turns there no faster than
+        /// the turn-rate and g limits allow, gathering speed at the controller's torque, and lags it by <see cref="NoseLagSeconds"/>.
         /// </summary>
         private void SteerSettled()
         {
@@ -879,7 +887,7 @@ public static class MissileFlight
                 _reachedOnTarget = true;
             }
 
-            var want = _reachedOnTarget ? Normalized(2f * Vector3.Dot(toAim, velocity) * toAim - velocity) : toAim;
+            var want = _reachedOnTarget ? Normalized(toAim + (Vector3.Dot(toAim, velocity) * toAim - velocity) * OnTargetLead) : toAim;
             want = RotateTowards(velocity, want, _maxNoseLead);
             var limit = _m.MaxAngularSpeed;
             if (_m.MaxTurnRateDegrees > 0f || _m.GLimit > 0f)
