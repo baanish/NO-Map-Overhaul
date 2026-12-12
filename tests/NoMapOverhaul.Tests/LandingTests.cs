@@ -46,7 +46,7 @@ internal static class LandingTests
 
         queue.Pick(8, strip, false, 1);
         queue.Pick(2, strip, true, 2);
-        Check(1, 3, "EST #2 FINAL HIGH");
+        Check(1, 3, "EST #1 FINAL HIGH");
         Check(2, 3, "PICK #2", true);
         Check(8, 3, "PICK #1");
         Check(1, 7); // stale

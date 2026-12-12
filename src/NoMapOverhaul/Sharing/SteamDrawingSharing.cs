@@ -437,6 +437,8 @@ internal sealed class SteamDrawingSharing : IDisposable
             ? name.GetDisplayName(PlayerNameContext.Other).Replace("<<i></i>", "<") : null;
     }
 
+    public bool IsPaired(ulong id) => _peers.TryGetValue(id, out var peer) && peer.Protocol.IsReady;
+
     /// <summary>The paired teammates for the menu's PLAYERS roster (<see cref="PlayerRoster"/>); none while sharing is off.</summary>
     public List<RosterRow> Roster(string drawingChannel)
     {

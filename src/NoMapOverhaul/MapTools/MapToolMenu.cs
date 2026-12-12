@@ -5,6 +5,8 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using NoMapOverhaul.Sharing;
+using NoMapOverhaul.MapTools.Track;
+using NoMapOverhaul.Runways;
 using static NoMapOverhaul.MapTools.MenuPlan;
 
 namespace NoMapOverhaul.MapTools;
@@ -53,7 +55,7 @@ internal enum MenuCommand
 /// a tool is active. Clicks only record a <see cref="MenuCommand"/>; the host applies it in the plugin's guarded update,
 /// so nothing the menu starts can throw inside Unity's event system.
 /// </summary>
-internal sealed class MapToolMenu
+internal sealed partial class MapToolMenu
 {
     private const float SwatchChip = 14f;
     private const float SwatchRing = 20f;
@@ -185,9 +187,11 @@ internal sealed class MapToolMenu
     private IReadOnlyList<ShapeColor>? _shownCustom;
     private int _colorPanelVersion;
 
-    public MapToolMenu(ModSettings settings)
+    public MapToolMenu(ModSettings settings, ArrivalBoard<Airbase.Runway> arrivals, GameTrackSource tracks)
     {
         _settings = settings;
+        _arrivals = arrivals;
+        _tracks = tracks;
         _measureText = (text, size) => _measure.GetPreferredValues(text).x * (size / NameSize);
     }
 
@@ -222,10 +226,17 @@ internal sealed class MapToolMenu
         IReadOnlyList<RosterRow>? roster, int rosterPage)
     {
         EnsureBuilt(map, tools, icons);
+        if (_arrivalPanel == null && atc && _settings.ArrivalPanel.Value)
+        {
+            BuildArrivals();
+            _placedFor = null;
+            _fontSource = null;
+        }
         PlaceMenu(map);
         var open = activeTool >= 0;
         SetActive(_root!.gameObject, true);
         SetActive(_outside!.gameObject, true);
+        ShowArrivals(atc && _settings.ArrivalPanel.Value);
         SetActive(Catcher!.gameObject, open);
         var sharingOn = _settings.MapSharingEnabled.Value;
         Channels!.Render(broadcast, receive, sharingOn, sharingStatus, hudStyle);
@@ -398,6 +409,7 @@ internal sealed class MapToolMenu
         }
 
         ColorPanel?.Close();
+        CancelArrivalInput();
         _command = default;
         _placedFor = null;
         if (_root != null)
@@ -414,6 +426,9 @@ internal sealed class MapToolMenu
     /// <summary>Destroys the menu, so the next render builds it again.</summary>
     public void Reset()
     {
+        _arrivalPanel = null;
+        _arrivalHover = null;
+        CancelArrivalInput();
         Channels = null;
         ColorPanel = null;
         if (_root != null)
@@ -806,6 +821,14 @@ internal sealed class MapToolMenu
         ColorPanel!.Place(_place.Outside ? PanelMargin : _place.X, _place.Outside ? PanelMargin : _place.Y, key.Scale);
         _areas.Clear();
         _areas.Add(ColorPanel.Area);
+        if (_arrivalPanel != null)
+        {
+            var place = ArrivalPlace(_mapBox, _pixelsPerDesign, key.Scale);
+            _arrivalPanel.SetParent(place.Outside ? outside : _root, false);
+            _arrivalPanel.localScale = _panel.localScale;
+            _arrivalPanel.anchoredPosition = P(place.X, place.Y);
+            if (!place.Outside) _areas.Add(_arrivalPanel);
+        }
         if (!_place.Outside)
         {
             _areas.Add(_bandFill.rectTransform);

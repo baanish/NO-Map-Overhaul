@@ -74,6 +74,10 @@ internal sealed class ApproachRunways : IRunwayTarget
 
     public LandingQueue<Airbase.Runway> Landings { get; } = new();
 
+    public ArrivalBoard<Airbase.Runway> Arrivals { get; } = new(new LocalArrivalQueue<Airbase.Runway>());
+
+    public System.Func<ulong, bool>? PairedPilot { get; set; }
+
     public bool IsInUse(ApproachChoice end)
     {
         var runway = _runways[end.RunwayIndex];

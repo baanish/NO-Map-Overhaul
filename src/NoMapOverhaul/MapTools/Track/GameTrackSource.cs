@@ -200,7 +200,22 @@ internal sealed class GameTrackSource : ITrackSource
             : null;
     }
 
-    private static string RunwayName(Airbase.Runway runway, bool reverse, bool painted)
+    public (string Name, string Type, string Link) ArrivalIdentity(uint id)
+    {
+        if (Trackable(id) is not { } aircraft) return ("", "", "");
+        var type = aircraft.definition.unitName ?? string.Empty;
+        if (aircraft.Player == null)
+        {
+            var name = string.IsNullOrWhiteSpace(aircraft.UniqueName) ? $"Track {id}" : aircraft.UniqueName;
+            return (name, type, "AI");
+        }
+
+        var player = aircraft.Player;
+        var pilot = Pilot(player.SteamID, player.GetPlayerName().SanitizedName);
+        return (pilot.Callsign ?? pilot.Name, type, _runways.PairedPilot?.Invoke(player.SteamID) == true ? "LINK" : "NO LINK");
+    }
+
+    public static string RunwayName(Airbase.Runway runway, bool reverse, bool painted)
     {
         var airbase = runway.airbase;
         if (airbase != null && airbase.AttachedAirbase)

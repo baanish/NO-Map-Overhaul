@@ -9,7 +9,6 @@ internal sealed class LandingQueue<T> where T : class
 {
     private readonly List<(T Strip, bool Reverse, Vector2 Threshold, Vector2 Axis, float Elevation)> _ends = new();
     private readonly Dictionary<uint, (T Strip, bool Reverse, int Slot)> _picks = new();
-    private readonly HashSet<(T, bool, int)> _reserved = new();
     private Dictionary<uint, Track> _previous = new();
     private Dictionary<uint, Track> _current = new();
     private int _session;
@@ -23,7 +22,7 @@ internal sealed class LandingQueue<T> where T : class
         public T? Strip;
         public bool Reverse;
         public int Hits;
-        public float Eta;
+        public float Arrival;
         public string? Intent;
     }
 
@@ -33,7 +32,6 @@ internal sealed class LandingQueue<T> where T : class
         _current.Clear();
         _ends.Clear();
         _picks.Clear();
-        _reserved.Clear();
     }
 
     public void Begin(int session, float now)
@@ -49,7 +47,6 @@ internal sealed class LandingQueue<T> where T : class
         _current.Clear();
         _ends.Clear();
         _picks.Clear();
-        _reserved.Clear();
     }
 
     public void Add(T strip, RunwayLine line, float startHeight, float endHeight)
@@ -64,7 +61,6 @@ internal sealed class LandingQueue<T> where T : class
     public void Pick(uint id, T strip, bool reverse, int slot)
     {
         if (slot < 1 || slot > ApproachPattern.SlotCount || !_picks.TryAdd(id, (strip, reverse, slot))) return;
-        _reserved.Add((strip, reverse, slot));
         _current.Remove(id);
     }
 
@@ -129,13 +125,17 @@ internal sealed class LandingQueue<T> where T : class
             next.Strip = end.Strip;
             next.Reverse = end.Reverse;
             next.Hits = last.Strip == end.Strip && last.Reverse == end.Reverse ? last.Hits + 1 : 1;
-            next.Eta = final ? along / closing : (along + cross) / speed;
+            next.Arrival = _now + (final ? along / closing : (along + cross) / speed);
             next.Intent = pattern ? "BASE LOW" : cross <= 75 && MathF.Abs(height - along * 0.06f) <= 40 &&
                 Vector2.Dot(nose, end.Axis) >= 0.985f ? "FINAL HIGH" : "FINAL MED";
         }
 
         _current[id] = next;
     }
+
+    public (T Strip, bool Reverse, float Arrival)? Prediction(uint id) =>
+        _current.TryGetValue(id, out var track) && track.Strip != null && track.Hits >= 2
+            ? (track.Strip, track.Reverse, track.Arrival) : null;
 
     public (T Strip, bool Reverse, string Label)? Lookup(uint id, float now)
     {
@@ -148,12 +148,7 @@ internal sealed class LandingQueue<T> where T : class
         {
             var other = pair.Value;
             if (other.Hits >= 2 && other.Strip == track.Strip && other.Reverse == track.Reverse &&
-                (other.Eta < track.Eta || (other.Eta == track.Eta && pair.Key < id))) rank++;
-        }
-
-        for (var slot = 1; slot <= rank; slot++)
-        {
-            if (_reserved.Contains((track.Strip, track.Reverse, slot))) rank++;
+                (other.Arrival < track.Arrival || (other.Arrival == track.Arrival && pair.Key < id))) rank++;
         }
 
         return (track.Strip, track.Reverse, $"EST #{rank} {track.Intent}");

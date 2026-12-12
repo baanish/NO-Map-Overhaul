@@ -223,6 +223,12 @@ internal static class MenuPlan
     /// <summary>The inner width the body's text wraps to.</summary>
     public const float InnerWidth = 192f;
 
+    public const float ArrivalWidth = XR - X0;
+    public const int ArrivalRows = 9;
+    public const float ArrivalRowHeight = 39f;
+    public const float ArrivalHeader = 68f;
+    public const float ArrivalFooter = 70f;
+
     /// <summary>The head row's height.</summary>
     public const float BandHeight = 48f;
 
@@ -294,6 +300,14 @@ internal static class MenuPlan
         }
 
         return new MenuPlace(false, InsideLeft - X0 * scale, InsideY);
+    }
+
+    public static MenuPlace ArrivalPlace(PixelBox map, float pixelsPerDesign, float scale)
+    {
+        var width = map.Width / pixelsPerDesign;
+        return Place(map, pixelsPerDesign, scale).Outside
+            ? new MenuPlace(true, width - XR * Math.Max(1f, scale), 0f)
+            : new MenuPlace(false, width - InsideLeft - ArrivalWidth * scale, InsideY);
     }
 
     /// <summary>The panel's outline for a shape, clockwise from the head's top-left corner.</summary>

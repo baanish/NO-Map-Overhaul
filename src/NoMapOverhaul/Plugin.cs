@@ -101,6 +101,7 @@ public sealed class Plugin : BaseUnityPlugin
         _mapTools.CanRequestSharedErase = _sharing.CanRequestErase;
         _mapTools.OwnerName = _sharing.OwnerName;
         _mapTools.RosterOf = _sharing.Roster;
+        _approaches.PairedPilot = _sharing.IsPaired;
         _performance.Counts = PerformanceCounts;
         _performance.Context = PerformanceContext;
         _performance.Teammates = _sharing.TakeTeammates;
@@ -213,7 +214,12 @@ public sealed class Plugin : BaseUnityPlugin
             _mapTools.RefreshBlockedPlayers();
             var session = _mapTools.MissionVersion;
             _mapTools.TrackMission(SceneSingleton<DynamicMap>.i);
-            if (session != _mapTools.MissionVersion) _approaches.Landings.Clear();
+            if (session != _mapTools.MissionVersion)
+            {
+                _approaches.Landings.Clear();
+                _approaches.Arrivals.Queue.Clear();
+                _approaches.Arrivals.Begin();
+            }
             _perfTest.Update();
             // The real switch, not the perf test's: its mod-off slices leave sharing running, so teammates stay paired.
             var sharing = ModTimings.Start();
@@ -509,6 +515,10 @@ public sealed class Plugin : BaseUnityPlugin
         _autoTracks.Clear();
         var atc = hq != null && _settings.MapToolAtcMode.Value && _approaches.ToolsShown;
         var infer = atc && _settings.InferLandings.Value;
+        var panel = atc && _settings.ArrivalPanel.Value;
+        var arrivals = _approaches.Arrivals;
+        arrivals.Begin();
+        if (!panel) arrivals.Queue.Clear();
         var queue = _approaches.Landings;
         if (infer) queue.Begin(_mapTools.MissionVersion, UnityEngine.Time.time);
         else queue.Clear();
@@ -545,15 +555,18 @@ public sealed class Plugin : BaseUnityPlugin
             if (_approaches.InUse.TryGetValue(airbase, out var usage) || _inUseShown.TryGetValue(airbase, out usage))
             {
                 _inUseShown[airbase] = usage;
+                if (panel) arrivals.Use(usage.Runway, usage.Reverse);
                 var side = airbase.AttachedAirbase ? string.Empty : RunwayMapOverlay.ParallelSide(usage.Runway);
                 var left = ApproachPattern.DefaultLeft(airbase.AttachedAirbase, false, usage.Reverse ? RunwayNames.Mirrored(side) : side);
                 _atcPatterns.Add(new AtcPattern(usage, left, airbase.AttachedAirbase, false, false, 1, color.ToColor32()));
             }
         }
 
+        CollectAutoTracks(hq, aircraft);
         _atcTracked.Clear();
         AtcView.AddTrackedUnits(_atcTracked, _mapTools.Context.Shapes.Shapes);
-        AtcView.AddTrackedUnits(_atcTracked, _mapTools.VisibleReceived);
+        AtcView.AddTrackedUnits(_atcTracked, _mapTools.ReceivedWithoutAutoTracks);
+        foreach (var track in _autoTracks) _atcTracked.Add(track.UnitId);
         foreach (var pick in _mapTools.ReceivedPicks)
         {
             if (!string.Equals(pick.Channel, MapToolHost.AtcChannelName, System.StringComparison.OrdinalIgnoreCase) || !_atcTracked.Contains(pick.Aircraft.UnitId))
@@ -586,6 +599,44 @@ public sealed class Plugin : BaseUnityPlugin
             }
         }
 
+        if (!infer && !panel) return;
+
+        for (var i = 0; infer && i < _approaches.Runways.Count; i++)
+        {
+            var runway = _approaches.Runways[i];
+            if (runway.airbase == null || runway.airbase.AttachedAirbase) continue;
+            queue.Add(runway, _approaches.Lines[i], runway.Start.GlobalPosition().y, runway.End.GlobalPosition().y);
+        }
+
+        foreach (var id in _atcTracked)
+        {
+            if (id == 0 || !UnitRegistry.TryGetUnit(new PersistentID { Id = id }, out var unit) ||
+                unit is not Aircraft plane || plane == null || plane == aircraft || plane.disabled ||
+                plane.definition == null || plane.NetworkHQ != hq || plane.IsLanded()) continue;
+
+            if (_approaches.PilotPicks.TryGetValue(id, out var pick))
+            {
+                if (infer) queue.Pick(id, pick.Usage.Runway, pick.Usage.Reverse, pick.Slot);
+                if (panel) arrivals.Track(id, pick.Usage.Runway, pick.Usage.Reverse);
+                continue;
+            }
+
+            if (infer)
+            {
+                var point = plane.GlobalPosition();
+                queue.Observe(id, new FlatVector(point.x, point.z), point.y, plane.speed, plane.transform.eulerAngles.y);
+            }
+
+            if (!panel) continue;
+            if (queue.Prediction(id) is { } prediction) arrivals.Track(id, prediction.Strip, prediction.Reverse, prediction.Arrival);
+            else arrivals.Track(id);
+        }
+
+        if (panel) arrivals.Finish(_approaches.Runways);
+    }
+
+    private void CollectAutoTracks(FactionHQ hq, Aircraft? aircraft)
+    {
         foreach (var other in UnitRegistry.allAircraft)
         {
             if (_autoTracks.Count >= _settings.MapToolMaxTracks.Value)
@@ -607,30 +658,6 @@ public sealed class Plugin : BaseUnityPlugin
         }
 
         _mapTools.SetAutoTracks(_autoTracks);
-        if (!infer) return;
-
-        for (var i = 0; i < _approaches.Runways.Count; i++)
-        {
-            var runway = _approaches.Runways[i];
-            if (runway.airbase == null || runway.airbase.AttachedAirbase) continue;
-            queue.Add(runway, _approaches.Lines[i], runway.Start.GlobalPosition().y, runway.End.GlobalPosition().y);
-        }
-
-        foreach (var id in _atcTracked)
-        {
-            if (id == 0 || !UnitRegistry.TryGetUnit(new PersistentID { Id = id }, out var unit) ||
-                unit is not Aircraft plane || plane == null || plane == aircraft || plane.disabled ||
-                plane.definition == null || plane.NetworkHQ != hq) continue;
-
-            if (_approaches.PilotPicks.TryGetValue(id, out var pick))
-            {
-                queue.Pick(id, pick.Usage.Runway, pick.Usage.Reverse, pick.Slot);
-                continue;
-            }
-
-            var point = plane.GlobalPosition();
-            queue.Observe(id, new FlatVector(point.x, point.z), point.y, plane.speed, plane.transform.eulerAngles.y);
-        }
     }
 
     /// <summary>
