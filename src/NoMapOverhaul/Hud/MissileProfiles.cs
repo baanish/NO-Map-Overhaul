@@ -98,7 +98,11 @@ internal static class MissileProfiles
     /// <summary>The seekers the model follows, matched by exact type so a subclass with its own guidance stays blank.</summary>
     private static bool ReadSeeker(MissileProfile profile, MissileSeeker seeker, Missile missile, WeaponInfo info)
     {
-        profile.SelfDestructSpeed = Get<float>(seeker, "selfDestructAtSpeed");
+        if (seeker is ARHSeeker or SARHSeeker or IRSeeker or ARMSeeker or OpticalSeeker or LaserSeeker)
+        {
+            profile.SelfDestructSpeed = Get<float>(seeker, "selfDestructAtSpeed");
+        }
+
         switch (seeker)
         {
             case ARHSeeker when seeker.GetType() == typeof(ARHSeeker):
