@@ -74,37 +74,57 @@ internal static class MissileCharacterizationTests
     }
 
     /// <summary>
-    /// The longest recorded shot (AAM-29, 35 s) and the shortest (IRM-S2, 4.6 s), each estimate timed after a warm-up.
-    /// The budgets leave several times the headroom a typical machine needs; the allocation is the flight's own setup,
-    /// so it is the same for both.
+    /// The longest recorded shot (AAM-29, 35 s) and the shortest (IRM-S2, 4.6 s), each timed as the best of several
+    /// batches after a warm-up, so a pause on a busy machine doesn't count. The budgets leave several times the headroom
+    /// a typical machine needs. The two AAM-29 shots, 13.6 s and 35 s, allocate the same: only the flight's own setup.
     /// </summary>
     private static void StaysCheap()
     {
         var profiles = LoadProfiles();
-        var bytes = new List<long>();
         foreach (var (shot, budgetMicroseconds) in new[] { (Shots[3], 1000.0), (Shots[0], 200.0) })
         {
-            var launch = new MissileLaunch(shot.From, shot.Velocity, shot.Nose, shot.Target, shot.TargetVelocity, Vector3.Zero, 0.02f, topAttack: false);
+            var launch = Launch(shot);
             for (var i = 0; i < 30; i++)
             {
                 MissileFlight.TimeOfFlight(profiles[shot.Missile], launch);
             }
 
-            const int runs = 50;
-            var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
-            var watch = System.Diagnostics.Stopwatch.StartNew();
-            for (var i = 0; i < runs; i++)
+            var microseconds = double.MaxValue;
+            for (var batch = 0; batch < 5; batch++)
             {
-                MissileFlight.TimeOfFlight(profiles[shot.Missile], launch);
+                const int runs = 10;
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                for (var i = 0; i < runs; i++)
+                {
+                    MissileFlight.TimeOfFlight(profiles[shot.Missile], launch);
+                }
+
+                microseconds = Math.Min(microseconds, watch.Elapsed.TotalMilliseconds * 1000.0 / runs);
             }
 
-            var microseconds = watch.Elapsed.TotalMilliseconds * 1000.0 / runs;
-            bytes.Add((GC.GetAllocatedBytesForCurrentThread() - allocatedBefore) / runs);
-            Console.WriteLine($"  {shot.Missile} {shot.Flown:0.0} s shot: {microseconds:0} us and {bytes[^1]} bytes per estimate");
+            Console.WriteLine($"  {shot.Missile} {shot.Flown:0.0} s shot: {microseconds:0} us per estimate");
             Expect(microseconds < budgetMicroseconds, $"{shot.Missile} estimate took {microseconds:0} us, over its {budgetMicroseconds:0} us budget");
         }
 
-        Expect(bytes[0] == bytes[1], $"the long flight allocated {bytes[0]} bytes and the short one {bytes[1]}: something in the loop allocates");
+        var bytes = new[] { Shots[2], Shots[3] }.Select(shot => AllocatedPerEstimate(profiles[shot.Missile], Launch(shot))).ToArray();
+        Console.WriteLine($"  AAM-29 Scythe 13.6 s and 35.6 s shots: {bytes[0]} and {bytes[1]} bytes per estimate");
+        Expect(bytes[0] == bytes[1], $"the 35.6 s flight allocated {bytes[1]} bytes and the 13.6 s one {bytes[0]}: something in the loop allocates");
+    }
+
+    private static MissileLaunch Launch(RecordedShot shot) =>
+        new(shot.From, shot.Velocity, shot.Nose, shot.Target, shot.TargetVelocity, Vector3.Zero, 0.02f, topAttack: false);
+
+    private static long AllocatedPerEstimate(MissileProfile profile, MissileLaunch launch)
+    {
+        const int runs = 20;
+        MissileFlight.TimeOfFlight(profile, launch);
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < runs; i++)
+        {
+            MissileFlight.TimeOfFlight(profile, launch);
+        }
+
+        return (GC.GetAllocatedBytesForCurrentThread() - before) / runs;
     }
 
     private static Dictionary<string, MissileProfile> LoadProfiles()
