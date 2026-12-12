@@ -6,7 +6,7 @@ namespace NoMapOverhaul.MapTools;
 /// <summary>
 /// Who drew the teammate's drawing under the cursor, for the label beside the cursor, so nobody can pass a drawing off as
 /// another teammate's. The name comes from the game's roster for the drawing's owner; the player's own drawings name no
-/// one. It's looked up only when the drawing under the cursor changes.
+/// one. Refresh the cached name periodically while hovering so a withdrawal takes effect.
 /// </summary>
 public sealed class DrawingAuthor
 {
@@ -17,18 +17,20 @@ public sealed class DrawingAuthor
     public const string UnknownName = "Teammate";
 
     private MapShape? _shape;
+    private int _revision;
 
-    /// <summary>The owner's name while the cursor is on a teammate's drawing, else empty. The same string until the drawing changes.</summary>
+    /// <summary>The owner's name while the cursor is on a teammate's drawing, else empty. Cached for one refresh interval.</summary>
     public string Name { get; private set; } = string.Empty;
 
     /// <param name="nameOf">The owner's name on the roster, or null when the roster doesn't have one.</param>
-    public void Hover(MapShape? shape, ReceivedDrawings received, Func<ulong, string?>? nameOf)
+    public void Hover(MapShape? shape, ReceivedDrawings received, Func<ulong, string?>? nameOf, int revision = 0)
     {
-        if (ReferenceEquals(shape, _shape))
+        if (ReferenceEquals(shape, _shape) && revision == _revision)
         {
             return;
         }
 
+        _revision = revision;
         _shape = shape;
         Name = shape == null || !received.TryFindOwner(shape, out var owner, out _) ? string.Empty
             : nameOf?.Invoke(owner) is { Length: > 0 } name ? name : UnknownName;

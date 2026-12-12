@@ -130,6 +130,7 @@ internal sealed class MapToolMenu
     private TextMeshProUGUI _rosterLabel = null!;
     private TextMeshProUGUI[] _rosterNone = null!;
     private TextMeshProUGUI[] _rosterNames = null!;
+    private TextMeshProUGUI[] _rosterLabels = null!;
     private TextMeshProUGUI[] _rosterDetails = null!;
     private OptionButton[] _rosterButtons = null!;
     private TextMeshProUGUI _rosterPageText = null!;
@@ -683,6 +684,7 @@ internal sealed class MapToolMenu
         for (var i = 0; i < _rosterButtons.Length; i++)
         {
             var row = i < plan.Roster.Count;
+            SetActive(_rosterLabels[i].gameObject, row && plan.Roster[i].Label != null);
             SetActive(_rosterNames[i].gameObject, row);
             SetActive(_rosterDetails[i].gameObject, row);
             SetActive(_rosterButtons[i].Rect.gameObject, row);
@@ -692,6 +694,12 @@ internal sealed class MapToolMenu
             }
 
             var line = plan.Roster[i];
+            if (line.Label != null)
+            {
+                _rosterLabels[i].text = line.Label;
+                _rosterLabels[i].color = HintColor;
+                PlaceLine(_rosterLabels[i], line.Name.X, line.Name.Y + RosterRowHeight, InnerWidth, LabelSize);
+            }
             _rosterNames[i].text = line.Name.Text;
             _rosterNames[i].color = line.Blocked ? Fade(HintColor, 0.45f) : HintColor;
             PlaceLine(_rosterNames[i], line.Name.X, line.Name.Y, textWidth, line.Name.Size);
@@ -984,14 +992,19 @@ internal sealed class MapToolMenu
         _rosterPrevious = NewStep(main, "PlayersPrevious", MenuCommand.StepPlayers, -1);
         _rosterNext = NewStep(main, "PlayersNext", MenuCommand.StepPlayers, 1);
         _rosterNames = new TextMeshProUGUI[PlayerRoster.PageSize];
+        _rosterLabels = new TextMeshProUGUI[PlayerRoster.PageSize];
         _rosterDetails = new TextMeshProUGUI[PlayerRoster.PageSize];
         _rosterButtons = new OptionButton[PlayerRoster.PageSize];
         for (var i = 0; i < PlayerRoster.PageSize; i++)
         {
             var index = i;
             _rosterNames[i] = NewText(main, string.Empty, NameSize, FontStyles.Normal, TextAlignmentOptions.Left);
+            _rosterLabels[i] = NewText(main, string.Empty, LabelSize, FontStyles.Normal, TextAlignmentOptions.Left);
+            _rosterLabels[i].enableAutoSizing = true;
+            _rosterLabels[i].fontSizeMin = 6f;
+            _rosterLabels[i].fontSizeMax = LabelSize;
             _rosterDetails[i] = NewText(main, string.Empty, LabelSize, FontStyles.Normal, TextAlignmentOptions.Left);
-            foreach (var text in new[] { _rosterNames[i], _rosterDetails[i] })
+            foreach (var text in new[] { _rosterNames[i], _rosterDetails[i], _rosterLabels[i] })
             {
                 text.richText = false; // a player's name shows as written
                 text.overflowMode = TextOverflowModes.Ellipsis;

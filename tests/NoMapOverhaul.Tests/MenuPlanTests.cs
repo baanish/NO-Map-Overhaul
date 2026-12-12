@@ -354,6 +354,12 @@ internal static class MenuPlanTests
         ExpectNear(plan.AtcTop, 533f, "ATC mode row");
         ExpectNear(plan.Bottom, 581f, "bottom");
 
+        var labelled = MenuPlan.Body("", Array.Empty<string>(), "Sharing with 3 teammates.", Channels("viper"),
+            Channels("guard"), Measure, new[] { new RosterRow(1, "Goose", "broadcasts alpha", false, "A  B"), Row(2, "Other") });
+        Expect(labelled.Roster[0].Label == "Self-chosen: A  B" && labelled.Roster[0].Name.Text == "Goose",
+            "preserve both the original persona and literal label");
+        ExpectNear(labelled.Roster[1].Name.Y, 413f, "leave room for a separate label");
+
         var nobody = MenuPlan.Body(string.Empty, Array.Empty<string>(), "Sharing with 3 teammates.", Channels("viper", "flight", "squadron"),
             Channels("guard"), Measure, Array.Empty<RosterRow>());
         Expect(nobody.Roster.Count == 0 && nobody.RosterNone.Count == 1, "expected only the none line");

@@ -76,6 +76,15 @@ public sealed class Plugin : BaseUnityPlugin
     private Aircraft? _checkedAircraft;
     private bool _checkedIsHelicopter;
 
+    /// <summary>Optional lookup for Client Side Renamer's picker only. Never use as a player name resolver.</summary>
+    public string? PickerDisplayName(ulong steamId)
+    {
+        if (_sharing == null || steamId == 0 || !SteamManager.ClientInitialized) return null;
+        if (Steamworks.SteamUser.GetSteamID().m_SteamID != steamId) return _sharing.TeammateName(steamId);
+        var own = PeerDisplayName.Normalize(_settings.MyDisplayName.Value);
+        return own.Length > 0 ? StringHelper.ProfanityFilter(own) : null;
+    }
+
     private void Awake()
     {
         StopOldPlugin();

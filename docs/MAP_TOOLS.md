@@ -174,7 +174,7 @@ Drawings only use what your side knows. A drawing on a unit follows it only wher
 
 Drawings show on the full map and on the minimap. Turn off **Show on minimap** to keep the minimap clear. They sit under the game's unit icons, so they never hide a unit.
 
-On the full map, point at a teammate's drawing, with the tools menu open or closed, and the name of whoever drew it shows beside the cursor, such as `Maverick`. It's the name the game shows for that player, so a drawing can't pass as someone else's. Your own drawings name no one. A drawing whose owner the game can't name, because Steam hasn't sent their name yet or they've just left, reads `Teammate`. Near the map's right or bottom edge the name moves to the cursor's other side.
+On the full map, point at a teammate's drawing, with the tools menu open or closed, and the Steam name of whoever drew it shows beside the cursor, such as `Maverick`. It comes straight from Steam, so a drawing can't pass as someone else's. Your own drawings name no one. A drawing whose owner Steam hasn't named yet shows their SteamID64. A teammate's [display name](SHARING_GUIDE.md#display-names), when you show them, follows in brackets. Near the map's right or bottom edge the name moves to the cursor's other side.
 
 In the 3D view, a measurement's label shows at the arrowhead, a note shows on its unit or on the ground at its spot, the next two waypoints show with their distance and bearing, and each circle shows as a ring. They hide with the HUD and while the map is open. Labels on one point, such as a measurement and a note on the same contact, stack downward from it with the measurement on top.
 

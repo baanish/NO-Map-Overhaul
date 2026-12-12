@@ -10,6 +10,7 @@ public sealed class DrawingPeer
     private readonly SharedMissionEpoch _epoch;
     private readonly string[] _localReceiveOnlyChannels;
     private readonly string[] _localBroadcastChannels;
+    internal PeerDisplayName Name { get; private set; } = new();
     private Guid _candidate;
     private uint _lastSequence;
     private uint _lastDeleteSequence;
@@ -112,6 +113,7 @@ public sealed class DrawingPeer
                 RemoteChannels = Array.Empty<string>();
                 RemoteBroadcastChannels = Array.Empty<string>();
                 IsReady = false;
+                Name = new PeerDisplayName();
                 _lastSequence = 0;
                 _lastDeleteSequence = 0;
                 _sentShapeIds.Clear();
@@ -173,6 +175,17 @@ public sealed class DrawingPeer
         _lastDeleteSequence = packet.Sequence;
         return true;
     }
+
+    internal DrawingPacket? NameUpdate(string value, double now) =>
+        IsReady && Name.Due(value, now, out var sequence)
+            ? new DrawingPacket(DrawingPacketKind.DisplayName, _epoch, LocalSession, RemoteSession, sequence,
+                Array.Empty<string>(), Array.Empty<MapShape>(), displayName: value)
+            : null;
+
+    internal bool ReceiveName(DrawingPacket packet, double now, bool show) =>
+        IsReady && packet.Kind == DrawingPacketKind.DisplayName && packet.Epoch.Equals(_epoch) &&
+        packet.SenderSession == RemoteSession && packet.RecipientSession == LocalSession &&
+        Name.Accept(packet.Sequence, packet.DisplayName, now, show);
 
     private DrawingPacket Handshake(DrawingPacketKind kind, Guid recipient, uint sequence = 0) =>
         new(kind, _epoch, LocalSession, recipient, sequence, (string[])_localReceiveOnlyChannels.Clone(), Array.Empty<MapShape>(),

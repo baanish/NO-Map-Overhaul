@@ -2,9 +2,23 @@
 
 To set sharing up with your flight, read the [sharing guide](SHARING_GUIDE.md). This page is the technical reference: how channels route drawings, the network design and its security checks, and every limit.
 
-Sharing sends map drawings, including ones attached to units, to compatible Steam teammates. It starts off. Both clients need a build that speaks protocol version 11, which shares runway choices independently of drawing channels. Earlier builds can't pair, and the status line shows such a teammate as on another version. [Testing](TESTING.md) records the two-PC checks.
+Sharing sends map drawings, including ones attached to units, to compatible Steam teammates. It starts off. Both clients need a build that speaks protocol version 12, which adds optional display names. Earlier builds can't pair, and the status line shows such a teammate as on another version. [Testing](TESTING.md) records the two-PC checks.
 
 An opposing faction never receives drawings, even if it uses the same channel names. Spectators don't receive drawings in 0.6.0. Sharing works on player-hosted and Steam dedicated servers. UDP sessions stay local-only. The client-only build has no cross-faction or host override.
+
+## Optional display names
+
+A player can pick a display name for teammates to see beside their Steam name. Three settings in **F1 → Map Tools / Sharing** control it, and both switches start off:
+
+- **My display name**: 1 to 24 ASCII letters, digits, spaces, hyphens or underscores. Leading and trailing spaces are trimmed. Names don't have to be unique, which is why they always show beside the Steam name and never replace it.
+- **Send my display name**: with sharing on, sends the name to every paired teammate on a compatible build, whether or not you share a channel. Clearing the name, making it invalid or turning this off withdraws it.
+- **Show teammate display names**: with sharing on, shows teammates' names under **Players** and beside the drawing owner's name, marked as self-chosen.
+
+Teammates' names are never saved. The game's profanity filter applies to them, and a blocked player's name doesn't show. Names travel only over Steam sessions, so UDP sessions don't send them.
+
+Owner names on drawings and under **Players** come from Steam (the SteamID64 when Steam has no name yet), not from the game's player list, so a mod that renames players can't make a drawing pass as someone else's. Other mods can read the names through the plugin instance's `PickerDisplayName(ulong steamId)`, meant for a player picker, never as a player's identity. It returns your own valid name even with sending off, a teammate's name while it would show, or null.
+
+On the wire, protocol 12 keeps packet kinds 1 to 4 and adds kind 6, display name. It uses the paired header with its own increasing nonzero sequence, then a 16-bit byte count and the ASCII text. Zero bytes withdraw the name. The authenticated Steam sender identifies the player, and no player ID travels in the payload. A client sends on pairing, coalesces changes for two seconds and refreshes every five seconds. A withdrawal can go at once. A received name expires 15 seconds after its last refresh and clears on a team or session change. Name packets never keep a pairing alive.
 
 ## Channels and ownership
 
@@ -16,7 +30,7 @@ New drawings start on the first Broadcast channel. With the full map open, the d
 
 With an empty Broadcast list, new drawings stay local. Runway picks, runways in use and emergency status reach teammates even with both lists empty. A receive-only player sees subscribed drawings without sending any. Drawings on channels you no longer broadcast stay yours but stop being shared. Changing teams makes all earlier drawings local-only, including anything undo or redo can restore. Leaving the mission discards drawings and history.
 
-Received drawings never enter the local drawing store. On the full map, pointing at one names its owner beside the cursor, from the game's player roster (see [where drawings show](MAP_TOOLS.md#where-drawings-show)).
+Received drawings never enter the local drawing store. On the full map, pointing at one names its owner beside the cursor, by their Steam name (see [where drawings show](MAP_TOOLS.md#where-drawings-show)).
 
 The Eraser and right click can ask the original owner to erase a received drawing when both players broadcast its channel. The highlight also checks the owner's advertised lists and current request cooldown. The drawing stays visible until its owner publishes the deletion. A successful send isn't the owner's confirmation. After the erase, redraw a replacement on that Broadcast channel. Receive-only channels stay read-only, and a visible read-only drawing under the cursor blocks erasing a local drawing directly beneath it. Drawings with zero alpha don't take eraser hits.
 

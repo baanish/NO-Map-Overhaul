@@ -7,8 +7,9 @@ namespace NoMapOverhaul.Sharing;
 /// <summary>One player on the Tools menu's PLAYERS roster: who, what they do on this side's channels, and whether they're blocked.</summary>
 internal readonly struct RosterRow
 {
-    public RosterRow(ulong id, string name, string detail, bool blocked)
+    public RosterRow(ulong id, string name, string detail, bool blocked, string? label = null)
     {
+        Label = label;
         Id = id;
         Name = name;
         Detail = detail;
@@ -17,6 +18,8 @@ internal readonly struct RosterRow
 
     /// <summary>The player's Steam ID, which a block is kept by.</summary>
     public ulong Id { get; }
+
+    public string? Label { get; }
 
     public string Name { get; }
 
@@ -28,8 +31,7 @@ internal readonly struct RosterRow
 
 /// <summary>
 /// The Tools menu's PLAYERS roster: every teammate whose sharing session is paired, so one still pairing doesn't show.
-/// It reads what sharing already knows, the channel lists each advertised in the handshake, so nothing new goes over the
-/// wire. A blocked player stays on it, with Unblock, for as long as they stay paired.
+/// Channel lists come from the handshake. Optional self-chosen labels never affect ordering or identity. A blocked player stays on it, with Unblock, for as long as they stay paired.
 /// </summary>
 internal static class PlayerRoster
 {
@@ -45,7 +47,7 @@ internal static class PlayerRoster
     /// <param name="nameOf">A teammate's name on the game's roster, or null when the roster doesn't have one.</param>
     public static List<RosterRow> Rows(string drawingChannel, IReadOnlyList<string> broadcast, IReadOnlyList<string> receive,
         IEnumerable<(ulong Id, bool Live, IReadOnlyList<string> Broadcast, IReadOnlyList<string> Receive)> peers,
-        Func<ulong, string?> nameOf, Func<ulong, bool> blocked)
+        Func<ulong, string?> nameOf, Func<ulong, bool> blocked, Func<ulong, string?>? labelOf = null)
     {
         var rows = new List<(RosterRow Row, bool OnChannel)>();
         foreach (var peer in peers)
@@ -58,7 +60,7 @@ internal static class PlayerRoster
             var name = nameOf(peer.Id) is { Length: > 0 } known ? known : DrawingAuthor.UnknownName;
             var isBlocked = blocked(peer.Id);
             var detail = isBlocked ? BlockedDetail : Detail(broadcast, receive, peer.Broadcast, peer.Receive);
-            rows.Add((new RosterRow(peer.Id, name, detail, isBlocked),
+            rows.Add((new RosterRow(peer.Id, name, detail, isBlocked, isBlocked ? null : labelOf?.Invoke(peer.Id)),
                 !isBlocked && drawingChannel.Length > 0 && Contains(peer.Broadcast, drawingChannel)));
         }
 
