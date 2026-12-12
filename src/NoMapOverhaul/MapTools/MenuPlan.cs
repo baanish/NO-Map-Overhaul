@@ -227,7 +227,7 @@ internal static class MenuPlan
     public const float BandHeight = 48f;
 
     /// <summary>The body's bottom edge when it shows the channel editor instead of a tool.</summary>
-    public const float ChannelsBottom = 392f;
+    public const float ChannelsBottom = 476f;
 
     /// <summary>The size of a tool name or channel name.</summary>
     public const float NameSize = 13f;
@@ -464,9 +464,9 @@ internal static class MenuPlan
             return ShareState.Off;
         }
 
-        if (!drawsToChannel)
+        if (!drawsToChannel && receives)
         {
-            return receives ? ShareState.ReceiveOnly : ShareState.Off;
+            return ShareState.ReceiveOnly;
         }
 
         return connected ? ShareState.On : ShareState.Waiting;

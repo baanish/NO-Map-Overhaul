@@ -8,7 +8,7 @@ This guide is for players. [Sharing](SHARING.md) is the technical reference: the
 
 Everyone in the flight does this:
 
-1. Install NO Map Overhaul 0.6.0, and join the same side in a Steam multiplayer game.
+1. Install NO Map Overhaul 0.7.0, and join the same side in a Steam multiplayer game.
 2. Open the full map and press `H` to open the tools menu. The band along its top reads `DRAW TO Local`. Click **Channels**, near the bottom of the menu.
 3. In **Broadcast**, type the flight's channel name, such as `viper`. Click **Sharing: Off** so it reads **Sharing: On**, then click **Apply**.
 4. The band now reads `DRAW TO viper` and `SHARING ON`. Draw something, and it shows on your flight's maps once your games pair. To check, read the status under **Sharing** in the menu: `Broadcast: viper. Sharing with 3 teammate(s).`
@@ -34,7 +34,9 @@ You have two lists of channel names:
 - **Broadcast** channels are your working channels. Your new drawings go to one of them, you see teammates' drawings on all of them, and you can erase a teammate's drawing on a channel you both broadcast.
 - **Receive only** channels are ones you want to watch. You see their drawings but can't draw on them or erase anything on them.
 
-A teammate's drawing reaches you when its channel is in their Broadcast list and in either of your lists. With an empty Broadcast list, your drawings stay on your own map, and you only watch.
+A teammate's drawing reaches you when its channel is in their Broadcast list and in either of your lists. With an empty Broadcast list, new drawings stay on your own map.
+
+With sharing on and both lists empty, the band reads `DRAW TO Local` and shows `WAITING` or `SHARING ON`. Your emergencies still go to every paired teammate, and your runway picks to teammates in ATC mode. To stop both, turn **Sharing** off and stop any multiplayer perf test.
 
 ### Example: a squadron with a lead and two flights
 
@@ -118,7 +120,7 @@ Sharing works on player-hosted games and on Steam dedicated servers, such as the
 
 Servers running in UDP mode can't share, because the mod needs each player's Steam identity. There the status line stays on `Waiting for a Steam team session.`
 
-Everyone who shares needs 0.6.0. Players still on a 0.6.0 beta pair with it too: beta 5 or later on a dedicated server, beta 3 or later on a player-hosted game.
+Players on 0.7.0 can't pair with players on 0.6.1 or earlier, or on a 0.7.0 beta. In 0.6 you needed at least one channel to pair.
 
 ## Privacy
 
@@ -132,12 +134,12 @@ Everyone who shares needs 0.6.0. Players still on a 0.6.0 beta pair with it too:
 
 ### What the status line means
 
-The status line sits under **Sharing** in the tools menu, and on the Channels page. It starts with where your drawings go (`Broadcast: viper.`, `Receive only.`, or `Local.` with an error), then one of these:
+The status line sits under **Sharing** in the tools menu, and on the Channels page. It starts with where your drawings go (`Broadcast: viper.`, `Receive only.`, or `Local.`), then one of these:
 
 | Status | What it means |
 | --- | --- |
 | `Sharing off.` | Click the switch beside **Sharing** in the menu so it reads **On**. |
-| `Waiting for a Steam team session.` | You're not yet on a side in a Steam multiplayer mission, the mission is still loading, or the server runs in UDP mode. It also shows while both your channel lists are empty. |
+| `Waiting for a Steam team session.` | You're not yet on a side in a Steam multiplayer mission, the mission is still loading, or the server runs in UDP mode. |
 | `Waiting for teammates with sharing enabled.` | Your game is looking, but no teammate has answered yet. |
 | `Sharing with 3 teammate(s).` | Your game has paired with three teammates. Whether you see their drawings depends on your channels. |
 | `2 teammate(s) on another NO Map Overhaul version.` | Those two run a version that can't pair with yours. |
@@ -150,10 +152,9 @@ The status line sits under **Sharing** in the tools menu, and on the Channels pa
 Work down this list with the teammate who doesn't pair:
 
 1. Both of you are on the same side, in the same Steam multiplayer mission.
-2. Both of you have 0.6.0 installed. Check that the mod loaded (see the [install guide](INSTALL.md)).
+2. Both of you have 0.7.0 installed. Check that the mod loaded (see the [install guide](INSTALL.md)).
 3. Both of you have the switch beside **Sharing** in the menu set to **On**.
-4. Both of you have at least one channel listed. A player with both lists empty doesn't share at all.
-5. Pairing starts when the second of you turns sharing on. Check the status line again after a few seconds.
+4. Pairing starts when the second of you turns sharing on, even with both lists empty. Check the status line again after a few seconds.
 
 If the status line says you're sharing with them but their drawings don't show, compare channels. Their drawing's channel must be in their Broadcast list and in one of yours. Also check what their drawing is on: a drawing on a unit your side has never seen stays hidden.
 

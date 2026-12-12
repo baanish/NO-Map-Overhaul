@@ -70,7 +70,7 @@ internal sealed class MapToolHost
     private string? _broadcastConfiguration;
     private string? _receiveConfiguration;
     private PerfSharing? _configuredPerf;
-    private (string Channel, string Error, bool Enabled, string Transport, bool Atc) _sharingStatusKey;
+    private (string Channel, bool Receives, string Error, bool Enabled, string Transport, bool Atc) _sharingStatusKey;
     private string _sharingStatus = string.Empty;
     private List<RosterRow>? _roster;
     private string _rosterChannel = string.Empty;
@@ -777,13 +777,15 @@ internal sealed class MapToolHost
 
     private string ChannelStatus()
     {
-        var key = (_store.DrawingChannel, ChannelError, _settings.MapSharingEnabled.Value, SharingStatus, AtcMode);
+        var receives = ReceiveChannels.Names.Count > 0;
+        var key = (_store.DrawingChannel, receives, ChannelError, _settings.MapSharingEnabled.Value, SharingStatus, AtcMode);
         if (key != _sharingStatusKey || _sharingStatus.Length == 0)
         {
             _sharingStatusKey = key;
+            var status = _settings.MapSharingEnabled.Value ? SharingStatus : "Sharing off.";
             _sharingStatus = !ChannelsValid ? "Local. " + ChannelError
-                : _store.DrawingChannel.Length == 0 ? "Receive only. " + (_settings.MapSharingEnabled.Value ? SharingStatus : "Sharing off.")
-                : (AtcMode ? "ATC mode. " : string.Empty) + "Broadcast: " + _store.DrawingChannel + ". " + (_settings.MapSharingEnabled.Value ? SharingStatus : "Sharing off.");
+                : _store.DrawingChannel.Length == 0 ? (receives ? "Receive only. " : "Local. ") + status
+                : (AtcMode ? "ATC mode. " : string.Empty) + "Broadcast: " + _store.DrawingChannel + ". " + status;
         }
 
         return _sharingStatus;
