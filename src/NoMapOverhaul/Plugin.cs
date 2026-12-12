@@ -476,29 +476,13 @@ public sealed class Plugin : BaseUnityPlugin
     private void ShareEmergency(Aircraft? aircraft)
     {
         var emergency = _ownEmergency.Read(aircraft);
-        var kept = _mapTools.OwnEmergency;
-        if (aircraft == null || emergency == Emergency.None)
+        var id = aircraft == null || emergency == Emergency.None ? 0 : aircraft.persistentID.Id;
+        _mapTools.SetEmergency(EmergencyStatus.Update(_mapTools.OwnEmergency, _approaches.ToolsShown, id,
+            emergency, _mapTools.Context.Color, out var change));
+        if (change != null)
         {
-            if (kept != null)
-            {
-                Logger.LogInfo($"Emergency {EmergencyRules.BlockLine(kept.Emergency)} cleared.");
-                _mapTools.SetEmergency(null);
-            }
-
-            return;
+            Logger.LogInfo(change);
         }
-
-        var id = aircraft.persistentID.Id;
-        if (kept != null && kept.Emergency == emergency && kept.Aircraft.UnitId == id)
-        {
-            return;
-        }
-
-        Logger.LogInfo($"Emergency {EmergencyRules.BlockLine(emergency)} sent for unit {id}.");
-        _mapTools.SetEmergency(new EmergencyStatus(new MapPoint(default, id), emergency, _mapTools.Context.Color)
-        {
-            Id = EmergencyStatus.ShapeId, Channel = EmergencyStatus.ChannelName,
-        });
     }
 
     /// <summary>

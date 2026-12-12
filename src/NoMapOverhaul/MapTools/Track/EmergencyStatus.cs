@@ -131,6 +131,34 @@ public sealed class EmergencyStatus : MapShape
     /// <summary>Never <see cref="Emergency.None"/>: with no emergency nothing is sent.</summary>
     public Emergency Emergency { get; }
 
+    internal static EmergencyStatus? Update(EmergencyStatus? kept, bool toolsShown, uint id, Emergency emergency,
+        ShapeColor color, out string? change)
+    {
+        change = null;
+        if (!toolsShown)
+        {
+            return null;
+        }
+
+        if (emergency == Emergency.None)
+        {
+            if (kept != null)
+            {
+                change = $"Emergency {EmergencyRules.BlockLine(kept.Emergency)} cleared.";
+            }
+
+            return null;
+        }
+
+        if (kept != null && kept.Emergency == emergency && kept.Aircraft.UnitId == id)
+        {
+            return kept;
+        }
+
+        change = $"Emergency {EmergencyRules.BlockLine(emergency)} active for unit {id}.";
+        return new EmergencyStatus(new MapPoint(default, id), emergency, color) { Id = ShapeId, Channel = ChannelName };
+    }
+
     public override void Draw(IMapCanvas canvas)
     {
     }
