@@ -93,6 +93,17 @@ Its seven offline cases cover owned, foreign, invalid, and terminal callbacks. I
 
 The suite doesn't start Unity or the game. It doesn't cover drawing, map scale, font borrowing, input handling, 3D label stacking, the perf test switching the mod and map, or game-version compatibility.
 
+## In-game checks for the 0.7.0 release
+
+NO-Agentic-Framework ran these on 2026-12-11, game build 26327221, on the release's code. Each fix ran before and after, in single player, in two game instances on one PC, or in a Steam session between two PCs. They add evidence, but the owner's own check of how things look still decides.
+
+- **Sharing status with both channel lists empty.** With sharing on and no session, the menu read `WAITING` and `Local. Waiting for a Steam team session.`, where the build before read `SHARING OFF` and `Receive only.`
+- **Runway choices without a drawing channel.** Over Steam, with `viper` in both lists on both PCs and `atc` in neither, a pilot's runway pick, a pen line and its undo reached the controller. A controller with ATC mode on and `atc` in neither list sent Sandrift 18 in use, and the pilot, with both lists empty, received it. A controller broadcasting only `viper` no longer received the pilot's `atc` drawing. Both PCs logged protocol 11.
+- **Version warning.** Against a teammate on 0.7.0 beta 7, the warning led the sharing status before and after a channel change, with Broadcast set, with only a Receive only channel, and with both lists empty. The channel and the connection state showed with it in all four cases, over three lines.
+- **Emergencies with the map tools off.** A damaged aircraft with the tools hidden logged no emergency send lines until the tools showed. Over Steam, a pilot's `PAN PAN` reached the other PC's track block in red, and leaving the aircraft cleared it there. A client's own emergency wasn't checked, because the framework can't damage a joined player's aircraft.
+- **Runway refresh allocations.** Seven 5 s windows in single player showed the same allocation and map refresh time as the build before. Single player has no runway in use, so the saving itself is covered by unit test only.
+- **Teammate roster.** Over Steam the host counted one eligible teammate while the other PC was in the session and none after it left.
+
 ## Automated in-game checks for the 0.7.0 prototype
 
 Unless noted, these checks ran on 2026-12-02, game build 26327221, at 2560x1440.
