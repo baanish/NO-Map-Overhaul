@@ -23,6 +23,21 @@ public sealed class SampledCurve
         _step = (to - from) / (values.Length - 1);
     }
 
+    /// <summary>The input where the curve first reaches its highest value.</summary>
+    public float PeakAt()
+    {
+        var peak = 0;
+        for (var i = 1; i < _values.Length; i++)
+        {
+            if (_values[i] > _values[peak])
+            {
+                peak = i;
+            }
+        }
+
+        return _from + peak * _step;
+    }
+
     public static SampledCurve Sample(float from, float to, int count, Func<float, float> curve)
     {
         var values = new float[count];
@@ -184,6 +199,26 @@ public static class MissileFlight
     public const int GameStepsPerStep = 2;
 
     /// <summary>
+    /// The coarse step a shot is flown at, in seconds, and the fine one it takes for the first second, while the motor
+    /// lights and the guidance wakes, and for the last two, while the missile makes its last turn. An estimate takes 30 to
+    /// 100 steps. At 0.5 s every recorded launch stays within tolerance of the time it flew, the long AAM-29 shot 1.5 s
+    /// long; at 1 s the 10 s IRM-S2 shot falls out of it.
+    /// </summary>
+    public const float CoarseStep = 0.5f;
+
+    /// <inheritdoc cref="CoarseStep"/>
+    public const float FineStep = 0.1f;
+
+    /// <inheritdoc cref="CoarseStep"/>
+    public const float FineFirstSeconds = 1f;
+
+    /// <inheritdoc cref="CoarseStep"/>
+    public const float FineLastSeconds = 2f;
+
+    /// <summary>How long the settled nose takes to close most of the way on where the controller would hold it, standing in for the controller's own lag.</summary>
+    private const float NoseLagSeconds = 0.3f;
+
+    /// <summary>
     /// The closest pass that counts as a hit. The game's fuses act once the missile is within a quarter second of flight
     /// of the target and about to pass it (<c>Missile.ProxyFuse</c>); a missile that guides passes within metres, one
     /// that can't make the turn passes wide.
@@ -265,7 +300,7 @@ public static class MissileFlight
     {
         private readonly MissileProfile _m;
         private readonly MissileLaunch _launch;
-        private readonly float _dt;
+        private float _dt;
         private readonly float[] _fuel;
         private readonly float[] _delay;
         private Vector3 _pos;
@@ -316,7 +351,28 @@ public static class MissileFlight
             _speed = _vel.Length();
             _finArea = 0.1f * missile.FinArea;
             _loft = missile.LoftAmount;
+            _maxNoseLead = missile.Lift.PeakAt();
             InitializeSeeker();
+        }
+
+        /// <summary>Flown at <see cref="CoarseStep"/> with settled steering rather than a physics step at a time with the game's controller.</summary>
+        private readonly bool _coarse = true;
+
+        /// <summary>Whether the missile was closing on the target after the last step: a coarse step can carry it from closing to past the fuse's reach, and the pass still counts.</summary>
+        private bool _closing;
+
+        /// <summary>How fast the settled nose is turning, in radians a second.</summary>
+        private float _noseRate;
+
+        /// <summary>How far the settled nose may lead the flight path: the angle of attack of the missile's most lift.</summary>
+        private readonly float _maxNoseLead;
+
+        /// <summary>Seconds to the target at the current closing speed.</summary>
+        private float TimeToGo()
+        {
+            var to = _target - _pos;
+            var closing = Vector3.Dot(Normalized(to), _vel - _launch.TargetVelocity);
+            return to.Length() / MathF.Max(closing, 1f);
         }
 
         private Vector3 Up => Vector3.Cross(_forward, _right);
@@ -330,9 +386,14 @@ public static class MissileFlight
 
         public float? Run()
         {
-            var steps = (int)(MaxSeconds / _dt);
-            for (var i = 0; i < steps; i++)
+            var fine = _coarse ? FineStep : _dt;
+            while (_time < MaxSeconds)
             {
+                if (_coarse)
+                {
+                    _dt = _time < FineFirstSeconds || TimeToGo() < FineLastSeconds ? fine : CoarseStep;
+                }
+
                 MotorThrust(out var thrust);
                 _speed = _vel.Length();
                 _time += _dt;
@@ -345,13 +406,24 @@ public static class MissileFlight
                 }
 
                 Seek();
-                var inputs = Steering();
-                Integrate(thrust, inputs);
+                if (_coarse)
+                {
+                    SteerSettled();
+                    Integrate(thrust, default);
+                }
+                else
+                {
+                    var inputs = Steering();
+                    Integrate(thrust, inputs);
+                }
+
                 _target += _launch.TargetVelocity * _dt;
 
                 var offset = _pos - _target;
                 var relative = _vel - _launch.TargetVelocity;
-                if (Vector3.Dot(relative, offset) > 0f && offset.Length() < MathF.Max(_speed * 0.25f, HitWithinMeters))
+                var wasClosing = _closing;
+                _closing = Vector3.Dot(relative, offset) <= 0f;
+                if (!_closing && ((_coarse && wasClosing) || offset.Length() < MathF.Max(_speed * 0.25f, HitWithinMeters)))
                 {
                     return ClosestPass(offset, relative, out var after) <= HitWithinMeters ? _time - after : null;
                 }
@@ -376,6 +448,12 @@ public static class MissileFlight
         /// <summary><c>Missile.MotorThrust</c> and <c>Missile.Motor.Thrust</c>: the stage's delay counts down first, a spent stage hands over on the next step, and thrust stops above the stage's top speed.</summary>
         private void MotorThrust(out Vector3 force)
         {
+            if (_coarse)
+            {
+                MotorThrustOverStep(out force);
+                return;
+            }
+
             force = Vector3.Zero;
             if (_stage >= _fuel.Length)
             {
@@ -407,6 +485,51 @@ public static class MissileFlight
             }
 
             _engineThrust = motor.Thrust;
+        }
+
+        /// <summary>
+        /// <see cref="MotorThrust"/> over a long step: each stage's burn for the part of the step it burns, its ignition
+        /// delay counted down within the step, and one physics step without thrust at each hand-over, as in game. The force
+        /// gives the step the rocket equation's change in speed at the mass the step ends with.
+        /// </summary>
+        private void MotorThrustOverStep(out Vector3 force)
+        {
+            var left = _dt;
+            var speedGain = 0f;
+            _engineThrust = 0f;
+            while (left > 0f && _stage < _fuel.Length)
+            {
+                var motor = _m.Motors[_stage];
+                if (_fuel[_stage] <= 0f)
+                {
+                    _stage++;
+                    left -= _launch.Step;
+                    continue;
+                }
+
+                if (_delay[_stage] > 0f)
+                {
+                    var wait = MathF.Min(_delay[_stage], left);
+                    _delay[_stage] -= wait;
+                    left -= wait;
+                    continue;
+                }
+
+                var rate = motor.FuelMass / motor.BurnTime;
+                var burnTime = MathF.Min(left, _fuel[_stage] / rate);
+                _fuel[_stage] = burnTime < left ? 0f : _fuel[_stage] - rate * burnTime;
+                var massBefore = _mass;
+                _mass -= rate * burnTime;
+                if (_speed < motor.TopSpeed)
+                {
+                    speedGain += motor.Thrust / rate * MathF.Log(massBefore / _mass);
+                }
+
+                _engineThrust = motor.Thrust;
+                left -= burnTime;
+            }
+
+            force = speedGain * _mass / _dt * _forward;
         }
 
         private bool EngineOn => _engineThrust > 0f;
@@ -723,6 +846,37 @@ public static class MissileFlight
             return new Vector2(Clamp(output.X, -1f, 1f), Clamp(output.Y, -1f, 1f));
         }
 
+        /// <summary>
+        /// Where the game's steering controller settles the nose, for steps too long for the controller itself, which
+        /// overshoots and swings at them: on the aim point, or, once on target, where the blend of nose and flight path the
+        /// controller steers points at it. The nose turns there no faster than the turn-rate and g limits allow, gathering
+        /// speed at the controller's torque, and lags it by <see cref="NoseLagSeconds"/>.
+        /// </summary>
+        private void SteerSettled()
+        {
+            var toAim = Normalized(_aim - _pos);
+            var velocity = Normalized(_vel);
+            if (!_reachedOnTarget && _time > 2f && AngleBetween(toAim, _forward) < 10f * Deg2Rad)
+            {
+                _reachedOnTarget = true;
+            }
+
+            var want = _reachedOnTarget ? Normalized(2f * Vector3.Dot(toAim, velocity) * toAim - velocity) : toAim;
+            want = RotateTowards(velocity, want, _maxNoseLead);
+            var limit = _m.MaxAngularSpeed;
+            if (_m.MaxTurnRateDegrees > 0f || _m.GLimit > 0f)
+            {
+                limit = MathF.Min(limit, MathF.Min(_m.MaxTurnRateDegrees * Deg2Rad, 9.81f * _m.GLimit / MathF.Max(_speed, 1f)));
+            }
+
+            want = Normalized(_forward + (want - _forward) * (1f - MathF.Exp(-_dt / NoseLagSeconds)));
+            var angle = AngleBetween(_forward, want);
+            _noseRate = MathF.Min(MathF.Min(limit, _noseRate + _m.Torque * _dt), MathF.Sqrt(2f * _m.Torque * angle));
+            _forward = RotateTowards(_forward, want, _noseRate * _dt);
+            _right = RightOf(_forward, _right);
+            _angularVelocity = Vector3.Zero;
+        }
+
         /// <summary><c>Vector3.RotateTowards</c> for unit vectors: turn <paramref name="from"/> toward <paramref name="to"/> by at most <paramref name="maxRadians"/>.</summary>
         private static Vector3 RotateTowards(Vector3 from, Vector3 to, float maxRadians)
         {
@@ -750,8 +904,19 @@ public static class MissileFlight
             var angleOfAttack = AngleBetween(_forward, air);
             var density = _m.AirDensity[_pos.Y * 0.001f];
             var liftDirection = Normalized(Vector3.Cross(Vector3.Cross(_forward, air), air));
-            var lift = liftDirection * (_m.Lift[angleOfAttack] * density * airSquared * -0.5f * _finArea);
-            var drag = -Normalized(air) * (_m.Drag[angleOfAttack] * density * airSquared * 0.5f * _finArea);
+            var liftForce = _m.Lift[angleOfAttack] * density * airSquared * -0.5f * _finArea;
+            var dragAngle = angleOfAttack;
+            if (_coarse && angleOfAttack > 1e-4f)
+            {
+                var airSpeed = MathF.Sqrt(airSquared);
+                var x = MathF.Abs(liftForce) / _mass / airSpeed / angleOfAttack * _dt;
+                var follow = x > 1e-4f ? 1f - MathF.Exp(-x) : x;
+                liftForce = Math.Sign(liftForce) * angleOfAttack * follow * airSpeed / _dt * _mass;
+                dragAngle = x > 1e-4f ? angleOfAttack * follow / x : angleOfAttack;
+            }
+
+            var lift = liftDirection * liftForce;
+            var drag = -Normalized(air) * (_m.Drag[dragAngle] * density * airSquared * 0.5f * _finArea);
             if (_m.SupersonicDrag > 0f)
             {
                 var sound = MathF.Max(-0.005f * _pos.Y + 340f, 290f);
@@ -781,8 +946,9 @@ public static class MissileFlight
             }
 
             var acceleration = (thrust + lift + drag) / _mass - _m.Gravity * Vector3.UnitY;
+            var before = _vel;
             _vel = (_vel + acceleration * _dt) / (1f + _dt * _m.LinearDamping);
-            _pos += _vel * _dt;
+            _pos += (_coarse ? (before + _vel) * 0.5f : _vel) * _dt;
 
             _angularVelocity += (torque.X * _right + torque.Y * up) * _dt;
             _angularVelocity /= 1f + _dt * _m.AngularDamping;

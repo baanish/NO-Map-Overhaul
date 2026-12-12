@@ -52,7 +52,7 @@ dotnet run --project tests/NoMapOverhaul.Tests -c Release
 - formation info on hover: range, closure, and relative altitude from the offset and both velocities, closing, opening, abeam, and crossing; range, closure, and altitude text in both unit families; the ETA policy's dash below 5 kt of closure, opening, and from an hour up; and two pinned readouts;
 - the formation range limit: the exact distance cutoff, no cutoff at Unlimited, the slider's finer steps near the player, and the same limit displayed in all three distance units;
 - weapon ETA: the `BOMB` and `MSL` labels to one decimal place, the difference between an empty bomb station and the last missile in flight, and no timer for guns or a selection other than one target; the beta pre-launch estimate's `MSL ~23s` label;
-- the beta missile flight model: a straight shot matching the rocket equation, a blank when the missile slows below its self-destruct speed short of the target, longer times off the nose and shorter against a closing target, a blank against a target it can't catch; and seven launches recorded in game (two IRM-S2, two AAM-29 Scythe, one ARAD-116, two AGM-68), each predicted time pinned and within 5% (at least 0.5 s) of the time the missile flew; and the cost of one estimate, under a millisecond for the longest of those shots and under 0.2 ms for the shortest, with nothing allocated beyond the flight it starts;
+- the beta missile flight model: a straight shot matching the rocket equation, a blank when the missile slows below its self-destruct speed short of the target, longer times off the nose and shorter against a closing target, a blank against a target it can't catch; and seven launches recorded in game (two IRM-S2, two AAM-29 Scythe, one ARAD-116, two AGM-68), each predicted time pinned and within 5% (at least 0.5 s) of the time the missile flew; and the cost of one estimate, under 0.15 ms for the longest of those shots and under 0.06 ms for the shortest, with nothing allocated beyond the flight it starts;
 - sharing's security checks: a Steam ID listed twice or on another faction getting no drawings, a flooding teammate or stranger leaving the receive budget to honest teammates, and a snapshot with the wrong session or an old sequence rejected before its drawings are decoded or cached;
 - note text: line and paragraph separators and text-direction controls rejected when typed, sent, and received, and characters the font lacks shown as one question mark each, surrogate pairs included;
 - settings migration from a real 0.4.0 file, a new value winning, and dropping a removed setting;
@@ -106,12 +106,12 @@ With the setting on, a KR-67 holding 3,000 m and heading north fired at targets 
 | Missile | Target | Range | Predicted | Flew |
 | --- | --- | --- | --- | --- |
 | IRM-S2 | CI-22 flying away | 2,795 m | 4.6 s | 4.6 s |
-| IRM-S2 | CI-22 flying away | 5,700 m | 10.3 s | 10.3 s |
-| AAM-29 Scythe | CI-22 head on | 14,255 m | 13.5 s | 13.6 s |
-| AAM-29 Scythe | CI-22 head on | 34,344 m | 35.2 s | 35.6 s |
+| IRM-S2 | CI-22 flying away | 5,700 m | 10.4 s | 10.3 s |
+| AAM-29 Scythe | CI-22 head on | 14,255 m | 13.7 s | 13.6 s |
+| AAM-29 Scythe | CI-22 head on | 34,344 m | 37.1 s | 35.6 s |
 | ARAD-116 | T9K41 Boltstrike | 14,238 m | 16.7 s | 16.7 s |
-| AGM-68 | Spearhead MBT | 5,273 m | 9.7 s | 9.9 s |
-| AGM-68 | Spearhead MBT | 5,987 m | 10.2 s | 10.5 s |
+| AGM-68 | Spearhead MBT | 5,273 m | 9.8 s | 9.9 s |
+| AGM-68 | Spearhead MBT | 5,987 m | 10.3 s | 10.5 s |
 
 The ground launches were logged by range and heights alone, so the test places them straight ahead of a level aircraft. An ARAD-116 fired from about 20 km was predicted at 21.6 s and missed after 21.0 s. At a CI-22 10.7 nm ahead, the AAM-29 read `MSL ~18s` left of the marker. Switching to the IRM-S2, which the HUD called `OUT OF RANGE`, blanked it at once, and the gun left it blank. The log had no errors from the mod.
 
