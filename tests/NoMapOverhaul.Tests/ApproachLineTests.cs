@@ -33,6 +33,7 @@ internal static class ApproachLineTests
         ("marks and then numbers hide as the map zooms out", MarksHideZoomedOut),
         ("clicking near a runway end targets it and clicking again clears it", ClickTargetsAndClears),
         ("in ATC mode a click puts the end in use, and clicking it again or a right click clears it", AtcClickSetsRunwayInUse),
+        ("unchanged runway choices reuse the shared record", UnchangedRunwayChoicesReuseRecord),
         ("each airbase in ATC mode gets its own colour, the same one every refresh", AtcAirbaseColorsDiffer),
         ("ATC tracks an aircraft inside 10 nm of an airbase, by the nearest one, and drops it outside", AtcTrackRadius),
         ("ATC counts a pilot as tracked by any track on its map, its own, a teammate's or an automatic one", AtcTrackedPilots),
@@ -176,6 +177,22 @@ internal static class ApproachLineTests
         tool.OnClick(At(300, 0));
         Expect(target.Targeted is null, "expected the targeted end clicked again to clear");
         Expect(tool.Options.Count == 0, "expected no buttons with nothing targeted");
+    }
+
+    private static void UnchangedRunwayChoicesReuseRecord()
+    {
+        var sent = RunwayInUse.ForSharing(null, 1, "ATC", "Feldspar", 0, false, default);
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 1000; i++)
+        {
+            var choice = RunwayInUse.ForSharing(sent, 1, "ATC", "Feldspar", 0, false, default);
+            Expect(choice == sent, "expected the same runway record");
+        }
+
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Expect(allocated == 0, $"expected no runway allocations, got {allocated} bytes");
+        var other = RunwayInUse.ForSharing(sent, 1, "ATC", "Feldspar", 0, true, default);
+        Expect(other.Reverse && !sent.Reverse && other.Id == RunwayInUse.FirstShapeId - 1, "changing ends replaces only the choice at that slot");
     }
 
     private static void AtcClickSetsRunwayInUse()

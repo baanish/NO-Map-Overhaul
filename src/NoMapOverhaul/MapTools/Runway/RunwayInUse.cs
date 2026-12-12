@@ -30,6 +30,11 @@ public sealed class RunwayInUse : MapShape
 
     public bool Matches(string airbase, int runway, bool reverse) => Airbase == airbase && Runway == runway && Reverse == reverse;
 
+    internal static RunwayInUse ForSharing(RunwayInUse? sent, int slot, string channel, string airbase, int runway, bool reverse, ShapeColor color) =>
+        sent != null && sent.Channel == channel && sent.Matches(airbase, runway, reverse)
+            ? sent
+            : new RunwayInUse(airbase, runway, reverse, color) { Id = FirstShapeId - slot, Channel = channel };
+
     public override void Draw(IMapCanvas canvas)
     {
     }

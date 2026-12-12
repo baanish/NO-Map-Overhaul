@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using NoMapOverhaul.Airbases;
 using NoMapOverhaul.Drawing;
 using NoMapOverhaul.MapTools;
@@ -238,8 +239,17 @@ internal sealed class RunwayMapOverlay
                 RunwayNames.Painted(airbase, HeadingNumber(runway.GetDirection(reverse: true))) + RunwayNames.Mirrored(side));
     }
 
+    private static readonly ConditionalWeakTable<Airbase.Runway, string> LandSides = new();
+
     /// <summary>The side letter for landing at the runway's Start, among every runway at its airbase.</summary>
     internal static string ParallelSide(Airbase.Runway runway)
+    {
+        return runway.airbase != null && !runway.airbase.AttachedAirbase && runway.airbase.runways != null
+            ? LandSides.GetValue(runway, MeasureParallelSide)
+            : MeasureParallelSide(runway);
+    }
+
+    private static string MeasureParallelSide(Airbase.Runway runway)
     {
         var runways = runway.airbase?.runways;
         if (runways == null)

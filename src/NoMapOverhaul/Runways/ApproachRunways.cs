@@ -27,6 +27,7 @@ internal sealed class ApproachRunways : IRunwayTarget
     private string _targetedParallelSide = string.Empty;
     private bool _flipped;
     private readonly Dictionary<Airbase, Airbase.Runway.RunwayUsage> _inUse = new();
+    private readonly List<Airbase> _missingAirbases = new();
 
     public IReadOnlyList<Airbase.Runway> Runways => _runways;
 
@@ -63,7 +64,7 @@ internal sealed class ApproachRunways : IRunwayTarget
     public bool Atc { get; set; }
 
     /// <summary>The end ATC set in use at each airbase that has one. It outlives ATC mode going off, and goes with its runway.</summary>
-    public IReadOnlyDictionary<Airbase, Airbase.Runway.RunwayUsage> InUse => _inUse;
+    public Dictionary<Airbase, Airbase.Runway.RunwayUsage> InUse => _inUse;
 
     /// <summary>
     /// In ATC mode, the runway end each tracked pilot shares, by the pilot's aircraft unit ID, and whether it's off the
@@ -138,18 +139,20 @@ internal sealed class ApproachRunways : IRunwayTarget
             _targeted = null;
         }
 
-        if (_inUse.Count == 0)
+        foreach (var pair in _inUse)
         {
-            return;
-        }
-
-        foreach (var airbase in new List<Airbase>(_inUse.Keys))
-        {
-            if (!_runways.Contains(_inUse[airbase].Runway))
+            if (!_runways.Contains(pair.Value.Runway))
             {
-                _inUse.Remove(airbase);
+                _missingAirbases.Add(pair.Key);
             }
         }
+
+        foreach (var airbase in _missingAirbases)
+        {
+            _inUse.Remove(airbase);
+        }
+
+        _missingAirbases.Clear();
     }
 
     private static FlatVector Flat(UnityEngine.Transform transform)
