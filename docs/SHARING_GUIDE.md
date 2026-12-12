@@ -36,7 +36,7 @@ You have two lists of channel names:
 
 A teammate's drawing reaches you when its channel is in their Broadcast list and in either of your lists. With an empty Broadcast list, new drawings stay on your own map.
 
-With sharing on and both lists empty, the band reads `DRAW TO Local` and shows `WAITING` or `SHARING ON`. Your emergencies still go to all paired teammates and your runway picks to paired teammates on `ATC`. To stop both, turn **Sharing** off and stop any multiplayer perf test.
+With sharing on and both lists empty, the band reads `DRAW TO Local` and shows `WAITING` or `SHARING ON`. Your emergencies still go to every paired teammate, and your runway picks to teammates in ATC mode. To stop both, turn **Sharing** off and stop any multiplayer perf test.
 
 ### Example: a squadron with a lead and two flights
 
@@ -120,7 +120,7 @@ Sharing works on player-hosted games and on Steam dedicated servers, such as the
 
 Servers running in UDP mode can't share, because the mod needs each player's Steam identity. There the status line stays on `Waiting for a Steam team session.`
 
-Players on 0.7.0 can't pair with players on 0.6.0. In 0.6.0 you needed at least one channel to pair.
+Players on 0.7.0 can't pair with players on 0.6.1 or earlier, or on a 0.7.0 beta. In 0.6 you needed at least one channel to pair.
 
 ## Privacy
 

@@ -79,7 +79,7 @@ internal sealed class MapChannelsPage
         Box(_status.rectTransform, 8f, 244f, 192f, 42f);
 
         var pilotInfo = NewText(_root,
-            "When sharing is on, emergencies go to all paired teammates and runway picks to those on ATC, even with no channels.",
+            "With sharing on, emergencies go to every paired teammate and runway picks to teammates in ATC mode, even with no channels.",
             11f, Hint);
         pilotInfo.enableWordWrapping = true;
         pilotInfo.alignment = TextAlignmentOptions.TopLeft;
