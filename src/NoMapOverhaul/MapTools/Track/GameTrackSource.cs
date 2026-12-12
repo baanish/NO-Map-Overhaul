@@ -134,15 +134,26 @@ internal sealed class GameTrackSource : ITrackSource
         bool reverse;
         var offNorm = false;
         float? glide = null;
+        string? label = null;
         if (_runways.Atc)
         {
-            if (!_runways.PilotPicks.TryGetValue(unitId, out var pick))
+            var entry = _settings.InferLandings.Value ? _runways.Landings.Lookup(unitId, Time) : null;
+            if (_runways.PilotPicks.TryGetValue(unitId, out var pick))
+            {
+                (runway, reverse, offNorm) = (pick.Usage.Runway, pick.Usage.Reverse, pick.OffNorm);
+                glide = _settings.MapToolGlideScale.Value ? GlideDeviation(unitId, pick.Usage) : null;
+            }
+            else if (entry is { } estimate && Trackable(unitId) is { } plane && plane.NetworkHQ != null &&
+                plane.NetworkHQ == SceneSingleton<DynamicMap>.i.HQ)
+            {
+                (runway, reverse) = (estimate.Strip, estimate.Reverse);
+            }
+            else
             {
                 return null;
             }
 
-            (runway, reverse, offNorm) = (pick.Usage.Runway, pick.Usage.Reverse, pick.OffNorm);
-            glide = _settings.MapToolGlideScale.Value ? GlideDeviation(unitId, pick.Usage) : null;
+            label = entry?.Label;
         }
         else
         {
@@ -169,7 +180,7 @@ internal sealed class GameTrackSource : ITrackSource
         }
 
         var global = threshold.GlobalPosition();
-        return new RunwayEnd(_runwayName, new FlatVector(global.x, global.z), offNorm, glide);
+        return new RunwayEnd(label == null ? _runwayName : label + " " + _runwayName, new FlatVector(global.x, global.z), offNorm, glide);
     }
 
     /// <summary>The game's own glide slope error for the aircraft on that end, while it's on final.</summary>
