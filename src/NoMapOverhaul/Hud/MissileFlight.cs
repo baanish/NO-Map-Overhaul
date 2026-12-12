@@ -1,5 +1,6 @@
 using System;
-using System.Numerics;
+using Vector2 = NoMapOverhaul.Hud.FlightVector2;
+using Vector3 = NoMapOverhaul.Hud.FlightVector;
 
 namespace NoMapOverhaul.Hud;
 
@@ -177,6 +178,12 @@ public static class MissileFlight
     public const float MaxSeconds = 180f;
 
     /// <summary>
+    /// The game's physics steps the estimate flies as one. Two halve the cost of an estimate, and every recorded launch
+    /// stays as close to the time it flew as at one; at three the 10 s IRM-S2 and 35 s AAM-29 shots drift a further 0.2 to 0.3 s.
+    /// </summary>
+    public const int GameStepsPerStep = 2;
+
+    /// <summary>
     /// The closest pass that counts as a hit. The game's fuses act once the missile is within a quarter second of flight
     /// of the target and about to pass it (<c>Missile.ProxyFuse</c>); a missile that guides passes within metres, one
     /// that can't make the turn passes wide.
@@ -291,7 +298,7 @@ public static class MissileFlight
         {
             _m = missile;
             _launch = launch;
-            _dt = launch.Step;
+            _dt = launch.Step * GameStepsPerStep;
             _fuel = new float[missile.Motors.Length];
             _delay = new float[missile.Motors.Length];
             for (var i = 0; i < _fuel.Length; i++)
@@ -788,7 +795,12 @@ public static class MissileFlight
 
             if (spin > 0f)
             {
-                _forward = Vector3.Normalize(Vector3.Transform(_forward, Quaternion.CreateFromAxisAngle(_angularVelocity / spin, spin * _dt)));
+                var axis = _angularVelocity / spin;
+                var angle = spin * _dt;
+                var sin = MathF.Sin(angle);
+                var cos = MathF.Cos(angle);
+                var turned = _forward * cos + Vector3.Cross(axis, _forward) * sin + axis * (Vector3.Dot(axis, _forward) * (1f - cos));
+                _forward = Vector3.Normalize(turned);
                 _right = RightOf(_forward, _right);
             }
         }

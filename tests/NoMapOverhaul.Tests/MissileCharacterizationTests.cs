@@ -18,6 +18,7 @@ internal static class MissileCharacterizationTests
     public static readonly (string Name, Action Test)[] All =
     {
         ("missile flight pins stock missiles' predicted times within 5% (at least 0.5 s) of recorded launches", MatchesRecordedLaunches),
+        ("a missile estimate costs well under a millisecond and allocates only its setup, however long the flight", StaysCheap),
     };
 
     /// <summary>The tolerance: 5% of the flown time, and never tighter than half a second.</summary>
@@ -34,16 +35,16 @@ internal static class MissileCharacterizationTests
     private static readonly RecordedShot[] Shots =
     {
         new("IRM-S2", new(27342.96f, 2998.283f, -24991.75f), new(-0.059f, -2.102f, 233.208f), new(0f, 0.031f, 1f),
-            new(27341.55f, 2992.049f, -22197.19f), new(0.211f, 0.539f, 118.842f), 4.59f, 4.6f),
+            new(27341.55f, 2992.049f, -22197.19f), new(0.211f, 0.539f, 118.842f), 4.57f, 4.6f),
         new("IRM-S2", new(27342.92f, 2999.289f, -24857.2f), new(-0.058f, -3.706f, 236.084f), new(0f, 0.027f, 1f),
-            new(27341.39f, 2994.401f, -19157.19f), new(0.141f, 0.798f, 120.403f), 10.31f, 10.3f),
+            new(27341.39f, 2994.401f, -19157.19f), new(0.141f, 0.798f, 120.403f), 10.28f, 10.3f),
         new("AAM-29 Scythe", new(27341.84f, 2999.07f, -24979.37f), new(-0.063f, -1.171f, 233.566f), new(0f, 0.03f, 1f),
-            new(27338.32f, 2991.937f, -10724.49f), new(-0.239f, 0.613f, -118.737f), 13.47f, 13.6f),
+            new(27338.32f, 2991.937f, -10724.49f), new(-0.239f, 0.613f, -118.737f), 13.52f, 13.6f),
         new("AAM-29 Scythe", new(27341.88f, 2998.895f, -25094.73f), new(-0.047f, -0.962f, 231.314f), new(0f, 0.034f, 0.999f),
-            new(27335.51f, 2993.54f, 9249.063f), new(-0.246f, 0.407f, -119.074f), 35.03f, 35.6f),
-        Ahead("ARAD-116", 14238f, 2998f, 242f, 102f, 16.67f, 16.7f),
-        Ahead("AGM-68", 5273f, 3000f, 278f, 123f, 9.75f, 9.9f),
-        Ahead("AGM-68", 5987f, 2999f, 325f, 102f, 10.23f, 10.5f),
+            new(27335.51f, 2993.54f, 9249.063f), new(-0.246f, 0.407f, -119.074f), 35.18f, 35.6f),
+        Ahead("ARAD-116", 14238f, 2998f, 242f, 102f, 16.71f, 16.7f),
+        Ahead("AGM-68", 5273f, 3000f, 278f, 123f, 9.73f, 9.9f),
+        Ahead("AGM-68", 5987f, 2999f, 325f, 102f, 10.21f, 10.5f),
     };
 
     private static RecordedShot Ahead(string missile, float range, float fromAltitude, float speed, float toAltitude, float predicted, float flown)
@@ -70,6 +71,40 @@ internal static class MissileCharacterizationTests
         }
 
         Expect(failures.Count == 0, "outside tolerance or off its pin: " + string.Join("; ", failures));
+    }
+
+    /// <summary>
+    /// The longest recorded shot (AAM-29, 35 s) and the shortest (IRM-S2, 4.6 s), each estimate timed after a warm-up.
+    /// The budgets leave several times the headroom a typical machine needs; the allocation is the flight's own setup,
+    /// so it is the same for both.
+    /// </summary>
+    private static void StaysCheap()
+    {
+        var profiles = LoadProfiles();
+        var bytes = new List<long>();
+        foreach (var (shot, budgetMicroseconds) in new[] { (Shots[3], 1000.0), (Shots[0], 200.0) })
+        {
+            var launch = new MissileLaunch(shot.From, shot.Velocity, shot.Nose, shot.Target, shot.TargetVelocity, Vector3.Zero, 0.02f, topAttack: false);
+            for (var i = 0; i < 30; i++)
+            {
+                MissileFlight.TimeOfFlight(profiles[shot.Missile], launch);
+            }
+
+            const int runs = 50;
+            var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            for (var i = 0; i < runs; i++)
+            {
+                MissileFlight.TimeOfFlight(profiles[shot.Missile], launch);
+            }
+
+            var microseconds = watch.Elapsed.TotalMilliseconds * 1000.0 / runs;
+            bytes.Add((GC.GetAllocatedBytesForCurrentThread() - allocatedBefore) / runs);
+            Console.WriteLine($"  {shot.Missile} {shot.Flown:0.0} s shot: {microseconds:0} us and {bytes[^1]} bytes per estimate");
+            Expect(microseconds < budgetMicroseconds, $"{shot.Missile} estimate took {microseconds:0} us, over its {budgetMicroseconds:0} us budget");
+        }
+
+        Expect(bytes[0] == bytes[1], $"the long flight allocated {bytes[0]} bytes and the short one {bytes[1]}: something in the loop allocates");
     }
 
     private static Dictionary<string, MissileProfile> LoadProfiles()
