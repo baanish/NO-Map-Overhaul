@@ -255,6 +255,7 @@ internal sealed class MapToolHost
     public bool SharingConnected { get; set; }
     public ReceivedDrawings Received { get; } = new();
     public IReadOnlyList<MapShape> VisibleReceived => _visibleReceived;
+    public IReadOnlyList<MapShape> ReceivedWithoutAutoTracks => _erasableReceived;
     public int MissionVersion { get; private set; }
     public System.Func<MapShape, bool>? RequestSharedErase { private get; set; }
     public System.Func<MapShape, bool>? CanRequestSharedErase { private get; set; }
@@ -274,7 +275,8 @@ internal sealed class MapToolHost
         _layer = new MapShapeLayer(settings, _context);
         _eraser = new EraserTool(_context, _layer, () => _erasableReceived, CanEraseReceived,
             shape => RequestSharedErase?.Invoke(shape) ?? false);
-        _track = new TrackTool(_context, new GameTrackSource(settings, runways, _receivedEmergencies));
+        var tracks = new GameTrackSource(settings, runways, _receivedEmergencies);
+        _track = new TrackTool(_context, tracks);
         _circle = new CircleTool(_context, id => _map != null ? _iconHover.ReadCircleRanges(_map, id) : default,
             () => settings.MapToolCircleRanges.Value, () => Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt));
         // Rail order, each with its icon and the key that picks it, 1 to 9 by default. Each tool lives in its own folder under MapTools.
@@ -295,7 +297,7 @@ internal sealed class MapToolHost
         _openingTool = System.Array.FindIndex(_tools, tool => tool is BearingRange.BearingRangeTool);
         _icons = System.Array.ConvertAll(tools, entry => entry.Icon);
         _keys = System.Array.ConvertAll(tools, entry => entry.Key);
-        _menu = new MapToolMenu(settings);
+        _menu = new MapToolMenu(settings, runways.Arrivals, tracks);
         _worldLabels = new WorldLabelPool(settings);
     }
 
@@ -311,7 +313,7 @@ internal sealed class MapToolHost
     /// NOAutopilot must not act on it too. Read by <see cref="AutopilotRightClickPatch"/> inside the game's map update,
     /// before this frame's <see cref="Update"/>, so the menu is as the last frame left it. False after <see cref="Reset"/>.
     /// </summary>
-    public bool TakesRightClick(DynamicMap map) => RightClickRule.ToolsTake(_active >= 0, GameOrdersRightClick(map));
+    public bool TakesRightClick(DynamicMap map) => RightClickRule.ToolsTake(_active >= 0 || _menu.ArrivalHovered, GameOrdersRightClick(map));
 
     /// <summary>Per frame, after the HUD callout has found its label.</summary>
     public void Update(TextMeshProUGUI? hudStyle)
@@ -385,6 +387,7 @@ internal sealed class MapToolHost
                 ReceiveChannels, MenuPlan.Share(_settings.MapSharingEnabled.Value && ChannelsValid, _store.DrawingChannel.Length > 0,
                     ReceiveChannels.Names.Count > 0, SharingConnected), AtcMode, _settings.MapToolAtcMode.Value, UnityEngine.Time.unscaledTime < _bandFlashUntil,
                 Roster(), _rosterPage);
+            if (_menu.ArrivalHovered && Input.GetMouseButtonDown(0)) _input.HoldMouseUntilRelease();
         }
         else
         {
@@ -1056,7 +1059,7 @@ internal sealed class MapToolHost
     /// The test <c>DynamicMap.MapControls</c> makes before a right-click move order: the first selected icon is a
     /// friendly unit that takes commands, outside the mission editor.
     /// </summary>
-    private static bool GameOrdersRightClick(DynamicMap map) =>
+    internal static bool GameOrdersRightClick(DynamicMap map) =>
         GameManager.gameState != GameState.Editor && map.selectedIcons.Count > 0 &&
         map.selectedIcons[0] is UnitMapIcon icon && icon.unit != null && icon.unit is ICommandable &&
         DynamicMap.GetFactionMode(icon.unit.NetworkHQ) == FactionMode.Friendly;

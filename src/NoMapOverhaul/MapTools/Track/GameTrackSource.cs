@@ -134,15 +134,26 @@ internal sealed class GameTrackSource : ITrackSource
         bool reverse;
         var offNorm = false;
         float? glide = null;
+        string? label = null;
         if (_runways.Atc)
         {
-            if (!_runways.PilotPicks.TryGetValue(unitId, out var pick))
+            var entry = _settings.InferLandings.Value ? _runways.Landings.Lookup(unitId, Time) : null;
+            if (_runways.PilotPicks.TryGetValue(unitId, out var pick))
+            {
+                (runway, reverse, offNorm) = (pick.Usage.Runway, pick.Usage.Reverse, pick.OffNorm);
+                glide = _settings.MapToolGlideScale.Value ? GlideDeviation(unitId, pick.Usage) : null;
+            }
+            else if (entry is { } estimate && Trackable(unitId) is { } plane && plane.NetworkHQ != null &&
+                plane.NetworkHQ == SceneSingleton<DynamicMap>.i.HQ)
+            {
+                (runway, reverse) = (estimate.Strip, estimate.Reverse);
+            }
+            else
             {
                 return null;
             }
 
-            (runway, reverse, offNorm) = (pick.Usage.Runway, pick.Usage.Reverse, pick.OffNorm);
-            glide = _settings.MapToolGlideScale.Value ? GlideDeviation(unitId, pick.Usage) : null;
+            label = entry?.Label;
         }
         else
         {
@@ -169,7 +180,7 @@ internal sealed class GameTrackSource : ITrackSource
         }
 
         var global = threshold.GlobalPosition();
-        return new RunwayEnd(_runwayName, new FlatVector(global.x, global.z), offNorm, glide);
+        return new RunwayEnd(label == null ? _runwayName : label + " " + _runwayName, new FlatVector(global.x, global.z), offNorm, glide);
     }
 
     /// <summary>The game's own glide slope error for the aircraft on that end, while it's on final.</summary>
@@ -189,7 +200,22 @@ internal sealed class GameTrackSource : ITrackSource
             : null;
     }
 
-    private static string RunwayName(Airbase.Runway runway, bool reverse, bool painted)
+    public (string Name, string Type, string Link) ArrivalIdentity(uint id)
+    {
+        if (Trackable(id) is not { } aircraft) return ("", "", "");
+        var type = aircraft.definition.unitName ?? string.Empty;
+        if (aircraft.Player == null)
+        {
+            var name = string.IsNullOrWhiteSpace(aircraft.UniqueName) ? $"Track {id}" : aircraft.UniqueName;
+            return (name, type, "AI");
+        }
+
+        var player = aircraft.Player;
+        var pilot = Pilot(player.SteamID, player.GetPlayerName().SanitizedName);
+        return (pilot.Callsign ?? pilot.Name, type, _runways.PairedPilot?.Invoke(player.SteamID) == true ? "LINK" : "NO LINK");
+    }
+
+    public static string RunwayName(Airbase.Runway runway, bool reverse, bool painted)
     {
         var airbase = runway.airbase;
         if (airbase != null && airbase.AttachedAirbase)

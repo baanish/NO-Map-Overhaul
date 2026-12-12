@@ -70,7 +70,13 @@ internal sealed class ApproachRunways : IRunwayTarget
     /// In ATC mode, the runway end each tracked pilot shares, by the pilot's aircraft unit ID, and whether it's off the
     /// end in use at its airbase.
     /// </summary>
-    public Dictionary<uint, (Airbase.Runway.RunwayUsage Usage, bool OffNorm)> PilotPicks { get; } = new();
+    public Dictionary<uint, (Airbase.Runway.RunwayUsage Usage, bool OffNorm, int Slot)> PilotPicks { get; } = new();
+
+    public LandingQueue<Airbase.Runway> Landings { get; } = new();
+
+    public ArrivalBoard<Airbase.Runway> Arrivals { get; } = new(new LocalArrivalQueue<Airbase.Runway>());
+
+    public System.Func<ulong, bool>? PairedPilot { get; set; }
 
     public bool IsInUse(ApproachChoice end)
     {

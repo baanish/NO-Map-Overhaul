@@ -18,6 +18,7 @@ internal static class Program
     {
         var tests = new List<(string Name, Action Test)>
         {
+            ("synthetic ATC landing tracks", () => LandingTests.Replay(EastWest)),
             ("out of range selects nothing", OutOfRangeSelectsNothing),
             ("the closer end shows", CloserEndShows),
             ("side-on on a base leg shows the approach end", SideOnBaseLegShowsApproachEnd),
@@ -60,6 +61,7 @@ internal static class Program
         tests.AddRange(NoteRunsTests.All);
         tests.AddRange(MenuLayoutTests.All);
         tests.AddRange(MenuPlanTests.All);
+        tests.AddRange(ArrivalTests.All);
         tests.AddRange(ColorWheelTests.All);
         tests.AddRange(CustomColorsTests.All);
         tests.AddRange(FrameStatsTests.All);

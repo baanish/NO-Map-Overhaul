@@ -8,8 +8,9 @@ Automated checks come first, then in-game checks. A screenshot from one flight s
 dotnet run --project tests/NoMapOverhaul.Tests -c Release
 ```
 
-549 tests pass. They cover:
+555 tests pass. They cover:
 
+- the local landing queue: recorded approaches to Sandrift 36, staggered and tied arrival estimates, pilot picks without reservations, manual adds, moves in both directions, removal back to advice, separate runway ends, track and runway loss, and clearance from the map and HUD at 1280x720 and 1920x1080 at menu scales 1 and 1.25;
 - the approach: nothing beyond range, the closer end from either side and over the runway, a base leg flown side-on, the nearest of parallel and crossing runways, a one-way runway giving only its landing end, and a targeted end winning at any range or with no aircraft;
 - the approach line's layout: dashes, marks, and numbers in kilometres, nautical miles, and statute miles, the first mark's unit, the mark cap, and numbers and then marks hiding as the map zooms out;
 - the traffic pattern's corners for a left and a right pattern to one end and a left pattern to the other, upwind 0.25 nm beside the runway on the side away from the pattern, base turning with the threshold 45 degrees behind so final is as long as downwind is wide, the slot steps pinned at 1800 m (10 s at 350 kt) and, on a carrier's circuit for an aircraft that can hover, about 617 m (10 s at 120 kt), and slots 2 to 4 moving the base and final turns out a step each for left and right patterns and on both carrier circuits, final lengthened to match, its starting side (left on land for every aircraft and away from each other on parallel runways from either end; on a carrier, left for an aeroplane and right for an aircraft that can hover, whatever the deck's lanes), and the way in by position: a straight-in from in front, a 45 degree entry from the pattern side, a midfield crossing from the other side and from behind, a carrier's orbit joined at a tangent, a carrier with the orbit off joined like a runway, counter-clockwise for an aeroplane and clockwise on the 1 nm orbit for an aircraft that can hover, none inside the circuit past either end of the runway, on downwind, on final, or on a narrow pattern's final inside 3 nm, the far side's midfield crossing kept beside the runway, on upwind, just inside the old half-offset boundary, over the runway and on across it abeam the runway until downwind, a later slot's straight-in lining up at its base turn when that's past 3 nm and at 3 nm on the hover circuit's slot 4 and its longer downwind and final getting none, an entry point already passed along the entry skipped but kept from wide of it, and the heading of the leg each joins;
@@ -92,6 +93,10 @@ pwsh ./tools/Test-SteamConnectionOwnership.ps1
 Its seven offline cases cover owned, foreign, invalid, and terminal callbacks. It makes no native Steam calls and applies no Harmony detours, since installing the patches needs the game's Mono runtime.
 
 The suite doesn't start Unity or the game. It doesn't cover drawing, map scale, font borrowing, input handling, 3D label stacking, the perf test switching the mod and map, or game-version compatibility.
+
+## Local landing queue
+
+On the default map at Sandrift 36, game build 26327221, 2560x1440 and default menu scale, three friendly AI aircraft on straight approaches appeared as suggestions in order. A fourth flying past the field appeared only in **Add aircraft**. Accepting the three and adding the fourth gave four numbered rows. Dragging the third to first kept its estimated time. Right-clicking the second closed the gap and returned it to the suggestions. Turning off ATC mode hid the panel. No errors from the mod. This checks the display and controls, not the accuracy of touchdown times or multiplayer pairing.
 
 ## Runway selection after respawn and service
 

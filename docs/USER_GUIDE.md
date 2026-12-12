@@ -64,6 +64,10 @@ A player working as air traffic control turns on ATC mode with the **ATC mode** 
 
 Your own runway target is set aside while ATC mode is on, so it isn't drawn or sent to other controllers, and the Runway tool sets runways in use instead. The approach line to the nearest runway still shows while you fly an aeroplane. Turn ATC mode off to target an end for your own landing; a target you'd set before comes back.
 
+Turn on **Landing queue** under **F1 → Map Tools / Tracks** for a list on the right of the full map. Set an end in use with Runway, then choose **Add aircraft** to pick a friendly track. Use the arrows beside the runway name to change ends. Drag a numbered row onto another to move it to that position, or right-click a row to remove it. If you have a unit selected for orders, deselect it first.
+
+**Estimate landing order** adds suggestions for tracked friendlies, including AI and pilots without the mod. Click a `+` row to put it at the back of your queue. An aircraft you remove can still appear as a suggestion. `~0:37` means about 37 seconds to the threshold. `PICK` means the pilot chose the end. `--` means no estimate for this end. `AI` marks computer pilots, `LINK` a paired teammate and `NO LINK` anyone else, including pilots with sharing off. Only you see [your queue](LANDING_ORDER.md). It never assigns a pilot a slot.
+
 ### The HUD callout
 
 The same runway end gets a label pinned just below its threshold in the 3D view, such as `RWY 27`. It uses the same font as the game's own "Taxi to Runway" label and hides with the HUD. It also hides when the threshold is behind you. A carrier deck gets no callout. For an end you target with the Runway tool, the label adds your distance along the ground to the threshold, such as `AGRPL RWY 32 4.2nm`, in the map tools' Distance units: tenths under 10 and whole numbers from 10 up, and in kilometres whole metres under 1 km.
@@ -201,6 +205,8 @@ When a release changes a default, its first start moves a setting still at the o
 | Map Tools / Waypoints | Reached within (km), *advanced* | WaypointReachKm | `2.5` | How close to a waypoint counts as reaching it. |
 | Map Tools / Waypoints | Passed within (km), *advanced* | WaypointPassedKm | `10` | How far behind you a waypoint still counts as reached. `0` turns it off. |
 | Map Tools / Tracks | Tracks in HUD | ShowInHud | `true` | Show each track's data block in the 3D view too, under the aircraft, without the type and altitude while formation info shows on it under the game's name label. Off keeps tracks to the maps. |
+| Map Tools / Tracks | Estimate landing order | InferLandings | `false` | Prototype. In ATC mode, guess which runway end each tracked friendly aircraft is landing on, and its place in line, from how it flies, such as `EST #2 FINAL HIGH`. A pilot's own pick shows as `PICK #1`. The guess is never shared. See [Estimated landing order](LANDING_ORDER.md). |
+| Map Tools / Tracks | Landing queue | ArrivalPanel | `false` | Keep a local order for each runway end beside the full map in ATC mode. Turning off the queue or ATC mode clears the order. |
 | Map Tools / Tracks | ATC mode | AtcMode | `false` | Work as air traffic control on the maps, in the cockpit or out of it: each friendly airbase gets its own colour, the Runway tool sets each one's runway in use, and aircraft near your airbases are tracked. The **ATC mode** switch in the tools menu sets it too. |
 | Map Tools / Tracks | Glide path scale | GlideScale | `true` | In ATC mode, while a tracked pilot is on final for the runway end they picked, show a scale beside their data block with a caret above centre when they're high and below when low, and their height off the game's glide path, such as `+120ft`. |
 | Map Tools / Tracks | Most tracks, *advanced* | MaxTracks | `32` | Most aircraft you track at once, from `1` to `64`. Teammates' tracks don't count. In ATC mode it also caps the automatic tracks, counted apart from yours. |
