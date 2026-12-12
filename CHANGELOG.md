@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.1 - 2026-12-12
+
+### Fixed
+
+- Respawning, rearming or refuelling clears the runway you picked with the Runway tool, both on your map and for your teammates.
+
 ## 0.7.0 - 2026-12-12
 
 ### Added
