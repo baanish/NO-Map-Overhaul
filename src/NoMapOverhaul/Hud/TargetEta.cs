@@ -15,13 +15,14 @@ namespace NoMapOverhaul.Hud;
 /// target whose tracked position is within 20 m (<c>TargetScreenUI</c>, <c>FactionHQ.IsTargetPositionAccurate</c>), and
 /// the ETA asks that and that the side is spotting it now (<c>FactionHQ.IsTargetBeingTracked</c>). Otherwise, a ground
 /// target, a stale or lost track, or several targets, it reads a dash. The text is a child of the game's readout, so it
-/// moves with it, in its font, size and colour.
+/// moves with it, in its font, size and colour. On the left, a single live target gets the selected bomb's fall time
+/// (<c>HUDBombingState</c>) or the map's ETA for the player's last matching missile (<c>MapToolTip.RefreshMissileUnitTooltip</c>).
 /// </summary>
 internal sealed class TargetEta
 {
     private const float RefreshSeconds = 0.25f;
 
-    /// <summary>From the marker's centre to the text's left edge, in the HUD canvas's units: clear of the target box.</summary>
+    /// <summary>From the marker's centre to either text's near edge, in the HUD canvas's units.</summary>
     private const float BesideMarker = 40f;
 
     /// <summary>The accuracy the target screen asks of a tracked position before it shows the target's closure.</summary>
@@ -33,7 +34,10 @@ internal sealed class TargetEta
     private CombatHUD? _hud;
     private TextMeshProUGUI? _label;
     private TextMeshProUGUI? _eta;
+    private TextMeshProUGUI? _weaponEta;
     private Unit? _shownTarget;
+    private WeaponStation? _shownStation;
+    private int _targetCount;
     private float _nextRefreshTime;
 
     public TargetEta(ModSettings settings) => _settings = settings;
@@ -43,7 +47,7 @@ internal sealed class TargetEta
 
     public void Update()
     {
-        if (!_settings.TargetEta.Value || !FieldFound)
+        if ((!_settings.TargetEta.Value && !_settings.WeaponEta.Value) || !FieldFound)
         {
             Reset();
             return;
@@ -55,40 +59,92 @@ internal sealed class TargetEta
             return;
         }
 
-        var own = hud.aircraft;
-        UpdateTarget(own, hud.GetTargetList());
+        UpdateTarget(hud.aircraft, hud.GetTargetList(), hud.GetWeaponStation());
     }
 
-    private void UpdateTarget(Aircraft? own, List<Unit> targets)
+    private void UpdateTarget(Aircraft? own, List<Unit> targets, WeaponStation? station)
     {
         var target = _label!.enabled && own != null && targets.Count > 0 ? targets[0] : null;
         if (target == null || target.NetworkHQ == own!.NetworkHQ)
         {
-            SetShown(false);
+            if (_shownTarget is not null)
+            {
+                _shownTarget = null;
+                _eta!.enabled = false;
+                _weaponEta!.enabled = false;
+            }
+
             return;
         }
 
-        if (target == _shownTarget && Time.unscaledTime < _nextRefreshTime)
+        if (target == _shownTarget && station == _shownStation && targets.Count == _targetCount && Time.unscaledTime < _nextRefreshTime)
         {
             return;
         }
 
         _nextRefreshTime = Time.unscaledTime + RefreshSeconds;
         _shownTarget = target;
-        var line = "ETA " + FormationReadout.NoEta;
-        if (targets.Count == 1 && target is Aircraft or Missile && own.NetworkHQ != null && LiveTrack(own.NetworkHQ, target))
+        _shownStation = station;
+        _targetCount = targets.Count;
+        var line = _settings.TargetEta.Value && targets.Count == 1 && target is Aircraft or Missile && own.NetworkHQ != null && LiveTrack(own.NetworkHQ, target)
+            ? EtaLine(own, target)
+            : "ETA " + FormationReadout.NoEta;
+        SetLine(_eta!, _settings.TargetEta.Value ? line : "");
+        SetLine(_weaponEta!, _settings.WeaponEta.Value ? WeaponLine(own, target, station, targets.Count) : "");
+    }
+
+    private static string WeaponLine(Aircraft own, Unit target, WeaponStation? station, int targets)
+    {
+        if (station == null || station.WeaponInfo == null)
         {
-            line = EtaLine(own, target);
+            return "";
         }
 
-        if (_eta!.text != line)
+        var info = station.WeaponInfo;
+        var timer = WeaponReadout.Select(targets, info.bomb, info.missile, station.Ammo);
+        var hq = own.NetworkHQ;
+        if (timer == WeaponTimer.None || target.disabled || hq == null || !hq.IsTargetBeingTracked(target) ||
+            !hq.TryGetKnownPosition(target, out var known))
         {
-            _eta.text = line;
+            return "";
         }
 
-        _eta.fontSize = _label.fontSize;
-        _eta.color = _label.color;
-        SetShown(true);
+        if (timer == WeaponTimer.Bomb)
+        {
+            var height = own.GlobalPosition().y - (known.y + info.airburstHeight);
+            return height > 0f ? WeaponReadout.Line(timer, Kinematics.FallTime(height, own.rb.velocity.y)) : "";
+        }
+
+        var units = UnitRegistry.allUnits;
+        for (var i = units.Count - 1; i >= 0; i--)
+        {
+            if (units[i] is not Missile missile || missile.owner != own || missile.targetID != target.persistentID ||
+                missile.GetWeaponInfo() != info || missile.disabled)
+            {
+                continue;
+            }
+
+            var position = missile.GlobalPosition();
+            var speed = Vector3.Dot(missile.rb.velocity, FastMath.NormalizedDirection(position, known));
+            return WeaponReadout.Line(timer, FastMath.Distance(position, known) / Mathf.Max(speed, 0.1f));
+        }
+
+        return "";
+    }
+
+    private void SetLine(TextMeshProUGUI text, string line)
+    {
+        text.enabled = line.Length != 0;
+        if (text.enabled)
+        {
+            if (text.text != line)
+            {
+                text.text = line;
+            }
+
+            text.fontSize = _label!.fontSize;
+            text.color = _label.color;
+        }
     }
 
     /// <summary>The side spotted the unit in the last 4 s and tracks it within 20 m: when the target screen shows its closure.</summary>
@@ -105,29 +161,23 @@ internal sealed class TargetEta
             Object.Destroy(_eta.gameObject);
         }
 
+        if (_weaponEta != null)
+        {
+            Object.Destroy(_weaponEta.gameObject);
+        }
+
         _hud = null;
         _label = null;
         _eta = null;
+        _weaponEta = null;
         _shownTarget = null;
-    }
-
-    private void SetShown(bool shown)
-    {
-        if (!shown)
-        {
-            _shownTarget = null;
-        }
-
-        if (_eta!.enabled != shown)
-        {
-            _eta.enabled = shown;
-        }
+        _shownStation = null;
     }
 
     /// <summary>A new mission brings a new HUD and destroys the old one with the text on it.</summary>
     private bool EnsureText(CombatHUD hud)
     {
-        if (hud == _hud && _label != null && _eta != null)
+        if (hud == _hud && _label != null && _eta != null && _weaponEta != null)
         {
             return true;
         }
@@ -140,17 +190,18 @@ internal sealed class TargetEta
 
         _hud = hud;
         _label = label;
-        _eta = BesideMarkerText("BaanishTargetEta", label.transform, label);
+        _eta = BesideMarkerText("BaanishTargetEta", label, left: false);
+        _weaponEta = BesideMarkerText("BaanishWeaponEta", label, left: true);
         return true;
     }
 
-    private static TextMeshProUGUI BesideMarkerText(string name, Transform parent, TextMeshProUGUI label)
+    private static TextMeshProUGUI BesideMarkerText(string name, TextMeshProUGUI label, bool left)
     {
         var rect = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
-        rect.SetParent(parent, false);
-        rect.pivot = new Vector2(0f, 0.5f);
+        rect.SetParent(label.transform, false);
+        rect.pivot = new Vector2(left ? 1f : 0f, 0.5f);
         rect.sizeDelta = new Vector2(300f, 100f);
-        rect.localPosition = new Vector3(BesideMarker, 0f, 0f);
+        rect.localPosition = new Vector3(left ? -BesideMarker : BesideMarker, 0f, 0f);
         var text = rect.gameObject.AddComponent<TextMeshProUGUI>();
         text.font = label.font;
         text.fontSharedMaterial = label.fontSharedMaterial;
@@ -158,7 +209,7 @@ internal sealed class TargetEta
         text.raycastTarget = false;
         text.richText = false;
         text.enableWordWrapping = false;
-        text.alignment = TextAlignmentOptions.MidlineLeft;
+        text.alignment = left ? TextAlignmentOptions.MidlineRight : TextAlignmentOptions.MidlineLeft;
         text.enabled = false;
         return text;
     }

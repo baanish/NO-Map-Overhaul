@@ -60,6 +60,8 @@ The full map shows the wind above the grid square readout in its bottom-right co
 
 Look at a friendly aircraft and the HUD names it as usual. The mod adds its range and height above you left of its triangle, and the closure rate and a rough time to reach it right of it. Enemy and neutral aircraft get nothing. Formation info shows within 5 nautical miles by default. Change the limit with the **Formation range** slider in F1.
 
+With a target selected, the HUD also shows a rough time to reach it, and on the other side either a selected bomb's fall time or your missile's time to the target once it's in the air.
+
 ## Shared drawings
 
 Turn on sharing, name a channel such as `viper`, and everyone in your flight on the same channel sees each other's drawings on the map and minimap, with arrows, notes and circles in the 3D view too. Sharing works on player-hosted games and Steam dedicated servers, needs no server mod, and stays within your side. Point at a teammate's drawing to see who drew it.
