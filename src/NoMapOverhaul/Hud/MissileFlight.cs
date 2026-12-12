@@ -375,7 +375,7 @@ public static class MissileFlight
         /// <summary>Flown at <see cref="CoarseStep"/> with settled steering, or, for a steep dive, a physics step at a time with the game's controller.</summary>
         private readonly bool _coarse;
 
-        /// <summary>Whether the missile was closing on the target after the last step: a coarse step can carry it from closing to past the fuse's reach, and the pass still counts.</summary>
+        /// <summary>Whether the missile was closing on the target after the last step: a coarse step can carry it from closing to a step's flight past the fuse's reach, and the pass still counts.</summary>
         private bool _closing;
 
         /// <summary>How fast the settled nose is turning, in radians a second.</summary>
@@ -440,7 +440,7 @@ public static class MissileFlight
                 var relative = _vel - _launch.TargetVelocity;
                 var wasClosing = _closing;
                 _closing = Vector3.Dot(relative, offset) <= 0f;
-                if (!_closing && ((_coarse && wasClosing) || offset.Length() < MathF.Max(_speed * 0.25f, HitWithinMeters)))
+                if (!_closing && offset.Length() < MathF.Max(_speed * ((_coarse && wasClosing ? _dt : 0f) + 0.25f), HitWithinMeters))
                 {
                     return ClosestPass(offset, relative, out var after) <= HitWithinMeters ? _time - after : null;
                 }
@@ -521,6 +521,7 @@ public static class MissileFlight
                 {
                     _stage++;
                     left -= _launch.Step;
+                    _engineThrust = 0f;
                     continue;
                 }
 
