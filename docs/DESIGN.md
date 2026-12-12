@@ -122,8 +122,8 @@ The time follows formation info's rule and dash policy (`FormationReadout.EtaLin
 
 The left side shows one of two times, in seconds to one decimal place, for a single live target your side is tracking:
 
-- With a loaded bomb selected, `BOMB` shows `Kinematics.FallTime` from the aircraft's height and vertical speed down to the target's known elevation, raised by the selected weapon's airburst height. This is how the bombing HUD computes its `ToF` (`HUDBombingState`). It is not the release countdown.
-- With a missile selected, `MSL` shows the map's time for the player's own missile in flight whose type matches the selected station and whose target is this one, the most recently registered if there are several (`MapToolTip.RefreshMissileUnitTooltip`). There is no pre-launch estimate.
+- With a loaded bomb selected, `BOMB` shows the same fall time the bombing HUD shows as `ToF`, not the release countdown. It uses the aircraft's height and vertical speed and the target's known elevation, raised by the selected weapon's airburst height.
+- With a missile selected, `MSL` shows the same time the map shows when you point at your missile in flight. It follows the most recently registered missile of the selected type on that target. There is no pre-launch estimate.
 
 ## Wind
 
