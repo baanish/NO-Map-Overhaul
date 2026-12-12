@@ -110,7 +110,7 @@ internal sealed class MapToolHost
     private static readonly IReadOnlyList<string> NoChannels = System.Array.AsReadOnly(System.Array.Empty<string>());
 
     /// <summary>A perf test runs with Sharing off: sharing gets the test's channel alone.</summary>
-    private bool PerfOnlyLists => PerfSharing != null && !_settings.MapSharingEnabled.Value;
+    public bool PerfOnlyLists => PerfSharing != null && !_settings.MapSharingEnabled.Value;
 
     public IReadOnlyList<string> SharingBroadcast => PerfOnlyLists ? (PerfSharing!.Sends ? PerfChannelOnly : NoChannels) : Channels.Names;
 
