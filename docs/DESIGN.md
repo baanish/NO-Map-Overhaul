@@ -16,7 +16,7 @@ Plugin.LateUpdate   (every frame)
   ├─ PerfTest.Update                    idle unless the player started the perf test
   ├─ RunwayHudCallout.Render            "RWY 27" follows the camera
   ├─ FormationHover.Update              range, closure, altitude, and ETA either side of a hovered friendly
-  ├─ MissileEta.Update                  beta pre-launch missile time, at least twice a second
+  ├─ MissileEta.Update                  pre-launch missile time, at least twice a second
   ├─ TargetEta.Update                   weapon time left of the target marker, target ETA right of it
   ├─ RunwayMapOverlay.KeepLabelsUpright numbers counter-rotate the minimap
   └─ MapToolHost.Update                 the map tools (see Map tools)
@@ -121,12 +121,12 @@ The time follows formation info's rule and dash policy (`FormationReadout.EtaLin
 
 ## Weapon ETA
 
-The left side shows one of two times, in seconds to one decimal place, for a single live target your side is tracking:
+The left side shows one time for a single live target your side is tracking, in seconds to one decimal place once the weapon is away:
 
 - With a loaded bomb selected, `BOMB` shows the same fall time the bombing HUD shows as `ToF`, not the release countdown. It uses the aircraft's height and vertical speed and the target's known elevation, raised by the selected weapon's airburst height.
-- With a missile selected, `MSL` shows the same time the map shows when you point at your missile in flight. It follows the most recently registered missile of the selected type on that target. Before launch it shows the beta estimate below, when that setting is on.
+- With a missile selected, `MSL` shows the same time the map shows when you point at your missile in flight. It follows the most recently registered missile of the selected type on that target. Before launch it shows the estimate below, in whole seconds.
 
-## Missile ETA (beta)
+## Missile ETA
 
 With a missile station selected (`CombatHUD.GetWeaponStation`) and an enemy first in the target list, `Hud/MissileEta` asks `Hud/MissileFlight` how long that missile would take if fired now. It asks again on the first light frame from a quarter second after the last answer, a frame that took less time than the average of about the last ten (`Time.unscaledDeltaTime`), so the estimate stays off frames that already ran long. Half a second after the last answer it asks on the next frame regardless, so the longest gap between answers is half a second and one frame, and a new weapon or target asks at once. `TargetEta` shows the last answer in the left slot as `MSL ~23s` while no missile of that type is in flight toward the target, and blank when there is none.
 
@@ -134,7 +134,7 @@ With a missile station selected (`CombatHUD.GetWeaponStation`) and an enemy firs
 
 The model leaves out on purpose what the HUD can't know or the game randomises: it assumes the seeker keeps its lock and the target holds its velocity, flies wings level, and ignores the seekers' random aim errors, weaving, terrain and wind compensation. Cruise missiles, ballistic missiles and guided bombs have their own guidance and stay blank, as does any seeker class the model doesn't know. A target past the range the missile HUD gives as `MAX` (`Missile.CalcRange`, where the HUD reads `OUT OF RANGE`) stays blank too: the flight model would still time a shot there that the seeker can't make, and the estimate shouldn't contradict the game's own call. `Hud/MissileProfiles` reads a missile type's values from its prefab by reflection, once per weapon type when a new aircraft spawns, and logs them in one line, so a player's log shows what an estimate was built from. A game update that renames a field leaves that missile blank with a warning.
 
-`MissileCharacterizationTests` replays launches recorded in game against those logged values and pins each predicted time; every one is within 5% (at least half a second) of the time the missile flew. With the setting on, each of the player's launches logs the time predicted at launch beside the time the missile flew (`Missile.timeSinceSpawn` when it ends) and the launch geometry, so a report from a beta player carries the numbers. Nothing goes over the network.
+`MissileCharacterizationTests` replays launches recorded in game against those logged values and pins each predicted time; every one is within 5% (at least half a second) of the time the missile flew. Each of the player's launches logs one line giving the time predicted at launch, the time the missile flew (`Missile.timeSinceSpawn` when it ends) and the launch geometry, so a player's report carries the numbers. Nothing goes over the network.
 
 ## Wind
 

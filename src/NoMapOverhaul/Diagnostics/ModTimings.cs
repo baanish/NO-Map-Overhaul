@@ -29,7 +29,7 @@ public enum ModSection
     /// <summary>Drawing sharing: Steam's calls, decoding what teammates sent, and building what goes to them.</summary>
     Sharing,
 
-    /// <summary>The beta missile estimate flying the selected missile to the target, twice a second.</summary>
+    /// <summary>The missile estimate flying the selected missile to the target, at least twice a second.</summary>
     MissileEstimate,
 
     /// <summary>The mod's own graphics rebuilding their meshes, inside Unity's canvas update rather than the mod's frame.</summary>

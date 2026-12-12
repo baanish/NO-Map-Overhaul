@@ -53,7 +53,7 @@ internal sealed class TargetEta
 
     public void Update()
     {
-        if ((!_settings.TargetEta.Value && !_settings.WeaponEta.Value && !_settings.MissileEta.Value) || !FieldFound)
+        if ((!_settings.TargetEta.Value && !_settings.WeaponEta.Value) || !FieldFound)
         {
             Reset();
             return;
@@ -99,10 +99,10 @@ internal sealed class TargetEta
         SetLine(_weaponEta!, WeaponLine(own, target, station, targets.Count));
     }
 
-    /// <summary>The selected bomb's fall time or the in-flight missile's time (Show weapon ETA), else the beta estimate for a missile not yet fired (Missile ETA).</summary>
+    /// <summary>The selected bomb's fall time, the in-flight missile's time, or else the estimate for a missile not yet fired (Show weapon ETA).</summary>
     private string WeaponLine(Aircraft own, Unit target, WeaponStation? station, int targets)
     {
-        if (station == null || station.WeaponInfo == null || (!_settings.WeaponEta.Value && !_settings.MissileEta.Value))
+        if (station == null || station.WeaponInfo == null || !_settings.WeaponEta.Value)
         {
             return "";
         }
@@ -118,33 +118,25 @@ internal sealed class TargetEta
 
         if (timer == WeaponTimer.Bomb)
         {
-            if (!_settings.WeaponEta.Value)
-            {
-                return "";
-            }
-
             var height = own.GlobalPosition().y - (known.y + info.airburstHeight);
             return height > 0f ? WeaponReadout.Line(timer, Kinematics.FallTime(height, own.rb.velocity.y)) : "";
         }
 
-        if (_settings.WeaponEta.Value)
+        var units = UnitRegistry.allUnits;
+        for (var i = units.Count - 1; i >= 0; i--)
         {
-            var units = UnitRegistry.allUnits;
-            for (var i = units.Count - 1; i >= 0; i--)
+            if (units[i] is not Missile missile || missile.owner != own || missile.targetID != target.persistentID ||
+                missile.GetWeaponInfo() != info || missile.disabled)
             {
-                if (units[i] is not Missile missile || missile.owner != own || missile.targetID != target.persistentID ||
-                    missile.GetWeaponInfo() != info || missile.disabled)
-                {
-                    continue;
-                }
-
-                var position = missile.GlobalPosition();
-                var speed = Vector3.Dot(missile.rb.velocity, FastMath.NormalizedDirection(position, known));
-                return WeaponReadout.Line(timer, FastMath.Distance(position, known) / Mathf.Max(speed, 0.1f));
+                continue;
             }
+
+            var position = missile.GlobalPosition();
+            var speed = Vector3.Dot(missile.rb.velocity, FastMath.NormalizedDirection(position, known));
+            return WeaponReadout.Line(timer, FastMath.Distance(position, known) / Mathf.Max(speed, 0.1f));
         }
 
-        return _settings.MissileEta.Value && station.Ammo > 0 && _missileEta.Seconds is { } seconds ? WeaponReadout.Estimate(seconds) : "";
+        return station.Ammo > 0 && _missileEta.Seconds is { } seconds ? WeaponReadout.Estimate(seconds) : "";
     }
 
     private void SetLine(TextMeshProUGUI text, string line)

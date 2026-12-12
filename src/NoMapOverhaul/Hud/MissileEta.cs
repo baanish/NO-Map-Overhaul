@@ -7,11 +7,11 @@ using Numerics = System.Numerics;
 namespace NoMapOverhaul.Hud;
 
 /// <summary>
-/// The beta pre-launch missile time: with a missile station selected and an enemy target, how long a missile fired now
+/// The pre-launch missile time: with a missile station selected and an enemy target, how long a missile fired now
 /// would take to reach it, flown by <see cref="MissileFlight"/> from the selected weapon's own values
 /// (<see cref="MissileProfiles"/>) and the aircraft's state, at least twice a second, for <see cref="TargetEta"/> to show. It reads only what this client already has
-/// and sends nothing. A weapon or a shot the model can't follow reads blank. With it on, each of the player's launches
-/// logs the time predicted at launch beside the time the missile flew, so a player's log shows how close it was.
+/// and sends nothing. A weapon or a shot the model can't follow reads blank. Each of the player's launches logs one line
+/// giving the time predicted at launch beside the time the missile flew, so a player's log shows how close it was.
 /// </summary>
 internal sealed class MissileEta
 {
@@ -47,7 +47,7 @@ internal sealed class MissileEta
 
     public void Update()
     {
-        var hud = _settings.MissileEta.Value ? SceneSingleton<CombatHUD>.i : null;
+        var hud = _settings.WeaponEta.Value ? SceneSingleton<CombatHUD>.i : null;
         if (hud == null)
         {
             Reset();

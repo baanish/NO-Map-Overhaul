@@ -51,11 +51,11 @@ dotnet run --project tests/NoMapOverhaul.Tests -c Release
 - the wind readout: the arrow pointing downwind, the label's from bearing and speed in each unit, and `CALM` under 1 kt;
 - formation info on hover: range, closure, and relative altitude from the offset and both velocities, closing, opening, abeam, and crossing; range, closure, and altitude text in both unit families; the ETA policy's dash below 5 kt of closure, opening, and from an hour up; and two pinned readouts;
 - the formation range limit: the exact distance cutoff, no cutoff at Unlimited, the slider's finer steps near the player, and the same limit displayed in all three distance units;
-- weapon ETA: the `BOMB` and `MSL` labels to one decimal place, the difference between an empty bomb station and the last missile in flight, and no timer for guns or a selection other than one target; the beta pre-launch estimate's `MSL ~23s` label;
-- the beta missile flight model: a straight shot matching the rocket equation, a blank when the missile slows below its self-destruct speed short of the target, longer times off the nose and shorter against a closing target, a blank against a target it can't catch; and seven launches recorded in game (two IRM-S2, two AAM-29 Scythe, one ARAD-116, two AGM-68), each predicted time pinned and within 5% (at least 0.5 s) of the time the missile flew; and the cost of one estimate, under 0.15 ms for the longest of those shots and under 0.06 ms for the shortest, with nothing allocated beyond the flight it starts;
+- weapon ETA: the `BOMB` and `MSL` labels to one decimal place, the difference between an empty bomb station and the last missile in flight, and no timer for guns or a selection other than one target; the pre-launch estimate's `MSL ~23s` label;
+- the missile flight model: a straight shot matching the rocket equation, a blank when the missile slows below its self-destruct speed short of the target, longer times off the nose and shorter against a closing target, a blank against a target it can't catch; and seven launches recorded in game (two IRM-S2, two AAM-29 Scythe, one ARAD-116, two AGM-68), each predicted time pinned and within 5% (at least 0.5 s) of the time the missile flew; and the cost of one estimate, under 0.15 ms for the longest of those shots and under 0.06 ms for the shortest, with nothing allocated beyond the flight it starts;
 - sharing's security checks: a Steam ID listed twice or on another faction getting no drawings, a flooding teammate or stranger leaving the receive budget to honest teammates, and a snapshot with the wrong session or an old sequence rejected before its drawings are decoded or cached;
 - note text: line and paragraph separators and text-direction controls rejected when typed, sent, and received, and characters the font lacks shown as one question mark each, surrogate pairs included;
-- settings migration from a real 0.4.0 file, a new value winning, and dropping a removed setting;
+- settings migration from a real 0.4.0 file, a new value winning, and dropping a removed setting, the missile estimate's old switch among them;
 - each release's one-time look switch (0.6.0's, and 0.7.0's for the approach line's colour): a setting saved at an old default moving to the new one, one a player changed staying, the new defaults pinned, and a file a release already marked keeping that release's and earlier old values, with no other key touched;
 - carrying settings over from the Baanish UI Improvements file on the first start, without the missile arrows, and never over settings already saved.
 
@@ -99,9 +99,9 @@ The suite doesn't start Unity or the game. It doesn't cover drawing, map scale, 
 
 With no target, neither timer showed. A targeted CI-22 showed `BOMB 11.5s` left of its marker and `ETA 0:31` right of it. Show weapon ETA and Show target ETA each turned off and back on independently. With the gun or a missile not yet fired selected, the left side stayed blank. `MSL` appeared beside `ETA` after launch, disappeared when the gun was selected and came back when the missile was. A ground vehicle read `BOMB 24.4s` beside `ETA -`, matching the bombing HUD's `ToF` of 24.4. The log had no errors from the mod.
 
-## Missile ETA (beta)
+## Missile ETA
 
-With the setting on, a KR-67 holding 3,000 m and heading north fired at targets ahead. Each launch's log line gave the time the missile flew and the launch it flew from. The predicted times below are the ones the characterization test pins for those logged launches:
+With the estimate on, a KR-67 holding 3,000 m and heading north fired at targets ahead. Each launch's log line gave the time the missile flew and the launch it flew from. The predicted times below are the ones the characterization test pins for those logged launches:
 
 | Missile | Target | Range | Predicted | Flew |
 | --- | --- | --- | --- | --- |

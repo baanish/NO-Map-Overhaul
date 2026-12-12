@@ -95,11 +95,12 @@ With a target selected, the mod adds a rough time to reach it right of its HUD m
 Left of the same marker, a second time shows only while you have one target selected, the target isn't on your side, and your side is tracking it:
 
 - `BOMB 12.3s` with a bomb selected: how long a bomb released now would take to fall to the target's height, raised for a bomb set to burst in the air. The game works out the bombing HUD's `ToF` the same way. It isn't the countdown to release, and it doesn't include a glide bomb's glide.
+- `MSL ~23s` with a missile selected, before you fire: a guess at how long a missile fired now would take, in whole seconds.
 - `MSL 8.4s` once a missile of the selected type is in the air toward that target: the time the game's map shows when you point at that missile. With several in the air, it follows the last one you fired at that target.
 
-Nothing shows on the left for a missile you haven't fired, for guns, or for other weapons. **HUD / Formation Info → Show weapon ETA** turns it off independently of **Show target ETA**.
+Nothing shows on the left for guns or other weapons. **HUD / Formation Info → Show weapon ETA** turns it off independently of **Show target ETA**.
 
-**Missile ETA (beta)**, off by default, fills that gap with a guess at how long a missile fired now would take: `MSL ~23s`, in whole seconds. The mod flies the selected missile forward from your aircraft's position, speed and heading, using the missile's own motor, weight, drag, turn limits and guidance, loft included, and assumes the target holds its course and speed. That makes it an estimate, hence the `~`: a target that turns, a seeker that loses lock, or a missile that weaves changes the real time. Once the missile is in the air, the `MSL 8.4s` time takes over if **Show weapon ETA** is on. The guess stays blank for missiles it can't follow (cruise missiles, ballistic missiles and guided bombs), for a laser-guided missile until the target is lased, for an anti-radiation missile while the target's radar is off, past the `MAX` range where the HUD reads `OUT OF RANGE`, and for a shot the missile wouldn't make. It reads modded missiles' values from the missile itself, and sends nothing over the network. **HUD / Formation Info → Missile ETA (beta)** turns it on.
+For the guess, the mod flies the selected missile forward from your aircraft's position, speed and heading, using the missile's own motor, weight, drag, turn limits and guidance, loft included, and assumes the target holds its course and speed. That makes it an estimate, hence the `~`: a target that turns, a seeker that loses lock, or a missile that weaves changes the real time. Once the missile is in the air, the `MSL 8.4s` time takes over. The guess stays blank for missiles it can't follow (cruise missiles, ballistic missiles and guided bombs), for a laser-guided missile until the target is lased, for an anti-radiation missile while the target's radar is off, past the `MAX` range where the HUD reads `OUT OF RANGE`, and for a shot the missile wouldn't make. It reads modded missiles' values from the missile itself, and sends nothing over the network.
 
 ### The airbase boundary
 
@@ -195,8 +196,7 @@ When a release changes a default, its first start moves a setting still at the o
 | HUD / Formation Info | Show formation info | ShowOnFriendlyHover | `true` | When the HUD names a friendly aircraft near your aim, add its range, closure rate, height above or below you, and a rough time to reach it. Never shown for enemy or neutral aircraft. |
 | HUD / Formation Info | Formation range | FormationRangeNm | `5` | Maximum straight-line distance for formation info. The file uses nautical miles from `0.1` to `50`, or `51` for Unlimited. The slider displays the limit in the selected **Distance units**. |
 | HUD / Formation Info | Show target ETA | ShowTargetEta | `true` | Beside the game's range under your target on the HUD, add a rough time to reach it. A ground target, or a target your side has lost track of, reads a dash. |
-| HUD / Formation Info | Show weapon ETA | ShowWeaponEta | `true` | Left of your target on the HUD, show a selected bomb's fall time, or the time to target of a missile you have already fired at it. Nothing shows before a missile is fired. |
-| HUD / Formation Info | Missile ETA (beta) | MissileEtaBeta | `false` | With a missile selected, show left of your target on the HUD about how long that missile would take to reach it if fired now, like `MSL ~23s`. It's an estimate from the missile's motor, drag and guidance, and stays blank for missiles it can't follow, such as cruise missiles and guided bombs. A missile already fired shows its own time with Show weapon ETA. |
+| HUD / Formation Info | Show weapon ETA | ShowWeaponEta | `true` | Left of your target on the HUD, show a selected bomb's fall time, an estimate of how long the selected missile would take to reach it if fired now (`MSL ~23s`), or the time left for a missile already fired at it. |
 | Map Tools / General | Show map tools | ShowTools | `true` | Show the Tools button on the full map and everything drawn with it. Off hides both. Drawings come back when it's on again, until you leave the mission. |
 | Map Tools / General | Show on minimap | ShowOnMinimap | `true` | Show drawings on the minimap as well as the full map. Off keeps the minimap clear. The full map and the 3D labels still show them. |
 | Map Tools / General | Circles in 3D view | ShowCirclesIn3D | `true` | Draw circles and their names in the 3D view, level with the circle's centre. |
@@ -379,7 +379,7 @@ The third table splits the mod's own time per frame:
 - **Input** is the tools menu and its input.
 - **Runways** is the HUD callout and runway numbers.
 - **Sharing** is sending and receiving teammates' drawings.
-- **Missile** is the beta missile estimate flying the selected missile to the target. It runs at least twice a second, on a frame quicker than average when one comes, so its worst frame is the cost of one estimate.
+- **Missile** is the missile estimate flying the selected missile to the target. It runs at least twice a second, on a frame quicker than average when one comes, so its worst frame is the cost of one estimate.
 - **Meshes** is rebuilding the mod's own meshes. Unity does that in its canvas update, so it counts in Canvas ms, not Mod ms.
 - **Other** is whatever Mod ms the named parts don't cover.
 
