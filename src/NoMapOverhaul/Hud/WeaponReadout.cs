@@ -37,6 +37,13 @@ internal static class WeaponReadout
         return (timer == WeaponTimer.Bomb ? "BOMB " : "MSL ") + seconds.ToString("F1", CultureInfo.InvariantCulture) + "s";
     }
 
+    /// <summary>
+    /// Whether a target this far away is inside the missile HUD's launch range: from its MIN, inside which it reads TOO
+    /// CLOSE, to its MAX, past which it reads OUT OF RANGE. The estimate stays blank outside it, so it never times a shot
+    /// the game itself calls off.
+    /// </summary>
+    public static bool InLaunchRange(float range, float minRange, float maxRange) => range >= minRange && range <= maxRange;
+
     /// <summary>The estimate for a missile not yet fired, whole seconds after a "~": <c>MSL ~23s</c>.</summary>
     public static string Estimate(float seconds) =>
         !float.IsFinite(seconds) || seconds < 0f ? "" : "MSL ~" + ((int)MathF.Round(seconds)).ToString(CultureInfo.InvariantCulture) + "s";

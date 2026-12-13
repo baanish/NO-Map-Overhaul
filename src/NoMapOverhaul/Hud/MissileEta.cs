@@ -124,7 +124,7 @@ internal sealed class MissileEta
         var profile = MissileProfiles.For(info, _log);
         var hq = own.NetworkHQ;
         if (profile == null || hq == null || !hq.TryGetKnownPosition(target, out var known) || !Guided(profile, hq, target) ||
-            OutOfRange(own, info, target, from, known))
+            OutsideLaunchRange(own, info, target, from, known))
         {
             return null;
         }
@@ -138,13 +138,17 @@ internal sealed class MissileEta
     }
 
     /// <summary>
-    /// Past the range the game's HUD gives as MAX, where it reads OUT OF RANGE. The flight model alone would still time a
-    /// shot there that the seeker can't make, so the estimate leaves it blank and never contradicts the game's own call.
+    /// Outside the range the game's HUD gives: inside its MIN (the weapon's minimum target range, TOO CLOSE) or past its
+    /// MAX (<c>Missile.CalcRange</c>, OUT OF RANGE). The flight model alone would still time a shot there that the seeker
+    /// can't make, so the estimate leaves it blank and never contradicts the game's own call.
     /// </summary>
-    private static bool OutOfRange(Aircraft own, WeaponInfo info, Unit target, GlobalPosition from, GlobalPosition known)
+    private static bool OutsideLaunchRange(Aircraft own, WeaponInfo info, Unit target, GlobalPosition from, GlobalPosition known)
     {
         var range = FastMath.Distance(from, known);
-        return info.weaponPrefab.TryGetComponent<Missile>(out var prefab) && range > prefab.CalcRange(own.speed, from.y, known.y, range, target.speed, out _);
+        var max = info.weaponPrefab.TryGetComponent<Missile>(out var prefab)
+            ? prefab.CalcRange(own.speed, from.y, known.y, range, target.speed, out _)
+            : float.PositiveInfinity;
+        return !WeaponReadout.InLaunchRange(range, info.targetRequirements.minRange, max);
     }
 
     /// <summary>The seekers that need something from outside the missile to guide at all: a lased target, or a radar to home on.</summary>

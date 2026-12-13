@@ -10,6 +10,7 @@ internal static class WeaponReadoutTests
         ("weapon ETA needs one target and a bomb or missile station", Selection),
         ("the last bomb leaves no fall time, but the last missile can still be in flight", EmptyStation),
         ("weapon ETA labels distinguish fall time from time remaining and show tenths of a second", Labels),
+        ("the missile estimate needs the target inside the HUD's MIN to MAX range", LaunchRange),
     };
 
     private static void Selection()
@@ -36,5 +37,15 @@ internal static class WeaponReadoutTests
         ExpectText(WeaponReadout.Line(WeaponTimer.None, 0f), "");
         ExpectText(WeaponReadout.Estimate(22.6f), "MSL ~23s");
         ExpectText(WeaponReadout.Estimate(float.NaN), "");
+    }
+
+    private static void LaunchRange()
+    {
+        Expect(!WeaponReadout.InLaunchRange(21535f, 22700f, 67000f), "inside MIN: too close");
+        Expect(WeaponReadout.InLaunchRange(22700f, 22700f, 67000f), "at MIN");
+        Expect(WeaponReadout.InLaunchRange(29474f, 22700f, 67000f), "between MIN and MAX");
+        Expect(WeaponReadout.InLaunchRange(67000f, 22700f, 67000f), "at MAX");
+        Expect(!WeaponReadout.InLaunchRange(67001f, 22700f, 67000f), "past MAX: out of range");
+        Expect(WeaponReadout.InLaunchRange(500f, 0f, float.PositiveInfinity), "no MIN and no MAX");
     }
 }
