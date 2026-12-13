@@ -19,6 +19,8 @@ public sealed class TrackMark : MapShape
     /// <summary>The tracked aircraft, always anchored.</summary>
     public MapPoint At { get; }
 
+    internal bool IsAutomatic { get; set; }
+
     /// <summary>The data block's text, or empty until it's first built or while the aircraft can't be read.</summary>
     public string Text { get; private set; } = string.Empty;
 
