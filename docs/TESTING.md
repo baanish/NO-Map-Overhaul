@@ -117,6 +117,8 @@ The ground launches were logged by range and heights alone, so the test places t
 
 A KR-67 at 3,000 m fired a Tusko-B at a landing craft on open sea from 21.5, 29.5 and 55 km, with the ship given to the player's side as a track. None hit: from 21.5 and 55 km the missile tumbled at the top of its loft, losing about 350 m/s in three seconds, and self-destructed below its 200 m/s limit after 21 to 22 s, and from 29.5 km it hit the sea after 44 s. Two earlier shots from 3.2 to 3.4 km missed too. The estimate read 34.1 s at launch for the 21.5 km shot. The run didn't read the HUD's `MIN` for Tusko-B, so whether that shot and the two close ones were inside it, where the HUD reads `TOO CLOSE`, is still open; the estimate now stays blank inside `MIN` as it does past `MAX`. No shot from inside the range has hit yet to time the model against.
 
+Against a small carrier, also tracked, a KR-67 at 226 m/s fired from 29.3 km at 1,000 m and from 44.3 km at 500 m. Both missiles flew their loft cleanly and the carrier's air defence shot them down on the way in, after 39.4 s and 65.3 s, still at 1,800 m and 3,200 m and 5.3 km and 6.3 km short. Carrying on at the speed they had then, they would have reached the ship after about 48.2 s and 78.9 s. The estimate read 48.3 s and 78.7 s at launch, within 1% of both.
+
 ## Runway selection after respawn and service
 
 On game build 26327221, a pilot picked Agrapol with `9`, ejected and spawned in another aircraft in the same mission. In 0.7.0 the pilot kept the pick and a teammate received it again for the new aircraft. With the fix the pilot had no selection and the pick stayed off the 0.7.0 teammate's map.
