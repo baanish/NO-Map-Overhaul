@@ -61,16 +61,19 @@ function Copy-PackageFiles([string]$Destination, [string]$PluginDll) {
     Copy-Item -LiteralPath (Join-Path $root 'THIRD_PARTY_NOTICES.md') -Destination (Join-Path $Destination 'THIRD_PARTY_NOTICES.txt')
 }
 
-# Fixed entry order and timestamps, so the same inputs always produce the same archive bytes.
+# Fixed entry order, and every entry stamped with the release commit's time, so the same commit always produces the same
+# archive bytes. The time must change between releases: BepInEx caches each plugin's name and version by its DLL's path
+# and last write time, and a DLL extracted over the old one with the same time keeps showing the old version.
+$entryTime = [DateTimeOffset]::FromUnixTimeSeconds([long](& git -C $root -c "safe.directory=$safeRoot" log -1 --format=%ct).Trim())
+
 function New-DeterministicZip([string]$Source, [string]$Destination) {
     if (Test-Path -LiteralPath $Destination) { Remove-Item -LiteralPath $Destination -Force }
     $archive = [IO.Compression.ZipFile]::Open($Destination, [IO.Compression.ZipArchiveMode]::Create)
     try {
         $sourceRoot = [IO.Path]::GetFullPath($Source).TrimEnd('\', '/') + '\'
-        $timestamp = [DateTimeOffset]::new(2000, 1, 1, 0, 0, 0, [TimeSpan]::Zero)
         foreach ($file in Get-ChildItem -LiteralPath $Source -Recurse -File | Sort-Object FullName) {
             $entry = $archive.CreateEntry($file.FullName.Substring($sourceRoot.Length).Replace('\', '/'), [IO.Compression.CompressionLevel]::Optimal)
-            $entry.LastWriteTime = $timestamp
+            $entry.LastWriteTime = $entryTime
             $input = [IO.File]::OpenRead($file.FullName)
             try {
                 $output = $entry.Open()
