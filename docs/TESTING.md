@@ -115,6 +115,8 @@ With the estimate on, a KR-67 holding 3,000 m and heading north fired at targets
 
 The ground launches were logged by range and heights alone, so the test places them straight ahead of a level aircraft. An ARAD-116 fired from about 20 km was predicted at 21.6 s and missed after 21.0 s. At a CI-22 10.7 nm ahead, the AAM-29 read `MSL ~18s` left of the marker. Switching to the IRM-S2, which the HUD called `OUT OF RANGE`, blanked it at once, and the gun left it blank. The log had no errors from the mod.
 
+A KR-67 at 3,000 m fired a Tusko-B at a landing craft on open sea from 21.5, 29.5 and 55 km, with the ship given to the player's side as a track. None hit: from 21.5 and 55 km the missile tumbled at the top of its loft, losing about 350 m/s in three seconds, and self-destructed below its 200 m/s limit after 21 to 22 s, and from 29.5 km it hit the sea after 44 s. Two earlier shots from 3.2 to 3.4 km missed too. The estimate had read 34.1 s for the 21.5 km shot, so a ship target now reads blank.
+
 ## Runway selection after respawn and service
 
 On game build 26327221, a pilot picked Agrapol with `9`, ejected and spawned in another aircraft in the same mission. In 0.7.0 the pilot kept the pick and a teammate received it again for the new aircraft. With the fix the pilot had no selection and the pick stayed off the 0.7.0 teammate's map.
