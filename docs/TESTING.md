@@ -8,7 +8,7 @@ Automated checks come first, then in-game checks. A screenshot from one flight s
 dotnet run --project tests/NoMapOverhaul.Tests -c Release
 ```
 
-558 tests pass. They cover:
+559 tests pass. They cover:
 
 - the approach: nothing beyond range, the closer end from either side and over the runway, a base leg flown side-on, the nearest of parallel and crossing runways, a one-way runway giving only its landing end, and a targeted end winning at any range or with no aircraft;
 - the approach line's layout: dashes, marks, and numbers in kilometres, nautical miles, and statute miles, the first mark's unit, the mark cap, and numbers and then marks hiding as the map zooms out;
@@ -51,7 +51,7 @@ dotnet run --project tests/NoMapOverhaul.Tests -c Release
 - the wind readout: the arrow pointing downwind, the label's from bearing and speed in each unit, and `CALM` under 1 kt;
 - formation info on hover: range, closure, and relative altitude from the offset and both velocities, closing, opening, abeam, and crossing; range, closure, and altitude text in both unit families; the ETA policy's dash below 5 kt of closure, opening, and from an hour up; and two pinned readouts;
 - the formation range limit: the exact distance cutoff, no cutoff at Unlimited, the slider's finer steps near the player, and the same limit displayed in all three distance units;
-- weapon ETA: the `BOMB` and `MSL` labels to one decimal place, the difference between an empty bomb station and the last missile in flight, and no timer for guns or a selection other than one target; the pre-launch estimate's `MSL ~23s` label and its blank outside the HUD's `MIN` to `MAX` range;
+- weapon ETA: the `BOMB` and `MSL` labels to one decimal place, the difference between an empty bomb station and the last missile in flight, and no timer for guns or a selection other than one target; the pre-launch estimate's `MSL ~23s` label and its blank outside the HUD's `MIN` to `MAX` range, and which lines need a live track: the estimate holds on a stale track's last known position, the fall and flight times blank;
 - the missile flight model: a straight shot matching the rocket equation, a blank when the missile slows below its self-destruct speed short of the target, longer times off the nose and shorter against a closing target, a blank against a target it can't catch; and seven launches recorded in game (two IRM-S2, two AAM-29 Scythe, one ARAD-116, two AGM-68), each predicted time pinned and within 5% (at least 0.5 s) of the time the missile flew; and the cost of one estimate, under 0.15 ms for the longest of those shots and under 0.06 ms for the shortest, with nothing allocated beyond the flight it starts;
 - sharing's security checks: a Steam ID listed twice or on another faction getting no drawings, a flooding teammate or stranger leaving the receive budget to honest teammates, and a snapshot with the wrong session or an old sequence rejected before its drawings are decoded or cached;
 - note text: line and paragraph separators and text-direction controls rejected when typed, sent, and received, and characters the font lacks shown as one question mark each, surrogate pairs included;

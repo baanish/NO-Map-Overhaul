@@ -95,7 +95,7 @@ With a target selected, the mod adds a rough time to reach it right of its HUD m
 Left of the same marker, a second time shows only while you have one target selected, the target isn't on your side, and your side is tracking it:
 
 - `BOMB 12.3s` with a bomb selected: how long a bomb released now would take to fall to the target's height, raised for a bomb set to burst in the air. The game works out the bombing HUD's `ToF` the same way. It isn't the countdown to release, and it doesn't include a glide bomb's glide.
-- `MSL ~23s` with a missile selected, before you fire: a guess at how long a missile fired now would take, in whole seconds.
+- `MSL ~23s` with a missile selected, before you fire: a guess at how long a missile fired now would take, in whole seconds. Once your side loses sight of the target, it times the shot at the target's last known position, as if it stood still there, which suits a ship or a building. `BOMB` and the in-flight `MSL` need the target tracked live.
 - `MSL 8.4s` once a missile of the selected type is in the air toward that target: the time the game's map shows when you point at that missile. With several in the air, it follows the last one you fired at that target.
 
 Nothing shows on the left for guns or other weapons. **HUD / Formation Info → Show weapon ETA** turns it off independently of **Show target ETA**.

@@ -110,8 +110,24 @@ internal sealed class TargetEta
         var info = station.WeaponInfo;
         var timer = WeaponReadout.Select(targets, info.bomb, info.missile, station.Ammo);
         var hq = own.NetworkHQ;
-        if (timer == WeaponTimer.None || target.disabled || hq == null || !hq.IsTargetBeingTracked(target) ||
-            !hq.TryGetKnownPosition(target, out var known))
+        if (timer == WeaponTimer.None || target.disabled || hq == null || !hq.TryGetKnownPosition(target, out var known))
+        {
+            return "";
+        }
+
+        Missile? fired = null;
+        var units = UnitRegistry.allUnits;
+        for (var i = units.Count - 1; timer == WeaponTimer.Missile && i >= 0; i--)
+        {
+            if (units[i] is Missile missile && missile.owner == own && missile.targetID == target.persistentID &&
+                missile.GetWeaponInfo() == info && !missile.disabled)
+            {
+                fired = missile;
+                break;
+            }
+        }
+
+        if (WeaponReadout.NeedsLiveTrack(timer, fired != null) && !hq.IsTargetBeingTracked(target))
         {
             return "";
         }
@@ -122,17 +138,10 @@ internal sealed class TargetEta
             return height > 0f ? WeaponReadout.Line(timer, Kinematics.FallTime(height, own.rb.velocity.y)) : "";
         }
 
-        var units = UnitRegistry.allUnits;
-        for (var i = units.Count - 1; i >= 0; i--)
+        if (fired != null)
         {
-            if (units[i] is not Missile missile || missile.owner != own || missile.targetID != target.persistentID ||
-                missile.GetWeaponInfo() != info || missile.disabled)
-            {
-                continue;
-            }
-
-            var position = missile.GlobalPosition();
-            var speed = Vector3.Dot(missile.rb.velocity, FastMath.NormalizedDirection(position, known));
+            var position = fired.GlobalPosition();
+            var speed = Vector3.Dot(fired.rb.velocity, FastMath.NormalizedDirection(position, known));
             return WeaponReadout.Line(timer, FastMath.Distance(position, known) / Mathf.Max(speed, 0.1f));
         }
 

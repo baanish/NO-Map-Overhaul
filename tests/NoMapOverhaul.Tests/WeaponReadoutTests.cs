@@ -11,6 +11,7 @@ internal static class WeaponReadoutTests
         ("the last bomb leaves no fall time, but the last missile can still be in flight", EmptyStation),
         ("weapon ETA labels distinguish fall time from time remaining and show tenths of a second", Labels),
         ("the missile estimate needs the target inside the HUD's MIN to MAX range", LaunchRange),
+        ("the missile estimate uses a stale track's last known position; fall and flight times need a live track", LiveTrack),
     };
 
     private static void Selection()
@@ -47,5 +48,12 @@ internal static class WeaponReadoutTests
         Expect(WeaponReadout.InLaunchRange(67000f, 22700f, 67000f), "at MAX");
         Expect(!WeaponReadout.InLaunchRange(67001f, 22700f, 67000f), "past MAX: out of range");
         Expect(WeaponReadout.InLaunchRange(500f, 0f, float.PositiveInfinity), "no MIN and no MAX");
+    }
+
+    private static void LiveTrack()
+    {
+        Expect(!WeaponReadout.NeedsLiveTrack(WeaponTimer.Missile, false), "estimate for a missile not yet fired");
+        Expect(WeaponReadout.NeedsLiveTrack(WeaponTimer.Missile, true), "missile in flight");
+        Expect(WeaponReadout.NeedsLiveTrack(WeaponTimer.Bomb, false), "bomb fall time");
     }
 }

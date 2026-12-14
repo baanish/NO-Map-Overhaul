@@ -4,7 +4,7 @@
 
 ### Added
 
-- Weapon ETA. Left of your target's HUD marker, `BOMB 12.3s` shows the bombing HUD's fall time. Before you fire, `MSL ~23s` estimates how long the selected missile would take to reach your target, flown from the missile's own motor, drag and guidance; cruise missiles, ballistic missiles and guided bombs stay blank. Once it's in the air, `MSL 8.4s` shows the time the map gives for your missile. **HUD / Formation Info → Show weapon ETA** turns it off.
+- Weapon ETA. Left of your target's HUD marker, `BOMB 12.3s` shows the bombing HUD's fall time. Before you fire, `MSL ~23s` estimates how long the selected missile would take to reach your target, flown from the missile's own motor, drag and guidance, at its last known position once your side loses sight of it; cruise missiles, ballistic missiles and guided bombs stay blank. Once it's in the air, `MSL 8.4s` shows the time the map gives for your missile. **HUD / Formation Info → Show weapon ETA** turns it off.
 
 ## 0.7.1 - 2026-12-12
 

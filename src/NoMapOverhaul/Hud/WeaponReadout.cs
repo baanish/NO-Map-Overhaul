@@ -44,6 +44,13 @@ internal static class WeaponReadout
     /// </summary>
     public static bool InLaunchRange(float range, float minRange, float maxRange) => range >= minRange && range <= maxRange;
 
+    /// <summary>
+    /// Whether the line needs the target tracked live. A bomb's fall time and a fired missile's time count down to where
+    /// the target is now, so they blank once the track goes stale. The estimate for a missile not yet fired times a shot at
+    /// the target's last known position, live or not, taking it as stationary: a ship or a building is still about there.
+    /// </summary>
+    public static bool NeedsLiveTrack(WeaponTimer timer, bool missileInFlight) => timer == WeaponTimer.Bomb || missileInFlight;
+
     /// <summary>The estimate for a missile not yet fired, whole seconds after a "~": <c>MSL ~23s</c>.</summary>
     public static string Estimate(float seconds) =>
         !float.IsFinite(seconds) || seconds < 0f ? "" : "MSL ~" + ((int)MathF.Round(seconds)).ToString(CultureInfo.InvariantCulture) + "s";
