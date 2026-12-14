@@ -12,30 +12,26 @@ internal enum WeaponTimer
 
 internal static class WeaponReadout
 {
+    /// <summary>The pre-launch estimate's label, beside the target: <c>TOF ~23s</c>.</summary>
+    public const string EstimateLabel = "TOF";
+
+    /// <summary>The label beside a fired missile's HUD icon: <c>TTI 18s</c>.</summary>
+    public const string InFlightLabel = "TTI";
+
+    /// <summary>The timer beside one target: a loaded bomb's fall time, or a loaded missile's estimate. An empty station shows none.</summary>
     public static WeaponTimer Select(int targets, bool bomb, bool missile, int ammo)
     {
-        if (targets != 1)
+        if (targets != 1 || ammo <= 0)
         {
             return WeaponTimer.None;
         }
 
-        if (bomb)
-        {
-            return ammo > 0 ? WeaponTimer.Bomb : WeaponTimer.None;
-        }
-
-        return missile ? WeaponTimer.Missile : WeaponTimer.None;
+        return bomb ? WeaponTimer.Bomb : missile ? WeaponTimer.Missile : WeaponTimer.None;
     }
 
-    public static string Line(WeaponTimer timer, float seconds)
-    {
-        if (timer == WeaponTimer.None || !float.IsFinite(seconds) || seconds < 0f)
-        {
-            return "";
-        }
-
-        return (timer == WeaponTimer.Bomb ? "BOMB " : "MSL ") + seconds.ToString("F1", CultureInfo.InvariantCulture) + "s";
-    }
+    /// <summary>The bombing HUD's fall time to one decimal place: <c>BOMB 12.3s</c>.</summary>
+    public static string FallTime(float seconds) =>
+        !float.IsFinite(seconds) || seconds < 0f ? "" : "BOMB " + seconds.ToString("F1", CultureInfo.InvariantCulture) + "s";
 
     /// <summary>
     /// Whether a target this far away is inside the missile HUD's launch range: from its MIN, inside which it reads TOO
@@ -51,7 +47,12 @@ internal static class WeaponReadout
     /// </summary>
     public static bool NeedsLiveTrack(WeaponTimer timer, bool missileInFlight) => timer == WeaponTimer.Bomb || missileInFlight;
 
-    /// <summary>The estimate for a missile not yet fired, whole seconds after a "~": <c>MSL ~23s</c>.</summary>
-    public static string Estimate(float seconds) =>
-        !float.IsFinite(seconds) || seconds < 0f ? "" : "MSL ~" + ((int)MathF.Round(seconds)).ToString(CultureInfo.InvariantCulture) + "s";
+    /// <summary>The estimate for a missile not yet fired, whole seconds after a "~": <c>TOF ~23s</c>.</summary>
+    public static string Estimate(float seconds) => Seconds(EstimateLabel + " ~", seconds);
+
+    /// <summary>A fired missile's time to its target in whole seconds, small enough to sit by its HUD icon: <c>TTI 18s</c>.</summary>
+    public static string TimeToImpact(float seconds) => Seconds(InFlightLabel + " ", seconds);
+
+    private static string Seconds(string prefix, float seconds) =>
+        !float.IsFinite(seconds) || seconds < 0f ? "" : prefix + ((int)MathF.Round(seconds)).ToString(CultureInfo.InvariantCulture) + "s";
 }

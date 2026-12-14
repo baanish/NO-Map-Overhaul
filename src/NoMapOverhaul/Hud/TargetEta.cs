@@ -15,8 +15,9 @@ namespace NoMapOverhaul.Hud;
 /// target whose tracked position is within 20 m (<c>TargetScreenUI</c>, <c>FactionHQ.IsTargetPositionAccurate</c>), and
 /// the ETA asks that and that the side is spotting it now (<c>FactionHQ.IsTargetBeingTracked</c>). Otherwise, a ground
 /// target, a stale or lost track, or several targets, it reads a dash. The text is a child of the game's readout, so it
-/// moves with it, in its font, size and colour. On the left, a single live target gets the selected bomb's fall time
-/// (<c>HUDBombingState</c>) or the map's ETA for the player's last matching missile (<c>MapToolTip.RefreshMissileUnitTooltip</c>).
+/// moves with it, in its font, size and colour. On the left, a single target gets the selected bomb's fall time
+/// (<c>HUDBombingState</c>) while tracked live, or the selected missile's estimate (<see cref="MissileEta"/>), which stays
+/// after a shot; each missile in flight shows its own time by its icon (<see cref="InFlightLabels"/>).
 /// </summary>
 internal sealed class TargetEta
 {
@@ -41,6 +42,7 @@ internal sealed class TargetEta
     private float _nextRefreshTime;
 
     private readonly MissileEta _missileEta;
+    private readonly InFlightLabels _inFlight = new();
 
     public TargetEta(ModSettings settings, MissileEta missileEta)
     {
@@ -63,6 +65,15 @@ internal sealed class TargetEta
         if (hud == null || !EnsureText(hud))
         {
             return;
+        }
+
+        if (_settings.WeaponEta.Value)
+        {
+            _inFlight.Update(hud, _label!);
+        }
+        else
+        {
+            _inFlight.Reset();
         }
 
         UpdateTarget(hud.aircraft, hud.GetTargetList(), hud.GetWeaponStation());
@@ -99,7 +110,7 @@ internal sealed class TargetEta
         SetLine(_weaponEta!, WeaponLine(own, target, station, targets.Count));
     }
 
-    /// <summary>The selected bomb's fall time, the in-flight missile's time, or else the estimate for a missile not yet fired (Show weapon ETA).</summary>
+    /// <summary>The selected bomb's fall time, or the estimate for the selected missile, before and after a shot (Show weapon ETA).</summary>
     private string WeaponLine(Aircraft own, Unit target, WeaponStation? station, int targets)
     {
         if (station == null || station.WeaponInfo == null || !_settings.WeaponEta.Value)
@@ -115,19 +126,7 @@ internal sealed class TargetEta
             return "";
         }
 
-        Missile? fired = null;
-        var units = UnitRegistry.allUnits;
-        for (var i = units.Count - 1; timer == WeaponTimer.Missile && i >= 0; i--)
-        {
-            if (units[i] is Missile missile && missile.owner == own && missile.targetID == target.persistentID &&
-                missile.GetWeaponInfo() == info && !missile.disabled)
-            {
-                fired = missile;
-                break;
-            }
-        }
-
-        if (WeaponReadout.NeedsLiveTrack(timer, fired != null) && !hq.IsTargetBeingTracked(target))
+        if (WeaponReadout.NeedsLiveTrack(timer, missileInFlight: false) && !hq.IsTargetBeingTracked(target))
         {
             return "";
         }
@@ -135,17 +134,10 @@ internal sealed class TargetEta
         if (timer == WeaponTimer.Bomb)
         {
             var height = own.GlobalPosition().y - (known.y + info.airburstHeight);
-            return height > 0f ? WeaponReadout.Line(timer, Kinematics.FallTime(height, own.rb.velocity.y)) : "";
+            return height > 0f ? WeaponReadout.FallTime(Kinematics.FallTime(height, own.rb.velocity.y)) : "";
         }
 
-        if (fired != null)
-        {
-            var position = fired.GlobalPosition();
-            var speed = Vector3.Dot(fired.rb.velocity, FastMath.NormalizedDirection(position, known));
-            return WeaponReadout.Line(timer, FastMath.Distance(position, known) / Mathf.Max(speed, 0.1f));
-        }
-
-        return station.Ammo > 0 && _missileEta.Seconds is { } seconds ? WeaponReadout.Estimate(seconds) : "";
+        return _missileEta.Seconds is { } seconds ? WeaponReadout.Estimate(seconds) : "";
     }
 
     private void SetLine(TextMeshProUGUI text, string line)
@@ -182,6 +174,7 @@ internal sealed class TargetEta
             Object.Destroy(_weaponEta.gameObject);
         }
 
+        _inFlight.Reset();
         _hud = null;
         _label = null;
         _eta = null;

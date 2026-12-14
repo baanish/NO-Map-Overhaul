@@ -8,8 +8,8 @@ internal static class WeaponReadoutTests
     public static readonly (string Name, Action Test)[] All =
     {
         ("weapon ETA needs one target and a bomb or missile station", Selection),
-        ("the last bomb leaves no fall time, but the last missile can still be in flight", EmptyStation),
-        ("weapon ETA labels distinguish fall time from time remaining and show tenths of a second", Labels),
+        ("an empty bomb or missile station shows no timer beside the target", EmptyStation),
+        ("weapon ETA labels: BOMB to a tenth, TOF and TTI in whole seconds", Labels),
         ("the missile estimate needs the target inside the HUD's MIN to MAX range", LaunchRange),
         ("the missile estimate uses a stale track's last known position; fall and flight times need a live track", LiveTrack),
     };
@@ -26,18 +26,18 @@ internal static class WeaponReadoutTests
     private static void EmptyStation()
     {
         Expect(WeaponReadout.Select(1, true, false, 0) == WeaponTimer.None, "no bomb left");
-        Expect(WeaponReadout.Select(1, false, true, 0) == WeaponTimer.Missile, "last missile in flight");
+        Expect(WeaponReadout.Select(1, false, true, 0) == WeaponTimer.None, "last missile fired");
     }
 
     private static void Labels()
     {
-        ExpectText(WeaponReadout.Line(WeaponTimer.Bomb, 12.34f), "BOMB 12.3s");
-        ExpectText(WeaponReadout.Line(WeaponTimer.Missile, 8.36f), "MSL 8.4s");
-        ExpectText(WeaponReadout.Line(WeaponTimer.Missile, 60f), "MSL 60.0s");
-        ExpectText(WeaponReadout.Line(WeaponTimer.Bomb, -1f), "");
-        ExpectText(WeaponReadout.Line(WeaponTimer.None, 0f), "");
-        ExpectText(WeaponReadout.Estimate(22.6f), "MSL ~23s");
+        ExpectText(WeaponReadout.FallTime(12.34f), "BOMB 12.3s");
+        ExpectText(WeaponReadout.FallTime(-1f), "");
+        ExpectText(WeaponReadout.Estimate(22.6f), "TOF ~23s");
         ExpectText(WeaponReadout.Estimate(float.NaN), "");
+        ExpectText(WeaponReadout.TimeToImpact(17.6f), "TTI 18s");
+        ExpectText(WeaponReadout.TimeToImpact(60f), "TTI 60s");
+        ExpectText(WeaponReadout.TimeToImpact(float.PositiveInfinity), "");
     }
 
     private static void LaunchRange()
