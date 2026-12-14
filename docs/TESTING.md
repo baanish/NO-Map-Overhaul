@@ -165,6 +165,12 @@ Unless noted, these checks ran on 2026-12-02, game build 26327221, at 2560x1440.
 
 - **Map tool hover.** On game build 26327221 at 1920x1080, the T9K41 Boltstrike tooltip appeared with Tools closed and with Circle active. Moving off the icon hid it until Circle snapped to the unit. It stayed visible between the centre and edge clicks, over a radius preset, and during a drag past the map edge. Clicking the edge or a preset, releasing the drag, or right-clicking to cancel cleared it. The same icon still responded to hover after each gesture, and the full map stayed open. At 3840x2160, the red weapon range, cyan detection range, and unit label stayed visible beside the green radius preview.
 
+## Shared tracks: two-client check
+
+Run on 2026-12-13, game build 26327221, over loopback.
+
+Two clients joined one match, the sender with sharing on and broadcasting on the `reaper`, `private` and `atc` channels. The sender drew a pen stroke and placed a track by hand. A receiver with default settings, which has sharing off, got neither. A receiver with sharing on and no channels to receive got neither, and the sender skipped both for it. A receiver set to receive the same channels got the pen stroke and the track, and showed the track. 0.7.1 and this change behaved the same way. With no one paired, the sender's automatic ATC track logged as a teammate's track on 0.7.1 and as an ATC track with this change.
+
 ## Shared tracks: acceptance cases
 
 These are the cases a two-PC session must pass before shared tracks count as working. One player hosts and the other joins the same faction over Steam, both with sharing on and network logging on, both broadcasting the same channel unless a case says otherwise. Each step is read from both players' logs (`NO Map Overhaul Track` lines and the sharing network log) as well as from the screen.

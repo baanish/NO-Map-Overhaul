@@ -187,7 +187,9 @@ public sealed class TrackTool : MapTool
             mark.Lose();
             if (shown)
             {
-                _source.Log($"Teammate's track on unit {mark.At.UnitId} hidden.");
+                _source.Log(mark.IsAutomatic
+                    ? $"ATC track on unit {mark.At.UnitId} hidden."
+                    : $"Teammate's track on unit {mark.At.UnitId} hidden.");
             }
 
             return;
@@ -195,7 +197,9 @@ public sealed class TrackTool : MapTool
 
         if (!shown)
         {
-            _source.Log($"Teammate's track on unit {mark.At.UnitId} shown on channel '{mark.Channel}'.");
+            _source.Log(mark.IsAutomatic
+                ? $"ATC track on unit {mark.At.UnitId} shown."
+                : $"Teammate's track on unit {mark.At.UnitId} shown on channel '{mark.Channel}'.");
         }
     }
 

@@ -956,7 +956,7 @@ internal sealed class MapToolHost
         foreach (var (unitId, position, color) in aircraft)
         {
             var mark = _autoTracks.Find(kept => kept.At.UnitId == unitId && kept.Color == color) ??
-                new TrackMark(new MapPoint(position, unitId), color) { Id = _nextAutoTrackId++ };
+                new TrackMark(new MapPoint(position, unitId), color) { Id = _nextAutoTrackId++, IsAutomatic = true };
             mark.MoveTo(_store.DrawingChannel);
             next.Add(mark);
         }
