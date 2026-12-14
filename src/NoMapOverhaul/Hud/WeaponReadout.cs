@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 
 namespace NoMapOverhaul.Hud;
@@ -56,6 +57,45 @@ internal static class WeaponReadout
     /// </summary>
     public static float InFlightSeconds(float? predictedAtLaunch, float flown, float mapSeconds) =>
         predictedAtLaunch is { } predicted && predicted - flown > 0f ? predicted - flown : mapSeconds;
+
+    /// <summary>
+    /// Which of the player's missiles in flight get a TTI label, given their types newest first: with one type in the air,
+    /// its two newest; with several, the newest of each type, so a salvo of mixed missiles shows one time per type to line
+    /// them up. Fills <paramref name="picked"/> with indices into <paramref name="typesNewestFirst"/>.
+    /// </summary>
+    public static void PickLabelled<T>(IReadOnlyList<T> typesNewestFirst, List<int> picked) where T : class
+    {
+        picked.Clear();
+        var oneType = true;
+        for (var i = 1; i < typesNewestFirst.Count && oneType; i++)
+        {
+            oneType = ReferenceEquals(typesNewestFirst[i], typesNewestFirst[0]);
+        }
+
+        for (var i = 0; i < typesNewestFirst.Count; i++)
+        {
+            if (oneType ? i < SameTypeLabels : FirstOfType(typesNewestFirst, i))
+            {
+                picked.Add(i);
+            }
+        }
+    }
+
+    /// <summary>How many missiles get a label while they are all of one type.</summary>
+    public const int SameTypeLabels = 2;
+
+    private static bool FirstOfType<T>(IReadOnlyList<T> types, int index) where T : class
+    {
+        for (var i = 0; i < index; i++)
+        {
+            if (ReferenceEquals(types[i], types[index]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     /// <summary>The estimate for a missile not yet fired, whole seconds after a "~": <c>TOF ~23s</c>.</summary>
     public static string Estimate(float seconds) => Seconds(EstimateLabel + " ~", seconds);

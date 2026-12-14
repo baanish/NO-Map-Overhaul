@@ -36,7 +36,7 @@ internal sealed class MissileEta
 
     private readonly ModSettings _settings;
     private readonly ManualLogSource _log;
-    private readonly Dictionary<Missile, (float? Predicted, string Shot)> _launched = new();
+    private readonly Dictionary<Missile, (float? Predicted, float LaunchedAt, string Shot)> _launched = new();
     private Aircraft? _aircraft;
     private WeaponInfo? _info;
     private Unit? _target;
@@ -85,8 +85,17 @@ internal sealed class MissileEta
         }
     }
 
-    /// <summary>What the estimate gave for this missile when it was fired, or null for a launch it left blank or never saw.</summary>
-    public float? PredictedAtLaunch(Missile missile) => _launched.TryGetValue(missile, out var launch) ? launch.Predicted : null;
+    /// <summary>
+    /// When this missile was fired (<c>Time.timeSinceLevelLoad</c>) and what the estimate gave for it then, null for a launch
+    /// it left blank; false for a launch it never saw.
+    /// </summary>
+    public bool TryGetLaunch(Missile missile, out float? predicted, out float launchedAt)
+    {
+        var found = _launched.TryGetValue(missile, out var launch);
+        predicted = launch.Predicted;
+        launchedAt = launch.LaunchedAt;
+        return found;
+    }
 
     /// <summary>Forgets the prediction and stops listening to the aircraft; the next update starts again.</summary>
     public void Reset() => StartSortie(null);
@@ -177,7 +186,7 @@ internal sealed class MissileEta
         var shot = string.Format(CultureInfo.InvariantCulture, "at {0} {1:0} m away, from {2:0} m and {3:0} m/s to {4:0} m; launch {5} moving {6} nose {7}, target {8} moving {9}",
             target.definition.unitName, FastMath.Distance(from, known), from.y, missile.startingVelocity.magnitude, known.y,
             Text(Vector(from)), Text(missile.startingVelocity), Text(own.transform.forward), Text(Vector(known)), Text(targetVelocity));
-        _launched[missile] = (Predict(own, info, target, from, missile.startingVelocity), shot);
+        _launched[missile] = (Predict(own, info, target, from, missile.startingVelocity), Time.timeSinceLevelLoad, shot);
     }
 
     private void OnMissileEnd(Missile missile)

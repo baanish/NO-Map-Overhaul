@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using NoMapOverhaul.Hud;
 using static NoMapOverhaul.Tests.Program;
 
@@ -13,6 +14,7 @@ internal static class WeaponReadoutTests
         ("the missile estimate needs the target inside the HUD's MIN to MAX range", LaunchRange),
         ("the missile estimate uses a stale track's last known position; fall and flight times need a live track", LiveTrack),
         ("a fired missile counts down the estimate it was fired on, and falls back to the map's time", InFlight),
+        ("TTI labels: the two newest of one type, or the newest of each type in a mixed salvo", Labelled),
     };
 
     private static void Selection()
@@ -64,5 +66,23 @@ internal static class WeaponReadoutTests
         Expect(MathF.Abs(WeaponReadout.InFlightSeconds(40.9f, 20f, 30f) - 20.9f) < 1e-4f, "halfway: counted down");
         Expect(WeaponReadout.InFlightSeconds(40.9f, 41f, 2f) == 2f, "estimate run out, still flying: the map's time");
         Expect(WeaponReadout.InFlightSeconds(null, 5f, 30f) == 30f, "no estimate at launch: the map's time");
+    }
+
+    private static void Labelled()
+    {
+        const string tusko = "Tusko-B", agm = "AGM-68", aam = "AAM-29";
+        var picked = new List<int>();
+        WeaponReadout.PickLabelled(new[] { tusko }, picked);
+        ExpectText(string.Join(",", picked), "0");
+        WeaponReadout.PickLabelled(new[] { tusko, tusko, tusko }, picked);
+        ExpectText(string.Join(",", picked), "0,1");
+        WeaponReadout.PickLabelled(new[] { agm, tusko, agm, tusko }, picked);
+        ExpectText(string.Join(",", picked), "0,1");
+        WeaponReadout.PickLabelled(new[] { tusko, tusko, agm, agm }, picked);
+        ExpectText(string.Join(",", picked), "0,2");
+        WeaponReadout.PickLabelled(new[] { aam, tusko, tusko, agm, aam }, picked);
+        ExpectText(string.Join(",", picked), "0,1,3");
+        WeaponReadout.PickLabelled(System.Array.Empty<string>(), picked);
+        ExpectText(string.Join(",", picked), "");
     }
 }
