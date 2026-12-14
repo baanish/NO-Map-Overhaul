@@ -85,6 +85,9 @@ internal sealed class MissileEta
         }
     }
 
+    /// <summary>What the estimate gave for this missile when it was fired, or null for a launch it left blank or never saw.</summary>
+    public float? PredictedAtLaunch(Missile missile) => _launched.TryGetValue(missile, out var launch) ? launch.Predicted : null;
+
     /// <summary>Forgets the prediction and stops listening to the aircraft; the next update starts again.</summary>
     public void Reset() => StartSortie(null);
 

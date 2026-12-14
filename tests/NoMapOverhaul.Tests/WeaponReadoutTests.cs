@@ -12,6 +12,7 @@ internal static class WeaponReadoutTests
         ("weapon ETA labels: BOMB to a tenth, TOF and TTI in whole seconds", Labels),
         ("the missile estimate needs the target inside the HUD's MIN to MAX range", LaunchRange),
         ("the missile estimate uses a stale track's last known position; fall and flight times need a live track", LiveTrack),
+        ("a fired missile counts down the estimate it was fired on, and falls back to the map's time", InFlight),
     };
 
     private static void Selection()
@@ -55,5 +56,13 @@ internal static class WeaponReadoutTests
         Expect(!WeaponReadout.NeedsLiveTrack(WeaponTimer.Missile, false), "estimate for a missile not yet fired");
         Expect(WeaponReadout.NeedsLiveTrack(WeaponTimer.Missile, true), "missile in flight");
         Expect(WeaponReadout.NeedsLiveTrack(WeaponTimer.Bomb, false), "bomb fall time");
+    }
+
+    private static void InFlight()
+    {
+        Expect(WeaponReadout.InFlightSeconds(40.9f, 0f, 84f) == 40.9f, "at launch: the TOF the shot was fired on, not the map's 84 s");
+        Expect(MathF.Abs(WeaponReadout.InFlightSeconds(40.9f, 20f, 30f) - 20.9f) < 1e-4f, "halfway: counted down");
+        Expect(WeaponReadout.InFlightSeconds(40.9f, 41f, 2f) == 2f, "estimate run out, still flying: the map's time");
+        Expect(WeaponReadout.InFlightSeconds(null, 5f, 30f) == 30f, "no estimate at launch: the map's time");
     }
 }

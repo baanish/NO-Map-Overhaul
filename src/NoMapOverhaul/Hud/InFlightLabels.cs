@@ -5,9 +5,9 @@ namespace NoMapOverhaul.Hud;
 
 /// <summary>
 /// Puts a fired missile's time to its target (<c>TTI 18s</c>) beside its HUD icon, for the player's two most recently
-/// fired missiles still in flight, so two shots at once each show their own time. The time is the map tooltip's
-/// (<c>MapToolTip.RefreshMissileUnitTooltip</c>): the distance to the target's known position over the missile's speed
-/// toward it. A missile whose target the side isn't tracking live gets no label, since the time counts down to where the
+/// fired missiles still in flight, so two shots at once each show their own time (<see cref="WeaponReadout.InFlightSeconds"/>):
+/// the estimate the shot was fired on, counted down, or the map tooltip's time (<c>MapToolTip.RefreshMissileUnitTooltip</c>)
+/// where there is none. A missile whose target the side isn't tracking live gets no label, since the time counts down to where the
 /// target is now. The icon is the game's own marker for the missile (<c>CombatHUD.TryGetMarker</c>); the label is a
 /// sibling on the same layer, moved to it every frame and shown only while the icon is, in the target readout's font,
 /// colour and on-screen size (that layer is scaled differently, so the font size is scaled to match).
@@ -23,6 +23,9 @@ internal sealed class InFlightLabels
     private readonly TextMeshProUGUI?[] _texts = new TextMeshProUGUI?[MaxLabels];
     private readonly Missile?[] _missiles = new Missile?[MaxLabels];
     private float _nextRefreshTime;
+    private readonly MissileEta _missileEta;
+
+    public InFlightLabels(MissileEta missileEta) => _missileEta = missileEta;
 
     public void Update(CombatHUD hud, TextMeshProUGUI style)
     {
@@ -77,7 +80,8 @@ internal sealed class InFlightLabels
 
             var position = missile.GlobalPosition();
             var speed = Vector3.Dot(missile.rb.velocity, FastMath.NormalizedDirection(position, known));
-            var line = WeaponReadout.TimeToImpact(FastMath.Distance(position, known) / Mathf.Max(speed, 0.1f));
+            var mapSeconds = FastMath.Distance(position, known) / Mathf.Max(speed, 0.1f);
+            var line = WeaponReadout.TimeToImpact(WeaponReadout.InFlightSeconds(_missileEta.PredictedAtLaunch(missile), missile.timeSinceSpawn, mapSeconds));
             if (line.Length == 0)
             {
                 continue;

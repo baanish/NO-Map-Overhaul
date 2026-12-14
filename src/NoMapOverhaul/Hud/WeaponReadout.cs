@@ -47,6 +47,16 @@ internal static class WeaponReadout
     /// </summary>
     public static bool NeedsLiveTrack(WeaponTimer timer, bool missileInFlight) => timer == WeaponTimer.Bomb || missileInFlight;
 
+    /// <summary>
+    /// A fired missile's time to its target: the estimate it was fired on, counted down by the time it has flown, so the
+    /// label starts at the TOF the shot was taken on and runs down a second a second. The map's time, the distance over the
+    /// speed toward the target, reads about twice the real time while a lofting missile climbs and is still accelerating,
+    /// so it stands in only for a launch the estimate left blank, or once the estimate has run out with the missile still
+    /// flying (a target that turned away).
+    /// </summary>
+    public static float InFlightSeconds(float? predictedAtLaunch, float flown, float mapSeconds) =>
+        predictedAtLaunch is { } predicted && predicted - flown > 0f ? predicted - flown : mapSeconds;
+
     /// <summary>The estimate for a missile not yet fired, whole seconds after a "~": <c>TOF ~23s</c>.</summary>
     public static string Estimate(float seconds) => Seconds(EstimateLabel + " ~", seconds);
 

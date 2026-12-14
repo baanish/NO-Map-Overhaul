@@ -42,12 +42,13 @@ internal sealed class TargetEta
     private float _nextRefreshTime;
 
     private readonly MissileEta _missileEta;
-    private readonly InFlightLabels _inFlight = new();
+    private readonly InFlightLabels _inFlight;
 
     public TargetEta(ModSettings settings, MissileEta missileEta)
     {
         _settings = settings;
         _missileEta = missileEta;
+        _inFlight = new InFlightLabels(missileEta);
     }
 
     /// <summary>False when this game version renamed the target readout's field: no target ETA.</summary>

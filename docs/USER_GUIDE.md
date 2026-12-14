@@ -98,7 +98,7 @@ Left of the same marker, a second time shows only while you have one target sele
 - `BOMB` needs your side to be tracking the target live.
 - `TOF ~23s` with a missile selected: a guess at how long a missile fired now would take, in whole seconds. It stays a guess for the next shot after you fire. Once your side loses sight of the target, it times the shot at the target's last known position, as if it stood still there, which suits a ship or a building.
 
-Each of your two most recently fired missiles still in the air gets its own time to impact beside its HUD icon, `TTI 18s` in whole seconds: the time the game's map shows when you point at that missile. It shows while your side is tracking the missile's target live and the icon is on the HUD.
+Each of your two most recently fired missiles still in the air gets its own time to impact beside its HUD icon, `TTI 18s` in whole seconds. It starts at the `TOF` you fired on and counts down. For a shot the guess left blank, or once the guess runs out with the missile still flying, it shows the time the game's map gives for that missile instead, which reads long while a missile climbs. It shows while your side is tracking the missile's target live and the icon is on the HUD.
 
 Nothing shows on the left for guns or other weapons. **HUD / Formation Info → Show weapon ETA** turns these off independently of **Show target ETA**.
 
