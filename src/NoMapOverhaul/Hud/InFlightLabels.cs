@@ -10,7 +10,7 @@ namespace NoMapOverhaul.Hud;
 /// toward it. A missile whose target the side isn't tracking live gets no label, since the time counts down to where the
 /// target is now. The icon is the game's own marker for the missile (<c>CombatHUD.TryGetMarker</c>); the label is a
 /// sibling on the same layer, moved to it every frame and shown only while the icon is, in the target readout's font,
-/// size and colour.
+/// colour and on-screen size (that layer is scaled differently, so the font size is scaled to match).
 /// </summary>
 internal sealed class InFlightLabels
 {
@@ -94,7 +94,7 @@ internal sealed class InFlightLabels
                 text.text = line;
             }
 
-            text.fontSize = style.fontSize;
+            text.fontSize = style.fontSize * style.rectTransform.lossyScale.y / Mathf.Max(text.rectTransform.lossyScale.y, 1e-6f);
             text.color = style.color;
             _missiles[shown++] = missile;
         }
