@@ -79,7 +79,7 @@ internal sealed class ModSettings
             new AcceptableValueRange<float>(FormationRange.MinNauticalMiles, FormationRange.UnlimitedNauticalMiles),
             display: new ConfigurationManagerAttributes { CustomDrawer = DrawFormationRange });
         TargetEta = Bind(SettingSections.HudFormationInfo, "ShowTargetEta", true, "Show target ETA", "Beside the game's range under your target on the HUD, add a rough time to reach it. A ground target, or a target your side has lost track of, reads a dash.");
-        WeaponEta = Bind(SettingSections.HudFormationInfo, "ShowWeaponEta", true, "Show weapon ETA", "Left of your target on the HUD, show a selected bomb's fall time or an estimate of how long the selected missile would take to reach it if fired now (TOF ~23s), and beside your missiles in flight their time to impact (TTI 18s).");
+        WeaponEta = Bind(SettingSections.HudFormationInfo, "ShowWeaponEta", true, "Show weapon ETA", "Left of your target on the HUD, show a selected bomb's fall time or an estimate of how long the selected missile would take to reach it if fired now (TOF ~23s), and beside your missiles in flight their time to impact (TTI 18s), one per missile type and target.");
 
         ShowMapTools = Bind(SettingSections.MapToolsGeneral, "ShowTools", true, "Show map tools", "Show the Tools button on the full map and everything drawn with it. Off hides both; drawings come back when it's on again, until you leave the mission.");
         MapToolShowOnMinimap = Bind(SettingSections.MapToolsGeneral, "ShowOnMinimap", true, "Show on minimap", "Show drawings on the minimap as well as the full map. Off keeps the minimap clear; the full map and the 3D labels still show them.");

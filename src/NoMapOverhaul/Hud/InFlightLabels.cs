@@ -6,14 +6,15 @@ using UnityEngine;
 namespace NoMapOverhaul.Hud;
 
 /// <summary>
-/// Puts a fired missile's time to its target (<c>TTI 18s</c>) beside its HUD icon, whatever weapon is selected now: the
-/// two newest while all the player's missiles in flight are of one type, and the newest of each type when there are
-/// several (<see cref="WeaponReadout.PickLabelled"/>), so a mixed salvo can be timed to land together. The time is the
+/// Puts a fired missile's time to its target (<c>TTI 18s</c>) beside its HUD icon, whatever weapon is selected now: on
+/// the newest of each type of missile at each target, at most four, the soonest to hit
+/// (<see cref="WeaponReadout.PickLabelled"/>), so a mixed salvo can be timed to land together. The time is the
 /// estimate the missile was fired on, counted down (<see cref="WeaponReadout.InFlightSeconds"/>), or the map tooltip's
 /// time (<c>MapToolTip.RefreshMissileUnitTooltip</c>) where there is none. A missile whose target the side isn't tracking
 /// live gets no label, since the time counts down to where the target is now. The icon is the game's own marker for the
 /// missile (<c>CombatHUD.TryGetMarker</c>); the label is a sibling on the same layer, moved to it every frame and shown
-/// only while the icon is, in the target readout's font, colour and on-screen size (that layer is scaled differently, so
+/// only while the icon is, stacked a line down where missiles close together would put labels on top of each other
+/// (<see cref="WeaponReadout.StackLabels"/>), in the target readout's font, colour and on-screen size (that layer is scaled differently, so
 /// the font size is scaled to match).
 /// </summary>
 internal sealed class InFlightLabels
@@ -29,17 +30,23 @@ internal sealed class InFlightLabels
     private readonly List<TextMeshProUGUI?> _texts = new();
     private readonly List<Missile?> _missiles = new();
     private readonly List<Flying> _flying = new();
-    private readonly List<WeaponInfo> _types = new();
+    private readonly List<(WeaponInfo Type, Unit Target, float Seconds)> _pairs = new();
     private readonly List<int> _picked = new();
+    private readonly List<System.Numerics.Vector2> _textSizes = new();
+    private readonly List<TextMeshProUGUI> _shown = new();
+    private readonly List<System.Numerics.Vector2> _anchors = new();
+    private readonly List<System.Numerics.Vector2> _sizes = new();
+    private readonly List<System.Numerics.Vector2> _placed = new();
     private float _nextRefreshTime;
 
     public InFlightLabels(MissileEta missileEta) => _missileEta = missileEta;
 
     private readonly struct Flying
     {
-        public Flying(Missile missile, WeaponInfo info, Transform layer, float launchedAt, float seconds)
+        public Flying(Missile missile, WeaponInfo info, Unit target, Transform layer, float launchedAt, float seconds)
         {
             Missile = missile;
+            Target = target;
             Layer = layer;
             Info = info;
             LaunchedAt = launchedAt;
@@ -48,6 +55,7 @@ internal sealed class InFlightLabels
 
         public Missile Missile { get; }
         public WeaponInfo Info { get; }
+        public Unit Target { get; }
         public Transform Layer { get; }
         public float LaunchedAt { get; }
         public float Seconds { get; }
@@ -61,6 +69,9 @@ internal sealed class InFlightLabels
             Refresh(hud, style);
         }
 
+        _shown.Clear();
+        _anchors.Clear();
+        _sizes.Clear();
         for (var i = 0; i < _texts.Count; i++)
         {
             var text = _texts[i];
@@ -83,8 +94,17 @@ internal sealed class InFlightLabels
                 rect.SetParent(icon.parent, false);
             }
 
-            rect.localPosition = icon.localPosition + new Vector3(BesideIcon, 0f, 0f);
-            text.enabled = true;
+            var anchor = icon.localPosition;
+            _shown.Add(text);
+            _anchors.Add(new System.Numerics.Vector2(anchor.x + BesideIcon, anchor.y));
+            _sizes.Add(_textSizes[i]);
+        }
+
+        WeaponReadout.StackLabels(_anchors, _sizes, _placed);
+        for (var i = 0; i < _shown.Count; i++)
+        {
+            _shown[i].rectTransform.localPosition = new Vector3(_placed[i].X, _placed[i].Y, 0f);
+            _shown[i].enabled = true;
         }
     }
 
@@ -109,18 +129,19 @@ internal sealed class InFlightLabels
             var position = missile.GlobalPosition();
             var speed = Vector3.Dot(missile.rb.velocity, FastMath.NormalizedDirection(position, known));
             var mapSeconds = FastMath.Distance(position, known) / Mathf.Max(speed, 0.1f);
-            _flying.Add(new Flying(missile, info, marker.image.rectTransform.parent, launchedAt, WeaponReadout.InFlightSeconds(predicted, now - launchedAt, mapSeconds)));
+            _flying.Add(new Flying(missile, info, target, marker.image.rectTransform.parent, launchedAt, WeaponReadout.InFlightSeconds(predicted, now - launchedAt, mapSeconds)));
         }
 
         _flying.Sort(NewestFirst);
-        _types.Clear();
+        _pairs.Clear();
         foreach (var flying in _flying)
         {
-            _types.Add(flying.Info);
+            _pairs.Add((flying.Info, flying.Target, flying.Seconds));
         }
 
-        WeaponReadout.PickLabelled(_types, _picked);
+        WeaponReadout.PickLabelled(_pairs, _picked);
         _missiles.Clear();
+        _textSizes.Clear();
         foreach (var index in _picked)
         {
             var flying = _flying[index];
@@ -150,6 +171,7 @@ internal sealed class InFlightLabels
             text.fontSize = style.fontSize * style.rectTransform.lossyScale.y / Mathf.Max(text.rectTransform.lossyScale.y, 1e-6f);
             text.color = style.color;
             _missiles.Add(flying.Missile);
+            _textSizes.Add(new System.Numerics.Vector2(text.preferredWidth, text.fontSize));
         }
     }
 
@@ -166,6 +188,7 @@ internal sealed class InFlightLabels
 
         _texts.Clear();
         _missiles.Clear();
+        _textSizes.Clear();
         _flying.Clear();
         _nextRefreshTime = 0f;
     }

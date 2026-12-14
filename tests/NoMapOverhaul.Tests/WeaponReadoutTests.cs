@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using NoMapOverhaul.Hud;
 using static NoMapOverhaul.Tests.Program;
@@ -14,7 +15,8 @@ internal static class WeaponReadoutTests
         ("the missile estimate needs the target inside the HUD's MIN to MAX range", LaunchRange),
         ("the missile estimate uses a stale track's last known position; fall and flight times need a live track", LiveTrack),
         ("a fired missile counts down the estimate it was fired on, and falls back to the map's time", InFlight),
-        ("TTI labels: the two newest of one type, or the newest of each type in a mixed salvo", Labelled),
+        ("TTI labels: the newest missile of each type at each target, at most four, the soonest to hit", Labelled),
+        ("TTI labels for missiles close together stack a line apart instead of overlapping", Stacked),
     };
 
     private static void Selection()
@@ -70,19 +72,41 @@ internal static class WeaponReadoutTests
 
     private static void Labelled()
     {
-        const string tusko = "Tusko-B", agm = "AGM-68", aam = "AAM-29";
+        const string tusko = "Tusko-B", agm = "AGM-68", aam = "AAM-29", ship = "frigate", other = "destroyer", plant = "plant", tank = "tank";
         var picked = new List<int>();
-        WeaponReadout.PickLabelled(new[] { tusko }, picked);
-        ExpectText(string.Join(",", picked), "0");
-        WeaponReadout.PickLabelled(new[] { tusko, tusko, tusko }, picked);
-        ExpectText(string.Join(",", picked), "0,1");
-        WeaponReadout.PickLabelled(new[] { agm, tusko, agm, tusko }, picked);
-        ExpectText(string.Join(",", picked), "0,1");
-        WeaponReadout.PickLabelled(new[] { tusko, tusko, agm, agm }, picked);
-        ExpectText(string.Join(",", picked), "0,2");
-        WeaponReadout.PickLabelled(new[] { aam, tusko, tusko, agm, aam }, picked);
-        ExpectText(string.Join(",", picked), "0,1,3");
-        WeaponReadout.PickLabelled(System.Array.Empty<string>(), picked);
-        ExpectText(string.Join(",", picked), "");
+        string Pick(params (string Type, string Target, float Seconds)[] newestFirst)
+        {
+            WeaponReadout.PickLabelled(newestFirst, picked);
+            return string.Join(",", picked);
+        }
+
+        ExpectText(Pick((tusko, ship, 20f)), "0");
+        ExpectText(Pick((tusko, ship, 20f), (tusko, ship, 18f)), "0");
+        ExpectText(Pick((tusko, ship, 20f), (tusko, other, 25f)), "0,1");
+        ExpectText(Pick((agm, ship, 30f), (tusko, ship, 20f)), "0,1");
+        ExpectText(Pick((agm, ship, 30f), (tusko, ship, 20f), (agm, ship, 28f), (tusko, other, 15f), (tusko, ship, 18f)), "0,1,3");
+        ExpectText(Pick((aam, tank, 40f), (agm, plant, 35f), (tusko, other, 15f), (agm, ship, 30f), (tusko, ship, 20f)), "1,2,3,4");
+        ExpectText(Pick((aam, tank, 10f), (agm, plant, 35f), (tusko, other, 15f), (agm, ship, 36f), (tusko, ship, 20f)), "0,1,2,4");
+        ExpectText(Pick(), "");
+    }
+
+    private static void Stacked()
+    {
+        var size = new System.Numerics.Vector2(60f, 20f);
+        var placed = new List<System.Numerics.Vector2>();
+        string Spots(params System.Numerics.Vector2[] anchors)
+        {
+            var sizes = new System.Numerics.Vector2[anchors.Length];
+            Array.Fill(sizes, size);
+            WeaponReadout.StackLabels(anchors, sizes, placed);
+            return string.Join(" ", placed.ConvertAll(p => $"{p.X:0},{p.Y:0}"));
+        }
+
+        ExpectText(Spots(new(100f, 300f), new(200f, 300f)), "100,300 200,300");
+        ExpectText(Spots(new(100f, 300f), new(130f, 295f)), "100,300 130,280");
+        ExpectText(Spots(new(100f, 300f), new(105f, 302f), new(102f, 298f)), "100,300 105,280 102,260");
+        ExpectText(Spots(new(100f, 300f), new(100f, 335f)), "100,300 100,335");
+        size = new System.Numerics.Vector2(60f, 20.11f);
+        ExpectText(Spots(new(100f, 300f), new(100f, 300f), new(100f, 300f)), "100,300 100,280 100,260");
     }
 }

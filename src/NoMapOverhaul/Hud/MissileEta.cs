@@ -141,7 +141,7 @@ internal sealed class MissileEta
             return null;
         }
 
-        var targetVelocity = target.rb != null && hq.IsTargetBeingTracked(target) ? target.rb.velocity : Vector3.zero;
+        var targetVelocity = HeldVelocity(hq, target);
         var level = NetworkSceneSingleton<LevelInfo>.i;
         var launch = new MissileLaunch(Vector(from), Vector(velocity), Vector(own.transform.forward), Vector(known), Vector(targetVelocity),
             level != null ? Vector(level.GetWind()) : Numerics.Vector3.Zero, Time.fixedDeltaTime,
@@ -182,7 +182,7 @@ internal sealed class MissileEta
         }
 
         var from = own.GlobalPosition() + missile.startOffsetFromOwner;
-        var targetVelocity = target.rb != null && hq.IsTargetBeingTracked(target) ? target.rb.velocity : Vector3.zero;
+        var targetVelocity = HeldVelocity(hq, target);
         var shot = string.Format(CultureInfo.InvariantCulture, "at {0} {1:0} m away, from {2:0} m and {3:0} m/s to {4:0} m; launch {5} moving {6} nose {7}, target {8} moving {9}",
             target.definition.unitName, FastMath.Distance(from, known), from.y, missile.startingVelocity.magnitude, known.y,
             Text(Vector(from)), Text(missile.startingVelocity), Text(own.transform.forward), Text(Vector(known)), Text(targetVelocity));
@@ -200,6 +200,23 @@ internal sealed class MissileEta
         var guess = launch.Predicted.HasValue ? launch.Predicted.Value.ToString("0.0", CultureInfo.InvariantCulture) + " s" : "none";
         var flew = missile.timeSinceSpawn.ToString("0.0", CultureInfo.InvariantCulture);
         _log.LogInfo($"Missile ETA: {missile.GetWeaponInfo().weaponName} {launch.Shot}: predicted {guess} at launch, flew {flew} s.");
+    }
+
+    /// <summary>
+    /// The velocity the estimate holds a live target to, and none for a stale one. A ship's or vehicle's vertical
+    /// velocity is its heave on the waves or a bump in the road, not its course: held for a 30 s flight it puts the
+    /// target metres under the sea, where the flown missile never reaches it and the estimate comes out blank. Only
+    /// aircraft and missiles keep it.
+    /// </summary>
+    private static Vector3 HeldVelocity(FactionHQ hq, Unit target)
+    {
+        if (target.rb == null || !hq.IsTargetBeingTracked(target))
+        {
+            return Vector3.zero;
+        }
+
+        var velocity = target.rb.velocity;
+        return target is Aircraft or Missile ? velocity : new Vector3(velocity.x, 0f, velocity.z);
     }
 
     private static Numerics.Vector3 Vector(Vector3 v) => new(v.x, v.y, v.z);

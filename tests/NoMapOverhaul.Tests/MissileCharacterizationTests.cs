@@ -45,6 +45,8 @@ internal static class MissileCharacterizationTests
         Ahead("ARAD-116", 14238f, 2998f, 242f, 102f, 16.68f, 16.7f),
         Ahead("AGM-68", 5273f, 3000f, 278f, 123f, 9.79f, 9.9f),
         Ahead("AGM-68", 5987f, 2999f, 325f, 102f, 10.26f, 10.5f),
+        new("AGM-68", new(88961.36f, 1496.548f, 43213.7f), new(-0.137f, -3.881f, 268.971f), new(-0.001f, 0.022f, 1f),
+            new(88961.88f, 6.249f, 57748.41f), new(-0.002f, 0f, 0.157f), 29.74f, 30.3f),
     };
 
     private static RecordedShot Ahead(string missile, float range, float fromAltitude, float speed, float toAltitude, float predicted, float flown)
