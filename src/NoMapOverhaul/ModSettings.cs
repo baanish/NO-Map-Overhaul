@@ -69,6 +69,10 @@ internal sealed class ModSettings
         TextOutlineWidth = Bind(SettingSections.MapOutline, "TextOutlineWidth", 2f, "Text outline width", "Rim width around runway numbers and airbase names, in map icon units, in the outline colour. 0 turns it off.", new AcceptableValueRange<float>(0f, 3f), advanced: true);
         OutlineWidth = Bind(SettingSections.MapOutline, "OutlineWidth", 1f, "Outline width", "Rim width around runways, in map icon units; the approach line, traffic pattern, orbit and way in have their own Border width under Map / Approach Line. 0 turns it off. Text outline width sets the rim around map text.", new AcceptableValueRange<float>(0f, 6f), advanced: true);
 
+        BaseMapColor = Bind(SettingSections.MapBaseMap, "BaseMapColor", Color.green, "Base map colour", "Colour of the terrain and coastline on the minimap and full map. At the default, the game's stock green, the map follows the game's colour theme.");
+        Greyscale = Bind(SettingSections.MapBaseMap, "Greyscale", false, "Greyscale", "Show the terrain and coastline in grey without changing the saved Base map colour. Grid lines keep Grid colour.");
+        GridColor = Bind(SettingSections.MapBaseMap, "GridColor", Color.green, "Grid colour", "Colour of the grid lines on the minimap and full map. Grid square labels keep theirs. At the default, the game's stock green, the grid follows the game's colour theme.");
+
         HudCallout = Bind(SettingSections.HudRunwayCallout, "ShowRunwayCallout", true, "Show runway callout", "Label the nearest runway end in the 3D view, for ATC calls.");
         HudGearDownOnly = Bind(SettingSections.HudRunwayCallout, "OnlyWithGearDown", false, "Only with gear down", "Show the callout only while the landing gear is down.");
         HudAirbaseName = Bind(SettingSections.HudRunwayCallout, "IncludeAirbaseName", true, "Include airbase name", "Prefix the callout with the abbreviated airbase name, e.g. NBSCLI RWY 27.");
@@ -185,6 +189,10 @@ internal sealed class ModSettings
 
     /// <summary>The F1 button's look. <see cref="Diagnostics.PerfTest"/> sets its drawer.</summary>
     public ConfigurationManagerAttributes PerfTestButton { get; } = new() { HideDefaultButton = true };
+
+    public ConfigEntry<Color> BaseMapColor { get; }
+    public ConfigEntry<bool> Greyscale { get; }
+    public ConfigEntry<Color> GridColor { get; }
 
     public ConfigEntry<bool> MapRunways { get; }
     public ConfigEntry<Color> RunwayColor { get; }

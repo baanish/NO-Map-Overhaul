@@ -495,6 +495,8 @@ A runway pick rides in the same snapshot but isn't a drawing: `MapToolHost` puts
 
 ## Patches
 
+`DynamicMap` tints the minimap and full map's shared terrain image, then calls `GridLabels.UpdateGridColor` to tint the grid lines when a map loads or the colour theme changes. `MapColourPatch` puts a postfix on that call to apply the two colours separately. Stock green (`00FF00FF`) leaves each tint to the active theme. Greyscale uses the terrain tint's `Color.grayscale` without changing its alpha or the saved colour. Changing a setting in F1 reapplies the theme and the chosen colours. Nothing runs per frame.
+
 `SteamConnectionOwnershipPatch` filters the installed Mirage client and server connection callbacks by their gameplay connection or listener handle. Steam Messages connections must never enter gameplay acceptance, disconnection, or poll groups. Sharing requires both ownership prefixes to load. They have a separate Harmony owner, which keeps the guard in place through plugin disposal. [Drawing sharing](SHARING.md#transport-and-authorization) describes the transport and authorization checks.
 
 The optional NOAutopilot patch holds back its right-click waypoints. NOAutopilot adds an autopilot waypoint on every right-click on the full map, in its postfix on `DynamicMap.MapControls` (`NOAutopilot.Core.Map.MapInteractionPatch.Postfix`), and has no setting to turn that off. With the Tools menu open a right-click belongs to the tools, so without the patch one click would delete a drawing and reroute the autopilot too. `AutopilotRightClickPatch` puts a prefix on that postfix which skips it while `MapToolHost.TakesRightClick`, meaning the menu is open and no selected unit would take a move order. Otherwise NOAutopilot runs as before.

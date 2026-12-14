@@ -95,6 +95,16 @@ Its seven offline cases cover owned, foreign, invalid, and terminal callbacks. I
 
 The suite doesn't start Unity or the game. It doesn't cover drawing, map scale, font borrowing, input handling, 3D label stacking, the perf test switching the mod and map, or game-version compatibility.
 
+## Base map colour
+
+To check in game, on the minimap and full map:
+
+1. Leave both colours at `00FF00FF`. The terrain and grid lines follow the game's colour theme.
+2. Set **Base map colour** to amber. The terrain and coastline change, but the grid lines stay green in the Vanilla theme.
+3. Turn **Greyscale** on and off. The terrain turns grey and back to amber without reopening the map.
+4. Change **Grid colour**. Only the grid lines change. Grid square labels, icons, tracks, runways, drawings and the HUD keep their colours.
+5. Turn the mod off and back on, then reset both colours. The game's colours return when the mod is off or both settings are at their defaults.
+
 ## Weapon ETA
 
 With no target, neither timer showed. A targeted CI-22 showed `BOMB 11.5s` left of its marker and `ETA 0:31` right of it. Show weapon ETA and Show target ETA each turned off and back on independently. With the gun or a missile not yet fired selected, the left side stayed blank. `MSL` appeared beside `ETA` after launch, disappeared when the gun was selected and came back when the missile was. A ground vehicle read `BOMB 24.4s` beside `ETA -`, matching the bombing HUD's `ToF` of 24.4. The log had no errors from the mod.
