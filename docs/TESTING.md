@@ -121,6 +121,8 @@ Against a small carrier, also tracked, with its guns and missiles held off aircr
 
 With a small carrier 55 km out targeted from 500 m, the estimate read `MSL ~99s` on the live track. Once your side lost sight of the ship, it stayed the target and the estimate kept showing, `MSL ~96s` over the next 3 s, timed at its last known position. At 30 km the KR-67's own sensors kept the carrier a live contact, so the track never went stale there.
 
+Two Tusko-Bs fired 5 s apart from 1,000 m at a small carrier 30 km out, air defence off, both hit. The readout read `TOF ~48s` before the first shot and kept an estimate after each, `TOF ~40s` after the first. Each missile got its own `TTI` label beside its HUD icon, in the target readout's size: `TTI 13s` and `TTI 12s` with both in view. While a missile climbs at the top of its loft its icon and label are above the view; the map's time reads long there (84 s just after a launch the missile flew in 41 s) and comes within about 3 s of the real time once the missile is back in view. The mod's cost per frame averaged 0.060 to 0.063 ms before launch and 0.058 to 0.061 ms with both labels up, so the labels add nothing measurable.
+
 ## Runway selection after respawn and service
 
 On game build 26327221, a pilot picked Agrapol with `9`, ejected and spawned in another aircraft in the same mission. In 0.7.0 the pilot kept the pick and a teammate received it again for the new aircraft. With the fix the pilot had no selection and the pick stayed off the 0.7.0 teammate's map.
