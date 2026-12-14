@@ -6,6 +6,8 @@
 
 - Weapon ETA. Left of your target's HUD marker, `BOMB 12.3s` shows the bombing HUD's fall time. `MSL 8.4s` shows the time the map gives for your missile already in flight. **HUD / Formation Info → Show weapon ETA** turns it off.
 
+- Base map colour. **Map / Base Map** recolours the terrain and coastline separately from the grid lines on the minimap and full map. **Greyscale** turns the terrain grey without losing the colour you picked. Both colours default to the game's colour theme.
+
 ## 0.7.1 - 2026-12-12
 
 ### Fixed

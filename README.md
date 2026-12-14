@@ -56,6 +56,10 @@ Your side's airbases get a name label on the full map, so you can find the one s
 
 The full map shows the wind above the grid square readout in its bottom-right corner. The compass's arrow points the way the wind blows, and under it are the bearing it blows from and its speed, such as `270° 12kt`. Under 1 kt it reads `CALM`.
 
+## Map colour
+
+In F1, **Map / Base Map** lets you recolour the terrain and grid lines separately or turn the terrain grey on the minimap and full map. At their defaults both keep the game's colours.
+
 ## Formation info
 
 Look at a friendly aircraft and the HUD names it as usual. The mod adds its range and height above you left of its triangle, and the closure rate and a rough time to reach it right of it. Enemy and neutral aircraft get nothing. Formation info shows within 5 nautical miles by default. Change the limit with the **Formation range** slider in F1.

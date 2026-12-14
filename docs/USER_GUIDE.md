@@ -186,6 +186,9 @@ When a release changes a default, its first start moves a setting still at the o
 | Map / Outline | Outline colour, *advanced* | OutlineColor | `000000FF` | Rim around strips, approach dashes, and map text. |
 | Map / Outline | Text outline width, *advanced* | TextOutlineWidth | `2` | Rim width around runway numbers and airbase names, in the outline colour, from `0` (none) to `3`. |
 | Map / Outline | Outline width, *advanced* | OutlineWidth | `1` | Rim width around runway strips. The approach line, traffic pattern, carrier orbit and way in use **Border width** under Map / Approach Line instead. `0` turns it off. |
+| Map / Base Map | Base map colour | BaseMapColor | `00FF00FF` | Colour of the terrain and coastline on the minimap and full map. At the default, the game's stock green, the map follows the game's colour theme. |
+| Map / Base Map | Greyscale | Greyscale | `false` | Show the terrain and coastline in grey without changing the saved **Base map colour**. Grid lines keep **Grid colour**. |
+| Map / Base Map | Grid colour | GridColor | `00FF00FF` | Colour of the grid lines. Grid square labels keep theirs. At the default, the game's stock green, the grid follows the game's colour theme. |
 | HUD / Runway Callout | Show runway callout | ShowRunwayCallout | `true` | Show the `RWY 27` label. |
 | HUD / Runway Callout | Only with gear down | OnlyWithGearDown | `false` | Show the label only while the landing gear is down. |
 | HUD / Runway Callout | Include airbase name | IncludeAirbaseName | `true` | Prefix the label with the abbreviated airbase name. |
