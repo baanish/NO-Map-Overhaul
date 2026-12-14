@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.7.2 - Unreleased
+## 0.7.2 - 2026-12-14
 
 ### Added
 
@@ -8,11 +8,15 @@
 
 - Base map colour. **Map / Base Map** recolours the terrain and coastline separately from the grid lines on the minimap and full map. **Greyscale** turns the terrain grey without losing the colour you picked. Both colours default to the game's colour theme.
 
+### Fixed
+
+- Release archives carry the release's own date on their files. Extracted over an older version, the plugin could load under the older version's name and number in BepInEx's log, because each release's files had the same fixed date.
+
 ## 0.7.1 - 2026-12-12
 
 ### Fixed
 
-- Respawning, rearming or refuelling clears the runway you picked with the Runway tool, both on your map and for your teammates.
+- Respawning, rearming or refuelling clears the runway you picked with the Runway tool, both on your map and on ATC's.
 
 ## 0.7.0 - 2026-12-12
 
