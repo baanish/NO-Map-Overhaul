@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using NoMapOverhaul.Diagnostics;
 using System.Reflection;
 using HarmonyLib;
 using TMPro;
@@ -70,7 +71,9 @@ internal sealed class TargetEta
 
         if (_settings.WeaponEta.Value)
         {
+            var labels = ModTimings.Start();
             _inFlight.Update(hud, _label!);
+            ModTimings.Stop(ModSection.MissileLabels, labels);
         }
         else
         {

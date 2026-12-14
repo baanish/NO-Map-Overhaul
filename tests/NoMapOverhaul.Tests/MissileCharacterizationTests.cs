@@ -9,7 +9,7 @@ namespace NoMapOverhaul.Tests;
 /// <summary>
 /// Stock missiles against launches recorded in game. <c>Fixtures/missile-profiles.txt</c> holds the mod's own log lines for
 /// each missile type (its "Missile ETA profile" line) and the air density, read from the game by <see cref="MissileProfiles"/>.
-/// Each shot below is one recorded launch from a KR-67 holding 3,000 m and heading north: where the missile left, how it
+/// Each shot below is one recorded launch from a KR-67: where the missile left, how it
 /// and the aircraft's nose were moving, where the target was and how it moved, all as the mod logged them at launch, and
 /// the time the missile flew until it hit.
 /// </summary>
@@ -18,6 +18,7 @@ internal static class MissileCharacterizationTests
     public static readonly (string Name, Action Test)[] All =
     {
         ("missile flight pins stock missiles' predicted times within 5% (at least 0.5 s) of recorded launches", MatchesRecordedLaunches),
+        ("the coarser Estimate precisions keep every recorded launch within a second (±1 s) and a second and a half (Rough) of the time it flew", CoarserPrecisionsMatchRecordedLaunches),
         ("a missile estimate costs under 0.15 ms and allocates only its setup, however long the flight", StaysCheap),
     };
 
@@ -47,7 +48,37 @@ internal static class MissileCharacterizationTests
         Ahead("AGM-68", 5987f, 2999f, 325f, 102f, 10.26f, 10.5f),
         new("AGM-68", new(88961.36f, 1496.548f, 43213.7f), new(-0.137f, -3.881f, 268.971f), new(-0.001f, 0.022f, 1f),
             new(88961.88f, 6.249f, 57748.41f), new(-0.002f, 0f, 0.157f), 29.74f, 30.3f),
+        new("Tusko-B (HE)", new(88965.69f, 1496.905f, 44576f), new(-0.254f, -4.176f, 284.774f), new(-0.003f, 0.018f, 1f),
+            new(88961.77f, 6.107f, 57726.58f), new(-0.002f, 0f, 0.108f), 21.16f, 21.2f),
+        new("Tusko-B (HE)", new(-27271.07f, 1128.111f, -3983.354f), new(-391.919f, -13.443f, -206.962f), new(-0.884f, -0.015f, -0.468f),
+            new(-36484.84f, 114f, -10465.03f), Vector3.Zero, 16.31f, 16.5f),
+        new("AGM-68", new(748.534f, 3489.354f, 23946.33f), new(-340.73f, -3.57f, 122.764f), new(-0.941f, 0.002f, 0.337f),
+            new(-17807.1f, 140.839f, 32158f), Vector3.Zero, 38.28f, 38.5f),
+        new("AAM-29 Scythe", new(6068.981f, 3286.906f, 22063.46f), new(-270.059f, 11.414f, 94.788f), new(-0.941f, 0.072f, 0.33f),
+            new(-17807.1f, 140.839f, 32158f), Vector3.Zero, 28.08f, 27.7f),
     };
+
+    private static void CoarserPrecisionsMatchRecordedLaunches()
+    {
+        var profiles = LoadProfiles();
+        var failures = new List<string>();
+        foreach (var (precision, within) in new[] { (EstimatePrecision.WithinASecond, 1f), (EstimatePrecision.Rough, 1.5f) })
+        {
+            foreach (var shot in Shots)
+            {
+                var launch = new MissileLaunch(shot.From, shot.Velocity, shot.Nose, shot.Target, shot.TargetVelocity, Vector3.Zero, 0.02f, topAttack: false);
+                var time = MissileFlight.TimeOfFlight(profiles[shot.Missile], launch, FlightSteps.For(precision));
+                var line = $"{precision} {shot.Missile} at {Vector3.Distance(shot.From, shot.Target):0} m: predicted {(time.HasValue ? time.Value.ToString("0.00", CultureInfo.InvariantCulture) : "blank")}, flew {shot.Flown:0.0}";
+                Console.WriteLine("  " + line);
+                if (!time.HasValue || MathF.Abs(time.Value - shot.Flown) > within)
+                {
+                    failures.Add(line);
+                }
+            }
+        }
+
+        Expect(failures.Count == 0, "outside the precision's reach: " + string.Join("; ", failures));
+    }
 
     private static RecordedShot Ahead(string missile, float range, float fromAltitude, float speed, float toAltitude, float predicted, float flown)
     {

@@ -178,6 +178,49 @@ public readonly struct MissileLaunch
 }
 
 /// <summary>
+/// The steps <see cref="MissileFlight"/> flies a shot at, in seconds: a coarse one for most of the flight, and a fine one
+/// for its first <see cref="MissileFlight.FineFirstSeconds"/> and last <see cref="MissileFlight.FineLastSeconds"/>.
+/// Longer steps cost less and read further from the time the missile flies.
+/// </summary>
+public readonly struct FlightSteps
+{
+    public FlightSteps(float coarse, float fine)
+    {
+        Coarse = coarse;
+        Fine = fine;
+    }
+
+    public float Coarse { get; }
+    public float Fine { get; }
+
+    /// <summary>
+    /// 30 to 100 steps a shot. Every recorded launch stays within 5% (at least half a second) of the time it flew, the long
+    /// AAM-29 shot 1.5 s long; at a 1 s coarse step the 10 s IRM-S2 shot falls out of it.
+    /// </summary>
+    public static readonly FlightSteps Perfect = new(0.5f, 0.1f);
+
+    /// <summary>
+    /// The steps for each Estimate precision. At ±1 s a shot takes about a third of Perfect's steps and every recorded
+    /// launch stays within a second of the time it flew; Rough takes about a fifth, and its longer steps start to miss the
+    /// turn of a short shot, so its times run up to a second and a half off.
+    /// </summary>
+    public static FlightSteps For(EstimatePrecision precision) => precision switch
+    {
+        EstimatePrecision.Perfect => Perfect,
+        EstimatePrecision.Rough => new FlightSteps(2f, 0.5f),
+        _ => new FlightSteps(1.5f, 0.25f),
+    };
+}
+
+/// <summary>The Estimate precision setting: how finely, and how often, the missile estimate flies a shot.</summary>
+public enum EstimatePrecision
+{
+    Perfect,
+    WithinASecond,
+    Rough,
+}
+
+/// <summary>
 /// Flies a missile forward from launch, step by step, with the game's own rules: each motor stage's thrust, burn and
 /// ignition delay; lift and drag from the missile's curves, fin area and the air's density; the steering controller and
 /// its turn limits; and each seeker's aim point, loft included. It returns the seconds from launch to the moment the
@@ -201,20 +244,12 @@ public static class MissileFlight
     public const int GameStepsPerStep = 2;
 
     /// <summary>
-    /// The coarse step a shot is flown at, in seconds, and the fine one it takes for the first second, while the motor
-    /// lights and the guidance wakes, and for the last two, while the missile makes its last turn. An estimate takes 30 to
-    /// 100 steps. At 0.5 s every recorded launch stays within tolerance of the time it flew, the long AAM-29 shot 1.5 s
-    /// long; at 1 s the 10 s IRM-S2 shot falls out of it.
+    /// How long a shot flies at the fine step (<see cref="FlightSteps"/>) after launch, while the motor lights and the
+    /// guidance wakes, and before it reaches the target, while the missile makes its last turn.
     /// </summary>
-    public const float CoarseStep = 0.5f;
-
-    /// <inheritdoc cref="CoarseStep"/>
-    public const float FineStep = 0.1f;
-
-    /// <inheritdoc cref="CoarseStep"/>
     public const float FineFirstSeconds = 1f;
 
-    /// <inheritdoc cref="CoarseStep"/>
+    /// <inheritdoc cref="FineFirstSeconds"/>
     public const float FineLastSeconds = 2f;
 
     /// <summary>
@@ -235,12 +270,6 @@ public static class MissileFlight
     /// <summary>How long the settled nose takes to close most of the way on where the controller would hold it, standing in for the controller's own lag.</summary>
     private const float NoseLagSeconds = 0.3f;
 
-    /// <summary>How far the settled nose closes on where the controller would hold it in one coarse step, and in one fine step.</summary>
-    private static readonly float CoarseLag = 1f - MathF.Exp(-CoarseStep / NoseLagSeconds);
-
-    /// <inheritdoc cref="CoarseLag"/>
-    private static readonly float FineLag = 1f - MathF.Exp(-FineStep / NoseLagSeconds);
-
     /// <summary>
     /// The closest pass that counts as a hit. The game's fuses act once the missile is within a quarter second of flight
     /// of the target and about to pass it (<c>Missile.ProxyFuse</c>); a missile that guides passes within metres, one
@@ -250,9 +279,11 @@ public static class MissileFlight
 
     private const float Deg2Rad = MathF.PI / 180f;
 
-    public static float? TimeOfFlight(MissileProfile missile, MissileLaunch launch)
+    public static float? TimeOfFlight(MissileProfile missile, MissileLaunch launch) => TimeOfFlight(missile, launch, FlightSteps.Perfect);
+
+    public static float? TimeOfFlight(MissileProfile missile, MissileLaunch launch, FlightSteps steps)
     {
-        var flight = new Flight(missile, launch);
+        var flight = new Flight(missile, launch, steps);
         return flight.Run();
     }
 
@@ -323,6 +354,13 @@ public static class MissileFlight
     {
         private readonly MissileProfile _m;
         private readonly MissileLaunch _launch;
+        private readonly FlightSteps _steps;
+
+        /// <summary>How far the settled nose closes on where the controller would hold it in one coarse step, and in one fine step.</summary>
+        private readonly float _coarseLag;
+
+        /// <inheritdoc cref="_coarseLag"/>
+        private readonly float _fineLag;
         private float _dt;
         private readonly float[] _fuel;
         private readonly float[] _delay;
@@ -352,10 +390,13 @@ public static class MissileFlight
         private bool _topAttackActive;
         private bool _topAttack;
 
-        public Flight(MissileProfile missile, MissileLaunch launch)
+        public Flight(MissileProfile missile, MissileLaunch launch, FlightSteps steps)
         {
             _m = missile;
             _launch = launch;
+            _steps = steps;
+            _coarseLag = 1f - MathF.Exp(-steps.Coarse / NoseLagSeconds);
+            _fineLag = 1f - MathF.Exp(-steps.Fine / NoseLagSeconds);
             _dt = launch.Step * GameStepsPerStep;
             _fuel = new float[missile.Motors.Length];
             _delay = new float[missile.Motors.Length];
@@ -380,7 +421,7 @@ public static class MissileFlight
             InitializeSeeker();
         }
 
-        /// <summary>Flown at <see cref="CoarseStep"/> with settled steering, or, for a steep dive, a physics step at a time with the game's controller.</summary>
+        /// <summary>Flown at <see cref="FlightSteps"/> with settled steering, or, for a steep dive, a physics step at a time with the game's controller.</summary>
         private readonly bool _coarse;
 
         /// <summary>Whether the missile was closing on the target after the last step: a coarse step can carry it from closing to a step's flight past the fuse's reach, and the pass still counts.</summary>
@@ -411,12 +452,12 @@ public static class MissileFlight
 
         public float? Run()
         {
-            var fine = _coarse ? FineStep : _dt;
+            var fine = _coarse ? _steps.Fine : _dt;
             while (_time < MaxSeconds)
             {
                 if (_coarse)
                 {
-                    _dt = _time < FineFirstSeconds || TimeToGo() < FineLastSeconds ? fine : CoarseStep;
+                    _dt = _time < FineFirstSeconds || TimeToGo() < FineLastSeconds ? fine : _steps.Coarse;
                 }
 
                 MotorThrust(out var thrust);
@@ -895,7 +936,7 @@ public static class MissileFlight
                 limit = MathF.Min(limit, MathF.Min(_m.MaxTurnRateDegrees * Deg2Rad, 9.81f * _m.GLimit / MathF.Max(_speed, 1f)));
             }
 
-            want = Normalized(_forward + (want - _forward) * (_dt == CoarseStep ? CoarseLag : FineLag));
+            want = Normalized(_forward + (want - _forward) * (_dt == _steps.Coarse ? _coarseLag : _fineLag));
             var angle = AngleBetween(_forward, want);
             _noseRate = MathF.Min(MathF.Min(limit, _noseRate + _m.Torque * _dt), MathF.Sqrt(2f * _m.Torque * angle));
             _forward = RotateTowards(_forward, want, _noseRate * _dt);

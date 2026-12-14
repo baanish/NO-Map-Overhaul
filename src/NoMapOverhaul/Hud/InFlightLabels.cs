@@ -21,6 +21,12 @@ internal sealed class InFlightLabels
 {
     private const float RefreshSeconds = 0.25f;
 
+    /// <summary>
+    /// How far a label's spot may drift before the label is moved, in the HUD canvas's units: well under a pixel, and
+    /// each move costs Unity a transform change and a canvas rebatch.
+    /// </summary>
+    private const float StillWithin = 0.5f;
+
     /// <summary>From the icon's centre to the label's left edge, in the HUD canvas's units.</summary>
     private const float BesideIcon = 12f;
 
@@ -32,8 +38,16 @@ internal sealed class InFlightLabels
     private readonly List<Flying> _flying = new();
     private readonly List<(WeaponInfo Type, Unit Target, float Seconds)> _pairs = new();
     private readonly List<int> _picked = new();
+    /// <summary>Each label's whole seconds and size, so its text is set and measured again only when the second changes.</summary>
+    private readonly List<int> _textSeconds = new();
+
+    /// <inheritdoc cref="_textSeconds"/>
     private readonly List<System.Numerics.Vector2> _textSizes = new();
-    private readonly List<TextMeshProUGUI> _shown = new();
+    /// <summary>The slots of the labels shown this frame.</summary>
+    private readonly List<int> _shown = new();
+
+    /// <summary>Where each label was last put, so one whose icon has barely moved isn't moved again.</summary>
+    private readonly List<System.Numerics.Vector2> _textSpots = new();
     private readonly List<System.Numerics.Vector2> _anchors = new();
     private readonly List<System.Numerics.Vector2> _sizes = new();
     private readonly List<System.Numerics.Vector2> _placed = new();
@@ -83,19 +97,16 @@ internal sealed class InFlightLabels
 
             if (missile == null || missile.disabled || !hud.TryGetMarker(missile, out var marker) || marker.image == null || !marker.image.enabled)
             {
-                text.enabled = false;
+                if (text.enabled)
+                {
+                    text.enabled = false;
+                }
+
                 continue;
             }
 
-            var icon = marker.image.rectTransform;
-            var rect = text.rectTransform;
-            if (rect.parent != icon.parent)
-            {
-                rect.SetParent(icon.parent, false);
-            }
-
-            var anchor = icon.localPosition;
-            _shown.Add(text);
+            var anchor = marker.image.rectTransform.localPosition;
+            _shown.Add(i);
             _anchors.Add(new System.Numerics.Vector2(anchor.x + BesideIcon, anchor.y));
             _sizes.Add(_textSizes[i]);
         }
@@ -103,8 +114,20 @@ internal sealed class InFlightLabels
         WeaponReadout.StackLabels(_anchors, _sizes, _placed);
         for (var i = 0; i < _shown.Count; i++)
         {
-            _shown[i].rectTransform.localPosition = new Vector3(_placed[i].X, _placed[i].Y, 0f);
-            _shown[i].enabled = true;
+            var slot = _shown[i];
+            var text = _texts[slot]!;
+            var spot = _placed[i];
+            var last = _textSpots[slot];
+            if (!text.enabled || MathF.Abs(spot.X - last.X) >= StillWithin || MathF.Abs(spot.Y - last.Y) >= StillWithin)
+            {
+                text.rectTransform.localPosition = new Vector3(spot.X, spot.Y, 0f);
+                _textSpots[slot] = spot;
+            }
+
+            if (!text.enabled)
+            {
+                text.enabled = true;
+            }
         }
     }
 
@@ -141,12 +164,10 @@ internal sealed class InFlightLabels
 
         WeaponReadout.PickLabelled(_pairs, _picked);
         _missiles.Clear();
-        _textSizes.Clear();
         foreach (var index in _picked)
         {
             var flying = _flying[index];
-            var line = WeaponReadout.TimeToImpact(flying.Seconds);
-            if (line.Length == 0)
+            if (WeaponReadout.WholeSeconds(flying.Seconds) is not { } seconds)
             {
                 continue;
             }
@@ -155,24 +176,56 @@ internal sealed class InFlightLabels
             if (slot == _texts.Count)
             {
                 _texts.Add(null);
+                _textSeconds.Add(-1);
+                _textSizes.Add(default);
+                _textSpots.Add(default);
             }
 
             if (_texts[slot] == null)
             {
                 _texts[slot] = NewText(flying.Layer, style);
+                _textSeconds[slot] = -1;
             }
 
             var text = _texts[slot]!;
-            if (text.text != line)
+            if (text.rectTransform.parent != flying.Layer)
             {
-                text.text = line;
+                text.rectTransform.SetParent(flying.Layer, false);
             }
 
-            text.fontSize = style.fontSize * style.rectTransform.lossyScale.y / Mathf.Max(text.rectTransform.lossyScale.y, 1e-6f);
+            var fontSize = style.fontSize * style.rectTransform.lossyScale.y / Mathf.Max(text.rectTransform.lossyScale.y, 1e-6f);
+            if (seconds != _textSeconds[slot] || fontSize != text.fontSize)
+            {
+                var measure = fontSize != text.fontSize || Digits(seconds) != Digits(_textSeconds[slot]);
+                text.text = WeaponReadout.TimeToImpact(seconds);
+                text.fontSize = fontSize;
+                _textSeconds[slot] = seconds;
+                if (measure)
+                {
+                    _textSizes[slot] = new System.Numerics.Vector2(text.preferredWidth, fontSize);
+                }
+            }
+
             text.color = style.color;
             _missiles.Add(flying.Missile);
-            _textSizes.Add(new System.Numerics.Vector2(text.preferredWidth, text.fontSize));
         }
+    }
+
+    /// <summary>The digits in a label's seconds, which is all that changes its width; none for a label not yet set.</summary>
+    private static int Digits(int seconds)
+    {
+        if (seconds < 0)
+        {
+            return 0;
+        }
+
+        var digits = 1;
+        for (var rest = seconds / 10; rest > 0; rest /= 10)
+        {
+            digits++;
+        }
+
+        return digits;
     }
 
     /// <summary>Takes the labels down; the next update builds new ones.</summary>
@@ -188,7 +241,9 @@ internal sealed class InFlightLabels
 
         _texts.Clear();
         _missiles.Clear();
+        _textSeconds.Clear();
         _textSizes.Clear();
+        _textSpots.Clear();
         _flying.Clear();
         _nextRefreshTime = 0f;
     }

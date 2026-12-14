@@ -80,6 +80,8 @@ internal sealed class ModSettings
             display: new ConfigurationManagerAttributes { CustomDrawer = DrawFormationRange });
         TargetEta = Bind(SettingSections.HudFormationInfo, "ShowTargetEta", true, "Show target ETA", "Beside the game's range under your target on the HUD, add a rough time to reach it. A ground target, or a target your side has lost track of, reads a dash.");
         WeaponEta = Bind(SettingSections.HudFormationInfo, "ShowWeaponEta", true, "Show weapon ETA", "Left of your target on the HUD, show a selected bomb's fall time or an estimate of how long the selected missile would take to reach it if fired now (TOF ~23s), and beside your missiles in flight their time to impact (TTI 18s), one per missile type and target.");
+        EstimatePrecision = Bind(SettingSections.HudFormationInfo, "EstimatePrecision", Hud.EstimatePrecision.WithinASecond, "Estimate precision", "How finely and how often the missile estimate (TOF, and the TTI it counts down from) flies the shot. Perfect is closest and costs most. ±1 s stays within about a second of the missile's real time for a fraction of the cost. Rough costs least and can read a second or two off. In the file: Perfect, WithinASecond, or Rough.",
+            display: new ConfigurationManagerAttributes { CustomDrawer = DrawEstimatePrecision });
 
         ShowMapTools = Bind(SettingSections.MapToolsGeneral, "ShowTools", true, "Show map tools", "Show the Tools button on the full map and everything drawn with it. Off hides both; drawings come back when it's on again, until you leave the mission.");
         MapToolShowOnMinimap = Bind(SettingSections.MapToolsGeneral, "ShowOnMinimap", true, "Show on minimap", "Show drawings on the minimap as well as the full map. Off keeps the minimap clear; the full map and the 3D labels still show them.");
@@ -235,6 +237,7 @@ internal sealed class ModSettings
     public ConfigEntry<float> FormationRangeNm { get; }
     public ConfigEntry<bool> TargetEta { get; }
     public ConfigEntry<bool> WeaponEta { get; }
+    public ConfigEntry<EstimatePrecision> EstimatePrecision { get; }
 
     public ConfigEntry<bool> ShowMapTools { get; }
     public ConfigEntry<bool> MapSharingEnabled { get; }
@@ -284,6 +287,24 @@ internal sealed class ModSettings
     public ConfigEntry<bool> MapToolAtcMode { get; }
     public ConfigEntry<bool> MapToolGlideScale { get; }
     public ConfigEntry<int> MapToolMaxTracks { get; }
+
+    private static void DrawEstimatePrecision(ConfigEntryBase entry)
+    {
+        var precision = (ConfigEntry<EstimatePrecision>)entry;
+        var current = (int)precision.Value;
+        var selected = Mathf.RoundToInt(GUILayout.HorizontalSlider(current, 0, (int)Hud.EstimatePrecision.Rough, GUILayout.ExpandWidth(true)));
+        if (selected != current)
+        {
+            precision.Value = (EstimatePrecision)selected;
+        }
+
+        GUILayout.Label(precision.Value switch
+        {
+            Hud.EstimatePrecision.Perfect => "Perfect",
+            Hud.EstimatePrecision.Rough => "Rough",
+            _ => "±1 s",
+        }, GUILayout.Width(75f));
+    }
 
     private void DrawFormationRange(ConfigEntryBase entry)
     {

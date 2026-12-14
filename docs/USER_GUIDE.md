@@ -102,7 +102,7 @@ Your missiles in the air get their own time to impact beside their HUD icons, `T
 
 Nothing shows on the left for guns or other weapons. **HUD / Formation Info → Show weapon ETA** turns these off independently of **Show target ETA**.
 
-For the guess, the mod flies the selected missile forward from your aircraft's position, speed and heading, using the missile's own motor, weight, drag, turn limits and guidance, loft included, and assumes the target holds its course and speed. That makes it an estimate, hence the `~`: a target that turns, a seeker that loses lock, or a missile that weaves changes the real time. Once the missile is in the air, its `TTI` label gives its own time. The guess stays blank for missiles it can't follow (cruise missiles, ballistic missiles and guided bombs), for a laser-guided missile until the target is lased, for an anti-radiation missile while the target's radar is off or your side has lost sight of it, inside the `MIN` range where the HUD reads `TOO CLOSE`, past the `MAX` range where it reads `OUT OF RANGE`, and for a shot the missile wouldn't make. It reads modded missiles' values from the missile itself, and sends nothing over the network.
+For the guess, the mod flies the selected missile forward from your aircraft's position, speed and heading, using the missile's own motor, weight, drag, turn limits and guidance, loft included, and assumes the target holds its course and speed. **Estimate precision** trades how close the guess is against what it costs: **±1 s**, the default, flies it in longer steps and less often than **Perfect**, and stays within about a second of the missile's real time. That makes it an estimate, hence the `~`: a target that turns, a seeker that loses lock, or a missile that weaves changes the real time. Once the missile is in the air, its `TTI` label gives its own time. The guess stays blank for missiles it can't follow (cruise missiles, ballistic missiles and guided bombs), for a laser-guided missile until the target is lased, for an anti-radiation missile while the target's radar is off or your side has lost sight of it, inside the `MIN` range where the HUD reads `TOO CLOSE`, past the `MAX` range where it reads `OUT OF RANGE`, and for a shot the missile wouldn't make. It reads modded missiles' values from the missile itself, and sends nothing over the network.
 
 ### The airbase boundary
 
@@ -199,6 +199,7 @@ When a release changes a default, its first start moves a setting still at the o
 | HUD / Formation Info | Formation range | FormationRangeNm | `5` | Maximum straight-line distance for formation info. The file uses nautical miles from `0.1` to `50`, or `51` for Unlimited. The slider displays the limit in the selected **Distance units**. |
 | HUD / Formation Info | Show target ETA | ShowTargetEta | `true` | Beside the game's range under your target on the HUD, add a rough time to reach it. A ground target, or a target your side has lost track of, reads a dash. |
 | HUD / Formation Info | Show weapon ETA | ShowWeaponEta | `true` | Left of your target on the HUD, show a selected bomb's fall time or an estimate of how long the selected missile would take to reach it if fired now (`TOF ~23s`), and beside your missiles in flight their time to impact (`TTI 18s`), one per missile type and target. |
+| HUD / Formation Info | Estimate precision | EstimatePrecision | `WithinASecond` | How finely and how often the missile estimate (`TOF`, and the `TTI` it counts down from) flies the shot, on a slider. **Perfect** is closest and costs most. **±1 s** stays within about a second of the missile's real time for about a third of the cost. **Rough** costs about a quarter and can read a second or two off. In the file: `Perfect`, `WithinASecond`, or `Rough`. |
 | Map Tools / General | Show map tools | ShowTools | `true` | Show the Tools button on the full map and everything drawn with it. Off hides both. Drawings come back when it's on again, until you leave the mission. |
 | Map Tools / General | Show on minimap | ShowOnMinimap | `true` | Show drawings on the minimap as well as the full map. Off keeps the minimap clear. The full map and the 3D labels still show them. |
 | Map Tools / General | Circles in 3D view | ShowCirclesIn3D | `true` | Draw circles and their names in the 3D view, level with the circle's centre. |
@@ -360,8 +361,8 @@ Phase                                 Canvas ms  BuildBatch ms  WillRender ms  B
 Minimap, mod off                          0.310            n/a            n/a      212       64        240     410233               0/0
 ...
 Mod ms per frame by part. Meshes is the mod's graphics rebuilding their meshes, which counts in Canvas ms, not Mod ms. Other is the rest of Mod ms.
-Phase                                     Draw    Labels   Upright   3D text  3D rings     Input   Runways   Sharing   Missile    Meshes     Other
-Minimap, mod on                          0.004     0.002     0.001     0.003     0.000     0.004     0.010     0.003     0.000     0.004     0.014
+Phase                                     Draw    Labels   Upright   3D text  3D rings     Input   Runways   Sharing   Missile       TTI    Meshes     Other
+Minimap, mod on                          0.004     0.002     0.001     0.003     0.000     0.004     0.010     0.003     0.000     0.000     0.004     0.014
 ...
 Worst frame ms by part: each part's costliest single frame without a garbage collection, the spikes behind a 1% low.
 Phase                                     Draw    Labels   Upright   3D text  3D rings     Input   Runways   Sharing   Missile    Meshes
@@ -381,7 +382,8 @@ The third table splits the mod's own time per frame:
 - **Input** is the tools menu and its input.
 - **Runways** is the HUD callout and runway numbers.
 - **Sharing** is sending and receiving teammates' drawings.
-- **Missile** is the missile estimate flying the selected missile to the target. It runs at least twice a second, on a frame quicker than average when one comes, so its worst frame is the cost of one estimate.
+- **Missile** is the missile estimate flying the selected missile to the target. It runs two to four times a second at **Estimate precision** Perfect and less often at the coarser settings, on a frame quicker than average when one comes, so its worst frame is the cost of one estimate.
+- **TTI** is the time to impact beside your missiles in flight: picking which get a label, setting their text, and placing them by their icons.
 - **Meshes** is rebuilding the mod's own meshes. Unity does that in its canvas update, so it counts in Canvas ms, not Mod ms.
 - **Other** is whatever Mod ms the named parts don't cover.
 

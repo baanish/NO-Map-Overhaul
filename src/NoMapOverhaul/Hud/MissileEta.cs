@@ -9,19 +9,21 @@ namespace NoMapOverhaul.Hud;
 /// <summary>
 /// The pre-launch missile time: with a missile station selected and an enemy target, how long a missile fired now
 /// would take to reach it, flown by <see cref="MissileFlight"/> from the selected weapon's own values
-/// (<see cref="MissileProfiles"/>) and the aircraft's state, at least twice a second, for <see cref="TargetEta"/> to show. It reads only what this client already has
+/// (<see cref="MissileProfiles"/>) and the aircraft's state, two to four times a second at Perfect and less often at the
+/// coarser Estimate precisions, for <see cref="TargetEta"/> to show. It reads only what this client already has
 /// and sends nothing. A weapon or a shot the model can't follow reads blank. Each of the player's launches logs one line
 /// giving the time predicted at launch beside the time the missile flew, so a player's log shows how close it was.
 /// </summary>
 internal sealed class MissileEta
 {
     /// <summary>
-    /// A new prediction is due this long after the last, and waits for a light frame: one that took less time than the
-    /// recent average, so the estimate doesn't add to a frame that already ran long.
+    /// At Perfect, a new prediction is due this long after the last, and waits for a light frame: one that took less time
+    /// than the recent average, so the estimate doesn't add to a frame that already ran long. The other precisions wait
+    /// <see cref="RefreshScale"/> times as long.
     /// </summary>
     public const float SoonestRefreshSeconds = 0.25f;
 
-    /// <summary>The longest a prediction waits for a light frame: past it, the next frame runs one regardless, so the time stays at least twice a second.</summary>
+    /// <summary>The longest a prediction waits for a light frame at Perfect: past it, the next frame runs one regardless, so the time stays at least twice a second.</summary>
     public const float LatestRefreshSeconds = 0.5f;
 
     /// <summary>How much of each frame's time goes into the recent average, about the last ten frames.</summary>
@@ -74,7 +76,8 @@ internal sealed class MissileEta
         var light = frame < _averageFrameSeconds;
         _averageFrameSeconds += (frame - _averageFrameSeconds) * FrameAverageWeight;
         var sinceRefresh = Time.unscaledTime - _lastRefreshTime;
-        if (sinceRefresh >= LatestRefreshSeconds || (light && sinceRefresh >= SoonestRefreshSeconds) || info != _info || target != _target)
+        var scale = RefreshScale(_settings.EstimatePrecision.Value);
+        if (sinceRefresh >= LatestRefreshSeconds * scale || (light && sinceRefresh >= SoonestRefreshSeconds * scale) || info != _info || target != _target)
         {
             _lastRefreshTime = Time.unscaledTime;
             _info = info;
@@ -146,8 +149,20 @@ internal sealed class MissileEta
         var launch = new MissileLaunch(Vector(from), Vector(velocity), Vector(own.transform.forward), Vector(known), Vector(targetVelocity),
             level != null ? Vector(level.GetWind()) : Numerics.Vector3.Zero, Time.fixedDeltaTime,
             profile.Seeker == MissileSeekerKind.Optical && MissileProfiles.UsesTopAttack(info, target));
-        return MissileFlight.TimeOfFlight(profile, launch);
+        return MissileFlight.TimeOfFlight(profile, launch, FlightSteps.For(_settings.EstimatePrecision.Value));
     }
+
+    /// <summary>
+    /// How much longer than at Perfect the estimate waits between predictions: at ±1 s, once or twice a second, and at
+    /// Rough every one to two seconds. The time read between them is older by at most that, and the estimate changes by
+    /// well under a second a second as the aircraft closes, so it stays within the precision's reach.
+    /// </summary>
+    private static float RefreshScale(EstimatePrecision precision) => precision switch
+    {
+        EstimatePrecision.Perfect => 1f,
+        EstimatePrecision.Rough => 4f,
+        _ => 2f,
+    };
 
     /// <summary>
     /// Outside the range the game's HUD gives: inside its MIN (the weapon's minimum target range, TOO CLOSE) or past its

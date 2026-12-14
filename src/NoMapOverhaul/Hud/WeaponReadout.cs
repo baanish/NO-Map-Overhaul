@@ -159,6 +159,9 @@ internal static class WeaponReadout
     /// <summary>A fired missile's time to its target in whole seconds, small enough to sit by its HUD icon: <c>TTI 18s</c>.</summary>
     public static string TimeToImpact(float seconds) => Seconds(InFlightLabel + " ", seconds);
 
+    /// <summary>The whole seconds a TOF or TTI label shows, or null for a time it leaves blank.</summary>
+    public static int? WholeSeconds(float seconds) => !float.IsFinite(seconds) || seconds < 0f ? null : (int)MathF.Round(seconds);
+
     private static string Seconds(string prefix, float seconds) =>
-        !float.IsFinite(seconds) || seconds < 0f ? "" : prefix + ((int)MathF.Round(seconds)).ToString(CultureInfo.InvariantCulture) + "s";
+        WholeSeconds(seconds) is { } whole ? prefix + whole.ToString(CultureInfo.InvariantCulture) + "s" : "";
 }

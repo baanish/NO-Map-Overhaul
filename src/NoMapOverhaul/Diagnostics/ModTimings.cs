@@ -32,6 +32,9 @@ public enum ModSection
     /// <summary>The missile estimate flying the selected missile to the target, at least twice a second.</summary>
     MissileEstimate,
 
+    /// <summary>The TTI labels beside the player's missiles in flight: picking them, setting their text, and placing them by their icons.</summary>
+    MissileLabels,
+
     /// <summary>The mod's own graphics rebuilding their meshes, inside Unity's canvas update rather than the mod's frame.</summary>
     MeshRebuilds,
 }
