@@ -119,6 +119,8 @@ A KR-67 at 3,000 m fired a Tusko-B at a landing craft on open sea from 21.5, 29.
 
 Against a small carrier, also tracked, with its guns and missiles held off aircraft and missiles, a KR-67 at 226 m/s fired from 29.3 km at 1,000 m and from 44.3 km at 500 m. Both missiles flew their loft and hit the ship. The estimate read 48.3 s and 78.5 s at launch; they flew 48.7 s and 79.4 s, so it read 0.4 s (0.8%) and 0.9 s (1.1%) short. With the carrier's air defence on, the same two shots were shot down 5.3 km and 6.3 km short, after 39.4 s and 65.3 s.
 
+With a small carrier 55 km out targeted from 500 m, the estimate read `MSL ~99s` on the live track. Once your side lost sight of the ship, it stayed the target and the estimate kept showing, `MSL ~96s` over the next 3 s, timed at its last known position. At 30 km the KR-67's own sensors kept the carrier a live contact, so the track never went stale there.
+
 ## Runway selection after respawn and service
 
 On game build 26327221, a pilot picked Agrapol with `9`, ejected and spawned in another aircraft in the same mission. In 0.7.0 the pilot kept the pick and a teammate received it again for the new aircraft. With the fix the pilot had no selection and the pick stayed off the 0.7.0 teammate's map.
