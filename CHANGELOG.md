@@ -4,7 +4,7 @@
 
 ### Added
 
-- Weapon ETA. Left of your target's HUD marker, `BOMB 12.3s` shows the bombing HUD's fall time. `TOF ~23s` estimates how long the selected missile would take to reach your target if fired now, flown from the missile's own motor, drag and guidance, at its last known position once your side loses sight of it; cruise missiles, ballistic missiles and guided bombs stay blank. Missiles in flight show their own time to impact beside their HUD icons, `TTI 18s`, counting down from the estimate each was fired on, whatever weapon is selected: one for each type of missile at each target, at most four, stacked where they would overlap. **HUD / Formation Info → Estimate precision** trades the estimate's closeness for cost: Perfect, ±1 s (the default) or Rough. **HUD / Formation Info → Show weapon ETA** turns it off.
+- Weapon ETA. Left of your target's HUD marker, `BOMB 12.3s` shows the bombing HUD's fall time. `TOF ~23s` estimates how long the selected missile would take to reach your target if fired now, flown from the missile's own motor, drag and guidance, at its last known position once your side loses sight of it; cruise missiles, ballistic missiles and guided bombs stay blank. Missiles in flight show their own time to impact beside their HUD icons, `TTI 18s`, counting down from the estimate each was fired on, whatever weapon is selected: one for each type of missile at each target, at most four, stacked where they would overlap. **HUD / Formation Info → Estimate precision**, an advanced setting, trades the estimate's closeness for cost: Perfect, ±1 s (the default) or Rough. **HUD / Formation Info → Show weapon ETA** turns it off.
 
 ## 0.7.1 - 2026-12-12
 
