@@ -92,12 +92,17 @@ Formation info shows within 5 nautical miles by default. In F1, open **HUD / For
 
 With a target selected, the mod adds a rough time to reach it right of its HUD marker, beside the game's type and range: `ETA 0:46`. It uses the same rule as formation info and shows only what the game's target screen already gives: an aircraft or missile your side is tracking gets a time, while a ground target, a target your side has lost track of, or a selection of several targets reads `ETA -`, as the target screen's `REL` does. Enemies you haven't targeted get no time. **HUD / Formation Info → Show target ETA** turns it off.
 
-Left of the same marker, a second time shows only while you have one target selected, the target isn't on your side, and your side is tracking it:
+Left of the same marker, a second time shows only while you have one target selected that isn't on your side, and the selected station still has a bomb or missile to fire:
 
 - `BOMB 12.3s` with a bomb selected: how long a bomb released now would take to fall to the target's height, raised for a bomb set to burst in the air. The game works out the bombing HUD's `ToF` the same way. It isn't the countdown to release, and it doesn't include a glide bomb's glide.
-- `MSL 8.4s` once a missile of the selected type is in the air toward that target: the time the game's map shows when you point at that missile. With several in the air, it follows the last one you fired at that target.
+- `BOMB` needs your side to be tracking the target live.
+- `TOF ~23s` with a missile selected: a guess at how long a missile fired now would take, in whole seconds. It stays a guess for the next shot after you fire. Once your side loses sight of the target, it times the shot at the target's last known position, as if it stood still there, which suits a ship or a building.
 
-Nothing shows on the left for a missile you haven't fired, for guns, or for other weapons. **HUD / Formation Info → Show weapon ETA** turns it off independently of **Show target ETA**.
+Your missiles in the air get their own time to impact beside their HUD icons, `TTI 18s` in whole seconds, whatever weapon you have selected: one for each type of missile at each target, on the newest you fired, so you can time a salvo of Tusko-Bs and AGM-68s to land together. Two Tusko-Bs at one ship show one time, Tusko-Bs at two ships show two, and a Tusko-B and an AGM-68 at one ship show two. At most four show at once, the four that hit soonest. Where missiles fly close together, a label that would cover another moves just below it. It starts at the guess for that missile when it left the rail, the `TOF` you fired on for the selected one, and counts down. For a shot the guess left blank, or once the guess runs out with the missile still flying, it shows the time the game's map gives for that missile instead, which reads long while a missile climbs. It shows while your side is tracking the missile's target live and the icon is on the HUD.
+
+Nothing shows on the left for guns or other weapons. **HUD / Formation Info → Show weapon ETA** turns these off independently of **Show target ETA**.
+
+For the guess, the mod flies the selected missile forward from your aircraft's position, speed and heading, using the missile's own motor, weight, drag, turn limits and guidance, loft included, and assumes the target holds its course and speed. **Estimate precision**, an advanced setting, trades how close the guess is against what it costs: **±1 s**, the default, flies it in longer steps and less often than **Perfect**, and stays within about a second of the missile's real time. That makes it an estimate, hence the `~`: a target that turns, a seeker that loses lock, or a missile that weaves changes the real time. Once the missile is in the air, its `TTI` label gives its own time. The guess stays blank for missiles it can't follow (cruise missiles, ballistic missiles and guided bombs), for a laser-guided missile until the target is lased, for an anti-radiation missile while the target's radar is off or your side has lost sight of it, inside the `MIN` range where the HUD reads `TOO CLOSE`, past the `MAX` range where it reads `OUT OF RANGE`, and for a shot the missile wouldn't make. It reads modded missiles' values from the missile itself, and sends nothing over the network.
 
 ### The airbase boundary
 
@@ -193,7 +198,8 @@ When a release changes a default, its first start moves a setting still at the o
 | HUD / Formation Info | Show formation info | ShowOnFriendlyHover | `true` | When the HUD names a friendly aircraft near your aim, add its range, closure rate, height above or below you, and a rough time to reach it. Never shown for enemy or neutral aircraft. |
 | HUD / Formation Info | Formation range | FormationRangeNm | `5` | Maximum straight-line distance for formation info. The file uses nautical miles from `0.1` to `50`, or `51` for Unlimited. The slider displays the limit in the selected **Distance units**. |
 | HUD / Formation Info | Show target ETA | ShowTargetEta | `true` | Beside the game's range under your target on the HUD, add a rough time to reach it. A ground target, or a target your side has lost track of, reads a dash. |
-| HUD / Formation Info | Show weapon ETA | ShowWeaponEta | `true` | Left of your target on the HUD, show a selected bomb's fall time, or the time to target of a missile you have already fired at it. Nothing shows before a missile is fired. |
+| HUD / Formation Info | Show weapon ETA | ShowWeaponEta | `true` | Left of your target on the HUD, show a selected bomb's fall time or an estimate of how long the selected missile would take to reach it if fired now (`TOF ~23s`), and beside your missiles in flight their time to impact (`TTI 18s`), one per missile type and target. |
+| HUD / Formation Info | Estimate precision, *advanced* | EstimatePrecision | `WithinASecond` | How closely the missile time estimate (`TOF`, and the `TTI` it counts down from) is worked out, on a slider. **Perfect**: closest, about 0.01 ms per frame. **±1 s**: within about a second, about 0.004 ms. **Rough**: within about 1.5 s, about 0.002 ms. In the file: `Perfect`, `WithinASecond`, or `Rough`. |
 | Map Tools / General | Show map tools | ShowTools | `true` | Show the Tools button on the full map and everything drawn with it. Off hides both. Drawings come back when it's on again, until you leave the mission. |
 | Map Tools / General | Show on minimap | ShowOnMinimap | `true` | Show drawings on the minimap as well as the full map. Off keeps the minimap clear. The full map and the 3D labels still show them. |
 | Map Tools / General | Circles in 3D view | ShowCirclesIn3D | `true` | Draw circles and their names in the 3D view, level with the circle's centre. |
@@ -274,7 +280,7 @@ Reproduce the issue, then save both players' `BepInEx/LogOutput.log` files befor
 With **Diagnostics → Log performance** on (an advanced setting), the mod writes two lines to `BepInEx/LogOutput.log` every 5 seconds, and a third while you share with teammates. The first looks like this:
 
 ```text
-[Info   :NO Map Overhaul] Perf 5.0 s, mod on: 1679 frames, 335.7 fps avg (2.98 ms), 1% low 216.7 fps, worst frame 17.7 ms. Mod per frame 0.022 ms avg, 0.141 ms worst. Map refresh 49x, 0.054 ms avg, 0.089 ms worst. Mod allocated 0.1 KB per frame. GC 1x, heap 93 of 104 MB. Drawings 0 own, 0 received, 0 shown. Mod graphics 26 drawn, 8 TMP, 34 held. Sharing sent 0 (0.0 KB), received 0 (0.0 KB), 0 snapshots applied, Steam calls 0.0 ms, worst 0.0 ms. Mod ms per frame by part: Draw 0.004, Labels 0.001, Upright 0.001, 3D text 0.003, 3D rings 0.003, Input 0.002, Runways 0.002, Sharing 0.003, Meshes 0.000.
+[Info   :NO Map Overhaul] Perf 5.0 s, mod on: 1679 frames, 335.7 fps avg (2.98 ms), 1% low 216.7 fps, worst frame 17.7 ms. Mod per frame 0.022 ms avg, 0.141 ms worst. Map refresh 49x, 0.054 ms avg, 0.089 ms worst. Mod allocated 0.1 KB per frame. GC 1x, heap 93 of 104 MB. Drawings 0 own, 0 received, 0 shown. Mod graphics 26 drawn, 8 TMP, 34 held. Sharing sent 0 (0.0 KB), received 0 (0.0 KB), 0 snapshots applied, Steam calls 0.0 ms, worst 0.0 ms. Mod ms per frame by part: Draw 0.004, Labels 0.001, Upright 0.001, 3D text 0.003, 3D rings 0.003, Input 0.002, Runways 0.002, Sharing 0.003, Missile 0.000, Meshes 0.000.
 ```
 
 - **mod on** or **mod off** is whether Enabled was on for those 5 seconds, or **on and off** if you flipped it partway.
@@ -307,7 +313,7 @@ When the frame rate drops, compare the lines from before the drop with those dur
 Here is an example from the host of a four-player test on one PC, just after every player ran the perf test. Its teammates connect over the loopback test build, so Steam has nothing to report.
 
 ```text
-[Info   :NO Map Overhaul] Perf 5.0 s, mod on: 297 frames, 59.4 fps avg (16.84 ms), 1% low 59.3 fps, worst frame 65.4 ms. Mod per frame 0.049 ms avg, 0.409 ms worst. Map refresh 46x, 0.079 ms avg, 0.120 ms worst. Mod allocated 0.3 KB per frame. GC 0x, heap 136 of 168 MB. Drawings 0 own, 0 received, 0 shown. Mod graphics 26 drawn, 8 TMP, 34 held. Sharing sent 6 (0.4 KB), received 6 (0.4 KB), 0 snapshots applied, Steam calls 0.5 ms, worst 0.1 ms. Mod ms per frame by part, average/worst frame: Draw 0.011/0.06, Labels 0.001/0.01, Upright 0.001/0.00, 3D text 0.005/0.02, 3D rings 0.005/0.03, Input 0.003/0.00, Runways 0.003/0.01, Sharing 0.013/0.36, Meshes 0.000/0.00.
+[Info   :NO Map Overhaul] Perf 5.0 s, mod on: 297 frames, 59.4 fps avg (16.84 ms), 1% low 59.3 fps, worst frame 65.4 ms. Mod per frame 0.049 ms avg, 0.409 ms worst. Map refresh 46x, 0.079 ms avg, 0.120 ms worst. Mod allocated 0.3 KB per frame. GC 0x, heap 136 of 168 MB. Drawings 0 own, 0 received, 0 shown. Mod graphics 26 drawn, 8 TMP, 34 held. Sharing sent 6 (0.4 KB), received 6 (0.4 KB), 0 snapshots applied, Steam calls 0.5 ms, worst 0.1 ms. Mod ms per frame by part, average/worst frame: Draw 0.011/0.06, Labels 0.001/0.01, Upright 0.001/0.00, 3D text 0.005/0.02, 3D rings 0.005/0.03, Input 0.003/0.00, Runways 0.003/0.01, Sharing 0.013/0.36, Missile 0.000/0.00, Meshes 0.000/0.00.
 [Info   :NO Map Overhaul] Perf detail: Unity canvas update 0.67 ms avg, 1.15 ms worst frame; per frame 300 batches, 205 SetPass calls, 300 draw calls, 387720 vertices. Rebuilt label layouts 0x, meshes 0x, received drawings 0x. 3D rings 0 at most, on the GPU. Multiplayer, 4 on the team, 47 map icons, minimap, mission time 3:42.
 [Info   :NO Map Overhaul] Perf teammates: peer 7 ready: drawings 0 held, 0 shown; 0 snapshots applied; in 2 (0.1 KB), out 2 (0.1 KB); Steam n/a. peer 8 ready: drawings 0 held, 0 shown; 0 snapshots applied; in 2 (0.1 KB), out 2 (0.1 KB); Steam n/a. peer 9 ready: drawings 0 held, 0 shown; 0 snapshots applied; in 2 (0.1 KB), out 2 (0.1 KB); Steam n/a.
 ```
@@ -355,12 +361,12 @@ Phase                                 Canvas ms  BuildBatch ms  WillRender ms  B
 Minimap, mod off                          0.310            n/a            n/a      212       64        240     410233               0/0
 ...
 Mod ms per frame by part. Meshes is the mod's graphics rebuilding their meshes, which counts in Canvas ms, not Mod ms. Other is the rest of Mod ms.
-Phase                                     Draw    Labels   Upright   3D text  3D rings     Input   Runways   Sharing    Meshes     Other
-Minimap, mod on                          0.004     0.002     0.001     0.003     0.000     0.004     0.010     0.003     0.004     0.014
+Phase                                     Draw    Labels   Upright   3D text  3D rings     Input   Runways   Sharing   Missile       TTI    Meshes     Other
+Minimap, mod on                          0.004     0.002     0.001     0.003     0.000     0.004     0.010     0.003     0.000     0.000     0.004     0.014
 ...
 Worst frame ms by part: each part's costliest single frame without a garbage collection, the spikes behind a 1% low.
-Phase                                     Draw    Labels   Upright   3D text  3D rings     Input   Runways   Sharing    Meshes
-Minimap, mod on                          0.120     0.210     0.004     0.140     0.020     0.020     0.020     0.300     0.050
+Phase                                     Draw    Labels   Upright   3D text  3D rings     Input   Runways   Sharing   Missile    Meshes
+Minimap, mod on                          0.120     0.210     0.004     0.140     0.020     0.020     0.020     0.300     0.000     0.050
 ...
 ```
 
@@ -376,6 +382,8 @@ The third table splits the mod's own time per frame:
 - **Input** is the tools menu and its input.
 - **Runways** is the HUD callout and runway numbers.
 - **Sharing** is sending and receiving teammates' drawings.
+- **Missile** is the missile estimate flying the selected missile to the target. It runs two to four times a second at **Estimate precision** Perfect and less often at the coarser settings, on a frame quicker than average when one comes, so its worst frame is the cost of one estimate.
+- **TTI** is the time to impact beside your missiles in flight: picking which get a label, setting their text, and placing them by their icons.
 - **Meshes** is rebuilding the mod's own meshes. Unity does that in its canvas update, so it counts in Canvas ms, not Mod ms.
 - **Other** is whatever Mod ms the named parts don't cover.
 

@@ -8,7 +8,7 @@ Automated checks come first, then in-game checks. A screenshot from one flight s
 dotnet run --project tests/NoMapOverhaul.Tests -c Release
 ```
 
-552 tests pass. They cover:
+563 tests pass. They cover:
 
 - the approach: nothing beyond range, the closer end from either side and over the runway, a base leg flown side-on, the nearest of parallel and crossing runways, a one-way runway giving only its landing end, and a targeted end winning at any range or with no aircraft;
 - the approach line's layout: dashes, marks, and numbers in kilometres, nautical miles, and statute miles, the first mark's unit, the mark cap, and numbers and then marks hiding as the map zooms out;
@@ -51,10 +51,11 @@ dotnet run --project tests/NoMapOverhaul.Tests -c Release
 - the wind readout: the arrow pointing downwind, the label's from bearing and speed in each unit, and `CALM` under 1 kt;
 - formation info on hover: range, closure, and relative altitude from the offset and both velocities, closing, opening, abeam, and crossing; range, closure, and altitude text in both unit families; the ETA policy's dash below 5 kt of closure, opening, and from an hour up; and two pinned readouts;
 - the formation range limit: the exact distance cutoff, no cutoff at Unlimited, the slider's finer steps near the player, and the same limit displayed in all three distance units;
-- weapon ETA: the `BOMB` and `MSL` labels to one decimal place, the difference between an empty bomb station and the last missile in flight, and no timer for guns or a selection other than one target;
+- weapon ETA: the `BOMB` label to one decimal place and the `TOF` and `TTI` labels in whole seconds, no timer for an empty station, guns or a selection other than one target; the pre-launch estimate's `TOF ~23s` label and its blank outside the HUD's `MIN` to `MAX` range, and which lines need a live track: the estimate holds on a stale track's last known position, the fall time and in-flight labels blank; a fired missile's label counting down the estimate it was fired on, and the map's time standing in without one; which missiles get a label: the newest of each type at each target, at most four, the soonest to hit; labels that would overlap stacked just below one another;
+- the missile flight model: a straight shot matching the rocket equation, a blank when the missile slows below its self-destruct speed short of the target, longer times off the nose and shorter against a closing target, a blank against a target it can't catch; and twelve launches recorded in game (two IRM-S2, three AAM-29 Scythe, one ARAD-116, four AGM-68, two Tusko-B), each predicted time pinned and within 5% (at least 0.5 s) of the time the missile flew, and within a second at Estimate precision ±1 s and a second and a half at Rough; and the cost of one estimate, under 0.15 ms for the longest of those shots and under 0.06 ms for the shortest, with nothing allocated beyond the flight it starts;
 - sharing's security checks: a Steam ID listed twice or on another faction getting no drawings, a flooding teammate or stranger leaving the receive budget to honest teammates, and a snapshot with the wrong session or an old sequence rejected before its drawings are decoded or cached;
 - note text: line and paragraph separators and text-direction controls rejected when typed, sent, and received, and characters the font lacks shown as one question mark each, surrogate pairs included;
-- settings migration from a real 0.4.0 file, a new value winning, and dropping a removed setting;
+- settings migration from a real 0.4.0 file, a new value winning, and dropping a removed setting, the missile estimate's old switch among them;
 - each release's one-time look switch (0.6.0's, and 0.7.0's for the approach line's colour): a setting saved at an old default moving to the new one, one a player changed staying, the new defaults pinned, and a file a release already marked keeping that release's and earlier old values, with no other key touched;
 - carrying settings over from the Baanish UI Improvements file on the first start, without the missile arrows, and never over settings already saved.
 
@@ -97,6 +98,30 @@ The suite doesn't start Unity or the game. It doesn't cover drawing, map scale, 
 ## Weapon ETA
 
 With no target, neither timer showed. A targeted CI-22 showed `BOMB 11.5s` left of its marker and `ETA 0:31` right of it. Show weapon ETA and Show target ETA each turned off and back on independently. With the gun or a missile not yet fired selected, the left side stayed blank. `MSL` appeared beside `ETA` after launch, disappeared when the gun was selected and came back when the missile was. A ground vehicle read `BOMB 24.4s` beside `ETA -`, matching the bombing HUD's `ToF` of 24.4. The log had no errors from the mod.
+
+## Missile ETA
+
+With the estimate on, a KR-67 holding 3,000 m and heading north fired at targets ahead. Each launch's log line gave the time the missile flew and the launch it flew from. The predicted times below are the ones the characterization test pins for those logged launches:
+
+| Missile | Target | Range | Predicted | Flew |
+| --- | --- | --- | --- | --- |
+| IRM-S2 | CI-22 flying away | 2,795 m | 4.6 s | 4.6 s |
+| IRM-S2 | CI-22 flying away | 5,700 m | 10.4 s | 10.3 s |
+| AAM-29 Scythe | CI-22 head on | 14,255 m | 13.5 s | 13.6 s |
+| AAM-29 Scythe | CI-22 head on | 34,344 m | 35.1 s | 35.6 s |
+| ARAD-116 | T9K41 Boltstrike | 14,238 m | 16.7 s | 16.7 s |
+| AGM-68 | Spearhead MBT | 5,273 m | 9.8 s | 9.9 s |
+| AGM-68 | Spearhead MBT | 5,987 m | 10.3 s | 10.5 s |
+
+The ground launches were logged by range and heights alone, so the test places them straight ahead of a level aircraft. An ARAD-116 fired from about 20 km was predicted at 21.6 s and missed after 21.0 s. At a CI-22 10.7 nm ahead, the AAM-29 read `MSL ~18s` left of the marker. Switching to the IRM-S2, which the HUD called `OUT OF RANGE`, blanked it at once, and the gun left it blank. The log had no errors from the mod.
+
+A KR-67 at 3,000 m fired a Tusko-B at a landing craft on open sea from 21.5, 29.5 and 55 km, with the ship given to the player's side as a track. None hit: from 21.5 and 55 km the missile tumbled at the top of its loft, losing about 350 m/s in three seconds, and self-destructed below its 200 m/s limit after 21 to 22 s, and from 29.5 km it hit the sea after 44 s. Two earlier shots from 3.2 to 3.4 km missed too. The estimate read 34.1 s at launch for the 21.5 km shot. The run didn't read the HUD's `MIN` for Tusko-B, so whether that shot and the two close ones were inside it, where the HUD reads `TOO CLOSE`, is still open; the estimate now stays blank inside `MIN` as it does past `MAX`. The shots at a small carrier below time the model from inside it.
+
+Against a small carrier, also tracked, with its guns and missiles held off aircraft and missiles, a KR-67 at 226 m/s fired from 29.3 km at 1,000 m and from 44.3 km at 500 m. Both missiles flew their loft and hit the ship. The estimate read 48.3 s and 78.5 s at launch; they flew 48.7 s and 79.4 s, so it read 0.4 s (0.8%) and 0.9 s (1.1%) short. With the carrier's air defence on, the same two shots were shot down 5.3 km and 6.3 km short, after 39.4 s and 65.3 s.
+
+With a small carrier 55 km out targeted from 500 m, the estimate read `MSL ~99s` on the live track. Once your side lost sight of the ship, it stayed the target and the estimate kept showing, `MSL ~96s` over the next 3 s, timed at its last known position. At 30 km the KR-67's own sensors kept the carrier a live contact, so the track never went stale there.
+
+Two Tusko-Bs fired 5 s apart from 1,000 m at a small carrier 30 km out, air defence off, both hit. The readout read `TOF ~48s` before the first shot and kept an estimate after each, `TOF ~40s` after the first. Each missile got its own `TTI` label beside its HUD icon, in the target readout's size: `TTI 13s` and `TTI 12s` with both in view. While a missile climbs at the top of its loft its icon and label are above the view; the map's time reads long there (84 s just after a launch the missile flew in 41 s) and comes within about 3 s of the real time once the missile is back in view. The mod's cost per frame averaged 0.060 to 0.063 ms before launch and 0.058 to 0.061 ms with both labels up, so the labels add nothing measurable.
 
 ## Runway selection after respawn and service
 

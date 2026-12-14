@@ -57,7 +57,8 @@ internal static class SettingsMigration
     /// <summary>
     /// Settings that are gone, in every section they were saved under. Airbase names are your own side's only since
     /// 0.5.0: enemy and neutral ones showed where bases are that the game doesn't mark. The missile arrows moved to
-    /// their own mod, NO Missile Indicators.
+    /// their own mod, NO Missile Indicators. The pre-launch missile estimate had its own switch while it was tested and is
+    /// part of Show weapon ETA since 0.7.2.
     /// </summary>
     internal static readonly (string Section, string Key)[] Removed =
     {
@@ -68,6 +69,7 @@ internal static class SettingsMigration
         ("HUD / Missile Arrows", "ShowArrows"),
         ("HUD / Missile Arrows", "Color"),
         (SettingSections.Diagnostics, "ShowChannelBroadcasters"),
+        (SettingSections.HudFormationInfo, "MissileEtaBeta"),
     };
 
     /// <summary>
