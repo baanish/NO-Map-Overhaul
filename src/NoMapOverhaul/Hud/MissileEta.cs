@@ -151,11 +151,11 @@ internal sealed class MissileEta
         return !WeaponReadout.InLaunchRange(range, info.targetRequirements.minRange, max);
     }
 
-    /// <summary>The seekers that need something from outside the missile to guide at all: a lased target, or a radar to home on.</summary>
+    /// <summary>The seekers that need something from outside the missile to guide at all: a lased target, or a radar to home on, read only while the track is live so a stale target never shows whether its radar is on.</summary>
     private static bool Guided(MissileProfile profile, FactionHQ hq, Unit target) => profile.Seeker switch
     {
         MissileSeekerKind.Laser => hq.IsTargetLased(target),
-        MissileSeekerKind.AntiRadiation => target.radar is Radar { activated: true },
+        MissileSeekerKind.AntiRadiation => target.radar is Radar { activated: true } && hq.IsTargetBeingTracked(target),
         _ => true,
     };
 
