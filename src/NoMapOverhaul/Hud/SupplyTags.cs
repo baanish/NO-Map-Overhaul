@@ -39,6 +39,9 @@ internal sealed class SupplyTags
     private float _nextRefreshTime;
     private TextMeshProUGUI? _style;
 
+    /// <summary>Every tag is already hidden, so a frame with the gear up reads one bool and does nothing else.</summary>
+    private bool _hidden = true;
+
     public SupplyTags(ModSettings settings) => _settings = settings;
 
     private sealed class Tag
@@ -72,6 +75,8 @@ internal sealed class SupplyTags
             _nextRefreshTime = 0f;
             return;
         }
+
+        _hidden = false;
 
         var iconScale = _settings.SupplyHudIconSize.Value / 100f;
         if (Time.unscaledTime >= _nextRefreshTime)
@@ -210,6 +215,12 @@ internal sealed class SupplyTags
 
     private void Hide()
     {
+        if (_hidden)
+        {
+            return;
+        }
+
+        _hidden = true;
         foreach (var tag in _tags)
         {
             tag.Source = null;
@@ -229,6 +240,7 @@ internal sealed class SupplyTags
         }
 
         _tags.Clear();
+        _hidden = true;
         _nextRefreshTime = 0f;
     }
 
