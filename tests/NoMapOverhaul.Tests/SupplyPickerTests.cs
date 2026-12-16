@@ -56,7 +56,7 @@ internal static class SupplyPickerTests
         Expect(tags[0].Nearest == 0 && tags[0].Count == 12, $"the pile's tag sits on its nearest truck and counts 12, got {tags[0].Count}");
         Expect(tags[1].Nearest == 12 && tags[1].Count == 1, "the next source keeps its own tag");
 
-        var apart = Pick(new List<SupplyCandidate> { Ammo(1000f, 0f), Ammo(1100f, SupplyPicker.BunchPixels + 1f) });
+        var apart = Pick(new List<SupplyCandidate> { Ammo(1000f, 0f), Ammo(1100f, SupplyPicker.BunchDistance + 1f) });
         Expect(apart.Count == 2 && apart[0].Count == 1, "sources just over the bunching distance apart get a tag each");
         var mixed = Pick(new List<SupplyCandidate> { Ammo(1000f, 0f), Fuel(1000f, 0f) });
         Expect(mixed.Count == 2, "a fuel source never folds into an ammo tag");

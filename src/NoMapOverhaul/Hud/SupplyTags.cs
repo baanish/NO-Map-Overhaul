@@ -37,6 +37,7 @@ internal sealed class SupplyTags
     private readonly List<(int Full, int Loaded, float MassPerRound, bool Cargo)> _stations = new();
     private readonly List<Tag> _tags = new();
     private float _nextRefreshTime;
+    private TextMeshProUGUI? _style;
 
     public SupplyTags(ModSettings settings) => _settings = settings;
 
@@ -56,6 +57,12 @@ internal sealed class SupplyTags
     /// <param name="style">The runway callout's text, whose parent, font and material the tags share; none yet means no tags.</param>
     public void Update(TextMeshProUGUI? style)
     {
+        if (!ReferenceEquals(style, _style) || (_tags.Count > 0 && _tags[0].Text == null))
+        {
+            Reset();
+            _style = style;
+        }
+
         var aircraft = SceneSingleton<CombatHUD>.i?.aircraft;
         var camera = SceneSingleton<CameraStateManager>.i?.mainCamera;
         if (style == null || aircraft == null || camera == null || !aircraft.gearDeployed ||
@@ -72,8 +79,9 @@ internal sealed class SupplyTags
             Refresh(aircraft, camera, style);
         }
 
-        foreach (var tag in _tags)
+        for (var i = 0; i < _tags.Count; i++)
         {
+            var tag = _tags[i];
             if (tag.Source == null || tag.Source.disabled)
             {
                 SetShown(tag, false);
@@ -89,7 +97,16 @@ internal sealed class SupplyTags
 
             var scale = tag.Text.rectTransform.lossyScale.y;
             var glyphSize = tag.Text.fontSize * GlyphScale;
-            TransformWrites.SetPosition(tag.Text.transform, new Vector3(screen.x + (glyphSize / 2f + GlyphGap) * scale, screen.y + AboveSource * scale, 0f));
+            var above = AboveSource;
+            for (var j = 0; j < i; j++)
+            {
+                if (_tags[j].Source == tag.Source)
+                {
+                    above += glyphSize + GlyphGap;
+                }
+            }
+
+            TransformWrites.SetPosition(tag.Text.transform, new Vector3(screen.x + (glyphSize / 2f + GlyphGap) * scale, screen.y + above * scale, 0f));
             SetShown(tag, true);
         }
     }
@@ -99,6 +116,7 @@ internal sealed class SupplyTags
         var range = _settings.SupplyRangeKm.Value * 1000f;
         var hq = aircraft.NetworkHQ;
         var own = aircraft.transform.position;
+        var scale = style.rectTransform.lossyScale.y;
         _candidates.Clear();
         _candidateUnits.Clear();
         BattlefieldGrid.GetUnitsInRangeNonAlloc(aircraft.GlobalPosition(), range, _nearby);
@@ -125,7 +143,7 @@ internal sealed class SupplyTags
             }
 
             var meters = new Vector2(position.x - own.x, position.z - own.z).magnitude;
-            var spot = new System.Numerics.Vector2(screen.x, screen.y);
+            var spot = new System.Numerics.Vector2(screen.x / scale, screen.y / scale);
             if (ammoShown)
             {
                 _candidates.Add(new SupplyCandidate(SupplyKind.Ammo, meters, spot, ammo!.Capacity));

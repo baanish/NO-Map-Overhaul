@@ -24,7 +24,7 @@ internal readonly struct SupplyCandidate
     public SupplyKind Kind { get; }
     public float Meters { get; }
 
-    /// <summary>Where it sits on the HUD, in screen pixels.</summary>
+    /// <summary>Where it sits on the HUD, in the HUD canvas's units, which grow with the screen like the tags do.</summary>
     public Vector2 Screen { get; }
 
     /// <summary>The ammunition it holds by mass (the game's <c>Rearmer.Capacity</c>); unused for fuel.</summary>
@@ -61,15 +61,15 @@ internal readonly struct SupplyTag
 /// </summary>
 internal static class SupplyPicker
 {
-    /// <summary>Sources within this many screen pixels of a tag's nearest source join its tag instead of getting their own.</summary>
-    public const float BunchPixels = 48f;
+    /// <summary>Sources within this many HUD canvas units of a tag's nearest source join its tag instead of getting their own.</summary>
+    public const float BunchDistance = 48f;
 
     public const int DefaultPerKind = 2;
     public const float DefaultRangeKm = 5f;
 
     /// <summary>
     /// Fills <paramref name="tags"/> with up to <paramref name="perKind"/> tags of each kind, ammo first, each kind
-    /// nearest first. A source joins the tag of the nearest source already tagged within <see cref="BunchPixels"/> on
+    /// nearest first. A source joins the tag of the nearest source already tagged within <see cref="BunchDistance"/> on
     /// screen, even once the kind's tags are all taken, so every source in a bunch is counted. <paramref name="order"/> is
     /// scratch space.
     /// </summary>
@@ -97,7 +97,7 @@ internal static class SupplyPicker
                 for (var t = first; t < tags.Count; t++)
                 {
                     var tag = tags[t];
-                    if (Vector2.DistanceSquared(candidates[tag.Nearest].Screen, candidate.Screen) <= BunchPixels * BunchPixels)
+                    if (Vector2.DistanceSquared(candidates[tag.Nearest].Screen, candidate.Screen) <= BunchDistance * BunchDistance)
                     {
                         var best = MathF.Max(tag.BestAmmoKg, candidate.AmmoKg);
                         tags[t] = new SupplyTag(tag.Nearest, tag.Count + 1, best, kind == SupplyKind.Ammo && ShortOfRearm(best, rearmNeedKg));

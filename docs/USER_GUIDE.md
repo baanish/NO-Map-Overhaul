@@ -108,7 +108,7 @@ For the guess, the mod flies the selected missile forward from your aircraft's p
 
 With your landing gear down, the HUD tags your side's ammo and fuel sources near you, so you can find a munitions truck on the road or the fuel tank at a depot. Each tag sits just above its source: an ammo or fuel glyph, then the distance. Ammo is three rounds, fuel a jerry can. An ammo tag adds the ammunition the source holds, by weight in the game's own format (`1.2nm 22046lb`), and ends in `!` when that's less than a full rearm of your loadout would take now. A full aircraft never gets a `!`. Fuel sources show no amount: the game doesn't track one, and a fuel source refuels without limit.
 
-Ammo sources are munitions trucks, ammunition bunkers and dumps, munitions containers and pallets, and warships. Fuel sources are fuel trucks, fuel tanks, fuel containers, and warships. A warship is both, so it gets two tags.
+Ammo sources are munitions trucks, ammunition bunkers and dumps, munitions containers and pallets, and warships. Fuel sources are fuel trucks, fuel tanks, fuel containers, and warships. A warship is both, so it gets two tags, one above the other.
 
 Only the nearest two of each kind within 5 km get a tag, among the sources on screen. Sources bunched together on screen, like a line of trucks outside a depot, share one tag on the nearest of them with a count: `x5 0.4nm 22046lb`. The bunch shows the fullest source's ammunition, since a rearm comes from one source, and its `!` means none of them can cover the rearm. The distance follows the map tools' **Distance units**.
 
