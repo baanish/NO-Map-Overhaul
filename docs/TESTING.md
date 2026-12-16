@@ -100,7 +100,7 @@ The suite doesn't start Unity or the game. It doesn't cover drawing, map scale, 
 
 Flying north off Sandrift at about 1,300 ft with the gear down, imperial units, after a short gun burst so a rearm was needed, with friendly munitions and fuel trucks spawned ahead and one munitions truck emptied to 10 kg for the test:
 
-- Five munitions trucks in a column showed one tag, `x5 1.8nm 10.0t`. The emptied truck read `1.3nm 22lb !`. A third munitions truck farther out got no tag, with two ammo tags already up. Both fuel trucks got tags, `1.6nm` and `2.3nm`.
+- Five munitions trucks in a column showed one tag with their total, `1.8nm 50.0t`. The emptied truck read `1.3nm 22lb !`. A third munitions truck farther out got no tag, with two ammo tags already up. Both fuel trucks got tags, `1.6nm` and `2.3nm`.
 - With the gear up, no tag showed.
 - On the minimap and the full map, the munitions trucks showed the ammo glyph and the fuel trucks the fuel glyph, in the game's friendly colour.
 - The perf log's Supply part read 0.011 to 0.015 ms a frame with the tags up, worst frame 0.10 ms, and 0.003 ms with the gear up.
