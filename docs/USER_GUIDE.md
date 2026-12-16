@@ -114,7 +114,7 @@ Only the nearest two of each kind within 5 km get a tag, among the sources on sc
 
 **HUD / Supply Sources → Mark ammo sources** and **Mark fuel sources** turn each kind off. **Range (km)** sets how far to look, from 1 to 10 km, and **Sources per kind** how many tags each kind gets.
 
-On the minimap and full map, your side's supply trucks, depots, containers and pallets show an ammo or fuel glyph in place of their own icon, in the game's friendly colour. One that supplies both shows the ammo glyph. Warships keep their own icon. **Map / Supply Sources → Supply glyphs** turns this off, and **Icon size** sets how big the glyphs draw.
+On the minimap and full map, your side's supply trucks, depots, containers and pallets away from an airbase show an ammo or fuel glyph in place of their own icon, at the icon's size and in the game's friendly colour. One that supplies both shows the ammo glyph, and glyphs of one kind that overlap show as one until you zoom in. Warships keep their own icon. At an airbase, its supplies keep their own icons, and the full map puts an ammo or fuel glyph after the airbase's name when it has any. **Map / Supply Sources → Supply glyphs** turns this off.
 
 ### The airbase boundary
 
@@ -206,8 +206,7 @@ When a release changes a default, its first start moves a setting still at the o
 | Map / Base Map | Base map colour | BaseMapColor | `00FF00FF` | Colour of the terrain and coastline on the minimap and full map. At the default, the game's stock green, the map follows the game's colour theme. |
 | Map / Base Map | Greyscale | Greyscale | `false` | Show the terrain and coastline in grey without changing the saved **Base map colour**. Grid lines keep **Grid colour**. |
 | Map / Base Map | Grid colour | GridColor | `00FF00FF` | Colour of the grid lines. Grid square labels keep theirs. At the default, the game's stock green, the grid follows the game's colour theme. |
-| Map / Supply Sources | Supply glyphs | ShowGlyphs | `true` | Show your side's ammo and fuel sources on the minimap and full map with an ammo or fuel glyph instead of their own icon. A unit that supplies both gets the ammo glyph. Warships keep their own icon. |
-| Map / Supply Sources | Icon size (%) | IconSize | `60` | Size of the ammo and fuel glyphs on the minimap and full map, as a percentage of a vehicle's icon, from `30` to `120`. The game's own icon size option scales them too. |
+| Map / Supply Sources | Supply glyphs | ShowGlyphs | `true` | Show your side's ammo and fuel sources on the minimap and full map with an ammo or fuel glyph instead of their own icon, and name an airbase's ammo and fuel with glyphs after its name. A unit that supplies both gets the ammo glyph. Warships and an airbase's own supplies keep their own icons. |
 | HUD / Runway Callout | Show runway callout | ShowRunwayCallout | `true` | Show the `RWY 27` label. |
 | HUD / Runway Callout | Only with gear down | OnlyWithGearDown | `false` | Show the label only while the landing gear is down. |
 | HUD / Runway Callout | Include airbase name | IncludeAirbaseName | `true` | Prefix the label with the abbreviated airbase name. |

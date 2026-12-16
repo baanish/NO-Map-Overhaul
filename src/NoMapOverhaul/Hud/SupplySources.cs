@@ -36,6 +36,75 @@ internal static class SupplySources
     }
 
     /// <summary>
+    /// The airbase a unit stands at: its own for an airbase's building, else one of its side's whose capture circle holds
+    /// it. The map names an airbase's supplies on its label rather than marking each of them, since a base's bunkers,
+    /// tanks and trucks pile into one unreadable heap of glyphs.
+    /// </summary>
+    public static Airbase? AirbaseOf(Unit unit)
+    {
+        if (unit is Building { Networkairbase: { } own })
+        {
+            return own;
+        }
+
+        if (unit.NetworkHQ == null)
+        {
+            return null;
+        }
+
+        var position = unit.transform.position;
+        foreach (var airbase in unit.NetworkHQ.GetAirbases())
+        {
+            if (airbase != null && airbase.center != null && Within(airbase, position))
+            {
+                return airbase;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Whether an airbase's side has ammo or fuel sources at it, by <see cref="AirbaseOf"/>'s rule. <paramref name="scratch"/> is reused.</summary>
+    public static (bool Ammo, bool Fuel) AtAirbase(Airbase airbase, List<Unit> scratch)
+    {
+        var ammo = false;
+        var fuel = false;
+        foreach (var building in airbase.buildings)
+        {
+            Add(building);
+        }
+
+        BattlefieldGrid.GetUnitsInRangeNonAlloc(airbase.center.GlobalPosition(), airbase.GetRadius(), scratch);
+        foreach (var unit in scratch)
+        {
+            if (unit is not Building { Networkairbase: not null } && unit != null && Within(airbase, unit.transform.position))
+            {
+                Add(unit);
+            }
+        }
+
+        scratch.Clear();
+        return (ammo, fuel);
+
+        void Add(Unit unit)
+        {
+            if (unit != null && !unit.disabled && unit is not Ship && unit.NetworkHQ == airbase.CurrentHQ)
+            {
+                var (rearmer, refueler) = Of(unit);
+                ammo |= rearmer != null;
+                fuel |= refueler;
+            }
+        }
+    }
+
+    private static bool Within(Airbase airbase, UnityEngine.Vector3 position)
+    {
+        var center = airbase.center.position;
+        var radius = airbase.GetRadius();
+        return (position.x - center.x) * (position.x - center.x) + (position.z - center.z) * (position.z - center.z) <= radius * radius;
+    }
+
+    /// <summary>
     /// The glyph a unit's map icon takes: ammo for a unit that supplies both, since only ammo can run out. Ships keep
     /// their own icon: a carrier's marks its deck, and every warship with a resupply point is a source of both.
     /// </summary>

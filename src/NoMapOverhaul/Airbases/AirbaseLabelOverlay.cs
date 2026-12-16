@@ -1,8 +1,11 @@
 using System.Collections.Generic;
 using NoMapOverhaul.Drawing;
+using NoMapOverhaul.Hud;
 using NoMapOverhaul.Runways;
+using NuclearOption.UIStyleSystem;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace NoMapOverhaul.Airbases;
 
@@ -10,7 +13,8 @@ namespace NoMapOverhaul.Airbases;
 /// Names the player's side's airbases on the full map, under the game's icon for each and below the base's units as the
 /// map zooms in, so a base named on comms
 /// is easy to find. Full map only, like the game's airbase icons: it is north-up there, so map-space down is screen
-/// down and the labels need no per-frame work.
+/// down and the labels need no per-frame work. With **Supply glyphs** on, an airbase with ammo or fuel sources gets the
+/// matching glyphs after its name, in place of a glyph on each of its units.
 /// </summary>
 internal sealed class AirbaseLabelOverlay
 {
@@ -23,8 +27,17 @@ internal sealed class AirbaseLabelOverlay
     /// </summary>
     private const float MaxClearance = 90f;
 
+    /// <summary>How often each airbase's supplies are looked up again: trucks come and go, and a depot can fall.</summary>
+    private const float SupplySeconds = 2f;
+
+    private const float GlyphGap = 4f;
+
     private readonly ModSettings _settings;
     private readonly Dictionary<Airbase, OutlinedText> _labels = new();
+    private readonly Dictionary<Airbase, (Image Ammo, Image Fuel)> _glyphs = new();
+    private readonly Dictionary<Airbase, (bool Ammo, bool Fuel)> _supplies = new();
+    private readonly List<Unit> _units = new();
+    private float _nextSupplyTime;
     private readonly HashSet<Airbase> _seen = new();
     private readonly List<Airbase> _stale = new();
     private RectTransform? _layer;
@@ -52,6 +65,14 @@ internal sealed class AirbaseLabelOverlay
         var inverseScale = 1f / map.mapImage.transform.localScale.x;
 
         _seen.Clear();
+        var supplies = _settings.SupplyMapGlyphs.Value;
+        var rescan = supplies && Time.unscaledTime >= _nextSupplyTime;
+        if (rescan)
+        {
+            _nextSupplyTime = Time.unscaledTime + SupplySeconds;
+            _supplies.Clear();
+        }
+
         if (_settings.ShowAirbaseNames.Value && DynamicMap.mapMaximized)
         {
             foreach (var airbase in airbases)
@@ -69,6 +90,12 @@ internal sealed class AirbaseLabelOverlay
                 label.Rect.localScale = Vector3.one * inverseScale;
                 label.Set(NameOf(airbase) ?? string.Empty, _settings.AirbaseNameSize.Value, _settings.AirbaseNameColor.Value,
                     _settings.OutlineColor.Value, hudStyle, _settings.TextOutlineWidth.Value);
+                if (rescan)
+                {
+                    _supplies[airbase] = SupplySources.AtAirbase(airbase, _units);
+                }
+
+                PlaceGlyphs(airbase, label, supplies && _supplies.TryGetValue(airbase, out var kinds) ? kinds : default);
                 _seen.Add(airbase);
             }
         }
@@ -85,7 +112,60 @@ internal sealed class AirbaseLabelOverlay
         foreach (var airbase in _stale)
         {
             _labels.Remove(airbase);
+            _glyphs.Remove(airbase);
         }
+    }
+
+    /// <summary>The airbase's ammo glyph, then its fuel glyph, after the name on its first line, each the height of the text.</summary>
+    private void PlaceGlyphs(Airbase airbase, OutlinedText label, (bool Ammo, bool Fuel) kinds)
+    {
+        if (!_glyphs.TryGetValue(airbase, out var glyphs))
+        {
+            if (!kinds.Ammo && !kinds.Fuel)
+            {
+                return;
+            }
+
+            glyphs = (NewGlyph(label.Rect, SupplyKind.Ammo), NewGlyph(label.Rect, SupplyKind.Fuel));
+            _glyphs.Add(airbase, glyphs);
+        }
+
+        var size = _settings.AirbaseNameSize.Value;
+        var text = label.PreferredSize;
+        var color = ThemeManager.Active?.ColorTheme.MapIconFriendly ?? Color.white;
+        var x = text.x / 2f + GlyphGap + size / 2f;
+        Place(glyphs.Ammo, kinds.Ammo);
+        Place(glyphs.Fuel, kinds.Fuel);
+
+        void Place(Image image, bool shown)
+        {
+            shown &= label.Ready;
+            if (image.enabled != shown)
+            {
+                image.enabled = shown;
+            }
+
+            if (!shown)
+            {
+                return;
+            }
+
+            TransformWrites.SetSizeDelta(image.rectTransform, new Vector2(size, size));
+            TransformWrites.SetLocalPosition(image.transform, new Vector3(x, -size / 2f, 0f));
+            if (image.color != color) image.color = color;
+            x += size + GlyphGap;
+        }
+    }
+
+    private static Image NewGlyph(Transform parent, SupplyKind kind)
+    {
+        var image = new GameObject("SupplyGlyph", typeof(RectTransform)).AddComponent<Image>();
+        image.rectTransform.SetParent(parent, false);
+        image.sprite = SupplyGlyphs.For(kind, forMap: true);
+        image.preserveAspect = true;
+        image.raycastTarget = false;
+        image.enabled = false;
+        return image;
     }
 
     public void Reset()
@@ -97,6 +177,8 @@ internal sealed class AirbaseLabelOverlay
 
         _layer = null;
         _labels.Clear();
+        _glyphs.Clear();
+        _supplies.Clear();
     }
 
     /// <summary>

@@ -224,7 +224,7 @@ public sealed class Plugin : BaseUnityPlugin
             var sharing = ModTimings.Start();
             _sharing.Update(_settings.Enabled.Value && (_settings.ShowMapTools.Value || _settings.PerfTestShowsDrawings), _settings.LogNetwork.Value);
             ModTimings.Stop(ModSection.Sharing, sharing);
-            SupplyMapGlyphs.Sync(ModOn && _settings.SupplyMapGlyphs.Value, _settings.SupplyMapIconSize.Value / 100f);
+            SupplyMapGlyphs.Sync(ModOn && _settings.SupplyMapGlyphs.Value);
             if (!ModOn)
             {
                 // A no-op once everything is gone, so the switch takes effect the frame it flips in F1.

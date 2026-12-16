@@ -73,8 +73,7 @@ internal sealed class ModSettings
         Greyscale = Bind(SettingSections.MapBaseMap, "Greyscale", false, "Greyscale", "Show the terrain and coastline in grey without changing the saved Base map colour. Grid lines keep Grid colour.");
         GridColor = Bind(SettingSections.MapBaseMap, "GridColor", Color.green, "Grid colour", "Colour of the grid lines on the minimap and full map. Grid square labels keep theirs. At the default, the game's stock green, the grid follows the game's colour theme.");
 
-        SupplyMapGlyphs = Bind(SettingSections.MapSupplySources, "ShowGlyphs", true, "Supply glyphs", "Show your side's ammo and fuel sources on the minimap and full map with an ammo or fuel glyph instead of their own icon. A unit that supplies both gets the ammo glyph.");
-        SupplyMapIconSize = Bind(SettingSections.MapSupplySources, "IconSize", Hud.SupplyMapGlyphs.DefaultSizePercent, "Icon size (%)", "Size of the ammo and fuel glyphs on the minimap and full map, as a percentage of a vehicle's icon. The game's own icon size option scales them too.", new AcceptableValueRange<int>(30, 120));
+        SupplyMapGlyphs = Bind(SettingSections.MapSupplySources, "ShowGlyphs", true, "Supply glyphs", "Show your side's ammo and fuel sources on the minimap and full map with an ammo or fuel glyph instead of their own icon, and name an airbase's ammo and fuel with glyphs after its name. A unit that supplies both gets the ammo glyph.");
 
         HudCallout = Bind(SettingSections.HudRunwayCallout, "ShowRunwayCallout", true, "Show runway callout", "Label the nearest runway end in the 3D view, for ATC calls.");
         HudGearDownOnly = Bind(SettingSections.HudRunwayCallout, "OnlyWithGearDown", false, "Only with gear down", "Show the callout only while the landing gear is down.");
@@ -209,7 +208,6 @@ internal sealed class ModSettings
     public ConfigEntry<float> SupplyRangeKm { get; }
     public ConfigEntry<int> SupplySourcesPerKind { get; }
     public ConfigEntry<int> SupplyHudIconSize { get; }
-    public ConfigEntry<int> SupplyMapIconSize { get; }
 
     public ConfigEntry<bool> MapRunways { get; }
     public ConfigEntry<Color> RunwayColor { get; }

@@ -1,40 +1,43 @@
 using System.Collections.Generic;
 using BepInEx.Logging;
 using HarmonyLib;
+using UnityEngine;
 
 namespace NoMapOverhaul.Hud;
 
 /// <summary>
-/// Gives friendly ammo and fuel sources the supply glyphs on the map in place of their own icons. Each unit's map icon is
-/// one <c>UnitMapIcon</c> whose image takes the unit's sprite once, in <c>SetIcon</c>, and the minimap is the same
-/// map moved to the corner, so swapping the sprite there covers both, keeps the game's click, tooltip and colour, and
-/// costs nothing per frame. The glyph keeps a fixed size and stays upright: a depot's icon otherwise stretches to the
-/// building's footprint and a truck's turns with its heading, so both are switched off while the glyph shows and put
-/// back with the unit's own sprite when it goes. A captured depot changes side through the icon's faction handler,
-/// which is patched too.
+/// Gives friendly ammo and fuel sources away from an airbase the supply glyphs on the map in place of their own icons; an
+/// airbase's own are named on its label instead (<see cref="SupplySources.AirbaseOf"/>). Each unit's map icon is one
+/// <c>UnitMapIcon</c> whose image takes the unit's sprite once, in <c>SetIcon</c>, and the minimap is the same map moved
+/// to the corner, so swapping the sprite there covers both and keeps the game's click, tooltip, colour and size. The
+/// glyph stays upright and square: a truck's icon otherwise turns with its heading and a depot's stretches to its
+/// footprint, so turning is switched off and the footprint squared to its longer side while the glyph shows, and both
+/// are put back with the unit's own sprite when it goes. A captured depot changes side through the icon's faction
+/// handler, which is patched too. Glyphs of one kind that overlap on screen show as one, as the HUD's tags do.
 /// </summary>
 internal static class SupplyMapGlyphs
 {
-    /// <summary>The glyph's size as a percentage of a unit icon of size 1, before the game's icon size option: the Map / Supply Sources Icon size setting's default.</summary>
-    public const int DefaultSizePercent = 60;
+    /// <summary>How often overlapping glyphs are sorted out again, as the map zooms and trucks move.</summary>
+    private const float OverlapSeconds = 0.25f;
 
-    private static readonly AccessTools.FieldRef<UnitMapIcon, bool>? ScaleRef = FieldRef<bool>("scale");
     private static readonly AccessTools.FieldRef<UnitMapIcon, bool>? OrientRef = FieldRef<bool>("orient");
-    private static readonly AccessTools.FieldRef<UnitMapIcon, float>? SizeFactorRef = FieldRef<float>("unitSizeFactor");
+    private static readonly AccessTools.FieldRef<UnitMapIcon, Vector3>? TrueSizeRef = FieldRef<Vector3>("unitTrueSize");
+    private static readonly AccessTools.FieldRef<UnitMapIcon, Vector3>? ProportionsRef = FieldRef<Vector3>("iconProportions");
 
-    /// <summary>Each swapped icon's own footprint scaling, orientation and size factor, put back when it loses the glyph.</summary>
-    private static readonly Dictionary<UnitMapIcon, (bool Scale, bool Orient, float SizeFactor)> Swapped = new();
+    /// <summary>Each swapped icon's glyph, and its own orientation and footprint, put back when it loses the glyph.</summary>
+    private static readonly Dictionary<UnitMapIcon, (SupplyKind Kind, bool Orient, Vector3 TrueSize, Vector3 Proportions)> Swapped = new();
 
+    private static readonly List<UnitMapIcon> Shown = new();
     private static readonly Harmony Harmony = new(Plugin.PluginGuid + ".supply-glyphs");
     private static ManualLogSource? _logger;
     private static bool _on;
-    private static float _size;
+    private static float _nextOverlapTime;
 
     public static void Apply(ManualLogSource logger)
     {
         var setIcon = AccessTools.Method(typeof(UnitMapIcon), nameof(UnitMapIcon.SetIcon));
         var factionChanged = AccessTools.Method(typeof(UnitMapIcon), "UnitMapIcon_OnFactionChanged");
-        if (setIcon == null || factionChanged == null || ScaleRef == null || OrientRef == null || SizeFactorRef == null)
+        if (setIcon == null || factionChanged == null || OrientRef == null || TrueSizeRef == null || ProportionsRef == null)
         {
             logger.LogWarning("UnitMapIcon has changed in this game version: no supply glyphs on the map.");
             return;
@@ -48,36 +51,47 @@ internal static class SupplyMapGlyphs
 
     public static void Remove()
     {
-        Sync(false, _size);
+        Sync(false);
         Harmony.UnpatchSelf();
         _logger = null;
     }
 
-    /// <summary>Called every frame with whether glyphs should show and their size against a unit icon of size 1; walks the map's icons only when either changes.</summary>
-    public static void Sync(bool on, float size)
+    /// <summary>
+    /// Called every frame with whether glyphs should show; walks the map's icons only when that changes, and sorts out
+    /// overlapping glyphs a few times a second while they show.
+    /// </summary>
+    public static void Sync(bool on)
     {
-        if ((on == _on && size == _size) || _logger == null)
+        if (_logger == null)
         {
             return;
         }
 
-        _on = on;
-        _size = size;
-        var map = SceneSingleton<DynamicMap>.i;
-        if (map != null)
+        if (on != _on)
         {
-            foreach (var icon in map.mapIcons)
+            _on = on;
+            var map = SceneSingleton<DynamicMap>.i;
+            if (map != null)
             {
-                if (icon is UnitMapIcon unitIcon && unitIcon != null)
+                foreach (var icon in map.mapIcons)
                 {
-                    Refresh(unitIcon);
+                    if (icon is UnitMapIcon unitIcon && unitIcon != null)
+                    {
+                        Refresh(unitIcon);
+                    }
                 }
+            }
+
+            if (!on)
+            {
+                Swapped.Clear();
             }
         }
 
-        if (!on)
+        if (_on && Time.unscaledTime >= _nextOverlapTime)
         {
-            Swapped.Clear();
+            _nextOverlapTime = Time.unscaledTime + OverlapSeconds;
+            HideOverlaps();
         }
     }
 
@@ -97,7 +111,7 @@ internal static class SupplyMapGlyphs
     {
         var unit = icon.unit;
         var kind = _on && unit != null && !unit.disabled && unit.NetworkHQ != null &&
-                   DynamicMap.GetFactionMode(unit.NetworkHQ) == FactionMode.Friendly
+                   DynamicMap.GetFactionMode(unit.NetworkHQ) == FactionMode.Friendly && SupplySources.AirbaseOf(unit) == null
             ? SupplySources.MapKind(unit)
             : null;
         var swapped = Swapped.TryGetValue(icon, out var own);
@@ -110,26 +124,78 @@ internal static class SupplyMapGlyphs
                     PruneDestroyed();
                 }
 
-                Swapped[icon] = (ScaleRef!(icon), OrientRef!(icon), SizeFactorRef!(icon));
+                own = (glyph, OrientRef!(icon), TrueSizeRef!(icon), ProportionsRef!(icon));
             }
 
+            Swapped[icon] = (glyph, own.Orient, own.TrueSize, own.Proportions);
             icon.iconImage.sprite = SupplyGlyphs.For(glyph, forMap: true);
-            ScaleRef!(icon) = false;
             OrientRef!(icon) = false;
-            SizeFactorRef!(icon) = _size / UnityEngine.Mathf.Max(unit!.definition.mapIconSize, 0.01f);
+            var side = Mathf.Max(own.TrueSize.x, own.TrueSize.y);
+            TrueSizeRef!(icon) = new Vector3(side, side, own.TrueSize.z);
+            ProportionsRef!(icon) = new Vector3(side, side, own.TrueSize.z).normalized;
         }
         else if (swapped)
         {
             Swapped.Remove(icon);
-            ScaleRef!(icon) = own.Scale;
             OrientRef!(icon) = own.Orient;
-            SizeFactorRef!(icon) = own.SizeFactor;
+            TrueSizeRef!(icon) = own.TrueSize;
+            ProportionsRef!(icon) = own.Proportions;
+            icon.iconImage.enabled = true;
             if (unit != null)
             {
                 icon.iconImage.sprite = unit.definition.mapIcon;
             }
         }
     }
+
+    /// <summary>
+    /// For each kind, keeps the first glyph of any that overlap on screen and hides the rest, so a line of trucks reads as
+    /// one glyph. Hidden icons take no clicks; zoomed in far enough to part them, each shows again.
+    /// </summary>
+    private static void HideOverlaps()
+    {
+        for (var kind = SupplyKind.Ammo; kind <= SupplyKind.Fuel; kind++)
+        {
+            Shown.Clear();
+            foreach (var pair in Swapped)
+            {
+                var icon = pair.Key;
+                if (pair.Value.Kind != kind || icon == null || !icon.gameObject.activeInHierarchy)
+                {
+                    continue;
+                }
+
+                var rect = icon.iconImage.rectTransform;
+                var radius = Radius(rect);
+                var overlaps = false;
+                foreach (var kept in Shown)
+                {
+                    var keptRect = kept.iconImage.rectTransform;
+                    var reach = radius + Radius(keptRect);
+                    if ((rect.position - keptRect.position).sqrMagnitude < reach * reach)
+                    {
+                        overlaps = true;
+                        break;
+                    }
+                }
+
+                if (icon.iconImage.enabled == overlaps)
+                {
+                    icon.iconImage.enabled = !overlaps;
+                }
+
+                if (!overlaps)
+                {
+                    Shown.Add(icon);
+                }
+            }
+        }
+
+        Shown.Clear();
+    }
+
+    /// <summary>Half the glyph's drawn width, in the same space as its position.</summary>
+    private static float Radius(RectTransform rect) => rect.rect.width * Mathf.Abs(rect.lossyScale.x) * 0.5f;
 
     /// <summary>A new mission destroys the old icons without telling the patch, so their entries go once this many pile up.</summary>
     private const int MaxSwapped = 512;
