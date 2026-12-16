@@ -405,7 +405,7 @@ The third table splits the mod's own time per frame:
 - **Sharing** is sending and receiving teammates' drawings.
 - **Missile** is the missile estimate flying the selected missile to the target. It runs two to four times a second at **Estimate precision** Perfect and less often at the coarser settings, on a frame quicker than average when one comes, so its worst frame is the cost of one estimate.
 - **TTI** is the time to impact beside your missiles in flight: picking which get a label, setting their text, and placing them by their icons.
-- **Supply** is the HUD's supply tags: looking for sources twice a second and moving the tags onto them each frame.
+- **Supply** is the HUD's supply tags, looking for sources twice a second and moving the tags onto them each frame, and the map's supply glyphs: overlaps four times a second, trucks and airbase supplies every 2 s.
 - **Meshes** is rebuilding the mod's own meshes. Unity does that in its canvas update, so it counts in Canvas ms, not Mod ms.
 - **Other** is whatever Mod ms the named parts don't cover.
 

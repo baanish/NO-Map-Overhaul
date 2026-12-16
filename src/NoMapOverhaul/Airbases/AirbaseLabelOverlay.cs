@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using NoMapOverhaul.Diagnostics;
 using NoMapOverhaul.Drawing;
 using NoMapOverhaul.Hud;
 using NoMapOverhaul.Runways;
@@ -92,7 +93,9 @@ internal sealed class AirbaseLabelOverlay
                     _settings.OutlineColor.Value, hudStyle, _settings.TextOutlineWidth.Value);
                 if (rescan)
                 {
+                    var scan = ModTimings.Start();
                     _supplies[airbase] = SupplySources.AtAirbase(airbase, _units);
+                    ModTimings.Stop(ModSection.SupplySources, scan);
                 }
 
                 PlaceGlyphs(airbase, label, supplies && _supplies.TryGetValue(airbase, out var kinds) ? kinds : default);
