@@ -52,7 +52,8 @@ if ($Install) {
     }
 
     # Local-only NOMM listing (no download URL), so the mod can be toggled in NOMM like the other personal mods.
-    $version = ([xml](Get-Content $project)).SelectSingleNode('/Project/PropertyGroup/Version').InnerText
+    $projectXml = [xml](Get-Content $project)
+    $version = $projectXml.SelectSingleNode('/Project/PropertyGroup/Version').InnerText
     $hash = (Get-FileHash $installed -Algorithm SHA256).Hash.ToLowerInvariant()
     [ordered]@{
         id       = 'NoMapOverhaul' # matches the planned NOMNOM catalog id
@@ -61,7 +62,7 @@ if ($Install) {
             version           = $version
             category          = 'preRelease'
             type              = 'plugin'
-            gameVersion       = '0.34.2'
+            gameVersion       = $projectXml.SelectSingleNode('/Project/PropertyGroup/GameVersion').InnerText
             downloadUrl       = ''
             hash              = "sha256:$hash"
             dependencies      = @()

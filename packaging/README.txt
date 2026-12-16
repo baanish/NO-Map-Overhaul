@@ -57,7 +57,7 @@ https://github.com/baanish/NO-Map-Overhaul/blob/main/docs/SHARING_GUIDE.md
 
 Requirements
 
-- Nuclear Option 0.34.2
+- Nuclear Option @GAME_VERSION@
 - BepInEx 5, tested with 5.4.23.4
 - BepInEx Configuration Manager, optional, to change settings with F1
 

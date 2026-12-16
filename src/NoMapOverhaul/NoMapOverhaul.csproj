@@ -4,6 +4,7 @@
     <AssemblyName>NoMapOverhaul</AssemblyName>
     <RootNamespace>NoMapOverhaul</RootNamespace>
     <Version>0.7.2</Version>
+    <GameVersion>0.34.6</GameVersion>
     <Description>Runways, planning tools, and airbase names on the Nuclear Option map.</Description>
     <Authors>baanish</Authors>
     <LangVersion>latest</LangVersion>

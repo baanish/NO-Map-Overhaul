@@ -29,6 +29,8 @@ if ($gitStatus.Count -ne 0 -and -not $AllowDirty) {
 [xml]$projectXml = Get-Content -LiteralPath $project
 $version = [string]$projectXml.SelectSingleNode('/Project/PropertyGroup/Version').InnerText
 if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Invalid project version '$version'." }
+$gameVersion = [string]$projectXml.SelectSingleNode('/Project/PropertyGroup/GameVersion').InnerText
+if ($gameVersion -notmatch '^\d+\.\d+\.\d+$') { throw "Invalid project game version '$gameVersion'." }
 
 $pluginVersion = [regex]::Match([IO.File]::ReadAllText($pluginSource), 'const\s+string\s+PluginVersion\s*=\s*"(?<version>[^"]+)"')
 if (-not $pluginVersion.Success) { throw 'Plugin.PluginVersion was not found.' }
@@ -56,7 +58,7 @@ function Copy-PackageFiles([string]$Destination, [string]$PluginDll) {
     Copy-Item -LiteralPath (Join-Path (Split-Path $PluginDll) 'nomapoverhaul-shaders.bundle') -Destination $Destination
     $readme = [IO.File]::ReadAllText((Join-Path $root 'packaging\README.txt'))
     if ($readme -notlike '*@VERSION@*') { throw 'packaging/README.txt does not contain its @VERSION@ token.' }
-    [IO.File]::WriteAllText((Join-Path $Destination 'README.txt'), $readme.Replace('@VERSION@', $version), [Text.UTF8Encoding]::new($false))
+    [IO.File]::WriteAllText((Join-Path $Destination 'README.txt'), $readme.Replace('@VERSION@', $version).Replace('@GAME_VERSION@', $gameVersion), [Text.UTF8Encoding]::new($false))
     Copy-Item -LiteralPath (Join-Path $root 'LICENSE') -Destination (Join-Path $Destination 'LICENSE.txt')
     Copy-Item -LiteralPath (Join-Path $root 'THIRD_PARTY_NOTICES.md') -Destination (Join-Path $Destination 'THIRD_PARTY_NOTICES.txt')
 }
@@ -139,7 +141,7 @@ $localMod = [ordered]@{
         version = $version
         category = 'preRelease'
         type = 'plugin'
-        gameVersion = '0.34.2'
+        gameVersion = $gameVersion
         downloadUrl = ''
         hash = "sha256:$pluginHash"
         dependencies = @()
@@ -168,7 +170,7 @@ $checksums = @($nommZip, $pluginZip | ForEach-Object { "$((Get-FileHash -Literal
 
 # The catalog listing for NOMNOM, filled in with this build's version and NOMM archive hash.
 $nommHash = (Get-FileHash -LiteralPath $nommZip -Algorithm SHA256).Hash.ToLowerInvariant()
-$manifest = [IO.File]::ReadAllText((Join-Path $root 'packaging\NOMNOM-MANIFEST.template.json')).Replace('@VERSION@', $version).Replace('@SHA256@', $nommHash)
+$manifest = [IO.File]::ReadAllText((Join-Path $root 'packaging\NOMNOM-MANIFEST.template.json')).Replace('@VERSION@', $version).Replace('@GAME_VERSION@', $gameVersion).Replace('@SHA256@', $nommHash)
 [IO.File]::WriteAllText((Join-Path $artifacts 'NoMapOverhaul.nomnom.json'), $manifest, [Text.UTF8Encoding]::new($false))
 
 $state = if ($gitStatus.Count -eq 0) { "from commit $((& git -C $root -c "safe.directory=$safeRoot" rev-parse --short HEAD).Trim())" } else { 'from a DIRTY tree (not releasable)' }
