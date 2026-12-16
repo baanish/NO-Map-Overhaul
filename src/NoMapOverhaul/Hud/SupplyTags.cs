@@ -24,7 +24,7 @@ internal sealed class SupplyTags
     private const float AboveSource = 30f;
 
     /// <summary>Glyph height as a share of the text size.</summary>
-    private const float GlyphScale = 0.82f;
+    private const float GlyphScale = 0.6f;
 
     private const float GlyphGap = 4f;
 
