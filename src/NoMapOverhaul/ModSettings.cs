@@ -74,6 +74,7 @@ internal sealed class ModSettings
         GridColor = Bind(SettingSections.MapBaseMap, "GridColor", Color.green, "Grid colour", "Colour of the grid lines on the minimap and full map. Grid square labels keep theirs. At the default, the game's stock green, the grid follows the game's colour theme.");
 
         SupplyMapGlyphs = Bind(SettingSections.MapSupplySources, "ShowGlyphs", true, "Supply glyphs", "Show your side's ammo and fuel sources on the minimap and full map with an ammo or fuel glyph instead of their own icon. A unit that supplies both gets the ammo glyph.");
+        SupplyMapIconSize = Bind(SettingSections.MapSupplySources, "IconSize", Hud.SupplyMapGlyphs.DefaultSizePercent, "Icon size (%)", "Size of the ammo and fuel glyphs on the minimap and full map, as a percentage of a vehicle's icon. The game's own icon size option scales them too.", new AcceptableValueRange<int>(30, 120));
 
         HudCallout = Bind(SettingSections.HudRunwayCallout, "ShowRunwayCallout", true, "Show runway callout", "Label the nearest runway end in the 3D view, for ATC calls.");
         HudGearDownOnly = Bind(SettingSections.HudRunwayCallout, "OnlyWithGearDown", false, "Only with gear down", "Show the callout only while the landing gear is down.");
@@ -92,7 +93,8 @@ internal sealed class ModSettings
         MarkAmmoSources = Bind(SettingSections.HudSupplySources, "MarkAmmoSources", true, "Mark ammo sources", "With the landing gear down, tag your side's ammo sources near you on the HUD with an ammo glyph, the distance and the ammunition the source holds, and ! when that won't cover a full rearm of your loadout as it is now.");
         MarkFuelSources = Bind(SettingSections.HudSupplySources, "MarkFuelSources", true, "Mark fuel sources", "With the landing gear down, tag your side's fuel sources near you on the HUD with a fuel glyph and the distance. The game doesn't track how much fuel a source holds, so no amount shows.");
         SupplyRangeKm = Bind(SettingSections.HudSupplySources, "RangeKm", SupplyPicker.DefaultRangeKm, "Range (km)", "Tag only sources within this distance.", new AcceptableValueRange<float>(1f, 10f));
-        SupplySourcesPerKind = Bind(SettingSections.HudSupplySources, "PerKind", SupplyPicker.DefaultPerKind, "Sources per kind", "Most tags of each kind, nearest first: 2 tags the two nearest ammo sources and the two nearest fuel sources. Sources bunched together on screen, like trucks outside a depot, share one tag with a count (x3).", new AcceptableValueRange<int>(1, 5));
+        SupplySourcesPerKind = Bind(SettingSections.HudSupplySources, "PerKind", SupplyPicker.DefaultPerKind, "Sources per kind", "Most tags of each kind, nearest first: 2 tags the two nearest ammo sources and the two nearest fuel sources. Sources bunched together on screen, like trucks outside a depot, share one tag, and an ammo tag shows their total stock.", new AcceptableValueRange<int>(1, 5));
+        SupplyHudIconSize = Bind(SettingSections.HudSupplySources, "IconSize", SupplyTags.DefaultIconPercent, "Icon size (%)", "Height of the ammo or fuel glyph before each tag's text, as a percentage of the text size.", new AcceptableValueRange<int>(30, 150));
 
         ShowMapTools = Bind(SettingSections.MapToolsGeneral, "ShowTools", true, "Show map tools", "Show the Tools button on the full map and everything drawn with it. Off hides both; drawings come back when it's on again, until you leave the mission.");
         MapToolShowOnMinimap = Bind(SettingSections.MapToolsGeneral, "ShowOnMinimap", true, "Show on minimap", "Show drawings on the minimap as well as the full map. Off keeps the minimap clear; the full map and the 3D labels still show them.");
@@ -206,6 +208,8 @@ internal sealed class ModSettings
     public ConfigEntry<bool> MarkFuelSources { get; }
     public ConfigEntry<float> SupplyRangeKm { get; }
     public ConfigEntry<int> SupplySourcesPerKind { get; }
+    public ConfigEntry<int> SupplyHudIconSize { get; }
+    public ConfigEntry<int> SupplyMapIconSize { get; }
 
     public ConfigEntry<bool> MapRunways { get; }
     public ConfigEntry<Color> RunwayColor { get; }

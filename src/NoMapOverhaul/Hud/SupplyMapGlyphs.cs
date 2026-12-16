@@ -15,8 +15,8 @@ namespace NoMapOverhaul.Hud;
 /// </summary>
 internal static class SupplyMapGlyphs
 {
-    /// <summary>The glyph's size against a unit icon of size 1, before the game's Icon size option.</summary>
-    private const float GlyphSize = 0.55f;
+    /// <summary>The glyph's size as a percentage of a unit icon of size 1, before the game's icon size option: the Map / Supply Sources Icon size setting's default.</summary>
+    public const int DefaultSizePercent = 60;
 
     private static readonly AccessTools.FieldRef<UnitMapIcon, bool>? ScaleRef = FieldRef<bool>("scale");
     private static readonly AccessTools.FieldRef<UnitMapIcon, bool>? OrientRef = FieldRef<bool>("orient");
@@ -28,6 +28,7 @@ internal static class SupplyMapGlyphs
     private static readonly Harmony Harmony = new(Plugin.PluginGuid + ".supply-glyphs");
     private static ManualLogSource? _logger;
     private static bool _on;
+    private static float _size;
 
     public static void Apply(ManualLogSource logger)
     {
@@ -47,20 +48,21 @@ internal static class SupplyMapGlyphs
 
     public static void Remove()
     {
-        Sync(false);
+        Sync(false, _size);
         Harmony.UnpatchSelf();
         _logger = null;
     }
 
-    /// <summary>Called every frame with whether glyphs should show; walks the map's icons only when that changes.</summary>
-    public static void Sync(bool on)
+    /// <summary>Called every frame with whether glyphs should show and their size against a unit icon of size 1; walks the map's icons only when either changes.</summary>
+    public static void Sync(bool on, float size)
     {
-        if (on == _on || _logger == null)
+        if ((on == _on && size == _size) || _logger == null)
         {
             return;
         }
 
         _on = on;
+        _size = size;
         var map = SceneSingleton<DynamicMap>.i;
         if (map != null)
         {
@@ -114,7 +116,7 @@ internal static class SupplyMapGlyphs
             icon.iconImage.sprite = SupplyGlyphs.For(glyph, forMap: true);
             ScaleRef!(icon) = false;
             OrientRef!(icon) = false;
-            SizeFactorRef!(icon) = GlyphSize / UnityEngine.Mathf.Max(unit!.definition.mapIconSize, 0.01f);
+            SizeFactorRef!(icon) = _size / UnityEngine.Mathf.Max(unit!.definition.mapIconSize, 0.01f);
         }
         else if (swapped)
         {

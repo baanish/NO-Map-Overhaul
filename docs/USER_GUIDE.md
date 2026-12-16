@@ -114,7 +114,7 @@ Only the nearest two of each kind within 5 km get a tag, among the sources on sc
 
 **HUD / Supply Sources → Mark ammo sources** and **Mark fuel sources** turn each kind off. **Range (km)** sets how far to look, from 1 to 10 km, and **Sources per kind** how many tags each kind gets.
 
-On the minimap and full map, your side's supply trucks, depots, containers and pallets show an ammo or fuel glyph in place of their own icon, in the game's friendly colour. One that supplies both shows the ammo glyph. Warships keep their own icon. **Map / Supply Sources → Supply glyphs** turns this off.
+On the minimap and full map, your side's supply trucks, depots, containers and pallets show an ammo or fuel glyph in place of their own icon, in the game's friendly colour. One that supplies both shows the ammo glyph. Warships keep their own icon. **Map / Supply Sources → Supply glyphs** turns this off, and **Icon size** sets how big the glyphs draw.
 
 ### The airbase boundary
 
@@ -207,6 +207,7 @@ When a release changes a default, its first start moves a setting still at the o
 | Map / Base Map | Greyscale | Greyscale | `false` | Show the terrain and coastline in grey without changing the saved **Base map colour**. Grid lines keep **Grid colour**. |
 | Map / Base Map | Grid colour | GridColor | `00FF00FF` | Colour of the grid lines. Grid square labels keep theirs. At the default, the game's stock green, the grid follows the game's colour theme. |
 | Map / Supply Sources | Supply glyphs | ShowGlyphs | `true` | Show your side's ammo and fuel sources on the minimap and full map with an ammo or fuel glyph instead of their own icon. A unit that supplies both gets the ammo glyph. Warships keep their own icon. |
+| Map / Supply Sources | Icon size (%) | IconSize | `60` | Size of the ammo and fuel glyphs on the minimap and full map, as a percentage of a vehicle's icon, from `30` to `120`. The game's own icon size option scales them too. |
 | HUD / Runway Callout | Show runway callout | ShowRunwayCallout | `true` | Show the `RWY 27` label. |
 | HUD / Runway Callout | Only with gear down | OnlyWithGearDown | `false` | Show the label only while the landing gear is down. |
 | HUD / Runway Callout | Include airbase name | IncludeAirbaseName | `true` | Prefix the label with the abbreviated airbase name. |
@@ -220,6 +221,7 @@ When a release changes a default, its first start moves a setting still at the o
 | HUD / Supply Sources | Mark fuel sources | MarkFuelSources | `true` | With the landing gear down, tag your side's fuel sources near you on the HUD with a fuel glyph and the distance. The game doesn't track how much fuel a source holds, so no amount shows. |
 | HUD / Supply Sources | Range (km) | RangeKm | `5` | Tag only sources within this distance, from `1` to `10` km. |
 | HUD / Supply Sources | Sources per kind | PerKind | `2` | Most tags of each kind, nearest first, from `1` to `5`: `2` tags the two nearest ammo sources and the two nearest fuel sources. Sources bunched together on screen share one tag, and an ammo tag shows their total stock. |
+| HUD / Supply Sources | Icon size (%) | IconSize | `66` | Height of the ammo or fuel glyph before each tag's text, as a percentage of the text size, from `30` to `150`. |
 | Map Tools / General | Show map tools | ShowTools | `true` | Show the Tools button on the full map and everything drawn with it. Off hides both. Drawings come back when it's on again, until you leave the mission. |
 | Map Tools / General | Show on minimap | ShowOnMinimap | `true` | Show drawings on the minimap as well as the full map. Off keeps the minimap clear. The full map and the 3D labels still show them. |
 | Map Tools / General | Circles in 3D view | ShowCirclesIn3D | `true` | Draw circles and their names in the 3D view, level with the circle's centre. |

@@ -23,8 +23,8 @@ internal sealed class SupplyTags
     /// <summary>From the source up to the middle of its tag, in the HUD canvas's units, clear of the game's own marker.</summary>
     private const float AboveSource = 30f;
 
-    /// <summary>Glyph height as a share of the text size.</summary>
-    private const float GlyphScale = 0.6f;
+    /// <summary>Glyph height as a percentage of the text size, the HUD / Supply Sources Icon size setting's default.</summary>
+    public const int DefaultIconPercent = 66;
 
     private const float GlyphGap = 4f;
 
@@ -73,10 +73,11 @@ internal sealed class SupplyTags
             return;
         }
 
+        var iconScale = _settings.SupplyHudIconSize.Value / 100f;
         if (Time.unscaledTime >= _nextRefreshTime)
         {
             _nextRefreshTime = Time.unscaledTime + RefreshSeconds;
-            Refresh(aircraft, camera, style);
+            Refresh(aircraft, camera, style, iconScale);
         }
 
         for (var i = 0; i < _tags.Count; i++)
@@ -96,7 +97,7 @@ internal sealed class SupplyTags
             }
 
             var scale = tag.Text.rectTransform.lossyScale.y;
-            var glyphSize = tag.Text.fontSize * GlyphScale;
+            var glyphSize = tag.Text.fontSize * iconScale;
             var above = AboveSource;
             for (var j = 0; j < i; j++)
             {
@@ -111,7 +112,7 @@ internal sealed class SupplyTags
         }
     }
 
-    private void Refresh(Aircraft aircraft, Camera camera, TextMeshProUGUI style)
+    private void Refresh(Aircraft aircraft, Camera camera, TextMeshProUGUI style, float iconScale)
     {
         var range = _settings.SupplyRangeKm.Value * 1000f;
         var hq = aircraft.NetworkHQ;
@@ -190,7 +191,7 @@ internal sealed class SupplyTags
             if (tag.Glyph.color != color) tag.Glyph.color = color;
             var sprite = SupplyGlyphs.For(candidate.Kind, forMap: false);
             if (tag.Glyph.sprite != sprite) tag.Glyph.sprite = sprite;
-            var glyphSize = fontSize * GlyphScale;
+            var glyphSize = fontSize * iconScale;
             TransformWrites.SetSizeDelta(tag.Glyph.rectTransform, new Vector2(glyphSize, glyphSize));
             TransformWrites.SetLocalPosition(tag.Glyph.transform, new Vector3(-(glyphSize / 2f + GlyphGap), 0f, 0f));
         }

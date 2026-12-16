@@ -4,7 +4,7 @@
 
 ### Added
 
-- Supply sources. With your landing gear down, the HUD tags your side's nearest ammo and fuel sources with a glyph and the distance: munitions and fuel trucks, depots, containers and warships. An ammo tag adds the ammunition the source holds, and `!` when that won't cover a full rearm of your loadout. Sources bunched together, like trucks outside a depot, share one tag, and an ammo tag shows what they hold together. The nearest two of each kind within 5 km show by default; **HUD / Supply Sources** sets the range, the count, and turns ammo or fuel off. On the minimap and full map, supply trucks and depots show an ammo or fuel glyph in place of their own icon; **Map / Supply Sources → Supply glyphs** turns that off.
+- Supply sources. With your landing gear down, the HUD tags your side's nearest ammo and fuel sources with a glyph and the distance: munitions and fuel trucks, depots, containers and warships. An ammo tag adds the ammunition the source holds, and `!` when that won't cover a full rearm of your loadout. Sources bunched together, like trucks outside a depot, share one tag, and an ammo tag shows what they hold together. The nearest two of each kind within 5 km show by default; **HUD / Supply Sources** sets the range, the count and the glyph size, and turns ammo or fuel off. On the minimap and full map, supply trucks and depots show an ammo or fuel glyph in place of their own icon; **Map / Supply Sources** sizes the glyphs or turns them off.
 
 ## 0.7.2 - 2026-12-14
 
