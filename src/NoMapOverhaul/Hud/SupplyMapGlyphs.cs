@@ -20,6 +20,9 @@ internal static class SupplyMapGlyphs
     /// <summary>How often overlapping glyphs are sorted out again, as the map zooms and trucks move.</summary>
     private const float OverlapSeconds = 0.25f;
 
+    /// <summary>How often supply vehicles are checked again for driving into or out of an airbase.</summary>
+    private const float AirbaseSeconds = 2f;
+
     private static readonly AccessTools.FieldRef<UnitMapIcon, bool>? OrientRef = FieldRef<bool>("orient");
     private static readonly AccessTools.FieldRef<UnitMapIcon, Vector3>? TrueSizeRef = FieldRef<Vector3>("unitTrueSize");
     private static readonly AccessTools.FieldRef<UnitMapIcon, Vector3>? ProportionsRef = FieldRef<Vector3>("iconProportions");
@@ -32,6 +35,7 @@ internal static class SupplyMapGlyphs
     private static ManualLogSource? _logger;
     private static bool _on;
     private static float _nextOverlapTime;
+    private static float _nextAirbaseTime;
 
     public static void Apply(ManualLogSource logger)
     {
@@ -88,10 +92,35 @@ internal static class SupplyMapGlyphs
             }
         }
 
+        if (_on && Time.unscaledTime >= _nextAirbaseTime)
+        {
+            _nextAirbaseTime = Time.unscaledTime + AirbaseSeconds;
+            RefreshVehicles();
+        }
+
         if (_on && Time.unscaledTime >= _nextOverlapTime)
         {
             _nextOverlapTime = Time.unscaledTime + OverlapSeconds;
             HideOverlaps();
+        }
+    }
+
+    /// <summary>Buildings stay where they are; a supply truck can drive into an airbase or out of one.</summary>
+    private static void RefreshVehicles()
+    {
+        var map = SceneSingleton<DynamicMap>.i;
+        if (map == null)
+        {
+            return;
+        }
+
+        foreach (var icon in map.mapIcons)
+        {
+            if (icon is UnitMapIcon unitIcon && unitIcon != null && unitIcon.unit is { } unit && unit is not Building &&
+                SupplySources.MapKind(unit) != null)
+            {
+                Refresh(unitIcon);
+            }
         }
     }
 
@@ -111,9 +140,10 @@ internal static class SupplyMapGlyphs
     {
         var unit = icon.unit;
         var kind = _on && unit != null && !unit.disabled && unit.NetworkHQ != null &&
-                   DynamicMap.GetFactionMode(unit.NetworkHQ) == FactionMode.Friendly && SupplySources.AirbaseOf(unit) == null
-            ? SupplySources.MapKind(unit)
-            : null;
+                   DynamicMap.GetFactionMode(unit.NetworkHQ) == FactionMode.Friendly && SupplySources.MapKind(unit) is { } supply &&
+                   SupplySources.AirbaseOf(unit) == null
+            ? supply
+            : (SupplyKind?)null;
         var swapped = Swapped.TryGetValue(icon, out var own);
         if (kind is { } glyph)
         {
@@ -166,13 +196,14 @@ internal static class SupplyMapGlyphs
                 }
 
                 var rect = icon.iconImage.rectTransform;
-                var radius = Radius(rect);
+                var half = HalfWidth(rect);
                 var overlaps = false;
                 foreach (var kept in Shown)
                 {
                     var keptRect = kept.iconImage.rectTransform;
-                    var reach = radius + Radius(keptRect);
-                    if ((rect.position - keptRect.position).sqrMagnitude < reach * reach)
+                    var reach = half + HalfWidth(keptRect);
+                    var apart = rect.position - keptRect.position;
+                    if (Mathf.Abs(apart.x) < reach && Mathf.Abs(apart.y) < reach)
                     {
                         overlaps = true;
                         break;
@@ -194,8 +225,8 @@ internal static class SupplyMapGlyphs
         Shown.Clear();
     }
 
-    /// <summary>Half the glyph's drawn width, in the same space as its position.</summary>
-    private static float Radius(RectTransform rect) => rect.rect.width * Mathf.Abs(rect.lossyScale.x) * 0.5f;
+    /// <summary>Half the square glyph's drawn width, in the same space as its position; it stays upright on screen.</summary>
+    private static float HalfWidth(RectTransform rect) => rect.rect.width * Mathf.Abs(rect.lossyScale.x) * 0.5f;
 
     /// <summary>A new mission destroys the old icons without telling the patch, so their entries go once this many pile up.</summary>
     private const int MaxSwapped = 512;

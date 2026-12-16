@@ -66,15 +66,15 @@ internal sealed class AirbaseLabelOverlay
 
         _seen.Clear();
         var supplies = _settings.SupplyMapGlyphs.Value;
-        var rescan = supplies && Time.unscaledTime >= _nextSupplyTime;
-        if (rescan)
-        {
-            _nextSupplyTime = Time.unscaledTime + SupplySeconds;
-            _supplies.Clear();
-        }
-
         if (_settings.ShowAirbaseNames.Value && DynamicMap.mapMaximized)
         {
+            var rescan = supplies && Time.unscaledTime >= _nextSupplyTime;
+            if (rescan)
+            {
+                _nextSupplyTime = Time.unscaledTime + SupplySeconds;
+                _supplies.Clear();
+            }
+
             foreach (var airbase in airbases)
             {
                 if (!_labels.TryGetValue(airbase, out var label))

@@ -38,7 +38,7 @@ internal static class SupplySources
     /// <summary>
     /// The airbase a unit stands at: its own for an airbase's building, else one of its side's whose capture circle holds
     /// it. The map names an airbase's supplies on its label rather than marking each of them, since a base's bunkers,
-    /// tanks and trucks pile into one unreadable heap of glyphs.
+    /// tanks and trucks pile into one unreadable heap of glyphs. A carrier's deck has no label, so its circle doesn't count.
     /// </summary>
     public static Airbase? AirbaseOf(Unit unit)
     {
@@ -55,7 +55,7 @@ internal static class SupplySources
         var position = unit.transform.position;
         foreach (var airbase in unit.NetworkHQ.GetAirbases())
         {
-            if (airbase != null && airbase.center != null && Within(airbase, position))
+            if (airbase != null && !airbase.AttachedAirbase && airbase.center != null && Within(airbase, position))
             {
                 return airbase;
             }
@@ -64,7 +64,11 @@ internal static class SupplySources
         return null;
     }
 
-    /// <summary>Whether an airbase's side has ammo or fuel sources at it, by <see cref="AirbaseOf"/>'s rule. <paramref name="scratch"/> is reused.</summary>
+    /// <summary>
+    /// Whether an airbase's side has ammo or fuel sources at it: its own buildings, and every unit of its side within its
+    /// capture circle, so a label shared by airbases stacked on one field counts their buildings too.
+    /// <paramref name="scratch"/> is reused.
+    /// </summary>
     public static (bool Ammo, bool Fuel) AtAirbase(Airbase airbase, List<Unit> scratch)
     {
         var ammo = false;
@@ -77,7 +81,7 @@ internal static class SupplySources
         BattlefieldGrid.GetUnitsInRangeNonAlloc(airbase.center.GlobalPosition(), airbase.GetRadius(), scratch);
         foreach (var unit in scratch)
         {
-            if (unit is not Building { Networkairbase: not null } && unit != null && Within(airbase, unit.transform.position))
+            if (unit != null && Within(airbase, unit.transform.position))
             {
                 Add(unit);
             }
