@@ -45,6 +45,25 @@ if (-not (Test-Path -LiteralPath (Join-Path $root "docs\release-notes\v$version.
 }
 
 $game = & (Join-Path $PSScriptRoot 'Find-NuclearOption.ps1') -GameDir $GameDir
+# Unity stores the game's Application.version in globalgamemanagers as a string with a 4-byte length before it. Taking
+# whole length-prefixed strings that start with x.y.z keeps a suffix such as -beta in the version; the only other one is
+# the Unity editor version, such as 2022.3.62f2.
+$gameSettings = Join-Path $game 'NuclearOption_Data\globalgamemanagers'
+if (-not (Test-Path -LiteralPath $gameSettings -PathType Leaf)) { throw "Cannot read the installed game version: $gameSettings is missing." }
+$gameSettingsBytes = [IO.File]::ReadAllBytes($gameSettings)
+$gameSettingsText = [Text.Encoding]::Latin1.GetString($gameSettingsBytes)
+$installedGameVersions = @([regex]::Matches($gameSettingsText, '(?<![\x21-\x7e])\d+\.\d+\.\d+') | Where-Object Index -ge 4 |
+    ForEach-Object {
+        $length = [BitConverter]::ToInt32($gameSettingsBytes, $_.Index - 4)
+        if ($length -ge $_.Length -and $_.Index + $length -le $gameSettingsText.Length) { $gameSettingsText.Substring($_.Index, $length) }
+    } |
+    Where-Object { $_ -match '^\d+\.\d+\.\d+[\x21-\x7e]*$' -and $_ -notmatch '^\d{4}\.\d+\.\d+[abfp]\d+$' } | Select-Object -Unique)
+if ($installedGameVersions.Count -ne 1) {
+    throw "Cannot read the installed game version: expected one version in $gameSettings, found $(if ($installedGameVersions) { $installedGameVersions -join ', ' } else { 'none' })."
+}
+if ($installedGameVersions[0] -ne $gameVersion) {
+    throw "GameVersion $gameVersion in NoMapOverhaul.csproj does not match the installed game at $game, which is $($installedGameVersions[0]). Update GameVersion, or pass -GameDir for the game this release targets."
+}
 
 function Invoke-DotNet([string[]]$Arguments) {
     & dotnet @Arguments
@@ -94,7 +113,9 @@ function Assert-Package([string]$Path, [string[]]$ExpectedEntries) {
         $readme = $archive.Entries | Where-Object { $_.Name -eq 'README.txt' } | Select-Object -First 1
         $reader = [IO.StreamReader]::new($readme.Open(), [Text.Encoding]::UTF8, $true)
         try {
-            if ($reader.ReadToEnd() -match '@VERSION@') { throw "Package '$Path' contains an unresolved version token." }
+            $readmeText = $reader.ReadToEnd()
+            if ($readmeText -match '@VERSION@') { throw "Package '$Path' contains an unresolved version token." }
+            if ($readmeText -notmatch "(?m)^- Nuclear Option $([regex]::Escape($gameVersion))\s*$") { throw "Package '$Path' README does not name Nuclear Option $gameVersion." }
         }
         finally { $reader.Dispose() }
         $metadata = $archive.Entries | Where-Object { $_.Name -eq 'meta.json' } | Select-Object -First 1
@@ -105,7 +126,7 @@ function Assert-Package([string]$Path, [string[]]$ExpectedEntries) {
             $dllStream = $dllEntry.Open()
             try { $dllHash = (Get-FileHash -InputStream $dllStream -Algorithm SHA256).Hash.ToLowerInvariant() } finally { $dllStream.Dispose() }
             if ($localMod.id -ne 'NoMapOverhaul' -or $localMod.artifact.fileName -ne 'NoMapOverhaul.dll' -or
-                $localMod.artifact.version -ne $version -or $localMod.artifact.downloadUrl -ne '' -or
+                $localMod.artifact.version -ne $version -or $localMod.artifact.gameVersion -ne $gameVersion -or $localMod.artifact.downloadUrl -ne '' -or
                 $localMod.artifact.hash -ne "sha256:$dllHash") { throw "Package '$Path' has invalid local NOMM metadata." }
         }
     }
@@ -172,6 +193,7 @@ $checksums = @($nommZip, $pluginZip | ForEach-Object { "$((Get-FileHash -Literal
 $nommHash = (Get-FileHash -LiteralPath $nommZip -Algorithm SHA256).Hash.ToLowerInvariant()
 $manifest = [IO.File]::ReadAllText((Join-Path $root 'packaging\NOMNOM-MANIFEST.template.json')).Replace('@VERSION@', $version).Replace('@GAME_VERSION@', $gameVersion).Replace('@SHA256@', $nommHash)
 [IO.File]::WriteAllText((Join-Path $artifacts 'NoMapOverhaul.nomnom.json'), $manifest, [Text.UTF8Encoding]::new($false))
+if (@(($manifest | ConvertFrom-Json).artifacts | Where-Object gameVersion -ne $gameVersion).Count) { throw "NoMapOverhaul.nomnom.json does not list game version $gameVersion." }
 
 $state = if ($gitStatus.Count -eq 0) { "from commit $((& git -C $root -c "safe.directory=$safeRoot" rev-parse --short HEAD).Trim())" } else { 'from a DIRTY tree (not releasable)' }
 Write-Host "v$version $state passed tests, build, and package validation."

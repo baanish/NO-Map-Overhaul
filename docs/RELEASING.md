@@ -5,7 +5,7 @@ A release is two ZIP archives and a checksum file, published as a GitHub prerele
 ## Before building
 
 1. Set the version in `src/NoMapOverhaul/NoMapOverhaul.csproj` and `Plugin.PluginVersion`. The release script refuses a mismatch.
-2. Check `GameVersion` in the same file against the installed game: the version on its main menu and the Steam build ID in `steamapps/appmanifest_2168680.acf`. The packages, `meta.json`, and the NOMNOM listing all take the game version from it.
+2. Set `GameVersion` in the same file to the installed game's version. The release script reads the version from the game folder (found the same way as `Build.ps1`, or passed with `-GameDir`) and refuses a mismatch. The packages, `meta.json`, and the NOMNOM listing all take the game version from it, and the script checks each one.
 3. Add a `CHANGELOG.md` entry and `docs/release-notes/v<version>.md`. The script refuses a release without both.
 4. Record the in-game checks in [testing](TESTING.md).
 5. Commit, and close Nuclear Option.
