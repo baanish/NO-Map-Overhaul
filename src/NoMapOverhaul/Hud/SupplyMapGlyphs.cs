@@ -16,7 +16,7 @@ namespace NoMapOverhaul.Hud;
 internal static class SupplyMapGlyphs
 {
     /// <summary>The glyph's size against a unit icon of size 1, before the game's Icon size option.</summary>
-    private const float GlyphSize = 1f;
+    private const float GlyphSize = 0.6f;
 
     private static readonly AccessTools.FieldRef<UnitMapIcon, bool>? ScaleRef = FieldRef<bool>("scale");
     private static readonly AccessTools.FieldRef<UnitMapIcon, bool>? OrientRef = FieldRef<bool>("orient");
