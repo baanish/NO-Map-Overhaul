@@ -110,7 +110,7 @@ With your landing gear down, the HUD tags your side's ammo and fuel sources near
 
 Ammo sources are munitions trucks, ammunition bunkers and dumps, munitions containers and pallets, and warships. Fuel sources are fuel trucks, fuel tanks, fuel containers, and warships. A warship is both, so it gets two tags, one above the other.
 
-Only the nearest two of each kind within 5 km get a tag, among the sources on screen. Sources bunched together on screen, like a line of trucks outside a depot, share one tag on the nearest of them with a count: `x5 0.4nm 22046lb`. The bunch shows the fullest source's ammunition, since a rearm comes from one source, and its `!` means none of them can cover the rearm. The distance follows the map tools' **Distance units**.
+Only the nearest two of each kind within 5 km get a tag, among the sources on screen. Sources bunched together on screen, like a line of trucks outside a depot, share one tag on the nearest of them. An ammo tag shows what the bunch holds in all: `0.4nm 110230lb`. Its `!` still means none of them can cover the rearm alone, since a rearm comes from one source. The distance follows the map tools' **Distance units**.
 
 **HUD / Supply Sources → Mark ammo sources** and **Mark fuel sources** turn each kind off. **Range (km)** sets how far to look, from 1 to 10 km, and **Sources per kind** how many tags each kind gets.
 
@@ -219,7 +219,7 @@ When a release changes a default, its first start moves a setting still at the o
 | HUD / Supply Sources | Mark ammo sources | MarkAmmoSources | `true` | With the landing gear down, tag your side's ammo sources near you on the HUD with an ammo glyph, the distance and the ammunition the source holds, and `!` when that won't cover a full rearm of your loadout as it is now. |
 | HUD / Supply Sources | Mark fuel sources | MarkFuelSources | `true` | With the landing gear down, tag your side's fuel sources near you on the HUD with a fuel glyph and the distance. The game doesn't track how much fuel a source holds, so no amount shows. |
 | HUD / Supply Sources | Range (km) | RangeKm | `5` | Tag only sources within this distance, from `1` to `10` km. |
-| HUD / Supply Sources | Sources per kind | PerKind | `2` | Most tags of each kind, nearest first, from `1` to `5`: `2` tags the two nearest ammo sources and the two nearest fuel sources. Sources bunched together on screen share one tag with a count (`x3`). |
+| HUD / Supply Sources | Sources per kind | PerKind | `2` | Most tags of each kind, nearest first, from `1` to `5`: `2` tags the two nearest ammo sources and the two nearest fuel sources. Sources bunched together on screen share one tag, and an ammo tag shows their total stock. |
 | Map Tools / General | Show map tools | ShowTools | `true` | Show the Tools button on the full map and everything drawn with it. Off hides both. Drawings come back when it's on again, until you leave the mission. |
 | Map Tools / General | Show on minimap | ShowOnMinimap | `true` | Show drawings on the minimap as well as the full map. Off keeps the minimap clear. The full map and the 3D labels still show them. |
 | Map Tools / General | Circles in 3D view | ShowCirclesIn3D | `true` | Draw circles and their names in the 3D view, level with the circle's centre. |

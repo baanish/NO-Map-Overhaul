@@ -182,8 +182,8 @@ internal sealed class SupplyTags
             }
 
             tag.Source = _candidateUnits[picked.Nearest];
-            var text = SupplyText.Line(picked.Count, NavFormat.Distance(candidate.Meters, distanceUnit),
-                candidate.Kind == SupplyKind.Ammo ? UnitConverter.WeightReading(picked.BestAmmoKg) : null, picked.ShortOfRearm);
+            var text = SupplyText.Line(NavFormat.Distance(candidate.Meters, distanceUnit),
+                candidate.Kind == SupplyKind.Ammo ? UnitConverter.WeightReading(picked.AmmoKg) : null, picked.ShortOfRearm);
             if (tag.Text.text != text) tag.Text.text = text;
             if (tag.Text.fontSize != fontSize) tag.Text.fontSize = fontSize;
             if (tag.Text.color != color) tag.Text.color = color;

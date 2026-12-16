@@ -9,11 +9,11 @@ internal static class SupplyPickerTests
     public static readonly (string Name, Action Test)[] All =
     {
         ("supply tags: the two nearest ammo and the two nearest fuel sources within range", TwoOfEachKind),
-        ("supply tags: a pile of trucks bunched on screen is one tag with a count", BunchedSourcesShareATag),
-        ("supply tags: a bunched tag shows the fullest source and is short only when every source is", BunchShowsFullestSource),
+        ("supply tags: a pile of trucks bunched on screen is one tag with their total stock", BunchedSourcesShareATag),
+        ("supply tags: a bunched tag is short only when no one source covers the rearm", BunchShortOnlyWhenNoSourceCovers),
         ("supply tags: ! when a source holds less than a full rearm needs, never for a full aircraft", ShortOfRearm),
         ("supply tags: rearm need counts missing rounds by mass, skipping cargo and massless stations", RearmNeed),
-        ("supply tags: text reads count, distance, ammo and !", Text),
+        ("supply tags: text reads distance, ammo and !", Text),
     };
 
     private static SupplyCandidate Ammo(float meters, float x, float kg = 1000f) => new(SupplyKind.Ammo, meters, new Vector2(x, 500f), kg);
@@ -53,21 +53,21 @@ internal static class SupplyPickerTests
         candidates.Add(Ammo(3500f, 1600f));
         var tags = Pick(candidates);
         Expect(tags.Count == 2, $"twelve trucks and one more source make two tags, got {tags.Count}");
-        Expect(tags[0].Nearest == 0 && tags[0].Count == 12, $"the pile's tag sits on its nearest truck and counts 12, got {tags[0].Count}");
-        Expect(tags[1].Nearest == 12 && tags[1].Count == 1, "the next source keeps its own tag");
+        Expect(tags[0].Nearest == 0 && tags[0].AmmoKg == 12000f, $"the pile's tag sits on its nearest truck and holds all 12 trucks' 12000 kg, got {tags[0].AmmoKg}");
+        Expect(tags[1].Nearest == 12 && tags[1].AmmoKg == 1000f, "the next source keeps its own tag");
 
         var apart = Pick(new List<SupplyCandidate> { Ammo(1000f, 0f), Ammo(1100f, SupplyPicker.BunchDistance + 1f) });
-        Expect(apart.Count == 2 && apart[0].Count == 1, "sources just over the bunching distance apart get a tag each");
+        Expect(apart.Count == 2 && apart[0].AmmoKg == 1000f, "sources just over the bunching distance apart get a tag each");
         var mixed = Pick(new List<SupplyCandidate> { Ammo(1000f, 0f), Fuel(1000f, 0f) });
         Expect(mixed.Count == 2, "a fuel source never folds into an ammo tag");
     }
 
-    private static void BunchShowsFullestSource()
+    private static void BunchShortOnlyWhenNoSourceCovers()
     {
         var tags = Pick(new List<SupplyCandidate> { Ammo(1000f, 0f, 50f), Ammo(1100f, 10f, 800f), Ammo(1200f, 20f, 300f) }, need: 600f);
-        Expect(tags.Count == 1 && tags[0].BestAmmoKg == 800f && !tags[0].ShortOfRearm, "the bunch shows its fullest truck, which covers the rearm");
+        Expect(tags.Count == 1 && tags[0].AmmoKg == 1150f && !tags[0].ShortOfRearm, "the bunch shows its total, and its fullest truck covers the rearm");
         tags = Pick(new List<SupplyCandidate> { Ammo(1000f, 0f, 50f), Ammo(1100f, 10f, 500f) }, need: 600f);
-        Expect(tags[0].BestAmmoKg == 500f && tags[0].ShortOfRearm, "no truck in the bunch covers the rearm");
+        Expect(tags[0].AmmoKg == 550f && tags[0].ShortOfRearm, "no truck in the bunch covers the rearm, though together they hold 550 of the 600 kg");
         tags = Pick(new List<SupplyCandidate> { Fuel(1000f, 0f) }, need: 600f);
         Expect(!tags[0].ShortOfRearm, "fuel is never short");
     }
@@ -94,8 +94,8 @@ internal static class SupplyPickerTests
 
     private static void Text()
     {
-        ExpectText(SupplyText.Line(1, "1.2nm", null, false), "1.2nm");
-        ExpectText(SupplyText.Line(3, "2.4nm", "1.8t", false), "x3 2.4nm 1.8t");
-        ExpectText(SupplyText.Line(1, "850m", "420kg", true), "850m 420kg !");
+        ExpectText(SupplyText.Line("1.2nm", null, false), "1.2nm");
+        ExpectText(SupplyText.Line("2.4nm", "1.8t", false), "2.4nm 1.8t");
+        ExpectText(SupplyText.Line("850m", "420kg", true), "850m 420kg !");
     }
 }

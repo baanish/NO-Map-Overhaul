@@ -34,10 +34,10 @@ internal readonly struct SupplyCandidate
 /// <summary>One HUD tag: the nearest source of a bunch and how many sources the bunch holds.</summary>
 internal readonly struct SupplyTag
 {
-    public SupplyTag(int nearest, int count, float bestAmmoKg, bool shortOfRearm)
+    public SupplyTag(int nearest, float ammoKg, float bestAmmoKg, bool shortOfRearm)
     {
         Nearest = nearest;
-        Count = count;
+        AmmoKg = ammoKg;
         BestAmmoKg = bestAmmoKg;
         ShortOfRearm = shortOfRearm;
     }
@@ -45,9 +45,10 @@ internal readonly struct SupplyTag
     /// <summary>Index of the bunch's nearest source in the candidates: the tag sits on it and reads its distance.</summary>
     public int Nearest { get; }
 
-    public int Count { get; }
+    /// <summary>What the bunch holds in all, the amount the tag shows.</summary>
+    public float AmmoKg { get; }
 
-    /// <summary>The most any one source in the bunch holds. A rearm draws from one source, so the amounts don't add up.</summary>
+    /// <summary>The most any one source in the bunch holds: a rearm draws from one source, so this decides the "!".</summary>
     public float BestAmmoKg { get; }
 
     /// <summary>No source in the bunch holds enough for the rearm the aircraft needs now (<see cref="SupplyPicker.ShortOfRearm"/>).</summary>
@@ -56,7 +57,7 @@ internal readonly struct SupplyTag
 
 /// <summary>
 /// Chooses the HUD's supply tags: for each kind, the nearest few within range, with sources bunched together on screen
-/// (a line of trucks outside a depot) folded into one tag with a count. Each kind is chosen on its own, so a pile of
+/// (a line of trucks outside a depot) folded into one tag with their total stock. Each kind is chosen on its own, so a pile of
 /// ammo trucks never pushes a fuel truck off the HUD. Unity-free and unit-tested.
 /// </summary>
 internal static class SupplyPicker
@@ -70,7 +71,7 @@ internal static class SupplyPicker
     /// <summary>
     /// Fills <paramref name="tags"/> with up to <paramref name="perKind"/> tags of each kind, ammo first, each kind
     /// nearest first. A source joins the tag of the nearest source already tagged within <see cref="BunchDistance"/> on
-    /// screen, even once the kind's tags are all taken, so every source in a bunch is counted. <paramref name="order"/> is
+    /// screen, even once the kind's tags are all taken, so every source in a bunch adds to its total. <paramref name="order"/> is
     /// scratch space.
     /// </summary>
     public static void Pick(IReadOnlyList<SupplyCandidate> candidates, float rangeMeters, int perKind, float rearmNeedKg,
@@ -100,7 +101,7 @@ internal static class SupplyPicker
                     if (Vector2.DistanceSquared(candidates[tag.Nearest].Screen, candidate.Screen) <= BunchDistance * BunchDistance)
                     {
                         var best = MathF.Max(tag.BestAmmoKg, candidate.AmmoKg);
-                        tags[t] = new SupplyTag(tag.Nearest, tag.Count + 1, best, kind == SupplyKind.Ammo && ShortOfRearm(best, rearmNeedKg));
+                        tags[t] = new SupplyTag(tag.Nearest, tag.AmmoKg + candidate.AmmoKg, best, kind == SupplyKind.Ammo && ShortOfRearm(best, rearmNeedKg));
                         joined = true;
                         break;
                     }
@@ -108,7 +109,7 @@ internal static class SupplyPicker
 
                 if (!joined && tags.Count - first < perKind)
                 {
-                    tags.Add(new SupplyTag(index, 1, candidate.AmmoKg, kind == SupplyKind.Ammo && ShortOfRearm(candidate.AmmoKg, rearmNeedKg)));
+                    tags.Add(new SupplyTag(index, candidate.AmmoKg, candidate.AmmoKg, kind == SupplyKind.Ammo && ShortOfRearm(candidate.AmmoKg, rearmNeedKg)));
                 }
             }
         }
@@ -140,13 +141,13 @@ internal static class SupplyPicker
     public static bool ShortOfRearm(float storeKg, float needKg) => needKg > 0f && storeKg < needKg;
 }
 
-/// <summary>A supply tag's text, after its glyph: "x3 1.2nm 840lb !". Unity-free and unit-tested.</summary>
+/// <summary>A supply tag's text, after its glyph: "1.2nm 840lb !". Unity-free and unit-tested.</summary>
 internal static class SupplyText
 {
-    /// <param name="ammo">What an ammo source holds, in the game's weight format; null for fuel, which has no amount.</param>
-    public static string Line(int count, string distance, string? ammo, bool shortOfRearm)
+    /// <param name="ammo">What an ammo tag's sources hold, in the game's weight format; null for fuel, which has no amount.</param>
+    public static string Line(string distance, string? ammo, bool shortOfRearm)
     {
-        var line = count > 1 ? "x" + count + " " + distance : distance;
+        var line = distance;
         if (ammo != null)
         {
             line += " " + ammo;
