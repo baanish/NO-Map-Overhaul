@@ -45,10 +45,15 @@ if (-not (Test-Path -LiteralPath (Join-Path $root "docs\release-notes\v$version.
 }
 
 $game = & (Join-Path $PSScriptRoot 'Find-NuclearOption.ps1') -GameDir $GameDir
-# Unity stores the game's Application.version in globalgamemanagers, as the file's only text shaped like 0.x.y.
+# Unity stores the game's Application.version in globalgamemanagers as a string with a 4-byte length before it. Taking
+# whole length-prefixed strings that start with x.y.z keeps a suffix such as -beta in the version; the only other one is
+# the Unity editor version, such as 2022.3.62f2.
 $gameSettings = Join-Path $game 'NuclearOption_Data\globalgamemanagers'
 if (-not (Test-Path -LiteralPath $gameSettings -PathType Leaf)) { throw "Cannot read the installed game version: $gameSettings is missing." }
-$installedGameVersions = @([regex]::Matches([IO.File]::ReadAllText($gameSettings, [Text.Encoding]::Latin1), '(?<![\d.])0\.\d+\.\d+(?![\d.])') | ForEach-Object Value | Select-Object -Unique)
+$gameSettingsBytes = [IO.File]::ReadAllBytes($gameSettings)
+$installedGameVersions = @([regex]::Matches([Text.Encoding]::Latin1.GetString($gameSettingsBytes), '(?<![\x21-\x7e])\d+\.\d+\.\d+[\x21-\x7e]*') |
+    Where-Object { $_.Index -ge 4 -and [BitConverter]::ToInt32($gameSettingsBytes, $_.Index - 4) -eq $_.Length -and $_.Value -notmatch '^\d{4}\.\d+\.\d+[abfp]\d+$' } |
+    ForEach-Object Value | Select-Object -Unique)
 if ($installedGameVersions.Count -ne 1) {
     throw "Cannot read the installed game version: expected one version in $gameSettings, found $(if ($installedGameVersions) { $installedGameVersions -join ', ' } else { 'none' })."
 }
