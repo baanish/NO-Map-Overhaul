@@ -25,7 +25,7 @@
       "version": "@VERSION@",
       "category": "preRelease",
       "type": "plugin",
-      "gameVersion": "0.34.2",
+      "gameVersion": "@GAME_VERSION@",
       "downloadUrl": "https://github.com/baanish/NO-Map-Overhaul/releases/download/v@VERSION@/NoMapOverhaul-v@VERSION@-nomm.zip",
       "hash": "sha256:@SHA256@"
     }
