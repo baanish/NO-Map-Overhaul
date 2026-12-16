@@ -51,9 +51,13 @@ $game = & (Join-Path $PSScriptRoot 'Find-NuclearOption.ps1') -GameDir $GameDir
 $gameSettings = Join-Path $game 'NuclearOption_Data\globalgamemanagers'
 if (-not (Test-Path -LiteralPath $gameSettings -PathType Leaf)) { throw "Cannot read the installed game version: $gameSettings is missing." }
 $gameSettingsBytes = [IO.File]::ReadAllBytes($gameSettings)
-$installedGameVersions = @([regex]::Matches([Text.Encoding]::Latin1.GetString($gameSettingsBytes), '(?<![\x21-\x7e])\d+\.\d+\.\d+[\x21-\x7e]*') |
-    Where-Object { $_.Index -ge 4 -and [BitConverter]::ToInt32($gameSettingsBytes, $_.Index - 4) -eq $_.Length -and $_.Value -notmatch '^\d{4}\.\d+\.\d+[abfp]\d+$' } |
-    ForEach-Object Value | Select-Object -Unique)
+$gameSettingsText = [Text.Encoding]::Latin1.GetString($gameSettingsBytes)
+$installedGameVersions = @([regex]::Matches($gameSettingsText, '(?<![\x21-\x7e])\d+\.\d+\.\d+') | Where-Object Index -ge 4 |
+    ForEach-Object {
+        $length = [BitConverter]::ToInt32($gameSettingsBytes, $_.Index - 4)
+        if ($length -ge $_.Length -and $_.Index + $length -le $gameSettingsText.Length) { $gameSettingsText.Substring($_.Index, $length) }
+    } |
+    Where-Object { $_ -match '^\d+\.\d+\.\d+[\x21-\x7e]*$' -and $_ -notmatch '^\d{4}\.\d+\.\d+[abfp]\d+$' } | Select-Object -Unique)
 if ($installedGameVersions.Count -ne 1) {
     throw "Cannot read the installed game version: expected one version in $gameSettings, found $(if ($installedGameVersions) { $installedGameVersions -join ', ' } else { 'none' })."
 }
