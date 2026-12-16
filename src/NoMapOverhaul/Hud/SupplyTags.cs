@@ -11,7 +11,7 @@ namespace NoMapOverhaul.Hud;
 /// <summary>
 /// With the landing gear down, tags nearby friendly ammo and fuel sources on the HUD: a glyph, the distance, and for
 /// ammo what the source holds and a "!" when that won't cover a full rearm of the loadout now. The nearest few of each
-/// kind within range get a tag, with sources bunched together on screen sharing one tag and a count
+/// kind within range get a tag, with sources bunched together on screen sharing one tag that shows their total
 /// (<see cref="SupplyPicker"/>). Sources are looked for twice a second in the game's own spatial grid
 /// (<c>BattlefieldGrid</c>), never by walking every unit each frame; each frame only moves the few tags onto their
 /// sources. The texts are clones of the runway callout's, so they share the HUD canvas, font and visibility.
