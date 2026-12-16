@@ -35,6 +35,9 @@ public enum ModSection
     /// <summary>The TTI labels beside the player's missiles in flight: picking them, setting their text, and placing them by their icons.</summary>
     MissileLabels,
 
+    /// <summary>The HUD's supply tags: looking for sources twice a second and moving the tags onto them.</summary>
+    SupplySources,
+
     /// <summary>The mod's own graphics rebuilding their meshes, inside Unity's canvas update rather than the mod's frame.</summary>
     MeshRebuilds,
 }

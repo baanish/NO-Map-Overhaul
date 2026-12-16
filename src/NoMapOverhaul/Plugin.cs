@@ -51,6 +51,7 @@ public sealed class Plugin : BaseUnityPlugin
     private RunwayHudCallout _hudCallout = null!;
     private FormationHover _formationHover = null!;
     private TargetEta _targetEta = null!;
+    private SupplyTags _supplyTags = null!;
     private MissileEta _missileEta = null!;
     private WindIndicator _wind = null!;
     private AirbaseBoundaryOverlay _boundaryOverlay = null!;
@@ -87,6 +88,7 @@ public sealed class Plugin : BaseUnityPlugin
         _formationHover = new FormationHover(_settings);
         _missileEta = new MissileEta(_settings, Logger);
         _targetEta = new TargetEta(_settings, _missileEta);
+        _supplyTags = new SupplyTags(_settings);
         _wind = new WindIndicator(_settings);
         _boundaryOverlay = new AirbaseBoundaryOverlay(_settings);
         _labelOverlay = new AirbaseLabelOverlay(_settings);
@@ -127,6 +129,8 @@ public sealed class Plugin : BaseUnityPlugin
         UnitKillPatch.Apply(_mapTools, Logger);
         RunwayServicePatch.Apply(_approaches, Logger);
         MapColourPatch.Apply(_settings, Logger);
+        SupplyMapGlyphs.Apply(Logger);
+        SupplyGlyphs.Build();
         RingShader.Load(Logger);
 
         Logger.LogInfo($"{PluginName} {PluginVersion} loaded.");
@@ -220,6 +224,7 @@ public sealed class Plugin : BaseUnityPlugin
             var sharing = ModTimings.Start();
             _sharing.Update(_settings.Enabled.Value && (_settings.ShowMapTools.Value || _settings.PerfTestShowsDrawings), _settings.LogNetwork.Value);
             ModTimings.Stop(ModSection.Sharing, sharing);
+            SupplyMapGlyphs.Sync(ModOn && _settings.SupplyMapGlyphs.Value);
             if (!ModOn)
             {
                 // A no-op once everything is gone, so the switch takes effect the frame it flips in F1.
@@ -244,6 +249,9 @@ public sealed class Plugin : BaseUnityPlugin
                 _missileEta.Update();
                 ModTimings.Stop(ModSection.MissileEstimate, missile);
                 _targetEta.Update();
+                var supply = ModTimings.Start();
+                _supplyTags.Update(_hudCallout.HudStyle);
+                ModTimings.Stop(ModSection.SupplySources, supply);
                 _wind.Update();
                 _mapTools.Update(_hudCallout.HudStyle);
             });
@@ -379,10 +387,12 @@ public sealed class Plugin : BaseUnityPlugin
         ShutdownStep(UnitKillPatch.Remove);
         ShutdownStep(RunwayServicePatch.Remove);
         ShutdownStep(MapColourPatch.Remove);
+        ShutdownStep(SupplyMapGlyphs.Remove);
         ShutdownStep(_mapOverlay.Reset);
         ShutdownStep(_hudCallout.Reset);
         ShutdownStep(_formationHover.Reset);
         ShutdownStep(_targetEta.Reset);
+        ShutdownStep(_supplyTags.Reset);
         ShutdownStep(_missileEta.Reset);
         ShutdownStep(_wind.Reset);
         ShutdownStep(_boundaryOverlay.Reset);
@@ -413,6 +423,7 @@ public sealed class Plugin : BaseUnityPlugin
         _hudCallout.Reset();
         _formationHover.Reset();
         _targetEta.Reset();
+        _supplyTags.Reset();
         _missileEta.Reset();
         _wind.Reset();
         _boundaryOverlay.Reset();

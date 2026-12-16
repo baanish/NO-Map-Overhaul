@@ -16,8 +16,10 @@ internal static class SettingSections
     public const string MapAirbaseBoundary = "Map / Airbase Boundary";
     public const string MapOutline = "Map / Outline";
     public const string MapBaseMap = "Map / Base Map";
+    public const string MapSupplySources = "Map / Supply Sources";
     public const string HudRunwayCallout = "HUD / Runway Callout";
     public const string HudFormationInfo = "HUD / Formation Info";
+    public const string HudSupplySources = "HUD / Supply Sources";
     public const string MapToolsGeneral = "Map Tools / General";
     public const string MapToolsDrawing = "Map Tools / Drawing";
     public const string MapToolsSharing = "Map Tools / Sharing";

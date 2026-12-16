@@ -73,6 +73,8 @@ internal sealed class ModSettings
         Greyscale = Bind(SettingSections.MapBaseMap, "Greyscale", false, "Greyscale", "Show the terrain and coastline in grey without changing the saved Base map colour. Grid lines keep Grid colour.");
         GridColor = Bind(SettingSections.MapBaseMap, "GridColor", Color.green, "Grid colour", "Colour of the grid lines on the minimap and full map. Grid square labels keep theirs. At the default, the game's stock green, the grid follows the game's colour theme.");
 
+        SupplyMapGlyphs = Bind(SettingSections.MapSupplySources, "ShowGlyphs", true, "Supply glyphs", "Show your side's ammo and fuel sources on the minimap and full map with an ammo or fuel glyph instead of their own icon. A unit that supplies both gets the ammo glyph.");
+
         HudCallout = Bind(SettingSections.HudRunwayCallout, "ShowRunwayCallout", true, "Show runway callout", "Label the nearest runway end in the 3D view, for ATC calls.");
         HudGearDownOnly = Bind(SettingSections.HudRunwayCallout, "OnlyWithGearDown", false, "Only with gear down", "Show the callout only while the landing gear is down.");
         HudAirbaseName = Bind(SettingSections.HudRunwayCallout, "IncludeAirbaseName", true, "Include airbase name", "Prefix the callout with the abbreviated airbase name, e.g. NBSCLI RWY 27.");
@@ -86,6 +88,11 @@ internal sealed class ModSettings
         WeaponEta = Bind(SettingSections.HudFormationInfo, "ShowWeaponEta", true, "Show weapon ETA", "Left of your target on the HUD, show a selected bomb's fall time or an estimate of how long the selected missile would take to reach it if fired now (TOF ~23s), and beside your missiles in flight their time to impact (TTI 18s), one per missile type and target.");
         EstimatePrecision = Bind(SettingSections.HudFormationInfo, "EstimatePrecision", Hud.EstimatePrecision.WithinASecond, "Estimate precision", "How closely the missile time estimate (TOF, and the TTI it counts down from) is worked out. Perfect: closest, about 0.01 ms per frame. ±1 s (default): within about a second, about 0.004 ms. Rough: within about 1.5 s, about 0.002 ms. In the file: Perfect, WithinASecond, or Rough.",
             advanced: true, display: new ConfigurationManagerAttributes { CustomDrawer = DrawEstimatePrecision });
+
+        MarkAmmoSources = Bind(SettingSections.HudSupplySources, "MarkAmmoSources", true, "Mark ammo sources", "With the landing gear down, tag your side's ammo sources near you on the HUD with an ammo glyph, the distance and the ammunition the source holds, and ! when that won't cover a full rearm of your loadout as it is now.");
+        MarkFuelSources = Bind(SettingSections.HudSupplySources, "MarkFuelSources", true, "Mark fuel sources", "With the landing gear down, tag your side's fuel sources near you on the HUD with a fuel glyph and the distance. The game doesn't track how much fuel a source holds, so no amount shows.");
+        SupplyRangeKm = Bind(SettingSections.HudSupplySources, "RangeKm", SupplyPicker.DefaultRangeKm, "Range (km)", "Tag only sources within this distance.", new AcceptableValueRange<float>(1f, 10f));
+        SupplySourcesPerKind = Bind(SettingSections.HudSupplySources, "PerKind", SupplyPicker.DefaultPerKind, "Sources per kind", "Most tags of each kind, nearest first: 2 tags the two nearest ammo sources and the two nearest fuel sources. Sources bunched together on screen, like trucks outside a depot, share one tag with a count (x3).", new AcceptableValueRange<int>(1, 5));
 
         ShowMapTools = Bind(SettingSections.MapToolsGeneral, "ShowTools", true, "Show map tools", "Show the Tools button on the full map and everything drawn with it. Off hides both; drawings come back when it's on again, until you leave the mission.");
         MapToolShowOnMinimap = Bind(SettingSections.MapToolsGeneral, "ShowOnMinimap", true, "Show on minimap", "Show drawings on the minimap as well as the full map. Off keeps the minimap clear; the full map and the 3D labels still show them.");
@@ -193,6 +200,12 @@ internal sealed class ModSettings
     public ConfigEntry<Color> BaseMapColor { get; }
     public ConfigEntry<bool> Greyscale { get; }
     public ConfigEntry<Color> GridColor { get; }
+
+    public ConfigEntry<bool> SupplyMapGlyphs { get; }
+    public ConfigEntry<bool> MarkAmmoSources { get; }
+    public ConfigEntry<bool> MarkFuelSources { get; }
+    public ConfigEntry<float> SupplyRangeKm { get; }
+    public ConfigEntry<int> SupplySourcesPerKind { get; }
 
     public ConfigEntry<bool> MapRunways { get; }
     public ConfigEntry<Color> RunwayColor { get; }
