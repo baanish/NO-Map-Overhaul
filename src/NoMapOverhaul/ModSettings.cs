@@ -101,6 +101,16 @@ internal sealed class ModSettings
         MapToolUnits = Bind(SettingSections.MapToolsGeneral, "DistanceUnits", UnitsSetting.Game, "Distance units", "Units for distances the tools show. Game setting follows the game: kilometres for metric, nautical miles for imperial.");
         MapToolMenuScale = Bind(SettingSections.MapToolsGeneral, "MenuScale", 1f, "Menu scale", "Size of the full map's Tools menu, its colour picker and the drawing author label, text and layout together. 1 matches the game's HUD text, and 0.75 is the menu's earlier, smaller size.", new AcceptableValueRange<float>(MenuPlan.MinScale, MenuPlan.MaxScale));
 
+        MapToolBearingRangeShown = BindToolShown("ShowBearingRange", "Bearing/range");
+        MapToolCircleShown = BindToolShown("ShowCircle", "Circle");
+        MapToolTextShown = BindToolShown("ShowText", "Text");
+        MapToolPenShown = BindToolShown("ShowPen", "Pen");
+        MapToolWaypointShown = BindToolShown("ShowWaypoint", "Waypoint");
+        MapToolEraserShown = BindToolShown("ShowEraser", "Eraser");
+        MapToolRecolorShown = BindToolShown("ShowRecolor", "Recolour");
+        MapToolTrackShown = BindToolShown("ShowTrack", "Track");
+        MapToolRunwayShown = BindToolShown("ShowRunway", "Runway");
+
         MapSharingEnabled = Bind(SettingSections.MapToolsSharing, "Enabled", false, "Share drawings", "Managed by Channels in the full map's Tools menu. Off stops sending and receiving drawings.", display: new ConfigurationManagerAttributes { Browsable = false });
         MapBroadcastChannels = Bind(SettingSections.MapToolsSharing, "BroadcastChannels", string.Empty, "Broadcast channels", "Managed by Channels in the full map's Tools menu. Comma-separated channels where you send, receive and collaborate, up to 10. Empty keeps your drawings local. Channel keys choose the channel for new drawings, defaulting to Shift+1 to Shift+9 and Shift+0. Rebind them in F1.", display: new ConfigurationManagerAttributes { Browsable = false });
         MapBlockedPlayers = Bind(SettingSections.MapToolsSharing, "BlockedPlayers", string.Empty, "Blocked players", "Managed by Block and Unblock under Players in the full map's Tools menu. Comma-separated Steam IDs of players whose shared drawings, tracks, runway picks and emergencies you don't see. They aren't told.", display: new ConfigurationManagerAttributes { Browsable = false });
@@ -303,6 +313,16 @@ internal sealed class ModSettings
     public ConfigEntry<KeyboardShortcut> MapToolRunwayKey { get; }
     public ConfigEntry<KeyboardShortcut>[] MapChannelKeys { get; }
 
+    public ConfigEntry<bool> MapToolBearingRangeShown { get; }
+    public ConfigEntry<bool> MapToolCircleShown { get; }
+    public ConfigEntry<bool> MapToolTextShown { get; }
+    public ConfigEntry<bool> MapToolPenShown { get; }
+    public ConfigEntry<bool> MapToolWaypointShown { get; }
+    public ConfigEntry<bool> MapToolEraserShown { get; }
+    public ConfigEntry<bool> MapToolRecolorShown { get; }
+    public ConfigEntry<bool> MapToolTrackShown { get; }
+    public ConfigEntry<bool> MapToolRunwayShown { get; }
+
     public ConfigEntry<float> MapToolWaypointReachKm { get; }
     public ConfigEntry<float> MapToolWaypointPassedKm { get; }
 
@@ -360,4 +380,9 @@ internal sealed class ModSettings
     private ConfigEntry<KeyboardShortcut> BindToolKey(string key, string tool, KeyCode defaultKey) =>
         Bind(SettingSections.MapToolsKeysAndLimits, key, new KeyboardShortcut(defaultKey), tool + " key",
             $"Pick the {tool} tool while the full map is open, opening the tools menu if it's closed.", advanced: true);
+
+    /// <summary>Whether one map tool has a cell in the Tools menu; see <see cref="MenuPlan.ShownTools"/>.</summary>
+    private ConfigEntry<bool> BindToolShown(string key, string tool) =>
+        Bind(SettingSections.MapToolsInMenu, key, true, tool,
+            $"Show the {tool} tool in the full map's Tools menu. Off takes it out of the menu and its key does nothing; what you already drew with it stays on the map and is still shared. With every tool off, the menu keeps Bearing/range.");
 }

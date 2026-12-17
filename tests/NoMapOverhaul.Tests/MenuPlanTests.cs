@@ -28,6 +28,10 @@ internal static class MenuPlanTests
         ("up to 1.25 the tallest column stays on a 16:9 screen", TallestColumnFitsUpTo125),
         ("the panel outline follows its shape", Outlines),
         ("the tool, action and swatch cells sit on their grid", Cells),
+        ("the tool grid takes the rows its tools need, one to four", ToolRows),
+        ("hidden tools leave no gaps and the first tool stays when all are hidden", ShownTools),
+        ("the Tools button opens on the last tool while it is shown", OpeningTool),
+        ("a hidden or click-only tool's key picks nothing", KeyedTool),
         ("the band's name takes the room before the sharing label", BandShort),
         ("the band's name wraps to two lines past the step buttons", BandTwoLines),
         ("with no hint or buttons the body starts at 282", MainMinimal),
@@ -184,7 +188,7 @@ internal static class MenuPlanTests
         var status = "Broadcast: flight. Waiting for a Steam team session.";
         var names = Channels("a-very-long-channel-name-number-one", "a-very-long-channel-name-number-two",
             "a-very-long-channel-name-number-three");
-        var plan = MenuPlan.Body(hint, new[] { "Slot 1", "Slot 2", "Slot 3" }, status, names, names, Measure);
+        var plan = MenuPlan.Body(3, hint, new[] { "Slot 1", "Slot 2", "Slot 3" }, status, names, names, Measure);
         Expect(plan.Hint.Count == 5, $"expected five hint lines, got {plan.Hint.Count}");
         Expect(plan.Options[^1].Y > plan.Options[0].Y, "expected two rows of options");
         Expect(plan.Status.Count == 2, $"expected two status lines, got {plan.Status.Count}");
@@ -232,9 +236,53 @@ internal static class MenuPlanTests
         ExpectBox(MenuPlan.ToolCell(0), -282f, 54f, 64f, 34f, "first tool");
         ExpectBox(MenuPlan.ToolCell(4), -218f, 88f, 64f, 34f, "fifth tool");
         ExpectBox(MenuPlan.ToolCell(8), -154f, 122f, 64f, 34f, "ninth tool");
-        ExpectBox(MenuPlan.ActionCell(2), -154f, 164f, 64f, 32f, "clear");
-        ExpectBox(MenuPlan.SwatchCell(1, 6), -150f, 228f, 22f, 22f, "last custom swatch");
+        ExpectBox(MenuPlan.ActionCell(2, 3), -154f, 164f, 64f, 32f, "clear");
+        ExpectBox(MenuPlan.SwatchCell(1, 6, 3), -150f, 228f, 22f, 22f, "last custom swatch");
     }
+
+    private static void ToolRows()
+    {
+        foreach (var (tools, rows) in new[] { (0, 1), (1, 1), (3, 1), (4, 2), (7, 3), (9, 3), (10, 4), (12, 4) })
+        {
+            Expect(MenuPlan.ToolRows(tools) == rows, $"expected {rows} rows for {tools} tools, got {MenuPlan.ToolRows(tools)}");
+        }
+
+        ExpectBox(MenuPlan.ToolCell(11), -154f, 156f, 64f, 34f, "twelfth tool");
+        ExpectBox(MenuPlan.ActionCell(0, 4), -282f, 198f, 64f, 32f, "undo under four rows");
+        ExpectBox(MenuPlan.SwatchCell(0, 0, 2), -282f, 172f, 22f, 22f, "first swatch under two rows");
+        ExpectNear(MenuPlan.ToolNameY(4), 296f, "tool name under four rows");
+        var four = MenuPlan.Body(4, string.Empty, Array.Empty<string>(), string.Empty, Array.Empty<string>(), Array.Empty<string>(), Measure);
+        ExpectNear(four.SharingTop, 316f, "sharing top under four rows");
+        var two = MenuPlan.Body(2, string.Empty, Array.Empty<string>(), string.Empty, Array.Empty<string>(), Array.Empty<string>(), Measure);
+        ExpectNear(two.SharingTop, 248f, "sharing top under two rows");
+    }
+
+    private static void ShownTools()
+    {
+        ExpectInts(MenuPlan.ShownTools(new[] { true, false, true, false, true }), new[] { 0, 2, 4 }, "two hidden");
+        ExpectInts(MenuPlan.ShownTools(new[] { false, false, false }), new[] { 0 }, "all hidden");
+        ExpectInts(MenuPlan.ShownTools(Enumerable.Repeat(true, 14).ToArray()), Enumerable.Range(0, MenuPlan.ToolSlots).ToArray(), "more than the grid holds");
+    }
+
+    private static void OpeningTool()
+    {
+        Expect(MenuPlan.OpeningTool(new[] { 0, 2, 4 }, 2) == 2, "a shown last tool opens");
+        Expect(MenuPlan.OpeningTool(new[] { 0, 2, 4 }, 1) == 0, "a hidden last tool opens the first shown");
+        Expect(MenuPlan.OpeningTool(new[] { 3, 5 }, 0) == 3, "a hidden first tool opens the first shown");
+    }
+
+    /// <summary>Tool 1 is hidden and shares tool 2's key; tool 3 is click-only, so its key is never down.</summary>
+    private static void KeyedTool()
+    {
+        var shown = new[] { 0, 2, 3 };
+        Expect(MenuPlan.KeyedTool(shown, tool => tool == 1) == -1, "a hidden tool's key picks nothing");
+        Expect(MenuPlan.KeyedTool(shown, tool => tool == 1 || tool == 2) == 2, "a key shared with a hidden tool picks the shown one");
+        Expect(MenuPlan.KeyedTool(shown, _ => false) == -1, "no key down picks nothing");
+        Expect(MenuPlan.KeyedTool(shown, tool => tool == 0) == 0, "a shown tool's key picks it");
+    }
+
+    private static void ExpectInts(IReadOnlyList<int> actual, IReadOnlyList<int> expected, string what) =>
+        Expect(actual.SequenceEqual(expected), $"{what}: expected {string.Join(",", expected)}, got {string.Join(",", actual)}");
 
     private static void BandShort()
     {
@@ -264,7 +312,7 @@ internal static class MenuPlanTests
         })
         {
             var status = MenuPlan.WithVersionWarning("Broadcast: viper. " + connection, 1);
-            var plan = MenuPlan.Body("Click the map to measure from.", Array.Empty<string>(), status,
+            var plan = MenuPlan.Body(3, "Click the map to measure from.", Array.Empty<string>(), status,
                 Channels("viper"), Channels("guard"), Measure, new[] { Row(1, "Goose") });
             var visible = string.Join(" ", plan.Status.Select(line => line.Text));
             Expect(visible.StartsWith("1 teammate(s) on another mod version. Broadcast: viper. " + shown, StringComparison.Ordinal), visible);
@@ -274,7 +322,7 @@ internal static class MenuPlanTests
 
     private static void MainMinimal()
     {
-        var plan = MenuPlan.Body(string.Empty, Array.Empty<string>(), "Sharing with 3 teammates.", Channels("viper", "flight", "squadron"),
+        var plan = MenuPlan.Body(3, string.Empty, Array.Empty<string>(), "Sharing with 3 teammates.", Channels("viper", "flight", "squadron"),
             Channels("guard"), Measure);
         Expect(plan.Hint.Count == 0, $"expected no hint lines, got {plan.Hint.Count}");
         Expect(plan.Options.Count == 0, "expected no options");
@@ -300,7 +348,7 @@ internal static class MenuPlanTests
     private static void MainButtons()
     {
         var options = new[] { "Flip", "Slot 1", "Slot 2", "Slot 3", "Slot 4", "Clear target" };
-        var plan = MenuPlan.Body("Click the map to add points, then press Finish to close.", options, string.Empty,
+        var plan = MenuPlan.Body(3, "Click the map to add points, then press Finish to close.", options, string.Empty,
             Array.Empty<string>(), Array.Empty<string>(), Measure);
         Expect(plan.Hint.Count == 3, $"expected three hint lines, got {plan.Hint.Count}");
         ExpectLine(plan.Hint[0], "Click the map to add", -282f, 282f, 13f, false, "first hint");
@@ -320,7 +368,7 @@ internal static class MenuPlanTests
     private static void MainManyChannels()
     {
         var broadcast = Channels("viper", "flight", "squadron", "raven", "hawk", "osprey", "talon", "kestrel", "merlin", "harrier");
-        var plan = MenuPlan.Body(string.Empty, Array.Empty<string>(), string.Empty, broadcast, Array.Empty<string>(), Measure);
+        var plan = MenuPlan.Body(3, string.Empty, Array.Empty<string>(), string.Empty, broadcast, Array.Empty<string>(), Measure);
         ExpectNear(plan.BroadcastLabelY, 338f, "broadcast label");
         Expect(plan.Broadcast.Count == 3, $"expected three broadcast lines, got {plan.Broadcast.Count}");
         ExpectLine(plan.Broadcast[0], "viper", -282f, 351f, 13f, false, "first name");
@@ -338,7 +386,7 @@ internal static class MenuPlanTests
 
     private static void MainRoster()
     {
-        var plan = MenuPlan.Body(string.Empty, Array.Empty<string>(), "Sharing with 3 teammates.", Channels("viper", "flight", "squadron"),
+        var plan = MenuPlan.Body(3, string.Empty, Array.Empty<string>(), "Sharing with 3 teammates.", Channels("viper", "flight", "squadron"),
             Channels("guard"), Measure, new[] { Row(1, "Goose"), Row(2, "Hollywood-and-Goose-Forever", true) });
         ExpectNear(plan.RosterLabelY, 352f, "players label");
         ExpectText(plan.RosterPage, string.Empty);
@@ -354,13 +402,13 @@ internal static class MenuPlanTests
         ExpectNear(plan.AtcTop, 533f, "ATC mode row");
         ExpectNear(plan.Bottom, 581f, "bottom");
 
-        var nobody = MenuPlan.Body(string.Empty, Array.Empty<string>(), "Sharing with 3 teammates.", Channels("viper", "flight", "squadron"),
+        var nobody = MenuPlan.Body(3, string.Empty, Array.Empty<string>(), "Sharing with 3 teammates.", Channels("viper", "flight", "squadron"),
             Channels("guard"), Measure, Array.Empty<RosterRow>());
         Expect(nobody.Roster.Count == 0 && nobody.RosterNone.Count == 1, "expected only the none line");
         ExpectLine(nobody.RosterNone[0], "none", -282f, 365f, 13f, false, "nobody");
         ExpectNear(nobody.BroadcastLabelY, 386f, "broadcast label with nobody");
 
-        var off = MenuPlan.Body(string.Empty, Array.Empty<string>(), "Sharing with 3 teammates.", Channels("viper", "flight", "squadron"),
+        var off = MenuPlan.Body(3, string.Empty, Array.Empty<string>(), "Sharing with 3 teammates.", Channels("viper", "flight", "squadron"),
             Channels("guard"), Measure);
         Expect(off.RosterLabelY < 0f && off.Roster.Count == 0 && off.RosterNone.Count == 0, "expected no roster with sharing off");
         ExpectNear(off.BroadcastLabelY, 352f, "broadcast label with the roster off");
@@ -369,7 +417,7 @@ internal static class MenuPlanTests
     private static void MainRosterPages()
     {
         var rows = Enumerable.Range(1, 7).Select(i => Row((ulong)i, "Player" + i)).ToArray();
-        var first = MenuPlan.Body(string.Empty, Array.Empty<string>(), "Sharing with 7 teammates.", Channels("viper"), Channels("guard"),
+        var first = MenuPlan.Body(3, string.Empty, Array.Empty<string>(), "Sharing with 7 teammates.", Channels("viper"), Channels("guard"),
             Measure, rows);
         ExpectText(first.RosterPage, "1/2");
         ExpectNear(first.PagerY, 352f, "pager");
@@ -377,7 +425,7 @@ internal static class MenuPlanTests
         Expect(first.Roster.Count == 6, $"expected a full page, got {first.Roster.Count}");
         ExpectNear(first.Roster[0].Name.Y, 377f, "first name under the pager");
 
-        var second = MenuPlan.Body(string.Empty, Array.Empty<string>(), "Sharing with 7 teammates.", Channels("viper"), Channels("guard"),
+        var second = MenuPlan.Body(3, string.Empty, Array.Empty<string>(), "Sharing with 7 teammates.", Channels("viper"), Channels("guard"),
             Measure, rows, 1);
         ExpectText(second.RosterPage, "2/2");
         Expect(second.Roster.Count == 1, $"expected the last row alone, got {second.Roster.Count}");
