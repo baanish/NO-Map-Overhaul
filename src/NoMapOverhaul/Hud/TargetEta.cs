@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using NoMapOverhaul.Diagnostics;
 using System.Reflection;
 using HarmonyLib;
+using NuclearOption.PhysicalHUD;
 using TMPro;
 using UnityEngine;
 
@@ -16,7 +17,8 @@ namespace NoMapOverhaul.Hud;
 /// target whose tracked position is within 20 m (<c>TargetScreenUI</c>, <c>FactionHQ.IsTargetPositionAccurate</c>), and
 /// the ETA asks that and that the side is spotting it now (<c>FactionHQ.IsTargetBeingTracked</c>). Otherwise, a ground
 /// target, a stale or lost track, or several targets, it reads a dash. The text is a child of the game's readout, so it
-/// moves with it, in its font, size and colour. On the left, a single target gets the selected bomb's fall time
+/// moves with it, in its font, size and colour; on the game's 3D HUD that readout is <c>PhysicalHMDCenter.targetInfo</c>,
+/// and the texts are 3D ones beside it (<see cref="PhysicalHud"/>). On the left, a single target gets the selected bomb's fall time
 /// (<c>HUDBombingState</c>) while tracked live, or the selected missile's estimate (<see cref="MissileEta"/>), which stays
 /// after a shot; each missile in flight shows its own time by its icon (<see cref="InFlightLabels"/>).
 /// </summary>
@@ -27,16 +29,20 @@ internal sealed class TargetEta
     /// <summary>From the marker's centre to either text's near edge, in the HUD canvas's units.</summary>
     private const float BesideMarker = 40f;
 
+    /// <summary><see cref="BesideMarker"/> on the 3D HUD, in its layer's units: the same share of the screen.</summary>
+    private const float BesideMarkerPhysical = 4f;
+
     /// <summary>The accuracy the target screen asks of a tracked position before it shows the target's closure.</summary>
     private const float AccurateWithinMeters = 20f;
 
     private static readonly FieldInfo? LabelField = AccessTools.DeclaredField(typeof(CombatHUD), "targetInfo");
+    private static readonly FieldInfo? PhysicalLabelField = AccessTools.DeclaredField(typeof(PhysicalHMDCenter), "targetInfo");
 
     private readonly ModSettings _settings;
     private CombatHUD? _hud;
-    private TextMeshProUGUI? _label;
-    private TextMeshProUGUI? _eta;
-    private TextMeshProUGUI? _weaponEta;
+    private TMP_Text? _label;
+    private TMP_Text? _eta;
+    private TMP_Text? _weaponEta;
     private Unit? _shownTarget;
     private WeaponStation? _shownStation;
     private int _targetCount;
@@ -53,7 +59,7 @@ internal sealed class TargetEta
     }
 
     /// <summary>False when this game version renamed the target readout's field: no target ETA.</summary>
-    public static bool FieldFound => LabelField is not null;
+    public static bool FieldFound => PhysicalHud.Active ? PhysicalLabelField is not null : LabelField is not null;
 
     public void Update()
     {
@@ -144,7 +150,7 @@ internal sealed class TargetEta
         return _missileEta.Seconds is { } seconds ? WeaponReadout.Estimate(seconds) : "";
     }
 
-    private void SetLine(TextMeshProUGUI text, string line)
+    private void SetLine(TMP_Text text, string line)
     {
         text.enabled = line.Length != 0;
         if (text.enabled)
@@ -196,7 +202,10 @@ internal sealed class TargetEta
         }
 
         Reset();
-        if (LabelField!.GetValue(hud) is not TextMeshProUGUI label)
+        var label = PhysicalHud.Active
+            ? SceneSingleton<PhysicalHMDCenter>.i is { } hmd ? PhysicalLabelField!.GetValue(hmd) as TMP_Text : null
+            : LabelField!.GetValue(hud) as TMP_Text;
+        if (label == null)
         {
             return false;
         }
@@ -208,8 +217,16 @@ internal sealed class TargetEta
         return true;
     }
 
-    private static TextMeshProUGUI BesideMarkerText(string name, TextMeshProUGUI label, bool left)
+    private static TMP_Text BesideMarkerText(string name, TMP_Text label, bool left)
     {
+        if (label is TextMeshPro physical)
+        {
+            var text3d = PhysicalHud.NewText(name, physical, label.transform, new Vector2(left ? 1f : 0f, 0.5f),
+                left ? TextAlignmentOptions.MidlineRight : TextAlignmentOptions.MidlineLeft);
+            text3d.rectTransform.localPosition = new Vector3(left ? -BesideMarkerPhysical : BesideMarkerPhysical, 0f, 0f);
+            return text3d;
+        }
+
         var rect = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
         rect.SetParent(label.transform, false);
         rect.pivot = new Vector2(left ? 1f : 0f, 0.5f);

@@ -253,7 +253,7 @@ public sealed class Plugin : BaseUnityPlugin
                 ModTimings.Stop(ModSection.MissileEstimate, missile);
                 _targetEta.Update();
                 var supply = ModTimings.Start();
-                _supplyTags.Update(_hudCallout.HudStyle);
+                _supplyTags.Update(_hudCallout.HudStyle, PhysicalHud.Active ? _hudCallout.PhysicalHudStyle : null);
                 ModTimings.Stop(ModSection.SupplySources, supply);
                 _wind.Update();
                 _mapTools.Update(_hudCallout.HudStyle);

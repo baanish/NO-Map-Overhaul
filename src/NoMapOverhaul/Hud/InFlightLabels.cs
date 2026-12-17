@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using NuclearOption.PhysicalHUD;
 using TMPro;
 using UnityEngine;
 
@@ -15,7 +16,8 @@ namespace NoMapOverhaul.Hud;
 /// missile (<c>CombatHUD.TryGetMarker</c>); the label is a sibling on the same layer, moved to it every frame and shown
 /// only while the icon is, stacked a line down where missiles close together would put labels on top of each other
 /// (<see cref="WeaponReadout.StackLabels"/>), in the target readout's font, colour and on-screen size (that layer is scaled differently, so
-/// the font size is scaled to match).
+/// the font size is scaled to match). On the game's 3D HUD the icon is its marker on the head-mounted layer
+/// (<c>PhysicalHUDMarkerManager.TryGetMarker</c>) and the label a 3D text on that layer (<see cref="PhysicalHud"/>).
 /// </summary>
 internal sealed class InFlightLabels
 {
@@ -33,7 +35,7 @@ internal sealed class InFlightLabels
     private static readonly Comparison<Flying> NewestFirst = (a, b) => b.LaunchedAt.CompareTo(a.LaunchedAt);
 
     private readonly MissileEta _missileEta;
-    private readonly List<TextMeshProUGUI?> _texts = new();
+    private readonly List<TMP_Text?> _texts = new();
     private readonly List<Missile?> _missiles = new();
     private readonly List<Flying> _flying = new();
     private readonly List<(WeaponInfo Type, Unit Target, float Seconds)> _pairs = new();
@@ -75,8 +77,9 @@ internal sealed class InFlightLabels
         public float Seconds { get; }
     }
 
-    public void Update(CombatHUD hud, TextMeshProUGUI style)
+    public void Update(CombatHUD hud, TMP_Text style)
     {
+        var unit = style is TextMeshPro ? PhysicalHud.UnitsPerCanvasUnit : 1f;
         if (Time.unscaledTime >= _nextRefreshTime)
         {
             _nextRefreshTime = Time.unscaledTime + RefreshSeconds;
@@ -95,7 +98,7 @@ internal sealed class InFlightLabels
                 continue;
             }
 
-            if (missile == null || missile.disabled || !hud.TryGetMarker(missile, out var marker) || marker.image == null || !marker.image.enabled)
+            if (missile == null || missile.disabled || !TryGetIcon(hud, missile, style, out _, out var anchor))
             {
                 if (text.enabled)
                 {
@@ -105,9 +108,8 @@ internal sealed class InFlightLabels
                 continue;
             }
 
-            var anchor = marker.image.rectTransform.localPosition;
             _shown.Add(i);
-            _anchors.Add(new System.Numerics.Vector2(anchor.x + BesideIcon, anchor.y));
+            _anchors.Add(new System.Numerics.Vector2(anchor.x + BesideIcon * unit, anchor.y));
             _sizes.Add(_textSizes[i]);
         }
 
@@ -118,7 +120,7 @@ internal sealed class InFlightLabels
             var text = _texts[slot]!;
             var spot = _placed[i];
             var last = _textSpots[slot];
-            if (!text.enabled || MathF.Abs(spot.X - last.X) >= StillWithin || MathF.Abs(spot.Y - last.Y) >= StillWithin)
+            if (!text.enabled || MathF.Abs(spot.X - last.X) >= StillWithin * unit || MathF.Abs(spot.Y - last.Y) >= StillWithin * unit)
             {
                 text.rectTransform.localPosition = new Vector3(spot.X, spot.Y, 0f);
                 _textSpots[slot] = spot;
@@ -131,7 +133,33 @@ internal sealed class InFlightLabels
         }
     }
 
-    private void Refresh(CombatHUD hud, TextMeshProUGUI style)
+    /// <summary>The layer the missile's HUD icon is on and the icon's place on it, while the icon shows.</summary>
+    private static bool TryGetIcon(CombatHUD hud, Missile missile, TMP_Text style, out Transform layer, out Vector3 at)
+    {
+        if (style is TextMeshPro)
+        {
+            var camera = SceneSingleton<CameraStateManager>.i?.mainCamera;
+            var physicalLayer = PhysicalHud.Layer;
+            if (camera != null && physicalLayer != null && PhysicalHUDMarkerManager.i is { } markers && markers.TryGetMarker(missile, out var physical))
+            {
+                layer = physicalLayer;
+                at = PhysicalHud.FromScreen(camera, physical.screenPos);
+                return true;
+            }
+        }
+        else if (hud.TryGetMarker(missile, out var marker) && marker.image != null && marker.image.enabled)
+        {
+            layer = marker.image.rectTransform.parent;
+            at = marker.image.rectTransform.localPosition;
+            return true;
+        }
+
+        layer = null!;
+        at = default;
+        return false;
+    }
+
+    private void Refresh(CombatHUD hud, TMP_Text style)
     {
         var own = hud.aircraft;
         var hq = own != null ? own.NetworkHQ : null;
@@ -142,7 +170,7 @@ internal sealed class InFlightLabels
             if (units[i] is not Missile missile || missile.owner != own || missile.disabled || missile.GetWeaponInfo() is not { } info ||
                 !UnitRegistry.TryGetUnit(missile.targetID, out var target) ||
                 WeaponReadout.NeedsLiveTrack(WeaponTimer.Missile, missileInFlight: true) && !hq.IsTargetBeingTracked(target) ||
-                !hq.TryGetKnownPosition(target, out var known) || !hud.TryGetMarker(missile, out var marker) || marker.image == null)
+                !hq.TryGetKnownPosition(target, out var known) || !TryGetIcon(hud, missile, style, out var layer, out _))
             {
                 continue;
             }
@@ -152,7 +180,7 @@ internal sealed class InFlightLabels
             var position = missile.GlobalPosition();
             var speed = Vector3.Dot(missile.rb.linearVelocity, FastMath.NormalizedDirection(position, known));
             var mapSeconds = FastMath.Distance(position, known) / Mathf.Max(speed, 0.1f);
-            _flying.Add(new Flying(missile, info, target, marker.image.rectTransform.parent, launchedAt, WeaponReadout.InFlightSeconds(predicted, now - launchedAt, mapSeconds)));
+            _flying.Add(new Flying(missile, info, target, layer, launchedAt, WeaponReadout.InFlightSeconds(predicted, now - launchedAt, mapSeconds)));
         }
 
         _flying.Sort(NewestFirst);
@@ -202,7 +230,7 @@ internal sealed class InFlightLabels
                 _textSeconds[slot] = seconds;
                 if (measure)
                 {
-                    _textSizes[slot] = new System.Numerics.Vector2(text.preferredWidth, fontSize);
+                    _textSizes[slot] = new System.Numerics.Vector2(text.preferredWidth, text is TextMeshPro ? fontSize * PhysicalHud.UnitsPerPoint : fontSize);
                 }
             }
 
@@ -248,8 +276,13 @@ internal sealed class InFlightLabels
         _nextRefreshTime = 0f;
     }
 
-    private static TextMeshProUGUI NewText(Transform layer, TextMeshProUGUI style)
+    private static TMP_Text NewText(Transform layer, TMP_Text style)
     {
+        if (style is TextMeshPro physical)
+        {
+            return PhysicalHud.NewText("BaanishMissileTti", physical, layer, new Vector2(0f, 0.5f), TextAlignmentOptions.MidlineLeft);
+        }
+
         var rect = new GameObject("BaanishMissileTti", typeof(RectTransform)).GetComponent<RectTransform>();
         rect.SetParent(layer, false);
         rect.pivot = new Vector2(0f, 0.5f);
