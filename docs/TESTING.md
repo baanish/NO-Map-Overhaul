@@ -151,6 +151,17 @@ On game build 26327221, a pilot picked Agrapol with `9`, ejected and spawned in 
 
 On the ground, refuelling and rearming each cleared a selection on the same aircraft. In 0.7.0 both left it set.
 
+## In-game checks on Nuclear Option 0.35
+
+NO-Agentic-Framework ran these on 2026-12-17, game build 27462665, in single player at 3840x2160. They add evidence, but the owner's own check of how things look still decides.
+
+- **Loading.** 0.7.3 stopped at startup on 0.35, because the full map's change event moved from the map class onto the map itself. With the fix the mod loaded in free flight and in Escalation, and the logs had no errors from it.
+- **Map tool keys.** With the full map open, keys `1` to `9` each picked their tool, read from the hint the tools menu showed. `H` closed and reopened the menu. With Broadcast `alpha,bravo`, `Shift+2` and `Shift+1` moved the band to `2/2` and `1/2`. With Pen picked, a drag with Shift held drew one straight line, and `Z` and `Y` undid and redid it.
+- **Runway tool and the map.** In Escalation, a click on Sandrift 36's end targeted it: Flip, Slot and Clear showed and its pattern drew on the map. Runway numbers, airbase names with their supply glyphs, and the wind compass drew on the 0.35 map.
+- **HUD readouts.** 0.35 flies with a 3D HUD and has no way back to the canvas HUD. On this build the formation info, target ETA, weapon ETA, missile time to impact and runway callout don't show on it, and supply tags draw on the canvas above it.
+
+Not checked in game: Inverno Highlands' runways and painted numbers, and the C-75 Mercator and Q-4D Hammerhead in tracks and data blocks. In 0.35's data, every unit with the game's rearm or refuel part is still one the mod tags.
+
 ## In-game checks for the 0.7.0 release
 
 NO-Agentic-Framework ran these on 2026-12-11, game build 26327221, on the release's code. Each fix ran before and after, in single player, in two game instances on one PC, or in a Steam session between two PCs. They add evidence, but the owner's own check of how things look still decides.
