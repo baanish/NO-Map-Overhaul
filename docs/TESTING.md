@@ -176,6 +176,15 @@ Run on 2026-12-17, game build 27462665, in single player at 3840x2160, with no e
 
 - **Weapon ETA.** In a two-instance session at 1920x1080, a CI-22 at 5.2 km showed `ETA 0:29` above the game's label and `TOF ~8s` below its range. That target sat beside the missile range scale, so `TOF` crossed the game's `TGT` pointer.
 
+- **Cost.** The same single-player flight as the 0.35 cost check, the same build twice, with formation info, target ETA and weapon ETA first on (the defaults) and then all three off:
+
+  | State | Mod per frame, average | Worst frame | Missile estimate, average / worst | In-flight labels, average / worst | Allocated per frame |
+  | --- | --- | --- | --- | --- | --- |
+  | All three on | 0.077 ms | 0.59 ms | 0.002 / 0.10 ms | 0.003 / 0.04 ms | 0 to 0.7 KB |
+  | All three off | 0.069 ms | 0.62 ms | 0.001 / 0.00 ms | 0.000 / 0.00 ms | 0.1 to 0.4 KB |
+
+  The three readouts cost about 0.008 ms per frame together, and off they cost nothing measurable. The worst frames came from the runway and map paths in both states. Per frame on the 3D HUD, only while the HUD is active and the feature is on: target ETA and weapon ETA place their texts above and below the game's readout on the 0.25 s refresh, not every frame; formation info reads the HUD's hovered friendly through a field reference; each missile in flight gets one marker lookup and one screen-to-HUD projection; each visible supply tag gets one projection and a colour set through the game's shared property block; the runway callout keeps its 3D text once made. None of these allocates. Searches of the HUD's objects (`GetComponentInChildren`) run only when a text is first made, or while the cockpit is still booting.
+
 Not checked in game: `BOMB`.
 
 ## In-game checks for the 0.7.0 release
