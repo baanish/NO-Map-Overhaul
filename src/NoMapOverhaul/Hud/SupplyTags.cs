@@ -250,7 +250,7 @@ internal sealed class SupplyTags
         text.name = "BaanishSupplyTag";
         text.raycastTarget = false;
         text.richText = false;
-        text.enableWordWrapping = false;
+        text.textWrappingMode = TextWrappingModes.NoWrap;
         text.overflowMode = TextOverflowModes.Overflow;
         text.alignment = TextAlignmentOptions.MidlineLeft;
         text.rectTransform.pivot = new Vector2(0f, 0.5f);

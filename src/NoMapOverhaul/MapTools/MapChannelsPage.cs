@@ -62,7 +62,7 @@ internal sealed class MapChannelsPage
         var instructions = NewText(_root,
             "Comma-separated, max 10. Letters, digits, spaces, dots, underscores and hyphens, up to 32 characters each.",
             11f, Dim);
-        instructions.enableWordWrapping = true;
+        instructions.textWrappingMode = TextWrappingModes.Normal;
         instructions.alignment = TextAlignmentOptions.TopLeft;
         Box(instructions.rectTransform, 8f, 132f, 192f, 70f);
 
@@ -74,14 +74,14 @@ internal sealed class MapChannelsPage
         Box(_sharing.Rect, 8f, 208f, 140f, 28f);
 
         _status = NewText(_root, string.Empty, 11f, Hint);
-        _status.enableWordWrapping = true;
+        _status.textWrappingMode = TextWrappingModes.Normal;
         _status.alignment = TextAlignmentOptions.TopLeft;
         Box(_status.rectTransform, 8f, 244f, 192f, 42f);
 
         var pilotInfo = NewText(_root,
             "With sharing on, emergencies go to every paired teammate and runway picks to teammates in ATC mode, even with no channels.",
             11f, Hint);
-        pilotInfo.enableWordWrapping = true;
+        pilotInfo.textWrappingMode = TextWrappingModes.Normal;
         pilotInfo.alignment = TextAlignmentOptions.TopLeft;
         Box(pilotInfo.rectTransform, 8f, 300f, 192f, 78f);
 
@@ -268,7 +268,7 @@ internal sealed class MapChannelsPage
         var label = NewRect("Text", parent).gameObject.AddComponent<TextMeshProUGUI>();
         label.raycastTarget = false;
         label.richText = false;
-        label.enableWordWrapping = false;
+        label.textWrappingMode = TextWrappingModes.NoWrap;
         label.overflowMode = TextOverflowModes.Ellipsis;
         label.alignment = TextAlignmentOptions.MidlineLeft;
         label.fontSize = size;

@@ -52,9 +52,10 @@ internal static class MissileProfiles
                 FinArea = Get<float>(missile, "finArea"),
                 FoldingFins = Get<Array>(missile, "foldingFins").Length > 0,
                 SupersonicDrag = Get<float>(missile, "supersonicDrag"),
-                LinearDamping = body.drag,
-                AngularDamping = body.angularDrag,
-                MaxAngularSpeed = body.maxAngularVelocity,
+                LinearDamping = body.linearDamping,
+                AngularDamping = body.angularDamping,
+                // Missiles don't set their own limit, so each spawns with the project's. A prefab's body reads 0 here from game 0.35 on.
+                MaxAngularSpeed = Physics.defaultMaxAngularSpeed,
                 Gravity = body.useGravity ? -Physics.gravity.y : 0f,
                 Torque = Get<float>(missile, "torque"),
                 GLimit = Get<float>(missile, "gLimit"),

@@ -151,6 +151,22 @@ On game build 26327221, a pilot picked Agrapol with `9`, ejected and spawned in 
 
 On the ground, refuelling and rearming each cleared a selection on the same aircraft. In 0.7.0 both left it set.
 
+## In-game checks on Nuclear Option 0.35
+
+NO-Agentic-Framework ran these on 2026-12-17, game build 27462665, in single player at 3840x2160. They add evidence, but the owner's own check of how things look still decides.
+
+- **Loading.** 0.7.3 stopped at startup on 0.35, because the full map's change event moved from the map class onto the map itself. With the fix the mod loaded in free flight and in Escalation, and the logs had no errors from it.
+- **Map tool keys.** With the full map open, keys `1` to `9` each picked their tool, read from the hint the tools menu showed. `H` closed and reopened the menu. With Broadcast `alpha,bravo`, `Shift+2` and `Shift+1` moved the band to `2/2` and `1/2`. With Pen picked, a drag with Shift held drew one straight line, and `Z` and `Y` undid and redid it.
+- **Runway tool and the map.** In Escalation, a click on Sandrift 36's end targeted it: Flip, Slot and Clear showed and its pattern drew on the map. Runway numbers, airbase names with their supply glyphs, and the wind compass drew on the 0.35 map.
+- **HUD readouts.** 0.35 flies with a 3D HUD and has no way back to the canvas HUD. On this build the formation info, target ETA, weapon ETA, missile time to impact and runway callout don't show on it, and supply tags draw on the canvas above it.
+
+- **Map tools.** The first run after the load fix showed that every measurement, track block and note label failed to draw: 0.35's TextMeshPro keeps four texture coordinates per glyph vertex, where the label mesh kept two. With that fixed, in single player at 3840x2160: Pen drew a line, Bearing/range measured `046° 6.7nm` from the aircraft, Circle showed a friendly's tooltip on hover, Recolour turned a circle red and the Eraser removed it, Text placed `TANKER`, Waypoint drew a three-point route, and Track drew blocks for a KR-67, a `C-75 Mercator` and a `Q-4D Hammerhead` on the map and in the 3D view. Setting the base map amber and the grid cyan recoloured the map. The log had no errors from the mod.
+- **Sharing and ATC.** Two game instances on one PC, on the loopback build, both broadcasting `alpha`: a Pen line drawn on the host reached the client (`snapshot applied; seq=2; shapes=1`), and the host's menu listed the teammate. The ATC switch turned on the `ATC` badge and the status `ATC mode. Broadcast: alpha. Sharing with 1 teammate(s).` In ATC mode the host tracked the client's KR-67 inside 10 nm of Sandrift in the airbase's colour. With its left engine damaged, the client's game logged `Emergency PAN PAN active`, and the host's block for it read `PAN PAN`.
+- **Missile TOF.** The `TOF` guess before a shot was blank on 0.35, since a missile prefab's rigidbody reports a top spin rate of 0. With the game's default limit it read `TOF ~8s` for an IRM-S2 at 5.2 km.
+- **Cost.** Single player at 1920x1080 on a Core Ultra 9 laptop with integrated Arc graphics, about 40 fps: level flight with a missile selected, a friendly just ahead and a CI-22 targeted 6 km out, 50 s of the mod's 5 s performance lines. The mod took 0.074 ms per frame on average (0.069 to 0.082 ms per window), 1.49 ms in its worst frame, and allocated at most 0.7 KB per frame. The `TOF` estimate at the default precision cost 0.003 ms per frame on average and at most 0.10 ms in a frame, apart from a single 1.02 ms frame on the first estimate after the target was picked. For comparison, 0.34.6 measured 0.060 to 0.063 ms per frame before a launch, on a desktop in a different scenario.
+
+Not checked in game: Inverno Highlands' runways and painted numbers, Waypoint's 3D markers, and sharing over Steam between two PCs. In 0.35's data, every unit with the game's rearm or refuel part is still one the mod tags.
+
 ## In-game checks for the 0.7.0 release
 
 NO-Agentic-Framework ran these on 2026-12-11, game build 26327221, on the release's code. Each fix ran before and after, in single player, in two game instances on one PC, or in a Steam session between two PCs. They add evidence, but the owner's own check of how things look still decides.

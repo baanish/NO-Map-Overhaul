@@ -116,7 +116,7 @@ internal sealed class FormationHover
 
         _nextRefreshTime = Time.unscaledTime + RefreshSeconds;
         _refreshedAlly = ally;
-        var state = FormationReadout.Measure(Numerics(ally.GlobalPosition() - own.GlobalPosition()), Numerics(own.rb.velocity), Numerics(ally.rb.velocity));
+        var state = FormationReadout.Measure(Numerics(ally.GlobalPosition() - own.GlobalPosition()), Numerics(own.rb.linearVelocity), Numerics(ally.rb.linearVelocity));
         if (!FormationRange.Includes(state.RangeMeters, _settings.FormationRangeNm.Value))
         {
             SetShown(null);
@@ -309,7 +309,7 @@ internal sealed class FormationHover
         text.fontStyle = label.fontStyle;
         text.raycastTarget = false;
         text.richText = false;
-        text.enableWordWrapping = false;
+        text.textWrappingMode = TextWrappingModes.NoWrap;
         text.alignment = alignment;
         text.enabled = false;
         return text;

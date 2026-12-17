@@ -31,7 +31,7 @@ internal sealed class GlyphBatch : ModGraphic
 
     private Vector3[] _positions = Array.Empty<Vector3>();
     private Color32[] _colors = Array.Empty<Color32>();
-    private Vector2[] _uv0 = Array.Empty<Vector2>();
+    private Vector4[] _uv0 = Array.Empty<Vector4>();
     private Vector2[] _uv1 = Array.Empty<Vector2>();
     private Vector3[] _normals = Array.Empty<Vector3>();
     private Vector4[] _tangents = Array.Empty<Vector4>();
@@ -357,12 +357,12 @@ internal sealed class GlyphBatch : ModGraphic
         public readonly Vector3[] Positions;
         public readonly Vector3[] Normals;
         public readonly Vector4[] Tangents;
-        public readonly Vector2[] Uvs0;
+        public readonly Vector4[] Uvs0;
         public readonly Vector2[] Uvs1;
         public readonly int Corners;
         public readonly int Version;
 
-        public Typeset(Vector3[] positions, Vector3[] normals, Vector4[] tangents, Vector2[] uvs0, Vector2[] uvs1, int corners, int version)
+        public Typeset(Vector3[] positions, Vector3[] normals, Vector4[] tangents, Vector4[] uvs0, Vector2[] uvs1, int corners, int version)
         {
             Positions = positions;
             Normals = normals;

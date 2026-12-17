@@ -30,7 +30,7 @@ if ($gitStatus.Count -ne 0 -and -not $AllowDirty) {
 $version = [string]$projectXml.SelectSingleNode('/Project/PropertyGroup/Version').InnerText
 if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Invalid project version '$version'." }
 $gameVersion = [string]$projectXml.SelectSingleNode('/Project/PropertyGroup/GameVersion').InnerText
-if ($gameVersion -notmatch '^\d+\.\d+\.\d+$') { throw "Invalid project game version '$gameVersion'." }
+if ($gameVersion -notmatch '^\d+\.\d+(\.\d+)?$') { throw "Invalid project game version '$gameVersion'." }
 
 $pluginVersion = [regex]::Match([IO.File]::ReadAllText($pluginSource), 'const\s+string\s+PluginVersion\s*=\s*"(?<version>[^"]+)"')
 if (-not $pluginVersion.Success) { throw 'Plugin.PluginVersion was not found.' }
@@ -45,19 +45,20 @@ if (-not (Test-Path -LiteralPath (Join-Path $root "docs\release-notes\v$version.
 }
 
 $game = & (Join-Path $PSScriptRoot 'Find-NuclearOption.ps1') -GameDir $GameDir
-# Unity stores the game's Application.version in globalgamemanagers as a string with a 4-byte length before it. Taking
-# whole length-prefixed strings that start with x.y.z keeps a suffix such as -beta in the version; the only other one is
-# the Unity editor version, such as 2022.3.62f2.
+# Unity stores the game's Application.version in globalgamemanagers as a string with a 4-byte length before it: 0.34.6,
+# then 0.35 from Unity 6. Taking whole length-prefixed strings that start with 0.x or 0.x.y keeps a suffix such as -beta in
+# the version; the file's other version strings are the Unity editor version, such as 6000.3.28f1, and two platform
+# bundle versions of 1.0, so a game that reaches 1.0 needs this pattern looked at again.
 $gameSettings = Join-Path $game 'NuclearOption_Data\globalgamemanagers'
 if (-not (Test-Path -LiteralPath $gameSettings -PathType Leaf)) { throw "Cannot read the installed game version: $gameSettings is missing." }
 $gameSettingsBytes = [IO.File]::ReadAllBytes($gameSettings)
 $gameSettingsText = [Text.Encoding]::Latin1.GetString($gameSettingsBytes)
-$installedGameVersions = @([regex]::Matches($gameSettingsText, '(?<![\x21-\x7e])\d+\.\d+\.\d+') | Where-Object Index -ge 4 |
+$installedGameVersions = @([regex]::Matches($gameSettingsText, '(?<![\x21-\x7e])0\.\d+(\.\d+)?') | Where-Object Index -ge 4 |
     ForEach-Object {
         $length = [BitConverter]::ToInt32($gameSettingsBytes, $_.Index - 4)
         if ($length -ge $_.Length -and $_.Index + $length -le $gameSettingsText.Length) { $gameSettingsText.Substring($_.Index, $length) }
     } |
-    Where-Object { $_ -match '^\d+\.\d+\.\d+[\x21-\x7e]*$' -and $_ -notmatch '^\d{4}\.\d+\.\d+[abfp]\d+$' } | Select-Object -Unique)
+    Where-Object { $_ -match '^0\.\d+(\.\d+)?[\x21-\x7e]*$' } | Select-Object -Unique)
 if ($installedGameVersions.Count -ne 1) {
     throw "Cannot read the installed game version: expected one version in $gameSettings, found $(if ($installedGameVersions) { $installedGameVersions -join ', ' } else { 'none' })."
 }

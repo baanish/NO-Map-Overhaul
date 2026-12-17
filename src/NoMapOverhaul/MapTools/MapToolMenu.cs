@@ -1116,7 +1116,7 @@ internal sealed class MapToolMenu
     {
         var label = NewRect("Text", parent).gameObject.AddComponent<TextMeshProUGUI>();
         label.raycastTarget = false;
-        label.enableWordWrapping = false;
+        label.textWrappingMode = TextWrappingModes.NoWrap;
         label.overflowMode = TextOverflowModes.Overflow;
         label.alignment = alignment;
         label.fontSize = size;

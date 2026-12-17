@@ -66,6 +66,7 @@ public sealed class Plugin : BaseUnityPlugin
 
     /// <summary>The per-frame callbacks, made once: a lambda that reads the plugin's fields is a new delegate on every call.</summary>
     private System.Action? _frameStep, _drawStep, _refreshStep, _refreshMap;
+    private DynamicMap? _listenedMap;
     private Airbase.Runway.RunwayUsage? _approach;
     private readonly List<AtcPattern> _atcPatterns = new();
     private readonly List<FlatVector> _atcAirbases = new();
@@ -109,7 +110,6 @@ public sealed class Plugin : BaseUnityPlugin
         _performance.Context = PerformanceContext;
         _performance.Teammates = _sharing.TakeTeammates;
         _performance.DropTeammates = _sharing.DropTeammateTraffic;
-        DynamicMap.onMapChanged += OnMapChanged;
         if (!RunwayHudCallout.LabelFieldFound)
         {
             Logger.LogWarning("AirbaseOverlay.airbaseLabel is missing in this game version: no HUD runway callout, and map numbers use the default font.");
@@ -218,6 +218,7 @@ public sealed class Plugin : BaseUnityPlugin
         {
             _mapTools.RefreshChannels();
             _mapTools.RefreshBlockedPlayers();
+            ListenToMap(SceneSingleton<DynamicMap>.i);
             _mapTools.TrackMission(SceneSingleton<DynamicMap>.i);
             _perfTest.Update();
             // The real switch, not the perf test's: its mod-off slices leave sharing running, so teammates stay paired.
@@ -336,6 +337,19 @@ public sealed class Plugin : BaseUnityPlugin
     /// <summary>General.Enabled, unless the perf test is switching the mod on and off.</summary>
     private bool ModOn => _perfTest.ModOn ?? _settings.Enabled.Value;
 
+    /// <summary>The game raises <c>onMapChanged</c> on each scene's own map, so the handler moves to the map in the current scene.</summary>
+    private void ListenToMap(DynamicMap? map)
+    {
+        if (ReferenceEquals(map, _listenedMap))
+        {
+            return;
+        }
+
+        if (_listenedMap != null) _listenedMap.onMapChanged -= OnMapChanged;
+        _listenedMap = map;
+        if (map != null) map.onMapChanged += OnMapChanged;
+    }
+
     /// <summary>Raised from inside the game's DynamicMap.Update, so it must never throw back into the game.</summary>
     private void OnMapChanged()
     {
@@ -384,7 +398,7 @@ public sealed class Plugin : BaseUnityPlugin
     private void Shutdown(bool gameQuitting)
     {
         ShutdownStep(() => _sharing?.Dispose());
-        ShutdownStep(() => DynamicMap.onMapChanged -= OnMapChanged);
+        ShutdownStep(() => ListenToMap(null));
         ShutdownStep(AutopilotRightClickPatch.Remove);
         ShutdownStep(UnitKillPatch.Remove);
         ShutdownStep(RunwayServicePatch.Remove);

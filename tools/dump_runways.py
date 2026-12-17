@@ -15,7 +15,7 @@ from pathlib import Path
 import UnityPy
 from UnityPy.helpers.TypeTreeGenerator import TypeTreeGenerator
 
-UNITY_VERSION = "2022.3.62f1"
+UNITY_VERSION = "6000.3.28f1"
 
 
 def world_position(transform):

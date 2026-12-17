@@ -52,7 +52,7 @@ internal sealed class OutlinedText
         _face.richText = false;
         _face.rectTransform.pivot = pivot;
         _face.raycastTarget = false;
-        _face.enableWordWrapping = false;
+        _face.textWrappingMode = TextWrappingModes.NoWrap;
         _face.overflowMode = TextOverflowModes.Overflow;
         _face.alignment = alignment;
     }

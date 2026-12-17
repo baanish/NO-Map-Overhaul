@@ -16,7 +16,7 @@ from pathlib import Path
 import UnityPy
 from UnityPy.helpers.TypeTreeGenerator import TypeTreeGenerator
 
-UNITY_VERSION = "2022.3.62f1"
+UNITY_VERSION = "6000.3.28f1"
 ROOTS = {"MaximizedMapCanvas": 1, "VirtualMFD": 1, "TopInstruments": 2}
 MARKERS = (("m_fontSize", "Text"), ("m_HorizontalFit", "ContentSizeFitter"), ("m_UiScaleMode", "CanvasScaler"), ("m_Softness", "RectMask2D"), ("m_BlockingObjects", "GraphicRaycaster"),
            ("maximizedMapCanvas", "DynamicMap"), ("leftButtons", "VirtualMFD"), ("m_Spacing", "LayoutGroup"), ("m_Sprite", "Image"))
@@ -68,7 +68,7 @@ def main(game_dir):
     data = Path(game_dir) / "NuclearOption_Data"
     generator = TypeTreeGenerator(UNITY_VERSION)
     generator.load_local_game(str(game_dir))
-    env = UnityPy.load(str(data / "globalgamemanagers.assets"), str(data / "sharedassets1.assets"), str(data / "level1"))
+    env = UnityPy.load(str(data / "globalgamemanagers.assets"), str(data / "sharedassets2.assets"), str(data / "level2"))
     env.typetree_generator = generator
     for obj in env.objects:
         if obj.type.name != "RectTransform":
