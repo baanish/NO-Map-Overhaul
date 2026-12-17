@@ -9,7 +9,7 @@ using UnityEngine;
 namespace NoMapOverhaul.Hud;
 
 /// <summary>
-/// Shows a rough time to reach the target right of its HUD marker, beside the game's own target readout
+/// Shows a rough time to reach the target beside the game's own target readout
 /// (<c>CombatHUD.targetInfo</c>: the type above the marker and the range below it). Like that readout it sits on the first
 /// target in the target list. It shows only while the game's readout does and only for a target not on the player's
 /// side. The ETA follows formation info's rule (<see cref="FormationReadout.EtaSeconds"/>) and uses only what the game
@@ -17,10 +17,12 @@ namespace NoMapOverhaul.Hud;
 /// target whose tracked position is within 20 m (<c>TargetScreenUI</c>, <c>FactionHQ.IsTargetPositionAccurate</c>), and
 /// the ETA asks that and that the side is spotting it now (<c>FactionHQ.IsTargetBeingTracked</c>). Otherwise, a ground
 /// target, a stale or lost track, or several targets, it reads a dash. The text is a child of the game's readout, so it
-/// moves with it, in its font, size and colour; on the game's 3D HUD that readout is <c>PhysicalHMDCenter.targetInfo</c>,
-/// and the texts are 3D ones beside it (<see cref="PhysicalHud"/>). On the left, a single target gets the selected bomb's fall time
+/// moves with it, in its font, size and colour. A single target also gets the selected bomb's fall time
 /// (<c>HUDBombingState</c>) while tracked live, or the selected missile's estimate (<see cref="MissileEta"/>), which stays
-/// after a shot; each missile in flight shows its own time by its icon (<see cref="InFlightLabels"/>).
+/// after a shot; each missile in flight shows its own time by its icon (<see cref="InFlightLabels"/>). On the canvas HUD the
+/// ETA sits right of the marker and the weapon time left of it. On the game's 3D HUD the readout is
+/// <c>PhysicalHMDCenter.targetInfo</c> and the texts are 3D ones (<see cref="PhysicalHud"/>), centred above and below the
+/// readout: beside the marker they ran into the HUD's fixed speed and altitude columns whenever the target was off centre.
 /// </summary>
 internal sealed class TargetEta
 {
@@ -29,8 +31,8 @@ internal sealed class TargetEta
     /// <summary>From the marker's centre to either text's near edge, in the HUD canvas's units.</summary>
     private const float BesideMarker = 40f;
 
-    /// <summary><see cref="BesideMarker"/> on the 3D HUD, in its layer's units: the same share of the screen.</summary>
-    private const float BesideMarkerPhysical = 4f;
+    /// <summary>On the 3D HUD, the gap between the readout and the texts above and below it, as a share of its font size.</summary>
+    private const float ReadoutGapLines = 0.25f;
 
     /// <summary>The accuracy the target screen asks of a tracked position before it shows the target's closure.</summary>
     private const float AccurateWithinMeters = 20f;
@@ -118,6 +120,13 @@ internal sealed class TargetEta
             : "ETA " + FormationReadout.NoEta;
         SetLine(_eta!, _settings.TargetEta.Value ? line : "");
         SetLine(_weaponEta!, WeaponLine(own, target, station, targets.Count));
+        if (_label is TextMeshPro)
+        {
+            var gap = ReadoutGapLines * _label.fontSize * PhysicalHud.UnitsPerPoint;
+            var bounds = _label.textBounds;
+            _eta!.rectTransform.localPosition = new Vector3(bounds.center.x, bounds.max.y + gap, 0f);
+            _weaponEta!.rectTransform.localPosition = new Vector3(bounds.center.x, bounds.min.y - gap, 0f);
+        }
     }
 
     /// <summary>The selected bomb's fall time, or the estimate for the selected missile, before and after a shot (Show weapon ETA).</summary>
@@ -221,10 +230,8 @@ internal sealed class TargetEta
     {
         if (label is TextMeshPro physical)
         {
-            var text3d = PhysicalHud.NewText(name, physical, label.transform, new Vector2(left ? 1f : 0f, 0.5f),
-                left ? TextAlignmentOptions.MidlineRight : TextAlignmentOptions.MidlineLeft);
-            text3d.rectTransform.localPosition = new Vector3(left ? -BesideMarkerPhysical : BesideMarkerPhysical, 0f, 0f);
-            return text3d;
+            return PhysicalHud.NewText(name, physical, label.transform, new Vector2(0.5f, left ? 1f : 0f),
+                left ? TextAlignmentOptions.Top : TextAlignmentOptions.Bottom);
         }
 
         var rect = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();

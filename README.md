@@ -64,7 +64,7 @@ In F1, **Map / Base Map** lets you recolour the terrain and grid lines separatel
 
 Look at a friendly aircraft and the HUD names it as usual. The mod adds its range and height above you left of its triangle, and the closure rate and a rough time to reach it right of it. Enemy and neutral aircraft get nothing. Formation info shows within 5 nautical miles by default. Change the limit with the **Formation range** slider in F1.
 
-With a target selected, the HUD also shows a rough time to reach it, and on the other side either a selected bomb's fall time or your missile's time to the target once it's in the air.
+With a target selected, the HUD also shows a rough time to reach it above the game's label on the target, and below it either a selected bomb's fall time or your missile's time to the target once it's in the air.
 
 ## Shared drawings
 
