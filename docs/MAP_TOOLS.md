@@ -172,7 +172,7 @@ Drawings only use what your side knows. A drawing on a unit follows it only wher
 
 ## Where drawings show
 
-Drawings show on the full map and on the minimap. Turn off **Show on minimap** to keep the minimap clear. They sit under the game's unit icons, so they never hide a unit.
+Drawings show on the full map and on the minimap. Turn off **Show on minimap** to keep drawings off the minimap. **Show draw-to channel** sets the channel label in its corner. They sit under the game's unit icons, so they never hide a unit.
 
 On the full map, point at a teammate's drawing, with the tools menu open or closed, and the name of whoever drew it shows beside the cursor, such as `Maverick`. It's the name the game shows for that player, so a drawing can't pass as someone else's. Your own drawings name no one. A drawing whose owner the game can't name, because Steam hasn't sent their name yet or they've just left, reads `Teammate`. Near the map's right or bottom edge the name moves to the cursor's other side.
 
