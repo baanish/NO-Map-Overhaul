@@ -110,6 +110,7 @@ internal sealed class ModSettings
         MapToolRecolorShown = BindToolShown("ShowRecolor", "Recolour");
         MapToolTrackShown = BindToolShown("ShowTrack", "Track");
         MapToolRunwayShown = BindToolShown("ShowRunway", "Runway");
+        MapToolRacetrackShown = BindToolShown("ShowRacetrack", "Racetrack");
 
         MapSharingEnabled = Bind(SettingSections.MapToolsSharing, "Enabled", false, "Share drawings", "Managed by Channels in the full map's Tools menu. Off stops sending and receiving drawings.", display: new ConfigurationManagerAttributes { Browsable = false });
         MapBroadcastChannels = Bind(SettingSections.MapToolsSharing, "BroadcastChannels", string.Empty, "Broadcast channels", "Managed by Channels in the full map's Tools menu. Comma-separated channels where you send, receive and collaborate, up to 10. Empty keeps your drawings local. Channel keys choose the channel for new drawings, defaulting to Shift+1 to Shift+9 and Shift+0. Rebind them in F1.", display: new ConfigurationManagerAttributes { Browsable = false });
@@ -322,6 +323,7 @@ internal sealed class ModSettings
     public ConfigEntry<bool> MapToolRecolorShown { get; }
     public ConfigEntry<bool> MapToolTrackShown { get; }
     public ConfigEntry<bool> MapToolRunwayShown { get; }
+    public ConfigEntry<bool> MapToolRacetrackShown { get; }
 
     public ConfigEntry<float> MapToolWaypointReachKm { get; }
     public ConfigEntry<float> MapToolWaypointPassedKm { get; }

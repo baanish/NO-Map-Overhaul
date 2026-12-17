@@ -76,6 +76,8 @@
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\Pen\PenStroke.cs" Link="MapTools\Pen\PenStroke.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\Pen\PenTool.cs" Link="MapTools\Pen\PenTool.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\Pen\StrokeSimplifier.cs" Link="MapTools\Pen\StrokeSimplifier.cs" />
+    <Compile Include="..\..\src\NoMapOverhaul\MapTools\Racetrack\RacetrackOutline.cs" Link="MapTools\Racetrack\RacetrackOutline.cs" />
+    <Compile Include="..\..\src\NoMapOverhaul\MapTools\Racetrack\RacetrackTool.cs" Link="MapTools\Racetrack\RacetrackTool.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\Text\TextNote.cs" Link="MapTools\Text\TextNote.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\Text\TextTool.cs" Link="MapTools\Text\TextTool.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\Runway\RunwayPick.cs" Link="MapTools\Runway\RunwayPick.cs" />
