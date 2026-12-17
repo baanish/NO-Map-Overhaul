@@ -9,7 +9,7 @@ The [user guide's settings table](USER_GUIDE.md#settings) lists every setting me
 1. Open the full map.
 2. Click **Tools** just outside the map's top-left corner, or press `H`. A green menu of tools opens left of the map. Bearing/range is picked the first time, and after that the tool you last picked.
 3. Press `5` for Waypoint, then click the map to drop waypoints. A numbered route appears, and a line runs from your aircraft to the next waypoint.
-4. Close the map. The next two waypoints show in the 3D view with their distance and bearing, such as `WP2 4.2nm 045°`.
+4. Close the map. The next two waypoints show in the 3D view with their distance, bearing and time to go, such as `WP2 4.2nm 045° 1:36`.
 5. Open the map again. The menu closed with the map, so your clicks go to the game until you press `H` or click **Tools**.
 
 ## Mouse and keys
@@ -50,9 +50,11 @@ When the screen leaves no room left of the map, as on a 4:3 or 5:4 screen, the m
 
 ## Waypoint
 
-You fly one route at a time. New waypoints, Skip, and Restart always act on it, whichever drawing channel is selected. The route stays on the channel it started on. Received routes are map references and never become your active navigation route.
+You fly one route at a time. New waypoints, Skip, and Restart always act on it, whichever drawing channel is selected. The route stays on the channel it started on.
 
 Click the map to add a waypoint to the end of your route. Waypoints are numbered in order and joined by one line. Click on or beside a unit's icon to put the waypoint on that unit, and it moves with the unit.
+
+A route you click stays on your map. Shift+click a waypoint to share the whole route with its channel instead: every teammate on that channel who has no route of their own flies it as theirs, with the same 3D labels, line, Skip, and Restart (see [sharing](SHARING_GUIDE.md#shared-routes)). Once shared, a route stays shared until you erase it. Undo takes the Shift+click back like any waypoint.
 
 ![A seven-waypoint route with numbered markers, and a line from the aircraft to the next waypoint](images/waypoint-route.jpg)
 
@@ -64,7 +66,7 @@ While you fly, a line runs from your aircraft to the next waypoint. A waypoint c
 - **Restart** goes back to waypoint 1. A waypoint already behind you then waits until you've turned toward it.
 - **Undo** takes back the last waypoint. The Eraser deletes the whole route.
 
-The next two waypoints show in the 3D view with their distance and bearing from you. A waypoint on a unit no longer tracked by your side, or one that leaves the game, reads `lost` and stays where the unit was last seen. When the unit is destroyed, its waypoint leaves the route: the waypoints either side join up and are numbered again, the waypoint you're heading for stays next, and Undo can't bring it back. A route left with no waypoints goes. A route holds up to 50 waypoints.
+The next two waypoints show in the 3D view with their distance and bearing from you, and the time to reach each along the route at your ground speed, such as `WP2 4.2nm 045° 1:36`. The time shows while you're heading toward the next waypoint. A waypoint on a unit no longer tracked by your side, or one that leaves the game, reads `lost` and stays where the unit was last seen. When the unit is destroyed, its waypoint leaves the route: the waypoints either side join up and are numbered again, the waypoint you're heading for stays next, and Undo can't bring it back. A route left with no waypoints goes. A route holds up to 50 waypoints.
 
 With NOAutopilot installed, both routes work side by side. Plan the autopilot's route with right clicks while the tools menu is closed. The menu holds NOAutopilot's right clicks back while it's open, so a right click to delete a drawing doesn't also drop an autopilot waypoint.
 

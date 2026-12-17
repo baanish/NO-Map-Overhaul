@@ -407,19 +407,22 @@ internal static class ReceivedDrawingsTests
             Stamp(new BearingRangeShape(Point(), Point(), 100, 200, Color), 4),
             Stamp(new CircleShape(Point(1), 100, 0, Color), 5),
             Stamp(new TextNote(Point(1), 0, "note", Color), 6),
-            Stamp(new WaypointRoute(Color, new RouteWaypoint(Point(), 0)).With(new RouteWaypoint(Point(1), 0)), 7),
+            Stamp(new WaypointRoute(Color, new RouteWaypoint(Point(), 0), true).With(new RouteWaypoint(Point(1), 0)), 7),
             Stamp(new CircleShape(Point(), 100, 0, Color), 8),
             Note(9), Stamp(new PenStroke(new[] { Vector2.One }, Color), 10),
-            Stamp(new WaypointRoute(Color, new RouteWaypoint(Point(), 0)), 11),
-            Stamp(new UnknownShape(), 12)
+            Stamp(new WaypointRoute(Color, new RouteWaypoint(Point(), 0), true), 11),
+            Stamp(new UnknownShape(), 12),
+            Stamp(new WaypointRoute(Color, new RouteWaypoint(Point(), 0)), 13)
         };
         var selected = shapes.Where(SharedShapeVisibility.CanShare).ToArray();
         Expect(selected.Select(shape => shape.Id).SequenceEqual(Enumerable.Range(1, 11)),
-            "every drawing kind shares, unit-linked or fixed; unknown kinds stay local");
+            "every drawing kind shares, unit-linked or fixed; unknown kinds and personal routes stay local");
         var packet = new DrawingPacket(DrawingPacketKind.Snapshot, new SharedMissionEpoch(37, 1234.5, 7),
             Guid.NewGuid(), Guid.NewGuid(), 1, Array.Empty<string>(), selected);
         Expect(DrawingProtocol.TryEncode(packet, out var bytes), "eligible snapshot encodes");
         Expect(DrawingProtocol.TryDecode(bytes, out var decoded) && decoded != null, "eligible snapshot decodes");
+        Expect(decoded!.Shapes.OfType<WaypointRoute>().Count() == 2 && decoded.Shapes.OfType<WaypointRoute>().All(route => route.Shared),
+            "a teammate's routes read back as shared, with nothing on the wire to say so");
         var received = new ReceivedDrawings();
         Expect(received.TryReplace(10, decoded!.Shapes) && received.Shapes.Count == 11,
             "recipient accepts every eligible drawing together");

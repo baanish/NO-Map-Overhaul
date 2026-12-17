@@ -16,6 +16,7 @@ public sealed class RouteProgress
     private readonly Dictionary<int, (int Next, bool SeenAhead)> _others = new();
     private readonly List<int> _gone = new();
     private int _storeVersion = -1;
+    private WaypointRoute? _teammate;
     private int _routeId;
 
     /// <summary>
@@ -25,7 +26,10 @@ public sealed class RouteProgress
     /// </summary>
     private bool _seenAhead;
 
-    /// <summary>The route in the store, or null when there is none (never drawn, erased, undone, or cleared).</summary>
+    /// <summary>
+    /// The route in the store, or else the teammate's route passed to <see cref="Refresh"/>; null when there is neither
+    /// (never drawn, erased, undone, or cleared).
+    /// </summary>
     public WaypointRoute? Route { get; private set; }
 
     /// <summary>Index of the waypoint to fly to next; the route's count once every waypoint is flown.</summary>
@@ -47,16 +51,20 @@ public sealed class RouteProgress
         return distanceSquared < reach * reach || (behind && distanceSquared < passed * passed);
     }
 
-    /// <summary>Finds the route again after any store change. Cheap when nothing changed, so call it before each use.</summary>
-    public void Refresh(ShapeStore store)
+    /// <summary>
+    /// Finds the route again after any store change. Cheap when nothing changed, so call it before each use. The
+    /// player's own route comes first, then <paramref name="teammate"/>'s, whose progress is kept by its id the same way.
+    /// </summary>
+    public void Refresh(ShapeStore store, WaypointRoute? teammate = null)
     {
-        if (store.Version == _storeVersion)
+        if (store.Version == _storeVersion && ReferenceEquals(teammate, _teammate))
         {
             return;
         }
 
         _storeVersion = store.Version;
-        Route = Find(store);
+        _teammate = teammate;
+        Route = Find(store) ?? teammate;
         if (Route == null)
         {
             return; // keep the progress for an undo that brings the route back
