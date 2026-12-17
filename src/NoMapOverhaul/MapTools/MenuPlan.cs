@@ -459,6 +459,12 @@ internal static class MenuPlan
         count > 0 ? $"{count} teammate(s) on another mod version. {status}" : status;
 
     /// <summary>What the sharing row says about the local drawing's reach.</summary>
+    /// <summary>
+    /// The channel the always-on Draw to indicator names, or empty to hide it: nothing to name while the indicator is off,
+    /// sharing is off, or drawings stay local (no broadcast channel, or the channel lists don't parse).
+    /// </summary>
+    public static string DrawTo(bool shown, bool sharingOn, string drawingChannel) => shown && sharingOn ? drawingChannel : string.Empty;
+
     public static ShareState Share(bool enabled, bool drawsToChannel, bool receives, bool connected)
     {
         if (!enabled)

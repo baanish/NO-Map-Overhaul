@@ -37,6 +37,7 @@ internal static class MenuPlanTests
         ("the players roster sits between the status and the broadcast list", MainRoster),
         ("past six players the roster pages and shows one page", MainRosterPages),
         ("sharing shows the connection with empty channel lists", ShareStates),
+        ("the draw-to indicator names a shared channel only", DrawToIndicator),
     };
 
     /// <summary>A fixed-width measure, 0.6 of the size per character.</summary>
@@ -383,6 +384,14 @@ internal static class MenuPlanTests
         Expect(second.Roster.Count == 1, $"expected the last row alone, got {second.Roster.Count}");
         ExpectText(second.Roster[0].Name.Text, "Player7");
         ExpectNear(second.BroadcastLabelY, 414f, "broadcast label under one row");
+    }
+
+    private static void DrawToIndicator()
+    {
+        Expect(MenuPlan.DrawTo(true, true, "mon1") == "mon1", "a shared channel is named");
+        Expect(MenuPlan.DrawTo(false, true, "mon1") == string.Empty, "the setting off hides it");
+        Expect(MenuPlan.DrawTo(true, false, "mon1") == string.Empty, "sharing off hides it");
+        Expect(MenuPlan.DrawTo(true, true, string.Empty) == string.Empty, "local drawings hide it");
     }
 
     private static void ShareStates()

@@ -68,7 +68,7 @@ With a target selected, the HUD also shows a rough time to reach it above the ga
 
 ## Shared drawings
 
-Turn on sharing, name a channel such as `viper`, and everyone in your flight on the same channel sees each other's drawings on the map and minimap, with arrows, notes and circles in the 3D view too. Sharing works on player-hosted games and Steam dedicated servers, needs no server mod, and stays within your side. Point at a teammate's drawing to see who drew it.
+Turn on sharing, name a channel such as `viper`, and everyone in your flight on the same channel sees each other's drawings on the map and minimap, with arrows, notes and circles in the 3D view too. Sharing works on player-hosted games and Steam dedicated servers, needs no server mod, and stays within your side. Point at a teammate's drawing to see who drew it. The channel you draw to stays named beside the Tools button and in the minimap's corner, so you can check it from the cockpit.
 
 The [sharing guide](docs/SHARING_GUIDE.md) shows how to set it up, and [sharing](docs/SHARING.md) covers the design and its limits.
 
