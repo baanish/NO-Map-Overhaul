@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 
@@ -9,7 +10,7 @@ namespace NoMapOverhaul.MapTools.Text;
 /// typing, the keyboard belongs to the tool (see <see cref="MapTool.CapturesKeyboard"/>), so keys don't fly the plane.
 /// Clicking elsewhere mid-note places it and starts the next. A click on or just beside a unit's icon puts the note on
 /// that unit, beside its icon, and it follows the unit. Each note also shows in the 3D view, on its unit or pinned to
-/// the ground under it.
+/// the ground under it. The S, M, L and XL buttons set the size of the note being typed and of the notes after it.
 /// </summary>
 public sealed class TextTool : MapTool
 {
@@ -22,6 +23,12 @@ public sealed class TextTool : MapTool
 
     private static readonly string MaxLengthText = MaxLength.ToString(CultureInfo.InvariantCulture);
 
+    /// <summary>One button per <see cref="NoteSize"/>, in its order, so a button's index is the size.</summary>
+    private static readonly string[] SizeOptions = { "S", "M", "L", "XL" };
+
+    private readonly Func<NoteSize> _size;
+    private readonly Action<NoteSize> _setSize;
+
     private MapPoint _at;
     private string _text = string.Empty;
     private string _preview = Caret;
@@ -29,9 +36,12 @@ public sealed class TextTool : MapTool
     private bool _typing;
     private char _pendingHighSurrogate;
 
-    public TextTool(IMapToolContext context)
+    /// <param name="size">The NoteSize setting, which <paramref name="setSize"/> saves.</param>
+    public TextTool(IMapToolContext context, Func<NoteSize> size, Action<NoteSize> setSize)
         : base(context)
     {
+        _size = size;
+        _setSize = setSize;
     }
 
     public override string Name => "Text";
@@ -47,6 +57,16 @@ public sealed class TextTool : MapTool
 
     /// <summary>"8/64" while typing: characters typed out of <see cref="MaxLength"/>.</summary>
     public override string Counter => _typing ? _counter : string.Empty;
+
+    public override IReadOnlyList<string> Options => SizeOptions;
+
+    public override int PickedOption => (int)_size();
+
+    public override void OnOption(int index)
+    {
+        _setSize((NoteSize)index);
+        InvalidateOverlay();
+    }
 
     public override void OnDeactivate() => Cancel();
 
@@ -126,7 +146,7 @@ public sealed class TextTool : MapTool
     {
         if (_typing)
         {
-            TextNote.DrawLabel(canvas, _at, _preview, _preview, Context.Color);
+            TextNote.DrawLabel(canvas, _at, _preview, _preview, Context.Color, _size());
         }
     }
 
@@ -211,7 +231,7 @@ public sealed class TextTool : MapTool
         var text = _text.Trim();
         if (_typing && IsPlaceable(text))
         {
-            Context.Shapes.Add(new TextNote(_at, _at.IsAnchored ? 0f : Context.GroundElevation(_at.Position), text, Context.Color));
+            Context.Shapes.Add(new TextNote(_at, _at.IsAnchored ? 0f : Context.GroundElevation(_at.Position), text, Context.Color, _size()));
         }
 
         Cancel();

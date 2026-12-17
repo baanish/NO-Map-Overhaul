@@ -37,6 +37,7 @@ internal static class DrawingProtocolTests
         ("drawing protocol enforces finite coordinate elevation and radius bounds", Geometry),
         ("drawing protocol enforces canonical channels and plain bounded notes", TextPolicy),
         ("drawing protocol rejects format-only notes and preserves visible Unicode", NoteVisibility),
+        ("a note's size crosses the wire, and a note from a release before sizes reads as M", NoteSizeWire),
         ("drawing protocol caps total geometry including fixed anchors", GeometryBudget),
         ("drawing protocol caps shapes and rejects duplicate ids", ShapeBudget),
         ("reused encode and receive buffers keep each packet's bytes apart", ReusedBuffers),
@@ -221,6 +222,30 @@ internal static class DrawingProtocolTests
     private static void Point(MapPoint actual, Vector2 position, uint unitId) =>
         Expect(actual.Position == position && actual.UnitId == unitId, "point identity and wire position");
 
+    /// <summary>
+    /// A release before sizes sends alpha 255 and reads any alpha above 0, so an M note's bytes stay as they were and the
+    /// other sizes stay within 3/255 of opaque. Alpha 0 is invalid on the wire, so the low alphas stay above it.
+    /// </summary>
+    private static void NoteSizeWire()
+    {
+        foreach (var size in new[] { NoteSize.S, NoteSize.M, NoteSize.L, NoteSize.XL })
+        {
+            var sent = Stamp(new TextNote(new MapPoint(new Vector2(4, -5)), 6, "SAM", new ShapeColor(51, 255, 51), size));
+            var bytes = Encode(Packet(sent));
+            var alpha = bytes[Array.LastIndexOf(bytes, (byte)51) + 1];
+            Expect(alpha >= 252, $"expected {size} sent at alpha 252 to 255, got {alpha}");
+            var received = (TextNote)Decode(bytes).Shapes[0];
+            Expect(received.Size == size && received.Color == new ShapeColor(51, 255, 51), $"expected {size} received opaque, got {received.Size} at {received.Color.A}");
+            var faint = (TextNote)Decode(Encode(Packet(Stamp(new TextNote(sent.At, 6, "SAM", new ShapeColor(1, 2, 3, 1), size))))).Shapes[0];
+            Expect(faint.Size == size && faint.Color.A == 7, $"expected a nearly clear {size} note kept visible on the wire, got {faint.Color.A}");
+        }
+
+        Expect(DrawingProtocol.NoteAlpha(255, NoteSize.M) == 255, "expected an M note's alpha unchanged, as releases before sizes send it");
+        var legacy = Stamp(new TextNote(new MapPoint(new Vector2(4, -5)), 6, "SAM", new ShapeColor(51, 255, 51)));
+        Expect(legacy.Size == NoteSize.M && ((TextNote)Decode(Encode(Packet(legacy))).Shapes[0]).Size == NoteSize.M,
+            "expected a note made without a size to be M on both ends");
+    }
+
     private static void RoundTrip()
     {
         var route = new WaypointRoute(Color, new RouteWaypoint(new MapPoint(new Vector2(21, 22), 333), 23))
@@ -233,7 +258,8 @@ internal static class DrawingProtocolTests
         var copy = Decode(Encode(original));
         Expect(copy.Epoch.Equals(original.Epoch) && copy.SenderSession == Sender && copy.RecipientSession == Recipient && copy.Sequence == 91, "header preserved");
         Expect(copy.Shapes.Length == 5, "all five kinds");
-        for (var i = 0; i < 5; i++) Expect(copy.Shapes[i].Id == original.Shapes[i].Id && copy.Shapes[i].Channel == "a" && copy.Shapes[i].Color == Color, "shape metadata preserved");
+        for (var i = 0; i < 5; i++) Expect(copy.Shapes[i].Id == original.Shapes[i].Id && copy.Shapes[i].Channel == "a" &&
+            copy.Shapes[i].Color == (i == 3 ? new ShapeColor(1, 2, 3, 7) : Color), "shape metadata preserved, a note's alpha with its size bits set");
         var bearing = (BearingRangeShape)copy.Shapes[0];
         Point(bearing.From, Vector2.Zero, 71); Point(bearing.To, Vector2.Zero, 72);
         Expect(bearing.FromElevation == 0 && bearing.ToElevation == 0, "anchored bearing elevations redacted");

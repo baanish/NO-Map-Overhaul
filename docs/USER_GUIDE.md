@@ -244,6 +244,7 @@ When a release changes a default, its first start moves a setting still at the o
 | Map Tools / Drawing | Straight pen lines | StraightPen | `true` | Hold either Shift key to draw straight segments with Pen. |
 | Map Tools / Drawing | Circle range assist | CircleRanges | `true` | Snap to the outer edge of a unit's range ring. Double-tap the Circle key for a threat circle at the red weapon ring. Hold Alt to skip snapping. |
 | Map Tools / Drawing | Text size, *advanced* | TextSize | `10` | Size of text the tools draw on the map. |
+| Map Tools / Drawing | Note size | NoteSize | `M` | Size of new Text notes: `S`, `M`, `L` or `XL`. M is Text size, S is 0.8 times it, L 1.4 times and XL twice. The Text tool's buttons set it, and teammates see each note at the size it was placed. |
 | Map Tools / Waypoints | Reached within (km), *advanced* | WaypointReachKm | `2.5` | How close to a waypoint counts as reaching it. |
 | Map Tools / Waypoints | Passed within (km), *advanced* | WaypointPassedKm | `10` | How far behind you a waypoint still counts as reached. `0` turns it off. |
 | Map Tools / Tracks | Tracks in HUD | ShowInHud | `true` | Show each track's data block in the 3D view too, under the aircraft, without the type and altitude while formation info shows on it under the game's name label. Off keeps tracks to the maps. |

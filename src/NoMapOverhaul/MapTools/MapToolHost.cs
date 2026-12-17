@@ -290,7 +290,7 @@ internal sealed class MapToolHost
         {
             (new BearingRangeTool(_context), RailIcon.BearingRange, settings.MapToolBearingRangeKey, settings.MapToolBearingRangeShown),
             (_circle, RailIcon.Circle, settings.MapToolCircleKey, settings.MapToolCircleShown),
-            (new TextTool(_context), RailIcon.Text, settings.MapToolTextKey, settings.MapToolTextShown),
+            (new TextTool(_context, () => settings.MapToolNoteSize.Value, size => settings.MapToolNoteSize.Value = size), RailIcon.Text, settings.MapToolTextKey, settings.MapToolTextShown),
             (new PenTool(_context, () => settings.MapToolStraightPen.Value &&
                 (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)), ScreenPointerInIconUnits), RailIcon.Pen, settings.MapToolPenKey,
                 settings.MapToolPenShown),

@@ -173,7 +173,7 @@ public sealed class ReceivedDrawings
             case CircleShape a when right is CircleShape b:
                 return SamePoint(a.Center, b.Center) && a.Radius == b.Radius && a.CenterElevation == b.CenterElevation;
             case TextNote a when right is TextNote b:
-                return SamePoint(a.At, b.At) && a.Elevation == b.Elevation && a.Text == b.Text;
+                return SamePoint(a.At, b.At) && a.Elevation == b.Elevation && a.Text == b.Text && a.Size == b.Size;
             case PenStroke a when right is PenStroke b:
                 if (a.Points.Count != b.Points.Count) return false;
                 for (var i = 0; i < a.Points.Count; i++)
