@@ -108,6 +108,8 @@ internal sealed class ModSettings
 
         MapToolColor = Bind(SettingSections.MapToolsDrawing, "Color", (Color)new Color32(51, 255, 51, 255), "Drawing colour", "Colour of new lines, arrows, and text. The menu's swatches set it; any colour works here.", advanced: true);
         MapToolCustomColors = Bind(SettingSections.MapToolsDrawing, "CustomColors", string.Empty, "Custom colours", "Managed by the + swatch in the full map's Tools menu. Up to six comma-separated #RRGGBB colours for the menu's second row of swatches. Entries that aren't #RRGGBB are ignored.", display: new ConfigurationManagerAttributes { Browsable = false });
+        MapToolColorFollowsChannel = Bind(SettingSections.MapToolsDrawing, "ColorFollowsChannel", true, "Colour per channel", "Each broadcast channel keeps its own drawing colour. Picking a colour while drawing to a channel sets that channel's colour, and switching channel switches to its colour. A channel you haven't picked one for keeps the colour you're drawing with. Off, one colour serves every channel.");
+        MapToolChannelColors = Bind(SettingSections.MapToolsDrawing, "ChannelColors", string.Empty, "Channel colours", "Managed by the colours in the full map's Tools menu. Comma-separated channel=#RRGGBB entries, the colour each broadcast channel draws in.", display: new ConfigurationManagerAttributes { Browsable = false });
         OtherChannelsOpacity = Bind(SettingSections.MapToolsDrawing, "OtherChannelsOpacity", 0.5f, "Other channels opacity", "Opacity of drawings on a channel other than the one you're drawing to, yours and teammates', as a share of their own. 1 shows them like the rest.", new AcceptableValueRange<float>(0f, 1f));
         OtherChannelsBrightness = Bind(SettingSections.MapToolsDrawing, "OtherChannelsBrightness", 0.6f, "Other channels brightness", "Brightness of drawings on a channel other than the one you're drawing to, as a share of their own colour. 1 keeps their colour.", new AcceptableValueRange<float>(0f, 1f));
         MapToolLineWidth = Bind(SettingSections.MapToolsDrawing, "LineWidth", 1.5f, "Line width", "Width of drawn lines, in map icon units. Arrowheads grow with it.", new AcceptableValueRange<float>(0.5f, 8f), advanced: true);
@@ -281,6 +283,10 @@ internal sealed class ModSettings
 
     /// <summary>The menu's custom swatches as <c>#RRGGBB</c>, comma-separated (<see cref="MapTools.CustomColors"/>). Hidden from F1, like the sharing lists.</summary>
     public ConfigEntry<string> MapToolCustomColors { get; }
+    public ConfigEntry<bool> MapToolColorFollowsChannel { get; }
+
+    /// <summary>Each broadcast channel's drawing colour as <c>channel=#RRGGBB</c>, comma-separated (<see cref="MapTools.ChannelColors"/>). Hidden from F1, like the sharing lists.</summary>
+    public ConfigEntry<string> MapToolChannelColors { get; }
     public ConfigEntry<float> MapToolLineWidth { get; }
     public ConfigEntry<bool> MapToolStraightPen { get; }
     public ConfigEntry<bool> MapToolCircleRanges { get; }

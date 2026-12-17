@@ -69,6 +69,10 @@ To change it, use either of these:
 
 To rebind those keys, tick **Advanced settings** in F1 and change **Channel 1 key** to **Channel 10 key** under **Map Tools / Keys and Limits**. Clear a binding to turn its shortcut off. Receive only channels have no keys, since you can't draw on them.
 
+Each Broadcast channel keeps its own drawing colour. Pick a swatch, one of your colours, or a new colour from the picker while drawing to a channel, and that becomes the channel's colour: switching to the channel later switches you to it, and it's kept for your next game. A channel you haven't picked a colour for keeps the colour you're drawing with. So a flight can agree that `mon1` draws blue and `monsoon` white, set each once, and `Shift+1` and `Shift+2` change both channel and colour. To use one colour for every channel, turn off **Colour per channel** in **F1 → Map Tools / Drawing**.
+
+Teammates see your drawings in the colour you drew them in, whatever colours they gave their own channels, and teammates on 0.7.0 to 0.7.4 see them the same way. Changing a channel's colour doesn't recolour drawings already on it: use Recolour for that.
+
 A drawing stays on the channel you drew it on. Changing Draw to later, or editing, undoing, or redoing the drawing, doesn't move it. Changing Draw to halfway through a drawing cancels that drawing.
 
 Drawings on any other channel, yours and teammates', show fainter and darker, so you can see at a glance what the current channel holds. **Other channels opacity** and **Other channels brightness** in **F1 → Map Tools / Drawing** set how faint. Set both to `1` to turn the dimming off.
