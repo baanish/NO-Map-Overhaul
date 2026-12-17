@@ -90,12 +90,18 @@ internal sealed class MapToolHost
     /// <summary>How long the closed menu shows its band after a channel key picks a channel.</summary>
     private const float BandFlashSeconds = 1.5f;
     private float _bandFlashUntil;
+    private readonly MinimapDrawTo _minimapDrawTo = new();
     private bool _pickingColor;
     private string? _customConfiguration;
     private IReadOnlyList<ShapeColor> _customColors = CustomColors.None;
 
     /// <summary>The Channels panel or the colour picker is open: the map and the tools' keys take no input.</summary>
     private bool MenuPanelOpen => _editingChannels || _pickingColor;
+
+    /// <summary>No panel, chat, game menu, dialogue or text field has the keyboard, so the mod's keys may act.</summary>
+    private bool KeysFree => !MenuPanelOpen && !_input.Typing &&
+        !CursorManager.GetFlag(CursorFlags.Chat | CursorFlags.GameMenu | CursorFlags.Dialogue | CursorFlags.SelectionMenu) &&
+        !NuclearOption.MissionEditorScripts.InputFieldChecker.InsideInputField;
 
     public DrawingChannels Channels { get; } = new();
     public DrawingChannels ReceiveChannels { get; } = new();
@@ -369,8 +375,7 @@ internal sealed class MapToolHost
             ApplySharingMenu();
             ApplyColorPanel();
             // Keys before the render, which switches the pointer catcher on or off, so the next click goes where the rail now says.
-            if (!MenuPanelOpen && !_input.Typing && !CursorManager.GetFlag(CursorFlags.Chat | CursorFlags.GameMenu | CursorFlags.Dialogue | CursorFlags.SelectionMenu) &&
-                !NuclearOption.MissionEditorScripts.InputFieldChecker.InsideInputField)
+            if (KeysFree)
             {
                 if (TakeChannelShortcut())
                 {
@@ -408,13 +413,21 @@ internal sealed class MapToolHost
 
             _menu.Render(map, _tools, _icons, _shown, _keys, _active, _store, _context.Color, _customColors, hudStyle, ChannelStatus(), Channels,
                 ReceiveChannels, MenuPlan.Share(_settings.MapSharingEnabled.Value && ChannelsValid, _store.DrawingChannel.Length > 0,
-                    ReceiveChannels.Names.Count > 0, SharingConnected), AtcMode, _settings.MapToolAtcMode.Value, UnityEngine.Time.unscaledTime < _bandFlashUntil,
+                    ReceiveChannels.Names.Count > 0, SharingConnected), AtcMode, _settings.MapToolAtcMode.Value, UnityEngine.Time.unscaledTime < _bandFlashUntil || DrawToIndicator().Length > 0,
                 Roster(), _rosterPage);
+            _minimapDrawTo.Hide();
         }
         else
         {
             Select(-1);
             _menu.Hide();
+            if (_settings.MapChannelKeysInFlight.Value && ChannelsValid && Channels.Names.Count > 0 && KeysFree)
+            {
+                TakeChannelShortcut();
+            }
+
+            _minimapDrawTo.Show(map, DrawToIndicator(), hudStyle, MenuPlan.NameSize * MenuPlan.ClampScale(_settings.MapToolMenuScale.Value),
+                _settings.OutlineColor.Value);
             _editingChannels = false;
             _pickingColor = false;
         }
@@ -538,6 +551,7 @@ internal sealed class MapToolHost
         _input.Reset(gameQuitting);
         _iconHover.Reset();
         _menu.Reset();
+        _minimapDrawTo.Reset();
         _layer.Reset();
         _worldLabels.Reset();
         if (_active >= 0)
@@ -750,6 +764,8 @@ internal sealed class MapToolHost
             SetDrawingColor(color);
         }
     }
+
+    private string DrawToIndicator() => MenuPlan.DrawTo(_settings.MapToolShowDrawTo.Value, _settings.MapSharingEnabled.Value, _store.DrawingChannel);
 
     private bool TakeChannelShortcut()
     {
