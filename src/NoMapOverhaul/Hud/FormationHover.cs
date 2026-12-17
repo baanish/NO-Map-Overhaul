@@ -3,6 +3,7 @@ using BepInEx.Bootstrap;
 using BepInEx.Configuration;
 using HarmonyLib;
 using NoMapOverhaul.Drawing;
+using NuclearOption.PhysicalHUD;
 using NuclearOption.UIStyleSystem;
 using TMPro;
 using UnityEngine;
@@ -17,7 +18,8 @@ namespace NoMapOverhaul.Hud;
 /// game naming friendlies (its Disable Vanilla Friendly Hover Names skips <c>AllyInfo.UpdateAllyInfoOnHover</c>); while
 /// it does, the readout makes the game's pick itself, by the game's rule, and puts the holder on the friendly's marker as
 /// the game would put its label. The game only ever hovers its own faction's aircraft, and the readout checks the faction
-/// again, so an enemy or neutral never gets one.
+/// again, so an enemy or neutral never gets one. On the game's 3D HUD the label is <c>PhysicalAllyInfo</c>'s, which
+/// Vanilla Icons Plus doesn't touch, and the readout texts are 3D ones beside it (<see cref="PhysicalHud"/>).
 /// </summary>
 internal sealed class FormationHover
 {
@@ -25,6 +27,9 @@ internal sealed class FormationHover
 
     /// <summary>From the marker's centre to each readout text's near edge, in the HUD canvas's units: clear of the triangle.</summary>
     private const float BesideMarker = 40f;
+
+    /// <summary><see cref="BesideMarker"/> on the 3D HUD, in its layer's units: the same share of the screen.</summary>
+    private const float BesideMarkerPhysical = 4f;
 
     /// <summary>The game names a hovered friendly only while its marker is within 200 units of the HUD's centre (<c>AllyInfo.UpdateAllyInfoOnHover</c>).</summary>
     private const float NameRadiusSquared = 40000f;
@@ -38,12 +43,19 @@ internal sealed class FormationHover
             ? AccessTools.FieldRefAccess<AllyInfo, Aircraft>(AllyField)
             : null;
 
+    private static readonly FieldInfo? PhysicalLabelField = AccessTools.DeclaredField(typeof(PhysicalAllyInfo), "hoveredAllyInfo");
+    private static readonly FieldInfo? PhysicalAllyField = AccessTools.DeclaredField(typeof(PhysicalAllyInfo), "hoveredAlly");
+    private static readonly AccessTools.FieldRef<PhysicalAllyInfo, Aircraft>? PhysicalAllyRef =
+        PhysicalAllyField is { FieldType: var physicalType } && physicalType == typeof(Aircraft)
+            ? AccessTools.FieldRefAccess<PhysicalAllyInfo, Aircraft>(PhysicalAllyField)
+            : null;
+
     private readonly ModSettings _settings;
-    private AllyInfo? _allyInfo;
-    private TextMeshProUGUI? _label;
+    private MonoBehaviour? _allyInfo;
+    private TMP_Text? _label;
     private RectTransform? _holder;
-    private TextMeshProUGUI? _left;
-    private TextMeshProUGUI? _right;
+    private TMP_Text? _left;
+    private TMP_Text? _right;
     private Aircraft? _refreshedAlly;
     private Aircraft? _pickedAlly;
     private float _nextRefreshTime;
@@ -58,7 +70,9 @@ internal sealed class FormationHover
     public static uint ShownUnitId { get; private set; }
 
     /// <summary>False when this game version renamed the hover label's fields: no readout.</summary>
-    public static bool FieldsFound => LabelField is not null && AllyField is not null;
+    public static bool FieldsFound => PhysicalHud.Active
+        ? PhysicalLabelField is not null && PhysicalAllyRef is not null
+        : LabelField is not null && AllyField is not null;
 
     public void Update()
     {
@@ -78,7 +92,11 @@ internal sealed class FormationHover
         Aircraft? ally = null;
         if (hud != null && own != null && own.NetworkHQ != null)
         {
-            if (HoverNameOff())
+            if (_allyInfo is PhysicalAllyInfo physical)
+            {
+                ally = _label!.enabled ? PhysicalAllyRef!(physical) : null;
+            }
+            else if (HoverNameOff())
             {
                 ally = PlaceOnOwnPick(hud, own);
             }
@@ -90,7 +108,7 @@ internal sealed class FormationHover
                 }
 
                 ally = _label!.enabled
-                    ? AllyRef != null ? AllyRef(_allyInfo!) : AllyField!.GetValue(_allyInfo) as Aircraft
+                    ? AllyRef != null ? AllyRef((AllyInfo)_allyInfo!) : AllyField!.GetValue(_allyInfo) as Aircraft
                     : null;
             }
         }
@@ -217,7 +235,7 @@ internal sealed class FormationHover
         ShownUnitId = 0;
     }
 
-    private void Refresh(TextMeshProUGUI text, string value, Color color)
+    private void Refresh(TMP_Text text, string value, Color color)
     {
         if (text.text != value)
         {
@@ -239,7 +257,7 @@ internal sealed class FormationHover
     private void SetShown(Aircraft? ally)
     {
         var shown = ally != null;
-        ShownUnitId = ally != null && !HoverNameOff() ? ally.persistentID.Id : 0;
+        ShownUnitId = ally != null && (_allyInfo is PhysicalAllyInfo || !HoverNameOff()) ? ally.persistentID.Id : 0;
 
         if (_left!.enabled != shown)
         {
@@ -273,8 +291,11 @@ internal sealed class FormationHover
         }
 
         _nextSearchTime = Time.unscaledTime + 1f;
-        var allyInfo = FindAllyInfo(hud!);
-        if (allyInfo == null || LabelField!.GetValue(allyInfo) is not TextMeshProUGUI label)
+        MonoBehaviour? allyInfo = PhysicalHud.Active
+            ? SceneSingleton<PhysicalHMDCenter>.i?.GetComponentInChildren<PhysicalAllyInfo>(true)
+            : FindAllyInfo(hud!);
+        var labelField = allyInfo is PhysicalAllyInfo ? PhysicalLabelField : LabelField;
+        if (allyInfo == null || labelField!.GetValue(allyInfo) is not TMP_Text label)
         {
             return false;
         }
@@ -282,6 +303,7 @@ internal sealed class FormationHover
         _allyInfo = allyInfo;
         _label = label;
         _holder = new GameObject("BaanishFormation", typeof(RectTransform)).GetComponent<RectTransform>();
+        _holder.gameObject.layer = label.gameObject.layer;
         _holder.SetParent(label.transform, false);
         _left = CreateText(_holder, label, "BaanishFormationLeft", 1f, -BesideMarker, TextAlignmentOptions.MidlineRight);
         _right = CreateText(_holder, label, "BaanishFormationRight", 0f, BesideMarker, TextAlignmentOptions.MidlineLeft);
@@ -296,8 +318,15 @@ internal sealed class FormationHover
         (hud.iconLayer != null ? hud.iconLayer.GetComponentInChildren<AllyInfo>() : null) ?? hud.GetComponentInChildren<AllyInfo>();
 
     /// <summary>A hidden text in the label's font, its near edge <paramref name="x"/> units from the holder's centre.</summary>
-    private static TextMeshProUGUI CreateText(RectTransform holder, TextMeshProUGUI label, string name, float pivotX, float x, TextAlignmentOptions alignment)
+    private static TMP_Text CreateText(RectTransform holder, TMP_Text label, string name, float pivotX, float x, TextAlignmentOptions alignment)
     {
+        if (label is TextMeshPro physical)
+        {
+            var text3d = PhysicalHud.NewText(name, physical, holder, new Vector2(pivotX, 0.5f), alignment);
+            text3d.rectTransform.localPosition = new Vector3(x / BesideMarker * BesideMarkerPhysical, 0f, 0f);
+            return text3d;
+        }
+
         var rect = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
         rect.SetParent(holder, false);
         rect.pivot = new Vector2(pivotX, 0.5f);

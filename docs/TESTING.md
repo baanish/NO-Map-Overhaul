@@ -167,6 +167,26 @@ NO-Agentic-Framework ran these on 2026-12-17, game build 27462665, in single pla
 
 Not checked in game: Inverno Highlands' runways and painted numbers, Waypoint's 3D markers, and sharing over Steam between two PCs. In 0.35's data, every unit with the game's rearm or refuel part is still one the mod tags.
 
+## In-game checks on the 3D HUD
+
+Run on 2026-12-17, game build 27462665, in single player at 3840x2160, with no errors from the mod in any run.
+
+- **Readouts.** A KR-67 ahead showed `RNG 1450ft` over `ALT +40ft` and `Vc +21kt` over `ETA 0:40` either side of its 3D label. A targeted CI-22 showed its ETA, and a fired missile `TTI 5s` by its marker. On approach `SNDRFT RWY 36` stood over the threshold, and parked with the gear down Sandrift's munitions showed the ammo glyph and `0.2nm 100.0t`.
+- **Target ETA placement.** Beside the marker, a CI-22 right of centre put `ETA` over the HUD's altitude readout. Centred above the game's label, `ETA 0:41` cleared the altitude and NEZ columns for a CI-22 right of centre, and `ETA 0:31` cleared the speed column for one left of centre. With the marker on the speed column itself, the ETA crossed it as the game's own label did.
+
+- **Weapon ETA.** In a two-instance session at 1920x1080, a CI-22 at 5.2 km showed `ETA 0:29` above the game's label and `TOF ~8s` below its range. That target sat beside the missile range scale, so `TOF` crossed the game's `TGT` pointer.
+
+- **Cost.** The same single-player flight as the 0.35 cost check, the same build twice, with formation info, target ETA and weapon ETA first on (the defaults) and then all three off:
+
+  | State | Mod per frame, average | Worst frame | Missile estimate, average / worst | In-flight labels, average / worst | Allocated per frame |
+  | --- | --- | --- | --- | --- | --- |
+  | All three on | 0.077 ms | 0.59 ms | 0.002 / 0.10 ms | 0.003 / 0.04 ms | 0 to 0.7 KB |
+  | All three off | 0.069 ms | 0.62 ms | 0.001 / 0.00 ms | 0.000 / 0.00 ms | 0.1 to 0.4 KB |
+
+  The three readouts cost about 0.008 ms per frame together, and off they cost nothing measurable. In both states the worst frame came from building the map's meshes. Per frame on the 3D HUD, only while the HUD is active and the feature is on: target ETA and weapon ETA place their texts above and below the game's readout on the 0.25 s refresh, not every frame; formation info reads the HUD's hovered friendly through a field reference; each missile in flight gets one marker lookup and one screen-to-HUD projection; each visible supply tag gets one projection and a colour set through the game's shared property block; the runway callout keeps its 3D text once made. None of these allocates. Searches of the HUD's objects (`GetComponentInChildren`) run only when a text is first made, or while the cockpit is still booting.
+
+Not checked in game: `BOMB`.
+
 ## In-game checks for the 0.7.0 release
 
 NO-Agentic-Framework ran these on 2026-12-11, game build 26327221, on the release's code. Each fix ran before and after, in single player, in two game instances on one PC, or in a Steam session between two PCs. They add evidence, but the owner's own check of how things look still decides.

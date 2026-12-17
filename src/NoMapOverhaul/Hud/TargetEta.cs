@@ -2,13 +2,14 @@ using System.Collections.Generic;
 using NoMapOverhaul.Diagnostics;
 using System.Reflection;
 using HarmonyLib;
+using NuclearOption.PhysicalHUD;
 using TMPro;
 using UnityEngine;
 
 namespace NoMapOverhaul.Hud;
 
 /// <summary>
-/// Shows a rough time to reach the target right of its HUD marker, beside the game's own target readout
+/// Shows a rough time to reach the target beside the game's own target readout
 /// (<c>CombatHUD.targetInfo</c>: the type above the marker and the range below it). Like that readout it sits on the first
 /// target in the target list. It shows only while the game's readout does and only for a target not on the player's
 /// side. The ETA follows formation info's rule (<see cref="FormationReadout.EtaSeconds"/>) and uses only what the game
@@ -16,9 +17,12 @@ namespace NoMapOverhaul.Hud;
 /// target whose tracked position is within 20 m (<c>TargetScreenUI</c>, <c>FactionHQ.IsTargetPositionAccurate</c>), and
 /// the ETA asks that and that the side is spotting it now (<c>FactionHQ.IsTargetBeingTracked</c>). Otherwise, a ground
 /// target, a stale or lost track, or several targets, it reads a dash. The text is a child of the game's readout, so it
-/// moves with it, in its font, size and colour. On the left, a single target gets the selected bomb's fall time
+/// moves with it, in its font, size and colour. A single target also gets the selected bomb's fall time
 /// (<c>HUDBombingState</c>) while tracked live, or the selected missile's estimate (<see cref="MissileEta"/>), which stays
-/// after a shot; each missile in flight shows its own time by its icon (<see cref="InFlightLabels"/>).
+/// after a shot; each missile in flight shows its own time by its icon (<see cref="InFlightLabels"/>). On the canvas HUD the
+/// ETA sits right of the marker and the weapon time left of it. On the game's 3D HUD the readout is
+/// <c>PhysicalHMDCenter.targetInfo</c> and the texts are 3D ones (<see cref="PhysicalHud"/>), centred above and below the
+/// readout: beside the marker they ran into the HUD's fixed speed and altitude columns whenever the target was off centre.
 /// </summary>
 internal sealed class TargetEta
 {
@@ -27,16 +31,20 @@ internal sealed class TargetEta
     /// <summary>From the marker's centre to either text's near edge, in the HUD canvas's units.</summary>
     private const float BesideMarker = 40f;
 
+    /// <summary>On the 3D HUD, the gap between the readout and the texts above and below it, as a share of its font size.</summary>
+    private const float ReadoutGapLines = 0.25f;
+
     /// <summary>The accuracy the target screen asks of a tracked position before it shows the target's closure.</summary>
     private const float AccurateWithinMeters = 20f;
 
     private static readonly FieldInfo? LabelField = AccessTools.DeclaredField(typeof(CombatHUD), "targetInfo");
+    private static readonly FieldInfo? PhysicalLabelField = AccessTools.DeclaredField(typeof(PhysicalHMDCenter), "targetInfo");
 
     private readonly ModSettings _settings;
     private CombatHUD? _hud;
-    private TextMeshProUGUI? _label;
-    private TextMeshProUGUI? _eta;
-    private TextMeshProUGUI? _weaponEta;
+    private TMP_Text? _label;
+    private TMP_Text? _eta;
+    private TMP_Text? _weaponEta;
     private Unit? _shownTarget;
     private WeaponStation? _shownStation;
     private int _targetCount;
@@ -53,7 +61,7 @@ internal sealed class TargetEta
     }
 
     /// <summary>False when this game version renamed the target readout's field: no target ETA.</summary>
-    public static bool FieldFound => LabelField is not null;
+    public static bool FieldFound => PhysicalHud.Active ? PhysicalLabelField is not null : LabelField is not null;
 
     public void Update()
     {
@@ -112,6 +120,13 @@ internal sealed class TargetEta
             : "ETA " + FormationReadout.NoEta;
         SetLine(_eta!, _settings.TargetEta.Value ? line : "");
         SetLine(_weaponEta!, WeaponLine(own, target, station, targets.Count));
+        if (_label is TextMeshPro)
+        {
+            var gap = ReadoutGapLines * _label.fontSize * PhysicalHud.UnitsPerPoint;
+            var bounds = _label.textBounds;
+            _eta!.rectTransform.localPosition = new Vector3(bounds.center.x, bounds.max.y + gap, 0f);
+            _weaponEta!.rectTransform.localPosition = new Vector3(bounds.center.x, bounds.min.y - gap, 0f);
+        }
     }
 
     /// <summary>The selected bomb's fall time, or the estimate for the selected missile, before and after a shot (Show weapon ETA).</summary>
@@ -144,7 +159,7 @@ internal sealed class TargetEta
         return _missileEta.Seconds is { } seconds ? WeaponReadout.Estimate(seconds) : "";
     }
 
-    private void SetLine(TextMeshProUGUI text, string line)
+    private void SetLine(TMP_Text text, string line)
     {
         text.enabled = line.Length != 0;
         if (text.enabled)
@@ -196,7 +211,10 @@ internal sealed class TargetEta
         }
 
         Reset();
-        if (LabelField!.GetValue(hud) is not TextMeshProUGUI label)
+        var label = PhysicalHud.Active
+            ? SceneSingleton<PhysicalHMDCenter>.i is { } hmd ? PhysicalLabelField!.GetValue(hmd) as TMP_Text : null
+            : LabelField!.GetValue(hud) as TMP_Text;
+        if (label == null)
         {
             return false;
         }
@@ -208,8 +226,14 @@ internal sealed class TargetEta
         return true;
     }
 
-    private static TextMeshProUGUI BesideMarkerText(string name, TextMeshProUGUI label, bool left)
+    private static TMP_Text BesideMarkerText(string name, TMP_Text label, bool left)
     {
+        if (label is TextMeshPro physical)
+        {
+            return PhysicalHud.NewText(name, physical, label.transform, new Vector2(0.5f, left ? 1f : 0f),
+                left ? TextAlignmentOptions.Top : TextAlignmentOptions.Bottom);
+        }
+
         var rect = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
         rect.SetParent(label.transform, false);
         rect.pivot = new Vector2(left ? 1f : 0f, 0.5f);

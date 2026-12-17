@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using NoMapOverhaul.Drawing;
 using NoMapOverhaul.MapTools;
+using NuclearOption.PhysicalHUD;
 using NuclearOption.UIStyleSystem;
 using TMPro;
 using UnityEngine;
@@ -14,7 +15,9 @@ namespace NoMapOverhaul.Hud;
 /// kind within range get a tag, with sources bunched together on screen sharing one tag that shows their total
 /// (<see cref="SupplyPicker"/>). Sources are looked for twice a second in the game's own spatial grid
 /// (<c>BattlefieldGrid</c>), never by walking every unit each frame; each frame only moves the few tags onto their
-/// sources. The texts are clones of the runway callout's, so they share the HUD canvas, font and visibility.
+/// sources. The texts are clones of the runway callout's, so they share the HUD canvas, font and visibility. On the
+/// game's 3D HUD they are 3D texts in the font of that HUD's runway label, and the glyphs flat icons drawn as its
+/// glideslope aim point is (<see cref="PhysicalHud"/>).
 /// </summary>
 internal sealed class SupplyTags
 {
@@ -38,6 +41,7 @@ internal sealed class SupplyTags
     private readonly List<Tag> _tags = new();
     private float _nextRefreshTime;
     private TextMeshProUGUI? _style;
+    private TextMeshPro? _physicalStyle;
 
     /// <summary>Every tag is already hidden, so a frame with the gear up reads one bool and does nothing else.</summary>
     private bool _hidden = true;
@@ -46,24 +50,32 @@ internal sealed class SupplyTags
 
     private sealed class Tag
     {
-        public Tag(TextMeshProUGUI text, Image glyph)
+        public Tag(TMP_Text text, Image? glyph, MeshRenderer? icon)
         {
             Text = text;
             Glyph = glyph;
+            Icon = icon;
         }
 
-        public TextMeshProUGUI Text { get; }
-        public Image Glyph { get; }
+        public TMP_Text Text { get; }
+
+        /// <summary>The glyph on the canvas HUD; <see cref="Icon"/> stands in for it on the 3D HUD.</summary>
+        public Image? Glyph { get; }
+
+        public MeshRenderer? Icon { get; }
+        public Texture? IconTexture { get; set; }
         public Unit? Source { get; set; }
     }
 
     /// <param name="style">The runway callout's text, whose parent, font and material the tags share; none yet means no tags.</param>
-    public void Update(TextMeshProUGUI? style)
+    /// <param name="physicalStyle">The 3D HUD's runway label while that HUD shows, whose font and material the tags take there instead.</param>
+    public void Update(TextMeshProUGUI? style, TextMeshPro? physicalStyle)
     {
-        if (!ReferenceEquals(style, _style) || (_tags.Count > 0 && _tags[0].Text == null))
+        if (!ReferenceEquals(style, _style) || !ReferenceEquals(physicalStyle, _physicalStyle) || (_tags.Count > 0 && _tags[0].Text == null))
         {
             Reset();
             _style = style;
+            _physicalStyle = physicalStyle;
         }
 
         var aircraft = SceneSingleton<CombatHUD>.i?.aircraft;
@@ -101,18 +113,28 @@ internal sealed class SupplyTags
                 continue;
             }
 
-            var scale = tag.Text.rectTransform.lossyScale.y;
-            var glyphSize = tag.Text.fontSize * iconScale;
-            var above = AboveSource;
+            var unit = tag.Text is TextMeshPro ? PhysicalHud.UnitsPerCanvasUnit : 1f;
+            var glyphSize = GlyphSize(tag.Text, iconScale);
+            var above = AboveSource * unit;
             for (var j = 0; j < i; j++)
             {
                 if (_tags[j].Source == tag.Source)
                 {
-                    above += glyphSize + GlyphGap;
+                    above += glyphSize + GlyphGap * unit;
                 }
             }
 
-            TransformWrites.SetPosition(tag.Text.transform, new Vector3(screen.x + (glyphSize / 2f + GlyphGap) * scale, screen.y + above * scale, 0f));
+            var beside = glyphSize / 2f + GlyphGap * unit;
+            if (tag.Text is TextMeshPro)
+            {
+                TransformWrites.SetLocalPosition(tag.Text.transform, PhysicalHud.FromScreen(camera, screen) + new Vector3(beside, above, 0f));
+            }
+            else
+            {
+                var scale = tag.Text.rectTransform.lossyScale.y;
+                TransformWrites.SetPosition(tag.Text.transform, new Vector3(screen.x + beside * scale, screen.y + above * scale, 0f));
+            }
+
             SetShown(tag, true);
         }
     }
@@ -176,12 +198,12 @@ internal sealed class SupplyTags
         SupplyPicker.Pick(_candidates, range, _settings.SupplySourcesPerKind.Value, SupplyPicker.RearmNeedKg(_stations), _picked, _order);
         var distanceUnit = NavFormat.Resolve(_settings.MapToolUnits.Value, PlayerSettings.unitSystem == PlayerSettings.UnitSystem.Metric);
         var color = ThemeManager.Active?.ColorTheme.HudUnitFriendly ?? style.color;
-        var fontSize = PlayerSettings.overlayTextSize;
+        var fontSize = _physicalStyle != null ? _physicalStyle.fontSize : PlayerSettings.overlayTextSize;
         for (var i = 0; i < _picked.Count; i++)
         {
             var picked = _picked[i];
             var candidate = _candidates[picked.Nearest];
-            var tag = i < _tags.Count ? _tags[i] : NewTag(style);
+            var tag = i < _tags.Count ? _tags[i] : NewTag(style, _physicalStyle);
             if (i == _tags.Count)
             {
                 _tags.Add(tag);
@@ -193,12 +215,27 @@ internal sealed class SupplyTags
             if (tag.Text.text != text) tag.Text.text = text;
             if (tag.Text.fontSize != fontSize) tag.Text.fontSize = fontSize;
             if (tag.Text.color != color) tag.Text.color = color;
-            if (tag.Glyph.color != color) tag.Glyph.color = color;
             var sprite = SupplyGlyphs.For(candidate.Kind, forMap: false);
-            if (tag.Glyph.sprite != sprite) tag.Glyph.sprite = sprite;
-            var glyphSize = fontSize * iconScale;
-            TransformWrites.SetSizeDelta(tag.Glyph.rectTransform, new Vector2(glyphSize, glyphSize));
-            TransformWrites.SetLocalPosition(tag.Glyph.transform, new Vector3(-(glyphSize / 2f + GlyphGap), 0f, 0f));
+            var glyphSize = GlyphSize(tag.Text, iconScale);
+            if (tag.Glyph != null)
+            {
+                if (tag.Glyph.color != color) tag.Glyph.color = color;
+                if (tag.Glyph.sprite != sprite) tag.Glyph.sprite = sprite;
+                TransformWrites.SetSizeDelta(tag.Glyph.rectTransform, new Vector2(glyphSize, glyphSize));
+                TransformWrites.SetLocalPosition(tag.Glyph.transform, new Vector3(-(glyphSize / 2f + GlyphGap), 0f, 0f));
+            }
+            else if (tag.Icon != null)
+            {
+                if (tag.IconTexture != sprite.texture)
+                {
+                    tag.IconTexture = sprite.texture;
+                    tag.Icon.SetBaseMap(sprite.texture);
+                }
+
+                tag.Icon.SetColor(color);
+                TransformWrites.SetLocalScale(tag.Icon.transform, new Vector3(glyphSize, glyphSize, 1f));
+                TransformWrites.SetLocalPosition(tag.Icon.transform, new Vector3(-(glyphSize / 2f + GlyphGap * PhysicalHud.UnitsPerCanvasUnit), 0f, 0f));
+            }
         }
 
         for (var i = _picked.Count; i < _tags.Count; i++)
@@ -207,10 +244,15 @@ internal sealed class SupplyTags
         }
     }
 
+    /// <summary>The glyph's height in the units its text is placed in: the canvas's, or the 3D HUD layer's.</summary>
+    private static float GlyphSize(TMP_Text text, float iconScale) =>
+        text.fontSize * (text is TextMeshPro ? PhysicalHud.UnitsPerPoint : 1f) * iconScale;
+
     private static void SetShown(Tag tag, bool shown)
     {
         if (tag.Text.enabled != shown) tag.Text.enabled = shown;
-        if (tag.Glyph.enabled != shown) tag.Glyph.enabled = shown;
+        if (tag.Glyph != null && tag.Glyph.enabled != shown) tag.Glyph.enabled = shown;
+        if (tag.Icon != null && tag.Icon.enabled != shown) tag.Icon.enabled = shown;
     }
 
     private void Hide()
@@ -244,8 +286,14 @@ internal sealed class SupplyTags
         _nextRefreshTime = 0f;
     }
 
-    private static Tag NewTag(TextMeshProUGUI style)
+    private static Tag NewTag(TextMeshProUGUI style, TextMeshPro? physicalStyle)
     {
+        if (physicalStyle != null && PhysicalHud.Layer is { } layer)
+        {
+            var text3d = PhysicalHud.NewText("BaanishSupplyTag", physicalStyle, layer, new Vector2(0f, 0.5f), TextAlignmentOptions.MidlineLeft);
+            return new Tag(text3d, null, PhysicalHud.NewIcon("Glyph", text3d.transform));
+        }
+
         var text = Object.Instantiate(style, style.transform.parent);
         text.name = "BaanishSupplyTag";
         text.raycastTarget = false;
@@ -262,6 +310,6 @@ internal sealed class SupplyTags
         glyph.raycastTarget = false;
         glyph.preserveAspect = true;
         glyph.enabled = false;
-        return new Tag(text, glyph);
+        return new Tag(text, glyph, null);
     }
 }
