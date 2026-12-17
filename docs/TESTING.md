@@ -8,7 +8,7 @@ Automated checks come first, then in-game checks. A screenshot from one flight s
 dotnet run --project tests/NoMapOverhaul.Tests -c Release
 ```
 
-569 tests pass. They cover:
+575 tests pass. They cover:
 
 - the approach: nothing beyond range, the closer end from either side and over the runway, a base leg flown side-on, the nearest of parallel and crossing runways, a one-way runway giving only its landing end, and a targeted end winning at any range or with no aircraft;
 - the approach line's layout: dashes, marks, and numbers in kilometres, nautical miles, and statute miles, the first mark's unit, the mark cap, and numbers and then marks hiding as the map zooms out;
@@ -40,6 +40,7 @@ dotnet run --project tests/NoMapOverhaul.Tests -c Release
 - the PLAYERS roster: only paired teammates, those broadcasting on the drawing channel first, then by name, blocked players last, each row saying what the teammate broadcasts or only receives among this side's channels, `Teammate` for a name the roster doesn't have, six rows a page, and the saved block list keeping distinct non-zero Steam IDs, with block and unblock adding and taking out one;
 - the author label beside the cursor: its offset at two screen sizes, flipping at the map's right and bottom edges, keeping clear of the menu, and staying inside the map;
 - the custom colour picker: hue, saturation, and brightness to RGB and back for every palette colour and a sweep of bytes, where a press lands on the wheel and what a drag past its rim picks, the wheel texture's colours and edge, and the saved `#RRGGBB` list skipping invalid entries, keeping six, adding and removing a slot, and adding no copy of a swatch's colour;
+- each channel's drawing colour: the saved `channel=#RRGGBB` list finding a channel by its exact name, none for a channel not listed or the local channel, skipping malformed entries, a new pick replacing the channel's old colour and moving it first, opaque, and the oldest dropping past 20;
 - the perf test's frame statistics, report, slice order, per-part timings, and typical and heavy drawings, longer tests keeping the slice order and settle times, sharing modes starting on a shared half minute, the `-nomo-perftest` flag's mode and start, and the sharing table and per-cycle lines;
 - a failing drawing pausing for 1 second, doubling to 60, and resetting after 30 healthy seconds;
 - each part's worst frame, leaving out a frame that had a garbage collection;
@@ -150,6 +151,10 @@ Two Tusko-Bs fired 5 s apart from 1,000 m at a small carrier 30 km out, air defe
 On game build 26327221, a pilot picked Agrapol with `9`, ejected and spawned in another aircraft in the same mission. In 0.7.0 the pilot kept the pick and a teammate received it again for the new aircraft. With the fix the pilot had no selection and the pick stayed off the 0.7.0 teammate's map.
 
 On the ground, refuelling and rearming each cleared a selection on the same aircraft. In 0.7.0 both left it set.
+
+## Colour per channel
+
+On Nuclear Option 0.35 at 3840x2160, in single player with Broadcast `mon1,monsoon`, no saved channel colours and the default green, an automated run drew four Pen lines with the full map open. The first line on `mon1` drew green. A blue picked with **Add** became `mon1`'s colour, and the next line drew blue. `Shift+2` moved to `monsoon`, which kept blue until a red from the picker set its own colour, and its line drew red. `Shift+1` went back to blue for `mon1`'s next line, and `Shift+2` back to red, with the ring on the matching swatch each time. Not checked in game: a teammate seeing the colours, since nothing new is sent.
 
 ## In-game checks on Nuclear Option 0.35
 
