@@ -147,6 +147,9 @@ internal sealed class MapToolMenu
     private Vector2 _authorAt;
     private readonly List<PixelBox> _authorObstacles = new();
     private PixelBox _mapBox;
+
+    /// <summary>The tool grid's rows for the tools the menu was built for.</summary>
+    private int _toolRows;
     private float _pixelsPerDesign;
     private PixelBox[] _hud = System.Array.Empty<PixelBox>();
     private TextMeshProUGUI? _fontSource;
@@ -214,14 +217,15 @@ internal sealed class MapToolMenu
 
     /// <summary>
     /// Shows the menu on the full map: open with the tool at <paramref name="activeTool"/>, or closed for -1, when
-    /// <paramref name="flash"/> shows the band alone.
+    /// <paramref name="flash"/> shows the band alone. The grid holds the <paramref name="shown"/> tools, which the menu is
+    /// built for: reset it when they change. A null key is a click-only tool's.
     /// </summary>
-    public void Render(DynamicMap map, IReadOnlyList<MapTool> tools, IReadOnlyList<RailIcon> icons,
-        IReadOnlyList<ConfigEntry<KeyboardShortcut>> keys, int activeTool, ShapeStore store, ShapeColor color, IReadOnlyList<ShapeColor> customColors,
+    public void Render(DynamicMap map, IReadOnlyList<MapTool> tools, IReadOnlyList<RailIcon> icons, IReadOnlyList<int> shown,
+        IReadOnlyList<ConfigEntry<KeyboardShortcut>?> keys, int activeTool, ShapeStore store, ShapeColor color, IReadOnlyList<ShapeColor> customColors,
         TextMeshProUGUI? hudStyle, string sharingStatus, DrawingChannels broadcast, DrawingChannels receive, ShareState share, bool atc, bool atcOn, bool flash,
         IReadOnlyList<RosterRow>? roster, int rosterPage)
     {
-        EnsureBuilt(map, tools, icons);
+        EnsureBuilt(map, tools, icons, shown);
         PlaceMenu(map);
         var open = activeTool >= 0;
         SetActive(_root!.gameObject, true);
@@ -330,7 +334,7 @@ internal sealed class MapToolMenu
             {
                 for (var i = 0; i < _toolCells.Count; i++)
                 {
-                    _toolCells[i].SetKey(KeyText(keys[i].Value));
+                    _toolCells[i].SetKey(keys[shown[i]] is { } key ? KeyText(key.Value) : string.Empty);
                 }
 
                 _undo.SetKey(KeyText(_settings.MapToolUndoKey.Value));
@@ -364,7 +368,7 @@ internal sealed class MapToolMenu
 
         for (var i = 0; i < _toolCells.Count; i++)
         {
-            _inkDirty |= _toolCells[i].Show(i == activeTool, interactable: true);
+            _inkDirty |= _toolCells[i].Show(shown[i] == activeTool, interactable: true);
         }
 
         _inkDirty |= _undo.Show(false, store.CanUndo);
@@ -509,7 +513,7 @@ internal sealed class MapToolMenu
         var open = shape == MenuShape.Open;
         var main = open && !_page;
         var plan = main
-            ? Body(_hint, _optionTexts, _status, _broadcastNames!, _receiveNames!, _measureText, _roster, _rosterPage)
+            ? Body(_toolRows, _hint, _optionTexts, _status, _broadcastNames!, _receiveNames!, _measureText, _roster, _rosterPage)
             : null;
         var bottom = plan != null ? plan.Bottom : open ? ChannelsBottom : BandHeight;
         SetActive(_band, band);
@@ -546,9 +550,9 @@ internal sealed class MapToolMenu
 
         if (plan != null)
         {
-            AddDivider(160f);
-            AddDivider(200f);
-            AddDivider(256f);
+            AddDivider(ToolsBottom(_toolRows) + 4f);
+            AddDivider(ToolsBottom(_toolRows) + 44f);
+            AddDivider(ToolNameY(_toolRows) - 6f);
             AddDivider(plan.SharingTop);
         }
 
@@ -756,7 +760,7 @@ internal sealed class MapToolMenu
         if (index >= 0)
         {
             var presets = ShapeColor.Palette.Count;
-            var cell = index < presets ? SwatchCell(0, index) : SwatchCell(1, index - presets);
+            var cell = index < presets ? SwatchCell(0, index, _toolRows) : SwatchCell(1, index - presets, _toolRows);
             var inset = (cell.Width - SwatchRing) * 0.5f;
             DrawBox(_swatchRing, cell.X + inset, cell.Y + inset, SwatchRing, SwatchRing, RingColor);
         }
@@ -815,7 +819,7 @@ internal sealed class MapToolMenu
         _dirty = true;
     }
 
-    private void EnsureBuilt(DynamicMap map, IReadOnlyList<MapTool> tools, IReadOnlyList<RailIcon> icons)
+    private void EnsureBuilt(DynamicMap map, IReadOnlyList<MapTool> tools, IReadOnlyList<RailIcon> icons, IReadOnlyList<int> shown)
     {
         if (_root != null && _root.parent == map.transform && _outside != null)
         {
@@ -872,7 +876,7 @@ internal sealed class MapToolMenu
         var main = NewRect("Main", _panel);
         Box(main, 0f, 0f, 0f, 0f);
         _main = main.gameObject;
-        BuildMain(main, tools, icons);
+        BuildMain(main, tools, icons, shown);
 
         var page = NewRect("Channels", _panel);
         Box(page, X0, BandHeight, 0f, 0f);
@@ -908,14 +912,24 @@ internal sealed class MapToolMenu
         _nameLines = NewLines(band, 2);
     }
 
-    private void BuildMain(RectTransform main, IReadOnlyList<MapTool> tools, IReadOnlyList<RailIcon> icons)
+    private void BuildMain(RectTransform main, IReadOnlyList<MapTool> tools, IReadOnlyList<RailIcon> icons, IReadOnlyList<int> shown)
     {
-        for (var i = 0; i < tools.Count; i++)
+        _toolRows = ToolRows(shown.Count);
+        for (var slot = 0; slot < _toolRows * 3; slot++)
         {
-            var index = i;
-            var box = ToolCell(i);
-            _toolCells.Add(NewCell(main, tools[i].Name, icons[i], box, box.Height * 0.5f, 24f, 3f, 2f, hasKey: true,
-                () => Record(MenuCommand.Tool, index)));
+            var box = ToolCell(slot);
+            if (slot < shown.Count)
+            {
+                var index = shown[slot];
+                _toolCells.Add(NewCell(main, tools[index].Name, icons[index], box, box.Height * 0.5f, 24f, 3f, 2f, hasKey: true,
+                    () => Record(MenuCommand.Tool, index)));
+            }
+            else
+            {
+                var empty = NewText(main, "...", NameSize, FontStyles.Normal, TextAlignmentOptions.Center);
+                empty.color = Fade(Green, DisabledOpacity);
+                PlaceLine(empty, box.X, box.Y + (box.Height - NameSize - 4f) * 0.5f, box.Width, NameSize);
+            }
         }
 
         _undo = NewAction(main, "Undo", RailIcon.Undo, 0, hasKey: true, MenuCommand.Undo);
@@ -925,11 +939,11 @@ internal sealed class MapToolMenu
         for (var i = 0; i < ShapeColor.Palette.Count; i++)
         {
             var index = i;
-            NewSwatch(main, "Swatch", SwatchCell(0, i), () => Record(MenuCommand.Swatch, index)).color = ShapeColor.Palette[i].ToColor32();
+            NewSwatch(main, "Swatch", SwatchCell(0, i, _toolRows), () => Record(MenuCommand.Swatch, index)).color = ShapeColor.Palette[i].ToColor32();
         }
 
         // The + stands after the built-in colours and opens the picker for the first free slot.
-        var plusCell = SwatchCell(0, ShapeColor.Palette.Count);
+        var plusCell = SwatchCell(0, ShapeColor.Palette.Count, _toolRows);
         var plus = NewGraphic<PolygonGraphic>("Add", main, raycast: true);
         Box(plus.rectTransform, plusCell.X, plusCell.Y, plusCell.Width, plusCell.Height);
         var plusButton = plus.gameObject.AddComponent<Button>();
@@ -950,7 +964,7 @@ internal sealed class MapToolMenu
         for (var i = 0; i < CustomColors.Max; i++)
         {
             var index = i;
-            var chip = NewSwatch(main, "CustomSwatch", SwatchCell(1, i), () => Record(MenuCommand.CustomSwatch, index));
+            var chip = NewSwatch(main, "CustomSwatch", SwatchCell(1, i, _toolRows), () => Record(MenuCommand.CustomSwatch, index));
             var cell = chip.transform.parent.gameObject;
             cell.AddComponent<MenuRightClick>().Clicked = () => Record(MenuCommand.RemoveCustomSwatch, index);
             _customSwatches.Add(cell);
@@ -960,10 +974,10 @@ internal sealed class MapToolMenu
         _swatchRing = NewGraphic<StrokeGraphic>("SwatchRing", main, raycast: false);
 
         _toolName = NewText(main, string.Empty, NameSize, FontStyles.UpperCase, TextAlignmentOptions.Left);
-        PlaceLine(_toolName, IL, 262f, InnerWidth, NameSize);
+        PlaceLine(_toolName, IL, ToolNameY(_toolRows), InnerWidth, NameSize);
         _counter = NewText(main, string.Empty, NameSize, FontStyles.Normal, TextAlignmentOptions.Right);
         _counter.color = Dim;
-        PlaceLine(_counter, IL, 262f, InnerWidth, NameSize);
+        PlaceLine(_counter, IL, ToolNameY(_toolRows), InnerWidth, NameSize);
         _hintLines = NewLines(main, 5);
         for (var i = 0; i < MaxOptions; i++)
         {
@@ -1014,7 +1028,7 @@ internal sealed class MapToolMenu
 
     private Cell NewAction(Transform parent, string name, RailIcon icon, int index, bool hasKey, MenuCommand command)
     {
-        var box = ActionCell(index);
+        var box = ActionCell(index, _toolRows);
         return NewCell(parent, name, icon, box, box.Height * 0.5f, 22f, 3f, 2f, hasKey, () => Record(command, 0));
     }
 

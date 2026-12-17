@@ -21,6 +21,7 @@ internal static class SettingSections
     public const string HudFormationInfo = "HUD / Formation Info";
     public const string HudSupplySources = "HUD / Supply Sources";
     public const string MapToolsGeneral = "Map Tools / General";
+    public const string MapToolsInMenu = "Map Tools / Tools in Menu";
     public const string MapToolsDrawing = "Map Tools / Drawing";
     public const string MapToolsSharing = "Map Tools / Sharing";
     public const string MapToolsWaypoints = "Map Tools / Waypoints";
