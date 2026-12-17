@@ -29,7 +29,7 @@ On the full map, click **Tools** or press `H` to open a menu of planning tools b
 
 1. **Bearing/range** draws an arrow labelled with its bearing and range. End it on a contact and the label adds the contact's altitude, like a BRA call, and follows it.
 2. **Circle** draws a range ring on the map and in the 3D view. Snap to the outer edge of a unit's range ring, or double-tap Circle and click the unit to mark its red weapon ring. The largest circle on each unit shows its name on the rim.
-3. **Text** places a note. Put it on a contact to tag it, and the tag follows the contact.
+3. **Text** places a note, in size S, M, L or XL. Put it on a contact to tag it, and the tag follows the contact.
 4. **Pen** draws freehand lines, or straight lines with Shift held.
 5. **Waypoint** builds a numbered route, with the next two waypoints labelled in the 3D view.
 6. **Eraser** deletes a drawing.

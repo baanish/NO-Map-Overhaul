@@ -116,13 +116,14 @@ public sealed class ShapeHitTest : IMapCanvas, ICircleNames
     /// The label's box where the map placed it, so a click anywhere on the plate counts. A label the map hasn't placed
     /// is boxed by its longest line and its line count, in its first slot.
     /// </summary>
-    public void Label(LabelAnchor anchor, string text, ShapeColor color, Runways.GlideScale? glide = null, LineAccent? accent = null)
+    public void Label(LabelAnchor anchor, string text, ShapeColor color, Runways.GlideScale? glide = null, LineAccent? accent = null, float textScale = 1f)
     {
         var unit = MetersPerIconUnit;
         if (_placements == null || _shape == null || !_placements.TryGetBox(_shape, _labelIndex++, out var box))
         {
             var (columns, lines) = TextExtent(text);
-            var half = LabelLayout.HalfSize(anchor.Kind, new Vector2(columns * TextSize * MapCanvasMetrics.CharWidth, lines * TextSize), TextSize);
+            var size = TextSize * textScale;
+            var half = LabelLayout.HalfSize(anchor.Kind, new Vector2(columns * size * MapCanvasMetrics.CharWidth, lines * size), size);
             LabelLayout.Candidate(anchor.Scaled(1f / unit), half, 0, out _, out var center);
             box = LabelBox.Around(center, half);
         }

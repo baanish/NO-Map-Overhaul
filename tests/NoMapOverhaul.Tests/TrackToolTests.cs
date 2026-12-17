@@ -833,7 +833,7 @@ internal static class TrackToolTests
         {
         }
 
-        public void Label(LabelAnchor anchor, string text, ShapeColor color, GlideScale? glide = null, LineAccent? accent = null)
+        public void Label(LabelAnchor anchor, string text, ShapeColor color, GlideScale? glide = null, LineAccent? accent = null, float textScale = 1f)
         {
             Labels.Add((anchor, text, color, accent));
             Glides.Add(glide);

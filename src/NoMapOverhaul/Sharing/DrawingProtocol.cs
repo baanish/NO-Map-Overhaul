@@ -362,7 +362,8 @@ public static class DrawingProtocol
         };
         writer.Write(kind); writer.Write(shape.Id); WriteText(writer, shape.Channel, DrawingChannels.MaxNameLength);
         Require(shape.Color.A > 0);
-        writer.Write(shape.Color.R); writer.Write(shape.Color.G); writer.Write(shape.Color.B); writer.Write(shape.Color.A);
+        writer.Write(shape.Color.R); writer.Write(shape.Color.G); writer.Write(shape.Color.B);
+        writer.Write(shape is TextNote sized ? NoteAlpha(sized.Color.A, sized.Size) : shape.Color.A);
         switch (shape)
         {
             case BearingRangeShape bearing:
@@ -474,7 +475,8 @@ public static class DrawingProtocol
             case 4:
                 var at = ReadPoint(reader, ref points); var elevation = ReadElevation(reader, at);
                 var text = ReadText(reader, TextTool.MaxLength); Require(TextTool.IsPlaceable(text));
-                shape = new TextNote(at, elevation, text, color);
+                shape = new TextNote(at, elevation, text, new ShapeColor(color.R, color.G, color.B, (byte)(color.A | 3)),
+                    NoteSizeOf(color.A));
                 break;
             case 5:
                 var stops = reader.ReadUInt16(); Require(stops >= 1 && stops <= WaypointRoute.MaxWaypoints && stops <= MaxGeometryPoints - points);
@@ -516,6 +518,20 @@ public static class DrawingProtocol
         return shape;
     }
 
+
+    /// <summary>
+    /// A note's size rides in the low two bits of its alpha, so releases from before sizes still accept every note and
+    /// draw it at their one size, at most 3/255 more transparent. A new protocol version would stop all sharing
+    /// between releases instead. Those releases send alpha 255, whose low bits read as M (see <see cref="NoteSizeFlip"/>).
+    /// Skipped: a teammate on such a release whose drawing colour was made translucent by hand in the config sends
+    /// notes whose size reads as whatever those bits happen to be.
+    /// </summary>
+    internal static byte NoteAlpha(byte alpha, NoteSize size) => (byte)(Math.Max(alpha & ~3, 4) | ((int)size ^ NoteSizeFlip));
+
+    internal static NoteSize NoteSizeOf(byte alpha) => (NoteSize)((alpha & 3) ^ NoteSizeFlip);
+
+    /// <summary>Turns M (1) into 3, the low bits of an opaque alpha, and S, L and XL into 2, 0 and 1.</summary>
+    private const int NoteSizeFlip = 2;
 
     public static int GeometryPointCount(MapShape shape) => shape switch
     {

@@ -90,6 +90,8 @@ Click on or beside a unit's icon to put the note on that unit, such as `BOMBERS`
 
 While you type, your keys go to the note, not to the aircraft. Close the chat box before you place a note, since both read the same keys. A note is one line of up to 64 characters, and it also shows in the 3D view: on its unit, or on the ground at that spot.
 
+The **S**, **M**, **L** and **XL** buttons in the menu set the size of the note you're typing and of the notes after it, and the size you pick is kept for your next game. M is the usual size, set by **Text size** in F1. S is a little smaller, L about half as big again, and XL twice M. Teammates see each note at the size it was placed. A teammate on a release before sizes sees every note at M. The size is for the map; in the 3D view notes keep the game's label size.
+
 ## Bearing and range
 
 Click where to measure from, then where to. An arrow joins the two points, and the label at its head reads the bearing in degrees true and the distance, such as `045° 4.2nm`. Before your second click, the arrow follows the cursor, so you can read a measurement without placing it.
