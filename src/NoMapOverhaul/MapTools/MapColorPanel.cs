@@ -377,7 +377,7 @@ internal sealed class MapColorPanel
         var label = NewRect("Text", parent).gameObject.AddComponent<TextMeshProUGUI>();
         label.raycastTarget = false;
         label.richText = false;
-        label.enableWordWrapping = false;
+        label.textWrappingMode = TextWrappingModes.NoWrap;
         label.overflowMode = TextOverflowModes.Ellipsis;
         label.alignment = TextAlignmentOptions.MidlineLeft;
         label.fontSize = size;

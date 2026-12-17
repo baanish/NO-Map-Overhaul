@@ -321,7 +321,7 @@ internal sealed class WorldLabelPool : IWorldLabels
         label.richText = false;
         label.raycastTarget = false;
         label.alignment = TextAlignmentOptions.Center;
-        label.enableWordWrapping = false;
+        label.textWrappingMode = TextWrappingModes.NoWrap;
         label.overflowMode = TextOverflowModes.Overflow;
         var slot = _labels.Count;
         label.OnPreRenderText += info => PaintAccent(label, info, slot);

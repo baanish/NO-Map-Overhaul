@@ -52,7 +52,7 @@ internal sealed class PlateText
         _typesetter.raycastTarget = false;
         _typesetter.richText = false; // a note's typed tags stay as typed, as its own text did
         _typesetter.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-        _typesetter.enableWordWrapping = false;
+        _typesetter.textWrappingMode = TextWrappingModes.NoWrap;
         _typesetter.overflowMode = TextOverflowModes.Overflow;
         _typesetter.alignment = TextAlignmentOptions.Center;
     }
@@ -286,7 +286,7 @@ internal sealed class PlateText
             m_IsAutoSizePointSizeSet = false;
             m_AutoSizeIterationCount = 0;
             var preferred = CalculatePreferredValues(ref size, k_LargePositiveVector2,
-                isTextAutoSizingEnabled: false, isWordWrappingEnabled: false);
+                isTextAutoSizingEnabled: false, textWrapMode: TextWrappingModes.NoWrap);
             m_preferredWidth = preferred.x;
             m_preferredHeight = preferred.y;
             m_isPreferredWidthDirty = false;

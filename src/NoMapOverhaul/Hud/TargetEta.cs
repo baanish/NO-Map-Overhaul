@@ -138,7 +138,7 @@ internal sealed class TargetEta
         if (timer == WeaponTimer.Bomb)
         {
             var height = own.GlobalPosition().y - (known.y + info.airburstHeight);
-            return height > 0f ? WeaponReadout.FallTime(Kinematics.FallTime(height, own.rb.velocity.y)) : "";
+            return height > 0f ? WeaponReadout.FallTime(Kinematics.FallTime(height, own.rb.linearVelocity.y)) : "";
         }
 
         return _missileEta.Seconds is { } seconds ? WeaponReadout.Estimate(seconds) : "";
@@ -163,7 +163,7 @@ internal sealed class TargetEta
     private static bool LiveTrack(FactionHQ hq, Unit unit) => hq.IsTargetBeingTracked(unit) && hq.IsTargetPositionAccurate(unit, AccurateWithinMeters);
 
     private static string EtaLine(Aircraft own, Unit unit) =>
-        FormationReadout.EtaLine(FormationReadout.Measure(Numerics(unit.GlobalPosition() - own.GlobalPosition()), Numerics(own.rb.velocity), Numerics(unit.rb.velocity)));
+        FormationReadout.EtaLine(FormationReadout.Measure(Numerics(unit.GlobalPosition() - own.GlobalPosition()), Numerics(own.rb.linearVelocity), Numerics(unit.rb.linearVelocity)));
 
     /// <summary>Takes the texts down; the next update builds new ones.</summary>
     public void Reset()
@@ -221,7 +221,7 @@ internal sealed class TargetEta
         text.fontStyle = label.fontStyle;
         text.raycastTarget = false;
         text.richText = false;
-        text.enableWordWrapping = false;
+        text.textWrappingMode = TextWrappingModes.NoWrap;
         text.alignment = left ? TextAlignmentOptions.MidlineRight : TextAlignmentOptions.MidlineLeft;
         text.enabled = false;
         return text;

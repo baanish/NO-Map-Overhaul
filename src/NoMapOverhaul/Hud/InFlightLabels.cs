@@ -150,7 +150,7 @@ internal sealed class InFlightLabels
             var now = Time.timeSinceLevelLoad;
             var launchedAt = _missileEta.TryGetLaunch(missile, out var predicted, out var at) ? at : now - missile.timeSinceSpawn;
             var position = missile.GlobalPosition();
-            var speed = Vector3.Dot(missile.rb.velocity, FastMath.NormalizedDirection(position, known));
+            var speed = Vector3.Dot(missile.rb.linearVelocity, FastMath.NormalizedDirection(position, known));
             var mapSeconds = FastMath.Distance(position, known) / Mathf.Max(speed, 0.1f);
             _flying.Add(new Flying(missile, info, target, marker.image.rectTransform.parent, launchedAt, WeaponReadout.InFlightSeconds(predicted, now - launchedAt, mapSeconds)));
         }
@@ -260,7 +260,7 @@ internal sealed class InFlightLabels
         text.fontStyle = style.fontStyle;
         text.raycastTarget = false;
         text.richText = false;
-        text.enableWordWrapping = false;
+        text.textWrappingMode = TextWrappingModes.NoWrap;
         text.alignment = TextAlignmentOptions.MidlineLeft;
         text.enabled = false;
         return text;

@@ -11,7 +11,7 @@ internal static class RunwayServicePatch
     public static void Apply(ApproachRunways runways, ManualLogSource logger)
     {
         _runways = runways;
-        CombatHUD.onSetAircraft += OnSpawn;
+        CombatHUD.onSetAircraft.AddListener(runways, OnSpawn);
         Harmony.Patch(AccessTools.Method(typeof(CountermeasureManager), nameof(CountermeasureManager.Rearm)),
             postfix: new HarmonyMethod(typeof(RunwayServicePatch), nameof(AfterRearm)));
         var refuel = AccessTools.Method(typeof(Aircraft), "SetFuelLevel");
@@ -26,7 +26,7 @@ internal static class RunwayServicePatch
 
     public static void Remove()
     {
-        CombatHUD.onSetAircraft -= OnSpawn;
+        if (_runways != null) CombatHUD.onSetAircraft.RemoveListener(_runways);
         Harmony.UnpatchSelf();
         _runways = null;
     }

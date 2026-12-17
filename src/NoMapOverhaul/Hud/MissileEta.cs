@@ -83,7 +83,7 @@ internal sealed class MissileEta
             _info = info;
             _target = target;
             Seconds = own != null && own.rb != null && info != null && info.missile && target != null && target.NetworkHQ != own.NetworkHQ
-                ? Predict(own, info, target, own.GlobalPosition(), own.rb.velocity)
+                ? Predict(own, info, target, own.GlobalPosition(), own.rb.linearVelocity)
                 : null;
         }
     }
@@ -230,7 +230,7 @@ internal sealed class MissileEta
             return Vector3.zero;
         }
 
-        var velocity = target.rb.velocity;
+        var velocity = target.rb.linearVelocity;
         return target is Aircraft or Missile ? velocity : new Vector3(velocity.x, 0f, velocity.z);
     }
 
