@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.7.6 - 2026-12-19
+
+### Added
+
+- **Tools → Channels** now lets you add and remove channels by name and pick a colour for each Broadcast channel. Switching channels restores the last colour you picked for that channel. Existing drawings keep their colours.
+- With the tools menu closed, the full map still names the channel you draw to beside **Tools**. The cockpit minimap stays clear. Turn on **Channel keys in flight** to switch channels with the full map closed.
+- **Tools in Menu** lets you hide individual tools and disable their shortcuts without losing drawings.
+- **Racetrack** draws a holding pattern with three clicks: the start of the inbound leg, the fix and the side to turn toward.
+- **Text** remembers your choice of S, M, L or XL for new notes. Teammates on 0.7.6 see the size you chose.
+- Waypoint labels show time to go at your ground speed. Shift+click a waypoint to share the whole route. Teammates without a route of their own can fly it, each with independent progress.
+- The pilot's map and the controller's track show glide guidance using radar altitude on downwind, base and final.
+- The cockpit shows the selected runway's curved approach and target heights. With the gear up, the line appears within 3 statute miles of the runway. Lower the gear to see it farther out.
+
+### Changed
+
+- Plain clicks now make a personal waypoint route. Players on 0.7.0 through 0.7.5 still send every route, so their routes arrive as shared. Turn off **Fly teammates' routes** to keep them on the map only.
+
 ## 0.7.5 - 2026-12-19
 
 Hotfix for 0.7.4.

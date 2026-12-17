@@ -100,6 +100,19 @@ Its seven offline cases cover owned, foreign, invalid, and terminal callbacks. I
 
 The suite doesn't start Unity or the game. It doesn't cover drawing, map scale, font borrowing, input handling, 3D label stacking, the perf test switching the mod and map, or game-version compatibility.
 
+## In-game checks for 0.7.6
+
+| Check | Result | What showed in game |
+| --- | --- | --- |
+| Channel editor | PASS | Saved names and colours carried over. Adding and removing names persisted after Apply, and switching channels restored their colours. |
+| Hidden tools | PASS | The grid closed up, hidden shortcuts stopped working and existing drawings stayed. |
+| Racetrack | PASS | Three clicks placed the holding pattern with an arrow on the inbound leg. |
+| Text sizes | Partial | All four buttons appeared. M, L and XL drew at distinct sizes. S and a teammate's view of the sizes were not verified in game. |
+| Shared waypoint routes, two PCs over Steam | PASS | Plain clicks stayed private. After Shift+click, the other pilot flew the route with independent progress. Blocking hid the route and unblocking restored it. |
+| Draw-to channel | PASS | With the menu closed the channel stayed beside Tools on the full map and off the cockpit minimap. |
+| Glide guidance on the map | PASS | Pilot and controller saw radar height against the path on downwind, base and final at Sandrift 36. |
+| Cockpit pattern | PASS | The line curved through the turns with target heights. With gear up it appeared inside 3 statute miles and disappeared outside. The legacy canvas and carriers were not checked. |
+
 ## Shared waypoint routes
 
 NO-Agentic-Framework ran this on 2026-12-17 on Nuclear Option 0.35 (game build 27462665), in single player at 1920x1080. Sharing was on, broadcasting `alpha`, with no teammate. Waypoints went on two friendly trucks ahead. A plain click on the first made a personal route, and the status offered Shift+click. A Shift+click on the second shared the whole route: `Next: WP1 of 2. Shared with your channel.` With the map closed, the 3D labels read `WP1 4.9nm 350° 0:25` and `WP2 10nm 008° 0:55` at 689 kt. 4.9 nm at 689 kt is 25.6 s.
@@ -186,8 +199,15 @@ NO-Agentic-Framework ran these on 2026-12-17, game build 27462665, in single pla
 - **Cost.** Single player at 1920x1080 on a Core Ultra 9 laptop with integrated Arc graphics, about 40 fps: level flight with a missile selected, a friendly just ahead and a CI-22 targeted 6 km out, 50 s of the mod's 5 s performance lines. The mod took 0.074 ms per frame on average (0.069 to 0.082 ms per window), 1.49 ms in its worst frame, and allocated at most 0.7 KB per frame. The `TOF` estimate at the default precision cost 0.003 ms per frame on average and at most 0.10 ms in a frame, apart from a single 1.02 ms frame on the first estimate after the target was picked. For comparison, 0.34.6 measured 0.060 to 0.063 ms per frame before a launch, on a desktop in a different scenario.
 
 - **Two PCs over Steam.** Two PCs on different Steam accounts, one hosting in ATC mode and one joined, both broadcasting `alpha`: each one's Pen line showed on the other's map. Blocking the joined player hid their line on the host's map, and unblocking brought it back. The ATC host tracked the joined player's aircraft automatically. Sharing a runway in use and PAN PAN over Steam weren't run. The log had no errors from the mod on either PC.
+- **Glide path scale.** Two game instances on one PC on the loopback test build, at 1920x1080. The pilot flew level at 700 m toward Sandrift 36 on its extended centre line from 14 km out and targeted 36 with the Runway tool. The controller had ATC mode on and tracked the pilot automatically. The scale stood right of the pilot's block, with the caret at the bottom and `-660ft` at 6.7 nm, above centre with `+240ft` at 4.3 nm, and at the top with `+1280ft` at 1.4 nm. It went once the pilot passed the field. The log had no errors from the mod.
+- **The way in while flying.** In the same run, the pilot's map showed Flip, Slot 1 and Clear with Sandrift 36 targeted, the left-hand pattern, and dashes from the aircraft to the straight-in.
+- **Carrier orbit.** At 3840x2160, a KR-67 flew south of the Hyperion on Ignus. A click on the ship targeted its deck, and **Orbit** swapped the circuit for the 2.5 nm orbit round the ship: counter-clockwise, with an arrow at four points, the turn in from astern on the left, and the approach line. The button then read **Circuit**.
+- **Inverno Highlands' runways.** Each of the 20 landing runways was photographed straight down at both ends at 3840x2160. Every painted number matches the heading number the mod shows, so the map needs no paint override there. The parallel pair is painted 05/23 on both runways, and the mod adds L and R. The map labelled Tyrzo Airbase 13/31.
+- **Bomb fall time.** A KR-67 at 3,000 m with GPO-500s selected and an enemy truck 11.4 nm out targeted and tracked showed `BOMB 23.1s` under the 3D HUD's target readout, where the game's own bombing cue read `ToF 23.1`.
+- **Waypoint's 3D markers.** A two-waypoint route placed on the map showed `WP1 6.4nm 353°` and `WP2 12nm 007°` in the cockpit view once the map closed.
+- **Runway selection after service and respawn.** A runway end targeted with the Runway tool cleared on a base rearm, on a respawn after ejecting at Sandrift, and, after a flight and landing it survived, on a fuel truck refuelling the parked aircraft.
 
-Not checked in game: Inverno Highlands' runways and painted numbers, Waypoint's 3D markers, the glide path scale, and sharing a runway in use or PAN PAN over Steam. In 0.35's data, every unit with the game's rearm or refuel part is still one the mod tags.
+Not checked in game: sharing a runway in use or PAN PAN over Steam. In 0.35's data, every unit with the game's rearm or refuel part is still one the mod tags.
 
 ## In-game checks for hiding map tools
 

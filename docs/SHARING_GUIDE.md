@@ -32,7 +32,7 @@ A route you plan with plain clicks stays on your map. Hold Shift while you click
 - Only you, or a teammate who collaborates on that channel, can erase a shared route. When it's erased, it leaves every teammate's map and 3D view.
 - To keep teammates' routes on the map only, turn off **F1 → Map Tools / Waypoints → Fly teammates' routes**.
 - A blocked player's route never shows and is never flown.
-- Players on 0.7.4 and earlier still see your shared route on their maps, but don't fly it. Those versions share every route, so a route from one of them arrives as if shared with Shift+click.
+- Players on 0.7.5 and earlier still see your shared route on their maps, but don't fly it. Those versions share every route, so a route from one of them arrives as if shared with Shift+click.
 
 Teammates without the mod see nothing. Their game gets at most one connection attempt from yours per mission, and nothing else.
 
