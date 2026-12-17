@@ -169,6 +169,10 @@ NO-Agentic-Framework ran these on 2026-12-17, game build 27462665, in single pla
 
 Not checked in game: Inverno Highlands' runways and painted numbers, Waypoint's 3D markers, the glide path scale, and sharing a runway in use or PAN PAN over Steam. In 0.35's data, every unit with the game's rearm or refuel part is still one the mod tags.
 
+## In-game checks for hiding map tools
+
+Run on Nuclear Option 0.35 (build 27462665), single player at 1920x1080, airborne with the full map open. With all nine tools shown they filled three rows. Switching Circle and Pen off with the menu open took both out, closed the rest up to seven tools with two dotted cells, and moved the menu from Pen to Bearing/range. A Pen line drawn before stayed on the map, and keys `4` and `2` picked nothing. With Text off too, six tools filled two rows and the column moved up. Switching all three back on brought back the nine tools, and `4` picked Pen again. Not seen in game: the F1 window's switches, every tool hidden, or a fourth row, which needs a tenth tool.
+
 ## In-game checks on the 3D HUD
 
 Run on 2026-12-17, game build 27462665, in single player at 3840x2160, with no errors from the mod in any run.
