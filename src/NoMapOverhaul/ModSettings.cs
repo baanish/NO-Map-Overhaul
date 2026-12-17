@@ -97,6 +97,7 @@ internal sealed class ModSettings
 
         ShowMapTools = Bind(SettingSections.MapToolsGeneral, "ShowTools", true, "Show map tools", "Show the Tools button on the full map and everything drawn with it. Off hides both; drawings come back when it's on again, until you leave the mission.");
         MapToolShowOnMinimap = Bind(SettingSections.MapToolsGeneral, "ShowOnMinimap", true, "Show on minimap", "Show drawings on the minimap as well as the full map. Off keeps the minimap clear; the full map and the 3D labels still show them.");
+        MapToolShowDrawTo = Bind(SettingSections.MapToolsGeneral, "ShowDrawTo", true, "Show draw-to channel", "While sharing is on with a broadcast channel, name the channel new drawings go to beside the Tools button with the menu closed and in the minimap's corner.");
         MapToolCirclesIn3D = Bind(SettingSections.MapToolsGeneral, "ShowCirclesIn3D", true, "Circles in 3D view", "Draw each circle in the 3D view as well, as a thin ring level with its centre: a unit's altitude, or the ground under a fixed point.");
         MapToolUnits = Bind(SettingSections.MapToolsGeneral, "DistanceUnits", UnitsSetting.Game, "Distance units", "Units for distances the tools show. Game setting follows the game: kilometres for metric, nautical miles for imperial.");
         MapToolMenuScale = Bind(SettingSections.MapToolsGeneral, "MenuScale", 1f, "Menu scale", "Size of the full map's Tools menu, its colour picker and the drawing author label, text and layout together. 1 matches the game's HUD text, and 0.75 is the menu's earlier, smaller size.", new AcceptableValueRange<float>(MenuPlan.MinScale, MenuPlan.MaxScale));
@@ -142,8 +143,11 @@ internal sealed class ModSettings
             var key = index == 9 ? KeyCode.Alpha0 : (KeyCode)((int)KeyCode.Alpha1 + index);
             MapChannelKeys[index] = Bind(SettingSections.MapToolsKeysAndLimits, "ChannelKey" + slot,
                 new KeyboardShortcut(key, KeyCode.LeftShift), "Channel " + slot + " key",
-                $"Pick Broadcast slot {slot} for new drawings while the full map is open. Either Shift key works for a Shift modifier. Clear the binding to disable this shortcut.", advanced: true);
+                $"Pick Broadcast slot {slot} for new drawings while the full map is open, or with it closed when Channel keys in flight is on. Either Shift key works for a Shift modifier. Clear the binding to disable this shortcut.", advanced: true);
         }
+
+        MapChannelKeysInFlight = Bind(SettingSections.MapToolsKeysAndLimits, "ChannelKeysInFlight", false, "Channel keys in flight",
+            "Let the channel keys pick the channel for new drawings with the full map closed too. Left Shift is also the game's default Increase Throttle key, so with a keyboard throttle each Shift press nudges the throttle up while held. Tool, undo and redo keys stay on the full map.");
 
         MapToolMaxShapes = Bind(SettingSections.MapToolsKeysAndLimits, "MaxShapes", 100, "Most drawings", "Most drawings kept at once. Tools can't add more until something is erased or undone.", new AcceptableValueRange<int>(10, 100), advanced: true);
         MapToolMaxPenPoints = Bind(SettingSections.MapToolsKeysAndLimits, "MaxPenPoints", 2500, "Most pen points", "Most freehand points kept across all pen strokes, so the map stays fast.", new AcceptableValueRange<int>(500, 2500), advanced: true);
@@ -270,6 +274,7 @@ internal sealed class ModSettings
     /// <summary>The blocked players' Steam IDs, comma-separated (<see cref="Sharing.PlayerBlocks"/>). Hidden from F1, like the sharing lists.</summary>
     public ConfigEntry<string> MapBlockedPlayers { get; }
     public ConfigEntry<bool> MapToolShowOnMinimap { get; }
+    public ConfigEntry<bool> MapToolShowDrawTo { get; }
 
     /// <summary>
     /// True while the perf test runs: the map tools and their drawings show on both maps as if ShowTools and
@@ -302,6 +307,7 @@ internal sealed class ModSettings
     public ConfigEntry<KeyboardShortcut> MapToolTrackKey { get; }
     public ConfigEntry<KeyboardShortcut> MapToolRunwayKey { get; }
     public ConfigEntry<KeyboardShortcut>[] MapChannelKeys { get; }
+    public ConfigEntry<bool> MapChannelKeysInFlight { get; }
 
     public ConfigEntry<float> MapToolWaypointReachKm { get; }
     public ConfigEntry<float> MapToolWaypointPassedKm { get; }
