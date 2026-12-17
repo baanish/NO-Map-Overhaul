@@ -16,6 +16,7 @@ internal enum RailIcon
     Recolor,
     Track,
     Runway,
+    Racetrack,
     Undo,
     Redo,
     Clear,
@@ -99,6 +100,13 @@ internal static class RailIcons
                 pen.Open(12, 9.5f, 12, 7.5f);
                 pen.Open(12, 4, 12, 2);
                 pen.Open(8, 5.75f, 16, 5.75f);
+                break;
+            case RailIcon.Racetrack:
+                // A holding pattern with an arrowhead on its top leg.
+                pen.Arc(15, 12, 5, -90f, 90f);
+                pen.Arc(9, 12, 5, 90f, 270f);
+                pen.End(closed: true);
+                pen.Open(10.5f, 4, 13.5f, 7, 10.5f, 10);
                 break;
             case RailIcon.Undo:
                 pen.Point(8, 9);
