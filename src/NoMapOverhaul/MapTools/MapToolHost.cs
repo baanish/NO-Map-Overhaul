@@ -621,7 +621,7 @@ internal sealed class MapToolHost
         {
             var color = panel.Picked;
             SaveCustomColors(CustomColors.With(_customColors, color));
-            SetDrawingColor(color);
+            PickDrawingColor(color);
             panel.Close();
         }
 
@@ -667,6 +667,18 @@ internal sealed class MapToolHost
         RefreshCustomColors();
     }
 
+    /// <summary>A picked colour: the drawing colour, and the colour of the channel drawn to while Colour per channel is on.</summary>
+    private void PickDrawingColor(ShapeColor color)
+    {
+        if (_settings.MapToolColorFollowsChannel.Value)
+        {
+            _settings.MapToolChannelColors.Value =
+                ChannelColors.With(_settings.MapToolChannelColors.Value, _store.DrawingChannel, color);
+        }
+
+        SetDrawingColor(color);
+    }
+
     private void SetDrawingColor(ShapeColor color)
     {
         _settings.MapToolColor.Value = color.ToColor32();
@@ -696,6 +708,11 @@ internal sealed class MapToolHost
         }
 
         _store.DrawingChannel = channel;
+        if (_settings.MapToolColorFollowsChannel.Value &&
+            ChannelColors.TryFind(_settings.MapToolChannelColors.Value, channel, out var color))
+        {
+            SetDrawingColor(color);
+        }
     }
 
     private bool TakeChannelShortcut()
@@ -983,10 +1000,10 @@ internal sealed class MapToolHost
                 _tools[_active].InvalidateOverlay();
                 break;
             case MenuCommand.Swatch:
-                SetDrawingColor(ShapeColor.Palette[command.Index]);
+                PickDrawingColor(ShapeColor.Palette[command.Index]);
                 break;
             case MenuCommand.CustomSwatch when command.Index < _customColors.Count:
-                SetDrawingColor(_customColors[command.Index]);
+                PickDrawingColor(_customColors[command.Index]);
                 break;
             case MenuCommand.CustomSwatch when command.Index == _customColors.Count && _menu.ColorPanel != null:
                 _menu.ColorPanel.Show(_context.Color);

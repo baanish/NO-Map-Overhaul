@@ -27,6 +27,7 @@
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\ChannelKeyModifiers.cs" Link="MapTools\ChannelKeyModifiers.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\ColorWheel.cs" Link="MapTools\ColorWheel.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\CustomColors.cs" Link="MapTools\CustomColors.cs" />
+    <Compile Include="..\..\src\NoMapOverhaul\MapTools\ChannelColors.cs" Link="MapTools\ChannelColors.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\Diagnostics\FrameStats.cs" Link="Diagnostics\FrameStats.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\Diagnostics\ModTimings.cs" Link="Diagnostics\ModTimings.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\Diagnostics\PerfReport.cs" Link="Diagnostics\PerfReport.cs" />
