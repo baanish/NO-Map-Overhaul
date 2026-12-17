@@ -73,6 +73,7 @@ internal static class Program
         tests.AddRange(MissileFlightTests.All);
         tests.AddRange(MissileCharacterizationTests.All);
         tests.AddRange(WeaponReadoutTests.All);
+        tests.AddRange(SupplyPickerTests.All);
         tests.AddRange(FormationRangeTests.All);
         tests.AddRange(WindReadoutTests.All);
         tests.AddRange(SettingsMigrationTests.All);

@@ -102,6 +102,7 @@
     <Compile Include="..\..\src\NoMapOverhaul\Hud\MissileFlight.cs" Link="Hud\MissileFlight.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\Hud\FlightVector.cs" Link="Hud\FlightVector.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\Hud\WeaponReadout.cs" Link="Hud\WeaponReadout.cs" />
+    <Compile Include="..\..\src\NoMapOverhaul\Hud\SupplyPicker.cs" Link="Hud\SupplyPicker.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\Wind\WindReadout.cs" Link="Wind\WindReadout.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\SettingSections.cs" Link="SettingSections.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\SettingsMigration.cs" Link="SettingsMigration.cs" />

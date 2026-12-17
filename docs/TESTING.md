@@ -8,7 +8,7 @@ Automated checks come first, then in-game checks. A screenshot from one flight s
 dotnet run --project tests/NoMapOverhaul.Tests -c Release
 ```
 
-563 tests pass. They cover:
+569 tests pass. They cover:
 
 - the approach: nothing beyond range, the closer end from either side and over the runway, a base leg flown side-on, the nearest of parallel and crossing runways, a one-way runway giving only its landing end, and a targeted end winning at any range or with no aircraft;
 - the approach line's layout: dashes, marks, and numbers in kilometres, nautical miles, and statute miles, the first mark's unit, the mark cap, and numbers and then marks hiding as the map zooms out;
@@ -52,6 +52,7 @@ dotnet run --project tests/NoMapOverhaul.Tests -c Release
 - formation info on hover: range, closure, and relative altitude from the offset and both velocities, closing, opening, abeam, and crossing; range, closure, and altitude text in both unit families; the ETA policy's dash below 5 kt of closure, opening, and from an hour up; and two pinned readouts;
 - the formation range limit: the exact distance cutoff, no cutoff at Unlimited, the slider's finer steps near the player, and the same limit displayed in all three distance units;
 - weapon ETA: the `BOMB` label to one decimal place and the `TOF` and `TTI` labels in whole seconds, no timer for an empty station, guns or a selection other than one target; the pre-launch estimate's `TOF ~23s` label and its blank outside the HUD's `MIN` to `MAX` range, and which lines need a live track: the estimate holds on a stale track's last known position, the fall time and in-flight labels blank; a fired missile's label counting down the estimate it was fired on, and the map's time standing in without one; which missiles get a label: the newest of each type at each target, at most four, the soonest to hit; labels that would overlap stacked just below one another;
+- supply tags: the two nearest ammo and the two nearest fuel sources within range, chosen per kind; trucks bunched on screen sharing one tag with their total stock, and a fuel source never joining an ammo tag; a bunch short only when no one source covers the rearm; the `!` when a source holds less than the rearm needs and never for a full aircraft; the rearm need counting missing rounds by mass and skipping cargo and massless stations; and the tag text;
 - the missile flight model: a straight shot matching the rocket equation, a blank when the missile slows below its self-destruct speed short of the target, longer times off the nose and shorter against a closing target, a blank against a target it can't catch; and twelve launches recorded in game (two IRM-S2, three AAM-29 Scythe, one ARAD-116, four AGM-68, two Tusko-B), each predicted time pinned and within 5% (at least 0.5 s) of the time the missile flew, and within a second at Estimate precision ±1 s and a second and a half at Rough; and the cost of one estimate, under 0.15 ms for the longest of those shots and under 0.06 ms for the shortest, with nothing allocated beyond the flight it starts;
 - sharing's security checks: a Steam ID listed twice or on another faction getting no drawings, a flooding teammate or stranger leaving the receive budget to honest teammates, and a snapshot with the wrong session or an old sequence rejected before its drawings are decoded or cached;
 - note text: line and paragraph separators and text-direction controls rejected when typed, sent, and received, and characters the font lacks shown as one question mark each, surrogate pairs included;
@@ -94,6 +95,17 @@ pwsh ./tools/Test-SteamConnectionOwnership.ps1
 Its seven offline cases cover owned, foreign, invalid, and terminal callbacks. It makes no native Steam calls and applies no Harmony detours, since installing the patches needs the game's Mono runtime.
 
 The suite doesn't start Unity or the game. It doesn't cover drawing, map scale, font borrowing, input handling, 3D label stacking, the perf test switching the mod and map, or game-version compatibility.
+
+## Supply sources
+
+Flying north off Sandrift at about 1,300 ft with the gear down, imperial units, after a short gun burst so a rearm was needed, with friendly munitions and fuel trucks spawned ahead and one munitions truck emptied to 10 kg for the test:
+
+- Five munitions trucks in a column showed one tag with their total, `1.8nm 50.0t`. The emptied truck read `1.3nm 22lb !`. A third munitions truck farther out got no tag, with two ammo tags already up. Both fuel trucks got tags, `1.6nm` and `2.3nm`.
+- With the gear up, no tag showed.
+- On the minimap and the full map, the munitions trucks showed the ammo glyph and the fuel trucks the fuel glyph, in the game's friendly colour.
+- The perf log's Supply part, held 30 to 40 s in each state with the trucks in view: 0.019 ms a frame with the tags up on the minimap (worst frame 0.11 ms). With the gear up, 0.006 ms with the full map open and 0.004 ms on the minimap (worst frames 0.11 and 0.07 ms), all of it the map's glyphs and airbase names; flying with no trucks near, 0.002 ms, the same as with every supply setting off. It took 6 to 7 ms once at mission start and 1.5 ms once as the full map first opened.
+
+Not checked in game: a captured depot changing glyph, a warship's two tags, and a client that joined after a source was drawn from.
 
 ## Base map colour
 

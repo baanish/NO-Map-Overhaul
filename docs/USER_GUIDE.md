@@ -104,6 +104,18 @@ Nothing shows on the left for guns or other weapons. **HUD / Formation Info → 
 
 For the guess, the mod flies the selected missile forward from your aircraft's position, speed and heading, using the missile's own motor, weight, drag, turn limits and guidance, loft included, and assumes the target holds its course and speed. **Estimate precision**, an advanced setting, trades how close the guess is against what it costs: **±1 s**, the default, flies it in longer steps and less often than **Perfect**, and stays within about a second of the missile's real time. That makes it an estimate, hence the `~`: a target that turns, a seeker that loses lock, or a missile that weaves changes the real time. Once the missile is in the air, its `TTI` label gives its own time. The guess stays blank for missiles it can't follow (cruise missiles, ballistic missiles and guided bombs), for a laser-guided missile until the target is lased, for an anti-radiation missile while the target's radar is off or your side has lost sight of it, inside the `MIN` range where the HUD reads `TOO CLOSE`, past the `MAX` range where it reads `OUT OF RANGE`, and for a shot the missile wouldn't make. It reads modded missiles' values from the missile itself, and sends nothing over the network.
 
+### Supply sources
+
+With your landing gear down, the HUD tags your side's ammo and fuel sources near you, so you can find a munitions truck on the road or the fuel tank at a depot. Each tag sits just above its source: an ammo or fuel glyph, then the distance. Ammo is three rounds, fuel a jerry can. An ammo tag adds the ammunition the source holds, by weight in the game's own format (`1.2nm 22046lb`), and ends in `!` when that's less than a full rearm of your loadout would take now. A full aircraft never gets a `!`. Fuel sources show no amount: the game doesn't track one, and a fuel source refuels without limit.
+
+Ammo sources are munitions trucks, ammunition bunkers and dumps, munitions containers and pallets, and warships. Fuel sources are fuel trucks, fuel tanks, fuel containers, and warships. A warship is both, so it gets two tags, one above the other.
+
+Only the nearest two of each kind within 5 km get a tag, among the sources on screen. Sources bunched together on screen, like a line of trucks outside a depot, share one tag on the nearest of them. An ammo tag shows what the bunch holds in all: `0.4nm 110230lb`. Its `!` still means none of them can cover the rearm alone, since a rearm comes from one source. The distance follows the map tools' **Distance units**.
+
+**HUD / Supply Sources → Mark ammo sources** and **Mark fuel sources** turn each kind off. **Range (km)** sets how far to look, from 1 to 10 km, and **Sources per kind** how many tags each kind gets.
+
+On the minimap and full map, your side's supply trucks, depots, containers and pallets away from an airbase show an ammo or fuel glyph in place of their own icon, at the icon's size and in the game's friendly colour. One that supplies both shows the ammo glyph, and glyphs of one kind that overlap show as one until you zoom in. Warships keep their own icon. At an airbase, its supplies keep their own icons, and the full map puts an ammo or fuel glyph after the airbase's name when it has any. **Map / Supply Sources → Supply glyphs** turns this off.
+
 ### The airbase boundary
 
 **Map / Airbase Boundary → Show landing zone**, on by default, shades each friendly airbase's landing zone with a faint circle and a thin edge line, in the game's friendly map colour.
@@ -194,6 +206,7 @@ When a release changes a default, its first start moves a setting still at the o
 | Map / Base Map | Base map colour | BaseMapColor | `00FF00FF` | Colour of the terrain and coastline on the minimap and full map. At the default, the game's stock green, the map follows the game's colour theme. |
 | Map / Base Map | Greyscale | Greyscale | `false` | Show the terrain and coastline in grey without changing the saved **Base map colour**. Grid lines keep **Grid colour**. |
 | Map / Base Map | Grid colour | GridColor | `00FF00FF` | Colour of the grid lines. Grid square labels keep theirs. At the default, the game's stock green, the grid follows the game's colour theme. |
+| Map / Supply Sources | Supply glyphs | ShowGlyphs | `true` | Show your side's ammo and fuel sources on the minimap and full map with an ammo or fuel glyph instead of their own icon, and name an airbase's ammo and fuel with glyphs after its name. A unit that supplies both gets the ammo glyph. Warships and an airbase's own supplies keep their own icons. |
 | HUD / Runway Callout | Show runway callout | ShowRunwayCallout | `true` | Show the `RWY 27` label. |
 | HUD / Runway Callout | Only with gear down | OnlyWithGearDown | `false` | Show the label only while the landing gear is down. |
 | HUD / Runway Callout | Include airbase name | IncludeAirbaseName | `true` | Prefix the label with the abbreviated airbase name. |
@@ -203,6 +216,11 @@ When a release changes a default, its first start moves a setting still at the o
 | HUD / Formation Info | Show target ETA | ShowTargetEta | `true` | Beside the game's range under your target on the HUD, add a rough time to reach it. A ground target, or a target your side has lost track of, reads a dash. |
 | HUD / Formation Info | Show weapon ETA | ShowWeaponEta | `true` | Left of your target on the HUD, show a selected bomb's fall time or an estimate of how long the selected missile would take to reach it if fired now (`TOF ~23s`), and beside your missiles in flight their time to impact (`TTI 18s`), one per missile type and target. |
 | HUD / Formation Info | Estimate precision, *advanced* | EstimatePrecision | `WithinASecond` | How closely the missile time estimate (`TOF`, and the `TTI` it counts down from) is worked out, on a slider. **Perfect**: closest, about 0.01 ms per frame. **±1 s**: within about a second, about 0.004 ms. **Rough**: within about 1.5 s, about 0.002 ms. In the file: `Perfect`, `WithinASecond`, or `Rough`. |
+| HUD / Supply Sources | Mark ammo sources | MarkAmmoSources | `true` | With the landing gear down, tag your side's ammo sources near you on the HUD with an ammo glyph, the distance and the ammunition the source holds, and `!` when that won't cover a full rearm of your loadout as it is now. |
+| HUD / Supply Sources | Mark fuel sources | MarkFuelSources | `true` | With the landing gear down, tag your side's fuel sources near you on the HUD with a fuel glyph and the distance. The game doesn't track how much fuel a source holds, so no amount shows. |
+| HUD / Supply Sources | Range (km) | RangeKm | `5` | Tag only sources within this distance, from `1` to `10` km. |
+| HUD / Supply Sources | Sources per kind | PerKind | `2` | Most tags of each kind, nearest first, from `1` to `5`: `2` tags the two nearest ammo sources and the two nearest fuel sources. Sources bunched together on screen share one tag, and an ammo tag shows their total stock. |
+| HUD / Supply Sources | Icon size (%) | IconSize | `66` | Height of the ammo or fuel glyph before each tag's text, as a percentage of the text size, from `30` to `150`. |
 | Map Tools / General | Show map tools | ShowTools | `true` | Show the Tools button on the full map and everything drawn with it. Off hides both. Drawings come back when it's on again, until you leave the mission. |
 | Map Tools / General | Show on minimap | ShowOnMinimap | `true` | Show drawings on the minimap as well as the full map. Off keeps the minimap clear. The full map and the 3D labels still show them. |
 | Map Tools / General | Circles in 3D view | ShowCirclesIn3D | `true` | Draw circles and their names in the 3D view, level with the circle's centre. |
@@ -364,8 +382,8 @@ Phase                                 Canvas ms  BuildBatch ms  WillRender ms  B
 Minimap, mod off                          0.310            n/a            n/a      212       64        240     410233               0/0
 ...
 Mod ms per frame by part. Meshes is the mod's graphics rebuilding their meshes, which counts in Canvas ms, not Mod ms. Other is the rest of Mod ms.
-Phase                                     Draw    Labels   Upright   3D text  3D rings     Input   Runways   Sharing   Missile       TTI    Meshes     Other
-Minimap, mod on                          0.004     0.002     0.001     0.003     0.000     0.004     0.010     0.003     0.000     0.000     0.004     0.014
+Phase                                     Draw    Labels   Upright   3D text  3D rings     Input   Runways   Sharing   Missile       TTI    Supply    Meshes     Other
+Minimap, mod on                          0.004     0.002     0.001     0.003     0.000     0.004     0.010     0.003     0.000     0.000     0.000     0.004     0.014
 ...
 Worst frame ms by part: each part's costliest single frame without a garbage collection, the spikes behind a 1% low.
 Phase                                     Draw    Labels   Upright   3D text  3D rings     Input   Runways   Sharing   Missile    Meshes
@@ -387,6 +405,7 @@ The third table splits the mod's own time per frame:
 - **Sharing** is sending and receiving teammates' drawings.
 - **Missile** is the missile estimate flying the selected missile to the target. It runs two to four times a second at **Estimate precision** Perfect and less often at the coarser settings, on a frame quicker than average when one comes, so its worst frame is the cost of one estimate.
 - **TTI** is the time to impact beside your missiles in flight: picking which get a label, setting their text, and placing them by their icons.
+- **Supply** is the HUD's supply tags, looking for sources twice a second and moving the tags onto them each frame, and the map's supply glyphs: overlaps four times a second, trucks and airbase supplies every 2 s.
 - **Meshes** is rebuilding the mod's own meshes. Unity does that in its canvas update, so it counts in Canvas ms, not Mod ms.
 - **Other** is whatever Mod ms the named parts don't cover.
 
