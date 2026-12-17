@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.7.5 - 2026-12-17
+
+### Added
+
+- Colour per channel. Each Broadcast channel keeps the drawing colour you last picked while drawing to it, and switching channel with the channel keys, the band's arrows or the mouse wheel switches to that colour. A channel you haven't picked a colour for keeps the one you're drawing with. Drawings keep the colour they were drawn in, and teammates see them in your colour. **Map Tools / Drawing → Colour per channel** turns it off, back to one colour for every channel.
+- The channel you draw to stays in view. While sharing with a Broadcast channel, the band beside the Tools button stays up with the menu closed, and the minimap names the channel in its top left corner, such as `DRAW TO mon1`. **Map Tools / General → Show draw-to channel** turns both off.
+- **Map Tools / Keys and Limits → Channel keys in flight**, off by default, lets the channel keys pick the channel with the full map closed. Left Shift is also the game's default Increase Throttle key, so with a keyboard throttle a Shift press nudges the throttle up. Tool, undo and redo keys stay on the full map.
+- Shared waypoint routes. Shift+click a waypoint to share the whole route, the waypoints before it included, with the channel it was drawn on; Undo takes the Shift+click back. A teammate with no route of their own flies the shared route sent or changed most recently: the leg line, the 3D labels, Skip and Restart. A click starts their own route, which always comes first. **Map Tools / Waypoints → Fly teammates' routes** keeps teammates' routes to the map.
+- Time to go on the waypoint labels in the 3D view, along the route at your ground speed, such as `WP2 4.2nm 045° 1:36`. It shows nothing under 5 kt or past an hour.
+- A Racetrack tool, picked by clicking its cell in the menu's fourth row; it has no key. Click where the inbound leg starts, click the fix it ends at, then move to the side the pattern turns and click to place an oval holding pattern with an arrow on its inbound leg. It shares, erases, recolours and undoes like a pen line and counts 55 points against **Most pen points**. Teammates on 0.7.0 to 0.7.4 see the same pattern as a pen line.
+- Text sizes. The Text tool has S, M, L and XL buttons, and the pick is saved as **Note size**. M is the **Text size** setting, S is 0.8 times it, L 1.4 times and XL twice. Teammates see each note at the size it was placed; on 0.7.0 to 0.7.4 they see every note at their one size.
+- **Map Tools / Tools in Menu** has a switch per tool, all on by default. A hidden tool leaves the menu's grid, the tools after it close up, and its key does nothing. Its drawings stay on the map and are still shared. The grid takes one to four rows, as many as the shown tools need.
+
+### Changed
+
+- A waypoint route of plain clicks stays on your own map. Before, every route on a Broadcast channel showed on teammates' maps. Teammates on 0.7.0 to 0.7.4 see a shared route on their maps and don't fly it, and they still send every route they draw, so a player on 0.7.5 with no route of their own may fly one of theirs.
+
 ## 0.7.4 - 2026-12-17
 
 Early update for Nuclear Option 0.35.
