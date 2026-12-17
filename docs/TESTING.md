@@ -165,7 +165,9 @@ NO-Agentic-Framework ran these on 2026-12-17, game build 27462665, in single pla
 - **Missile TOF.** The `TOF` guess before a shot was blank on 0.35, since a missile prefab's rigidbody reports a top spin rate of 0. With the game's default limit it read `TOF ~8s` for an IRM-S2 at 5.2 km.
 - **Cost.** Single player at 1920x1080 on a Core Ultra 9 laptop with integrated Arc graphics, about 40 fps: level flight with a missile selected, a friendly just ahead and a CI-22 targeted 6 km out, 50 s of the mod's 5 s performance lines. The mod took 0.074 ms per frame on average (0.069 to 0.082 ms per window), 1.49 ms in its worst frame, and allocated at most 0.7 KB per frame. The `TOF` estimate at the default precision cost 0.003 ms per frame on average and at most 0.10 ms in a frame, apart from a single 1.02 ms frame on the first estimate after the target was picked. For comparison, 0.34.6 measured 0.060 to 0.063 ms per frame before a launch, on a desktop in a different scenario.
 
-Not checked in game: Inverno Highlands' runways and painted numbers, Waypoint's 3D markers, and sharing over Steam between two PCs. In 0.35's data, every unit with the game's rearm or refuel part is still one the mod tags.
+- **Two PCs over Steam.** Two PCs on different Steam accounts, one hosting in ATC mode and one joined, both broadcasting `alpha`: each one's Pen line showed on the other's map. Blocking the joined player hid their line on the host's map, and unblocking brought it back. The ATC host tracked the joined player's aircraft automatically. Sharing a runway in use and PAN PAN over Steam weren't run. The log had no errors from the mod on either PC.
+
+Not checked in game: Inverno Highlands' runways and painted numbers, Waypoint's 3D markers, the glide path scale, and sharing a runway in use or PAN PAN over Steam. In 0.35's data, every unit with the game's rearm or refuel part is still one the mod tags.
 
 ## In-game checks on the 3D HUD
 

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.4 - 2026-12-17
+
+Early update for Nuclear Option 0.35.
+
+### Fixed
+
+- Loads on Nuclear Option 0.35.
+- Measurements, track blocks and notes on the map show their labels again on 0.35.
+- The `TOF` estimate for a missile you haven't fired shows again on 0.35.
+- Formation info, target ETA, weapon ETA, missile time to impact, supply tags and the runway callout show on 0.35's 3D HUD. The target ETA sits above the game's target readout and the weapon time below it, clear of the speed and altitude columns.
+
 ## 0.7.3 - 2026-12-17
 
 ### Added
