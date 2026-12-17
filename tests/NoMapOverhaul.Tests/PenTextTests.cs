@@ -57,6 +57,8 @@ internal static class PenTextTests
         ("a note on a destroyed unit goes, and undo and redo can't bring it back", NoteGoesWithDestroyedUnit),
         ("clear then undo doesn't bring back a note on a destroyed unit", ClearAndUndoSkipDestroyedUnitNote),
         ("the eraser takes a note on a unit", EraserTakesUnitNote),
+        ("the size buttons save the size, and notes draw and recolour at it", NoteSizes),
+        ("note sizes scale the text size", NoteSizeScales),
     };
 
     /// <summary>A unit 3000 m up, over (1000, 2000).</summary>
@@ -360,7 +362,7 @@ internal static class PenTextTests
     private static void TypedTextPlacedOnEnter()
     {
         var context = new FakeContext();
-        var text = new TextTool(context);
+        var text = NewTextTool(context);
         Expect(!text.CapturesKeyboard, "expected the keyboard free before a click");
         text.OnClick(At(500, 700));
         Expect(text.CapturesKeyboard, "expected the keyboard taken while typing");
@@ -374,7 +376,7 @@ internal static class PenTextTests
     private static void EscapeDropsText()
     {
         var context = new FakeContext();
-        var text = new TextTool(context);
+        var text = NewTextTool(context);
         text.OnClick(At(0, 0));
         Type(text, "SAM\u001b");
         Expect(!text.CapturesKeyboard && context.Shapes.Shapes.Count == 0, "expected nothing placed after Escape");
@@ -386,7 +388,7 @@ internal static class PenTextTests
     private static void BackspaceAndLengthCap()
     {
         var context = new FakeContext();
-        var text = new TextTool(context);
+        var text = NewTextTool(context);
         text.OnClick(At(0, 0));
         Type(text, "AB\bC\t");
         var canvas = new RecordingCanvas();
@@ -413,7 +415,7 @@ internal static class PenTextTests
         foreach (var (input, expected) in cases)
         {
             var context = new FakeContext();
-            var tool = new TextTool(context);
+            var tool = NewTextTool(context);
             tool.OnClick(At(0, 0));
             Type(tool, input + "\n");
             var actual = OnlyNote(context).Text;
@@ -423,7 +425,7 @@ internal static class PenTextTests
         }
 
         var clicked = new FakeContext();
-        var text = new TextTool(clicked);
+        var text = NewTextTool(clicked);
         text.OnClick(At(0, 0));
         Type(text, "A\ud83d");
         text.OnClick(At(100, 100));
@@ -435,7 +437,7 @@ internal static class PenTextTests
     private static void BlankTextPlacesNothing()
     {
         var context = new FakeContext();
-        var text = new TextTool(context);
+        var text = NewTextTool(context);
         text.OnClick(At(0, 0));
         Type(text, "   \n");
         Expect(context.Shapes.Shapes.Count == 0 && !context.Shapes.CanUndo, "expected no note and no undo step");
@@ -474,7 +476,7 @@ internal static class PenTextTests
     private static void UnsafeNoteInputDiscarded()
     {
         var context = new FakeContext();
-        var tool = new TextTool(context);
+        var tool = NewTextTool(context);
         tool.OnClick(At(0, 0));
         Type(tool, "A\u2028\u2029\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069B");
         var preview = new RecordingCanvas();
@@ -510,7 +512,7 @@ internal static class PenTextTests
     private static void ClickElsewherePlacesNote()
     {
         var context = new FakeContext();
-        var text = new TextTool(context);
+        var text = NewTextTool(context);
         text.OnClick(At(0, 0));
         Type(text, "BULLSEYE");
         text.OnClick(At(5000, 0));
@@ -523,7 +525,7 @@ internal static class PenTextTests
     private static void NoteLabelsThreeDView()
     {
         var context = new FakeContext();
-        var text = new TextTool(context);
+        var text = NewTextTool(context);
         text.OnClick(At(500, 700));
         Type(text, "FARP\n");
         var labels = new RecordingLabels();
@@ -539,7 +541,7 @@ internal static class PenTextTests
     private static void TextNoteUndoesAndErases()
     {
         var context = new FakeContext();
-        var text = new TextTool(context);
+        var text = NewTextTool(context);
         text.OnClick(At(5000, 0));
         Type(text, "ABCD\n");
         var note = OnlyNote(context);
@@ -573,7 +575,7 @@ internal static class PenTextTests
         pen.OnDeactivate();
         Expect(!pen.InProgress, "expected a dropped stroke to be gone");
 
-        var text = new TextTool(context);
+        var text = NewTextTool(context);
         text.OnClick(At(0, 0));
         Expect(text.InProgress, "expected typing to be in progress");
         text.OnDeactivate();
@@ -584,7 +586,7 @@ internal static class PenTextTests
     {
         var context = new FakeContext();
         context.Positions[7] = Bomber;
-        var text = new TextTool(context);
+        var text = NewTextTool(context);
         text.OnClick(OnUnit(context, 7));
         var preview = new RecordingCanvas(context);
         text.DrawOverlay(preview);
@@ -605,7 +607,7 @@ internal static class PenTextTests
     {
         var context = new FakeContext();
         context.Positions[7] = Bomber;
-        var text = new TextTool(context);
+        var text = NewTextTool(context);
         text.OnClick(OnUnit(context, 7));
         Type(text, "BOMBERS\n");
         ExpectNoteAt(context, text, new Vector2(1000, 2000), Bomber, "BOMBERS");
@@ -656,7 +658,7 @@ internal static class PenTextTests
     {
         var context = new FakeContext();
         context.Positions[7] = Bomber;
-        var text = new TextTool(context);
+        var text = NewTextTool(context);
         text.OnClick(OnUnit(context, 7));
         Type(text, "BOMBERS\n");
         new EraserTool(context).OnClick(At(1300, 2000));
@@ -668,7 +670,7 @@ internal static class PenTextTests
     {
         var context = new FakeContext();
         context.Positions[7] = Bomber;
-        text = new TextTool(context);
+        text = NewTextTool(context);
         text.OnClick(At(0, 0));
         Type(text, "IP\n");
         text.OnClick(OnUnit(context, 7));
@@ -720,6 +722,34 @@ internal static class PenTextTests
     {
         Expect(context.Shapes.Shapes.Count == 1 && context.Shapes.Shapes[0] is PenStroke, $"expected one stroke, got {context.Shapes.Shapes.Count} shapes");
         return (PenStroke)context.Shapes.Shapes[0];
+    }
+
+    private static TextTool NewTextTool(IMapToolContext context) => new(context, () => NoteSize.M, _ => { });
+
+    private static void NoteSizes()
+    {
+        var context = new FakeContext();
+        var saved = NoteSize.M;
+        var text = new TextTool(context, () => saved, size => saved = size);
+        Expect(text.Options.SequenceEqual(new[] { "S", "M", "L", "XL" }) && text.PickedOption == 1, "expected S to XL with M picked");
+
+        text.OnClick(At(100, 100));
+        text.OnOption(3);
+        Expect(saved == NoteSize.XL && text.PickedOption == 3, "expected XL saved and picked");
+        var preview = new RecordingCanvas(context);
+        text.DrawOverlay(preview);
+        Expect(preview.TextScale == 2f, $"expected the preview at XL, got {preview.TextScale}");
+        Type(text, "SAM\n");
+        var note = OnlyNote(context);
+        var canvas = new RecordingCanvas(context);
+        note.WithColor(new ShapeColor(255, 64, 64)).Draw(canvas);
+        Expect(note.Size == NoteSize.XL && canvas.TextScale == 2f, "expected the note and its recoloured copy at XL");
+    }
+
+    private static void NoteSizeScales()
+    {
+        var scales = new[] { NoteSize.S, NoteSize.M, NoteSize.L, NoteSize.XL }.Select(TextNote.TextScale);
+        Expect(scales.SequenceEqual(new[] { 0.8f, 1f, 1.4f, 2f }), $"expected 0.8, 1, 1.4 and 2, got {string.Join(", ", scales)}");
     }
 
     private static TextNote OnlyNote(FakeContext context)
@@ -791,6 +821,7 @@ internal static class PenTextTests
         public int PolylinePoints { get; private set; }
         public string? Label { get; private set; }
         public LabelAnchor? Anchor { get; private set; }
+        public float TextScale { get; private set; }
 
         public DistanceUnit Units => DistanceUnit.NauticalMiles;
         public float MetersPerIconUnit => 10f;
@@ -837,10 +868,11 @@ internal static class PenTextTests
         {
         }
 
-        void IMapCanvas.Label(LabelAnchor anchor, string text, ShapeColor color, NoMapOverhaul.Runways.GlideScale? glide, LineAccent? accent)
+        void IMapCanvas.Label(LabelAnchor anchor, string text, ShapeColor color, NoMapOverhaul.Runways.GlideScale? glide, LineAccent? accent, float textScale)
         {
             Anchor = anchor;
             Label = text;
+            TextScale = textScale;
         }
     }
 
