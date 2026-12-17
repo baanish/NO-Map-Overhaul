@@ -301,7 +301,7 @@ internal sealed class PlateText
         private Vector3[] _positions = System.Array.Empty<Vector3>();
         private Vector3[] _normals = System.Array.Empty<Vector3>();
         private Vector4[] _tangents = System.Array.Empty<Vector4>();
-        private Vector2[] _uvs0 = System.Array.Empty<Vector2>();
+        private Vector4[] _uvs0 = System.Array.Empty<Vector4>();
         private Vector2[] _uvs1 = System.Array.Empty<Vector2>();
 
         /// <summary>Corners the typeset wrote, four per visible glyph.</summary>
