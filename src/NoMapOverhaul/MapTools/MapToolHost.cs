@@ -3,6 +3,7 @@ using NoMapOverhaul.MapTools.BearingRange;
 using NoMapOverhaul.MapTools.Circle;
 using NoMapOverhaul.MapTools.Eraser;
 using NoMapOverhaul.MapTools.Pen;
+using NoMapOverhaul.MapTools.Racetrack;
 using NoMapOverhaul.MapTools.Recolor;
 using NoMapOverhaul.MapTools.Runway;
 using NoMapOverhaul.MapTools.Text;
@@ -298,6 +299,7 @@ internal sealed class MapToolHost
             (new RecolorTool(_context, _layer), RailIcon.Recolor, settings.MapToolRecolorKey, settings.MapToolRecolorShown),
             (_track, RailIcon.Track, settings.MapToolTrackKey, settings.MapToolTrackShown),
             (new RunwayTool(_context, runways), RailIcon.Runway, settings.MapToolRunwayKey, settings.MapToolRunwayShown),
+            (new RacetrackTool(_context), RailIcon.Racetrack, null, settings.MapToolRacetrackShown),
         };
         _tools = System.Array.ConvertAll(tools, entry => entry.Tool);
         _openingTool = System.Array.FindIndex(_tools, tool => tool is BearingRange.BearingRangeTool);
