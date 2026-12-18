@@ -115,6 +115,7 @@ internal sealed class ModSettings
         MapToolCircleRanges = Bind(SettingSections.MapToolsDrawing, "CircleRanges", true, "Circle range assist", "Snap to the outer edge of a unit's range ring. Double-tap the Circle key for a threat circle.");
         MapToolTextSize = Bind(SettingSections.MapToolsDrawing, "TextSize", 10f, "Text size", "Size of text the tools draw on the map.", new AcceptableValueRange<float>(4f, 64f), advanced: true);
 
+        MapToolTeammateRoutes = Bind(SettingSections.MapToolsWaypoints, "TeammateRoutes", true, "Fly teammates' routes", "When you have no route of your own, fly the route a teammate shared with Shift+click on a channel you broadcast or receive: its waypoints get the same labels in the 3D view as yours. Off keeps their routes to the map.");
         MapToolWaypointReachKm = Bind(SettingSections.MapToolsWaypoints, "WaypointReachKm", 2.5f, "Reached within (km)", "A waypoint counts as reached once you fly within this distance of it, and the route moves on to the next. NOAutopilot's default.", new AcceptableValueRange<float>(0.1f, 20f), advanced: true);
         MapToolWaypointPassedKm = Bind(SettingSections.MapToolsWaypoints, "WaypointPassedKm", 10f, "Passed within (km)", "A waypoint behind you also counts as reached while it's within this distance, so a wide miss still moves the route on. NOAutopilot's default. 0 turns it off.", new AcceptableValueRange<float>(0f, 50f), advanced: true);
 
@@ -303,6 +304,7 @@ internal sealed class ModSettings
     public ConfigEntry<KeyboardShortcut> MapToolRunwayKey { get; }
     public ConfigEntry<KeyboardShortcut>[] MapChannelKeys { get; }
 
+    public ConfigEntry<bool> MapToolTeammateRoutes { get; }
     public ConfigEntry<float> MapToolWaypointReachKm { get; }
     public ConfigEntry<float> MapToolWaypointPassedKm { get; }
 

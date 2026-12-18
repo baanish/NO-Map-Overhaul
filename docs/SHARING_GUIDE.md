@@ -19,11 +19,20 @@ Your settings are saved, so next time you only need to join the same side.
 
 ## What gets shared
 
-Pen lines, circles, text notes, waypoint routes, Bearing/range arrows, and tracks all share. They show on your teammates' full map and minimap. Arrows, notes, circles, and track data blocks also show in their 3D view, the same as yours do. A shared track carries only which aircraft it's on, and each teammate's game fills in the data block from what it shows them.
+Pen lines, circles, text notes, Bearing/range arrows, tracks, and routes you share with Shift+click all share. They show on your teammates' full map and minimap. Arrows, notes, circles, and track data blocks also show in their 3D view, the same as yours do. A shared track carries only which aircraft it's on, and each teammate's game fills in the data block from what it shows them.
 
 A drawing on a unit, such as a note on a contact or an arrow to a bandit, sends only which unit it's on. Each teammate's game places it using what their own side knows. When their side loses the unit, the drawing stops where it was last seen and reads `lost`, as yours does. If their side has never seen the unit at all, the drawing stays hidden until it does. A track works differently: it hides while their game can't read the aircraft, and an enemy's track hides once their side's fix on it is lost.
 
-A teammate's route shows on your map, but it never becomes the route you fly. Your 3D waypoint markers still follow only your own route.
+## Shared routes
+
+A route you plan with plain clicks stays on your map. Hold Shift while you click a waypoint to share the whole route with the channel it's on. Every teammate on that channel, broadcast or receive only, gets it on their maps, and if they have no route of their own they fly it as theirs: the line to the next waypoint, the 3D labels with distance, bearing and time to go, and **Skip** and **Restart** for their own progress.
+
+- Your own route always comes first. A teammate who clicks a waypoint starts their own route and flies that instead. Erasing it brings the shared route back.
+- With several shared routes, you fly the one sent or changed most recently.
+- Only you, or a teammate who collaborates on that channel, can erase a shared route. When it's erased, it leaves every teammate's map and 3D view.
+- To keep teammates' routes on the map only, turn off **F1 → Map Tools / Waypoints → Fly teammates' routes**.
+- A blocked player's route never shows and is never flown.
+- Players on 0.7.4 and earlier still see your shared route on their maps, but don't fly it. Those versions share every route, so a route from one of them arrives as if shared with Shift+click.
 
 Teammates without the mod see nothing. Their game gets at most one connection attempt from yours per mission, and nothing else.
 
@@ -75,7 +84,7 @@ Drawings on any other channel, yours and teammates', show fainter and darker, so
 
 ![The full map with a route on viper drawn normally, a command circle dimmed, and the menu's band reading DRAW TO viper](images/sharing-dimmed.jpg)
 
-You fly one route, whatever Draw to says. New waypoints, **Skip**, and **Restart** always act on it, and the route stays on the channel it started on.
+You fly one route, whatever Draw to says. **Skip** and **Restart** act on it, new waypoints go on your own route, and the route stays on the channel it started on. A Shift+click shares it with that channel, not with the one Draw to names.
 
 ## Seeing who drew what
 

@@ -47,6 +47,7 @@ internal sealed class MapToolHost
     private readonly DoubleTap _bearingKeyTap = new();
     private readonly WorldLabelPool _worldLabels;
     private readonly CircleTool _circle;
+    private readonly WaypointTool _waypoints;
     private readonly EraserTool _eraser;
     private readonly TrackTool _track;
     private readonly DrawingAuthor _author = new();
@@ -275,6 +276,7 @@ internal sealed class MapToolHost
         _eraser = new EraserTool(_context, _layer, () => _erasableReceived, CanEraseReceived,
             shape => RequestSharedErase?.Invoke(shape) ?? false);
         _track = new TrackTool(_context, new GameTrackSource(settings, runways, _receivedEmergencies));
+        _waypoints = new WaypointTool(_context, settings, () => Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
         _circle = new CircleTool(_context, id => _map != null ? _iconHover.ReadCircleRanges(_map, id) : default,
             () => settings.MapToolCircleRanges.Value, () => Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt));
         // Rail order, each with its icon and the key that picks it, 1 to 9 by default. Each tool lives in its own folder under MapTools.
@@ -285,7 +287,7 @@ internal sealed class MapToolHost
             (new TextTool(_context), RailIcon.Text, settings.MapToolTextKey),
             (new PenTool(_context, () => settings.MapToolStraightPen.Value &&
                 (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)), ScreenPointerInIconUnits), RailIcon.Pen, settings.MapToolPenKey),
-            (new WaypointTool(_context, settings), RailIcon.Waypoint, settings.MapToolWaypointKey),
+            (_waypoints, RailIcon.Waypoint, settings.MapToolWaypointKey),
             (_eraser, RailIcon.Eraser, settings.MapToolEraserKey),
             (new RecolorTool(_context, _layer), RailIcon.Recolor, settings.MapToolRecolorKey),
             (_track, RailIcon.Track, settings.MapToolTrackKey),
@@ -303,8 +305,7 @@ internal sealed class MapToolHost
     public MapToolContext Context => _context;
 
     /// <summary>How far the player has flown their route, which the perf test's own route would otherwise reset.</summary>
-    public RouteProgress RouteProgress => System.Array.Find(_tools, tool => tool is WaypointTool) is WaypointTool waypoints
-        ? waypoints.Progress : throw new System.InvalidOperationException("No waypoint tool.");
+    public RouteProgress RouteProgress => _waypoints.Progress;
 
     /// <summary>
     /// The menu is open and no selected unit would take a move order, so a right-click on the map is the tools' and
@@ -930,6 +931,8 @@ internal sealed class MapToolHost
                     break;
             }
         }
+
+        _waypoints.OnReceivedChanged(_visibleReceived);
     }
 
     /// <summary>

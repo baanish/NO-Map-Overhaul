@@ -233,6 +233,7 @@ When a release changes a default, its first start moves a setting still at the o
 | Map Tools / Drawing | Straight pen lines | StraightPen | `true` | Hold either Shift key to draw straight segments with Pen. |
 | Map Tools / Drawing | Circle range assist | CircleRanges | `true` | Snap to the outer edge of a unit's range ring. Double-tap the Circle key for a threat circle at the red weapon ring. Hold Alt to skip snapping. |
 | Map Tools / Drawing | Text size, *advanced* | TextSize | `10` | Size of text the tools draw on the map. |
+| Map Tools / Waypoints | Fly teammates' routes | TeammateRoutes | `true` | With no route of your own, fly a route a teammate shared with Shift+click: the same 3D labels and line as yours. Off keeps their routes to the map. |
 | Map Tools / Waypoints | Reached within (km), *advanced* | WaypointReachKm | `2.5` | How close to a waypoint counts as reaching it. |
 | Map Tools / Waypoints | Passed within (km), *advanced* | WaypointPassedKm | `10` | How far behind you a waypoint still counts as reached. `0` turns it off. |
 | Map Tools / Tracks | Tracks in HUD | ShowInHud | `true` | Show each track's data block in the 3D view too, under the aircraft, without the type and altitude while formation info shows on it under the game's name label. Off keeps tracks to the maps. |

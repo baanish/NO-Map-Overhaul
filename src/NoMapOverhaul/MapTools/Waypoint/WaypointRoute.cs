@@ -20,6 +20,8 @@ public readonly struct RouteWaypoint
 
 /// <summary>
 /// The planned route: numbered waypoints in flying order, joined by one line, each on the game's own waypoint marker.
+/// A <see cref="Shared"/> route goes to the broadcast channel, where each teammate flies it as their own; any other
+/// route never leaves this map.
 /// The whole route is one shape, so adding a waypoint is a <see cref="ShapeStore.Replace"/> that undo takes back, and
 /// the eraser takes the whole route. Which waypoints are already flown isn't stored here: <see cref="RouteProgress"/>
 /// keeps that, since undo must not un-fly a waypoint.
@@ -39,12 +41,15 @@ public sealed class WaypointRoute : MapShape
     private readonly List<Vector2> _line;
     private readonly bool[] _lost;
 
-    public WaypointRoute(ShapeColor color, RouteWaypoint first)
-        : this(color, new[] { first })
+    public WaypointRoute(ShapeColor color, RouteWaypoint first, bool shared = false)
+        : this(color, new[] { first }, shared)
     {
     }
 
-    /// <summary>A route of every waypoint at once, for a teammate's snapshot: adding them one by one copies the route each time.</summary>
+    /// <summary>
+    /// A teammate's route, every waypoint at once: adding them one by one copies the route each time. Shared, since only
+    /// shared routes are sent.
+    /// </summary>
     public static WaypointRoute Of(ShapeColor color, RouteWaypoint[] waypoints)
     {
         if (waypoints.Length is < 1 or > MaxWaypoints)
@@ -52,16 +57,23 @@ public sealed class WaypointRoute : MapShape
             throw new System.ArgumentOutOfRangeException(nameof(waypoints));
         }
 
-        return new WaypointRoute(color, waypoints);
+        return new WaypointRoute(color, waypoints, true);
     }
 
-    private WaypointRoute(ShapeColor color, RouteWaypoint[] waypoints)
+    private WaypointRoute(ShapeColor color, RouteWaypoint[] waypoints, bool shared)
         : base(color)
     {
         _waypoints = waypoints;
+        Shared = shared;
         _line = new List<Vector2>(waypoints.Length);
         _lost = new bool[waypoints.Length];
     }
+
+    /// <summary>
+    /// Sent to the broadcast channel for teammates to fly. Not part of the wire format: a route only travels when shared,
+    /// so every route a teammate sends reads back as shared.
+    /// </summary>
+    public bool Shared { get; }
 
     public int Count => _waypoints.Length;
 
@@ -69,13 +81,16 @@ public sealed class WaypointRoute : MapShape
 
     public RouteWaypoint this[int index] => _waypoints[index];
 
-    /// <summary>A copy with one more waypoint at the end, in the same colour.</summary>
-    public WaypointRoute With(RouteWaypoint waypoint)
+    /// <summary>
+    /// A copy with one more waypoint at the end, in the same colour, shared if this route is or <paramref name="share"/>
+    /// asks: a route never goes back to personal, so a teammate flying it doesn't lose it to a click without Shift.
+    /// </summary>
+    public WaypointRoute With(RouteWaypoint waypoint, bool share = false)
     {
         var waypoints = new RouteWaypoint[_waypoints.Length + 1];
         _waypoints.CopyTo(waypoints, 0);
         waypoints[_waypoints.Length] = waypoint;
-        return new WaypointRoute(Color, waypoints);
+        return new WaypointRoute(Color, waypoints, Shared || share);
     }
 
     /// <summary>
@@ -85,7 +100,7 @@ public sealed class WaypointRoute : MapShape
     public WaypointRoute? Without(System.Func<MapPoint, bool> drop)
     {
         var kept = System.Array.FindAll(_waypoints, waypoint => !drop(waypoint.Point));
-        return kept.Length == _waypoints.Length ? this : kept.Length == 0 ? null : new WaypointRoute(Color, kept);
+        return kept.Length == _waypoints.Length ? this : kept.Length == 0 ? null : new WaypointRoute(Color, kept, Shared);
     }
 
     /// <summary>The same colour and the same waypoints in the same order.</summary>
@@ -107,7 +122,7 @@ public sealed class WaypointRoute : MapShape
         return true;
     }
 
-    public override MapShape WithColor(ShapeColor color) => new WaypointRoute(color, _waypoints);
+    public override MapShape WithColor(ShapeColor color) => new WaypointRoute(color, _waypoints, Shared);
 
     /// <summary>Each number sits diagonally off its marker; the layout picks which corner.</summary>
     public override void Draw(IMapCanvas canvas)

@@ -8,7 +8,7 @@ Automated checks come first, then in-game checks. A screenshot from one flight s
 dotnet run --project tests/NoMapOverhaul.Tests -c Release
 ```
 
-569 tests pass. They cover:
+573 tests pass. They cover:
 
 - the approach: nothing beyond range, the closer end from either side and over the runway, a base leg flown side-on, the nearest of parallel and crossing runways, a one-way runway giving only its landing end, and a targeted end winning at any range or with no aircraft;
 - the approach line's layout: dashes, marks, and numbers in kilometres, nautical miles, and statute miles, the first mark's unit, the mark cap, and numbers and then marks hiding as the map zooms out;
@@ -30,7 +30,7 @@ dotnet run --project tests/NoMapOverhaul.Tests -c Release
 - recolouring: a drawing taking the picked colour as one undo step on its own channel, one already that colour left alone, every shape keeping its geometry and text, and the preview redrawing when the colour changes;
 - the eraser with shared drawings: picking the nearest of shared and local shapes and breaking ties, skipping invisible geometry while a shape at alpha 1 stays selectable, refusing a read-only shape under an overlap, permission changing while the cursor stays still, refusing a stale reference, safe callback defaults, and remote requests keeping received drawings and local history;
 - who drew the drawing under the cursor: a teammate's owner by name, no one for your own, `Teammate` when the roster has no name, and one roster lookup per drawing pointed at;
-- the waypoint route: when a waypoint counts as reached or passed, advancing, restarting, progress across undo, an erase, and undoing back to an older route, progress coming back after the perf test, a destroyed unit's waypoints leaving the route with the same waypoint next from every place along it and on a route erased or replaced before the kill and undone back, no undo or redo bringing one back, a route left empty going, the numbered drawing, and the 3D label text;
+- the waypoint route: when a waypoint counts as reached or passed, advancing, restarting, progress across undo, an erase, and undoing back to an older route, progress coming back after the perf test, a destroyed unit's waypoints leaving the route with the same waypoint next from every place along it and on a route erased or replaced before the kill and undone back, no undo or redo bringing one back, a route left empty going, the numbered drawing, the 3D label text with time to go, a Shift+click sharing the route for good and only a shared route being sent, a teammate's route flown only while the player has none with its progress kept as it grows, and the flown teammate route being the one sent or changed last and never a blocked teammate's;
 - the pen: point spacing, simplifying, the point budget, straight drags and switching to and from freehand, releasing Shift without moving the pointer, extending the current stroke after undo or cancellation, Shift-click with map drift or slight cursor motion, extending or cancelling at the drawing limit, finishing a drag when undo frees a slot, and erase;
 - text notes: typing, Escape, Backspace, the length cap, and placing;
 - notes on units: a click putting the note on a unit, following it, reading lost while stale and resuming, going when the unit is destroyed, and undo, redo, and undoing a Clear never bringing it back;
@@ -95,6 +95,12 @@ pwsh ./tools/Test-SteamConnectionOwnership.ps1
 Its seven offline cases cover owned, foreign, invalid, and terminal callbacks. It makes no native Steam calls and applies no Harmony detours, since installing the patches needs the game's Mono runtime.
 
 The suite doesn't start Unity or the game. It doesn't cover drawing, map scale, font borrowing, input handling, 3D label stacking, the perf test switching the mod and map, or game-version compatibility.
+
+## Shared waypoint routes
+
+NO-Agentic-Framework ran this on 2026-12-17 on Nuclear Option 0.35 (game build 27462665), in single player at 1920x1080. Sharing was on, broadcasting `alpha`, with no teammate. Waypoints went on two friendly trucks ahead. A plain click on the first made a personal route, and the status offered Shift+click. A Shift+click on the second shared the whole route: `Next: WP1 of 2. Shared with your channel.` With the map closed, the 3D labels read `WP1 4.9nm 350° 0:25` and `WP2 10nm 008° 0:55` at 689 kt. 4.9 nm at 689 kt is 25.6 s.
+
+On 2026-12-18, two PCs over Steam on the same build, one hosting and one joined, both broadcasting `alpha`. The host plain-clicked two friendly trucks into a personal route. Its snapshot left the route out (`shapes=0; omittedLocalOnly=1`), and for 45 s the joined player saw no waypoint labels and received no drawing. The host then Shift+clicked a third truck, and its next snapshot carried the route (`shapes=1`). The joined player flew it as its own: `WP1 9.3nm 357° 1:08` and `WP2 13nm 353° 1:37` in the 3D view, and the Waypoint tool read `Flying a teammate's route, next WP1 of 3.` Blocking the host took the labels away, and unblocking brought them back. Each side kept its own progress: the host had flown past WP1 by then and showed WP2 next.
 
 ## Supply sources
 
