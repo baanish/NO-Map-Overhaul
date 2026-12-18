@@ -36,6 +36,7 @@ public sealed class WaypointTool : MapTool
     private readonly RouteProgress _progress = new();
     private readonly TeammateRoutes _teammates = new();
     private readonly WaypointCallout[] _callouts = { new(), new() };
+    private WaypointRoute? _overlayRoute;
     private (int Count, int Next, bool Shared, bool Own, bool Local) _statusKey = (-1, -1, false, false, false);
     private string _status = string.Empty;
 
@@ -196,9 +197,19 @@ public sealed class WaypointTool : MapTool
         }
     }
 
-    /// <summary>A teammate's route flies only while the player has none and the setting allows it.</summary>
-    private void Refresh() =>
+    /// <summary>
+    /// A teammate's route flies only while the player has none and the setting allows it. A route that arrives or goes
+    /// without a change to the player's own drawings still redraws the guide line.
+    /// </summary>
+    private void Refresh()
+    {
         _progress.Refresh(Context.Shapes, _settings.MapToolTeammateRoutes.Value ? _teammates.Current : null);
+        if (!ReferenceEquals(_progress.Route, _overlayRoute))
+        {
+            _overlayRoute = _progress.Route;
+            InvalidateOverlay();
+        }
+    }
 
     /// <summary>The store's IDs count up from 1; a teammate's drawing gets one below zero (ReceivedDrawings).</summary>
     private static bool IsOwn(WaypointRoute route) => route.Id > 0;

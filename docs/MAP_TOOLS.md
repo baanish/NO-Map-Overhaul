@@ -50,7 +50,7 @@ When the screen leaves no room left of the map, as on a 4:3 or 5:4 screen, the m
 
 ## Waypoint
 
-You fly one route at a time. New waypoints, Skip, and Restart always act on it, whichever drawing channel is selected. The route stays on the channel it started on.
+You fly one route at a time. Skip and Restart act on it, and new waypoints go on your own route, whichever drawing channel is selected. The route stays on the channel it started on.
 
 Click the map to add a waypoint to the end of your route. Waypoints are numbered in order and joined by one line. Click on or beside a unit's icon to put the waypoint on that unit, and it moves with the unit.
 
