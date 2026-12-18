@@ -100,7 +100,7 @@ The suite doesn't start Unity or the game. It doesn't cover drawing, map scale, 
 
 NO-Agentic-Framework ran this on 2026-12-17 on Nuclear Option 0.35 (game build 27462665), in single player at 1920x1080. Sharing was on, broadcasting `alpha`, with no teammate. Waypoints went on two friendly trucks ahead. A plain click on the first made a personal route, and the status offered Shift+click. A Shift+click on the second shared the whole route: `Next: WP1 of 2. Shared with your channel.` With the map closed, the 3D labels read `WP1 4.9nm 350° 0:25` and `WP2 10nm 008° 0:55` at 689 kt. 4.9 nm at 689 kt is 25.6 s.
 
-Not checked in game: a route reaching a teammate over Steam, a personal route staying off their map, flying a teammate's route, and blocking a player who shares one. The unit tests cover the logic behind each.
+On 2026-12-18, two PCs over Steam on the same build, one hosting and one joined, both broadcasting `alpha`. The host plain-clicked two friendly trucks into a personal route. Its snapshot left the route out (`shapes=0; omittedLocalOnly=1`), and for 45 s the joined player saw no waypoint labels and received no drawing. The host then Shift+clicked a third truck, and its next snapshot carried the route (`shapes=1`). The joined player flew it as its own: `WP1 9.3nm 357° 1:08` and `WP2 13nm 353° 1:37` in the 3D view, and the Waypoint tool read `Flying a teammate's route, next WP1 of 3.` Blocking the host took the labels away, and unblocking brought them back. Each side kept its own progress: the host had flown past WP1 by then and showed WP2 next.
 
 ## Supply sources
 
