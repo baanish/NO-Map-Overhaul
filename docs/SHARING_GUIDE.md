@@ -84,7 +84,7 @@ Drawings on any other channel, yours and teammates', show fainter and darker, so
 
 ![The full map with a route on viper drawn normally, a command circle dimmed, and the menu's band reading DRAW TO viper](images/sharing-dimmed.jpg)
 
-You fly one route, whatever Draw to says. New waypoints, **Skip**, and **Restart** always act on it, and the route stays on the channel it started on. A Shift+click shares it with that channel, not with the one Draw to names.
+You fly one route, whatever Draw to says. **Skip** and **Restart** act on it, new waypoints go on your own route, and the route stays on the channel it started on. A Shift+click shares it with that channel, not with the one Draw to names.
 
 ## Seeing who drew what
 
