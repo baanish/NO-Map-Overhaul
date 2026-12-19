@@ -290,10 +290,10 @@ internal sealed class SteamDrawingSharing : IDisposable
 
     private bool TryContext(out NetworkManagerNuclearOption manager, out Player local, out SharedMissionEpoch epoch, out ulong server, out string reason)
     {
-        manager = NetworkManagerNuclearOption.i; local = null!; epoch = default; server = 0;
+        manager = null!; local = null!; epoch = default; server = 0;
         reason = "multiplayer mission not ready";
         if (GameManager.gameState != GameState.Multiplayer || !MissionManager.IsRunning ||
-            NetworkManagerNuclearOption.IsLoadingScene || manager == null || !manager.Client.Active) return false;
+            NetworkManagerNuclearOption.IsLoadingScene || (manager = NetworkManagerNuclearOption.i) == null || !manager.Client.Active) return false;
         if (_transport.Unavailable(manager) is { } unavailable)
         {
             reason = unavailable;
