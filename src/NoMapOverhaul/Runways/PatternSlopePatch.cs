@@ -116,7 +116,7 @@ internal static class PatternSlopePatch
         var position = aircraft.transform.position;
         var origin = usage.GetStart().position;
         var end = usage.GetEnd().position;
-        if (!aircraft.gearDeployed && !PatternSlope.InGearUpRange(Ground(position), Ground(origin), Ground(end)))
+        if (!aircraft.gearDeployed && !PatternSlope.InGearUpRange(Ground(position), Ground(origin), Ground(end), _settings.HudPatternGearUpRangeNm.Value))
         {
             Overlay.Hide();
             return false;

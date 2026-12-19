@@ -8,7 +8,6 @@ namespace NoMapOverhaul.Runways;
 internal sealed class PatternSlope
 {
     private const float Grade = 0.06f;
-    private const float GearUpRangeMeters = 4828f;
     private readonly (Vector2 End, Vector2 Direction, float Length, float Remaining)[] _legs = new (Vector2, Vector2, float, float)[3];
     private readonly float _level;
     private readonly float _halfWidth;
@@ -16,8 +15,8 @@ internal sealed class PatternSlope
     public readonly (Vector3 Point, string? Label)[] Path = new (Vector3, string?)[2 + 3 * TurnPath.MaxPoints(90)];
     public int Count { get; }
 
-    public static bool InGearUpRange(Vector2 aircraft, Vector2 start, Vector2 end) =>
-        new RunwayLine(start, end).DistanceTo(aircraft) <= GearUpRangeMeters;
+    public static bool InGearUpRange(Vector2 aircraft, Vector2 start, Vector2 end, float rangeNm) =>
+        new RunwayLine(start, end).DistanceTo(aircraft) <= rangeNm * NavFormat.MetersPerNauticalMile;
 
     public PatternSlope(Vector2[] corners, Vector2 touchdown, float offset, bool metric, float turnRadius = 0f)
     {

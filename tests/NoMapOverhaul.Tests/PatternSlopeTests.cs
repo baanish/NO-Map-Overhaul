@@ -11,7 +11,8 @@ internal static class PatternSlopeTests
         ("the cockpit guide aims at each turn then touchdown, relative to radar height", Heights),
         ("the cockpit guide follows a flipped and delayed base but ignores departures and distant flights", Circuit),
         ("the full cockpit pattern marks the turn heights and starts down exactly where the six percent path meets level flight", TurnHeights),
-        ("gear-up range ends three statute miles from the nearest point on the runway", GearUpRange),
+        ("gear-up range is measured from the nearest point on the runway", GearUpRange),
+        ("the gear-up slider sets the range in nautical miles", GearUpRangeSetting),
         ("the cockpit follows the map's arcs and marks the target halfway through each turn", Turns),
     };
 
@@ -37,10 +38,20 @@ internal static class PatternSlopeTests
     private static void GearUpRange()
     {
         var end = new Vector2(0, 3000);
-        Expect(PatternSlope.InGearUpRange(new(4828, 1500), Vector2.Zero, end), "abeam midfield at the limit");
-        Expect(!PatternSlope.InGearUpRange(new(4829, 1500), end, Vector2.Zero), "outside the limit with the opposite end selected");
-        Expect(PatternSlope.InGearUpRange(new(0, -4828), Vector2.Zero, end), "three miles before the threshold");
-        Expect(!PatternSlope.InGearUpRange(new(0, 7829), Vector2.Zero, end), "past the far end, not an infinite line");
+        Expect(PatternSlope.InGearUpRange(new(7408, 1500), Vector2.Zero, end, 4), "abeam midfield at the limit");
+        Expect(!PatternSlope.InGearUpRange(new(7409, 1500), end, Vector2.Zero, 4), "outside the limit with the opposite end selected");
+        Expect(PatternSlope.InGearUpRange(new(0, -7408), Vector2.Zero, end, 4), "four nautical miles before the threshold");
+        Expect(!PatternSlope.InGearUpRange(new(0, 10409), Vector2.Zero, end, 4), "past the far end, not an infinite line");
+    }
+
+    private static void GearUpRangeSetting()
+    {
+        var end = new Vector2(0, 3000);
+        foreach (var (nm, meters) in new[] { (1f, 1852), (2.5f, 4630), (10f, 18520) })
+        {
+            Expect(PatternSlope.InGearUpRange(new(meters, 1500), Vector2.Zero, end, nm), "at the selected range");
+            Expect(!PatternSlope.InGearUpRange(new(meters + 1, 1500), Vector2.Zero, end, nm), "one metre beyond the selected range");
+        }
     }
 
     private static void Heights()

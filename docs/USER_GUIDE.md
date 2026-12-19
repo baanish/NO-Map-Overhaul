@@ -78,7 +78,7 @@ With **Only with gear down** on, the label shows only while your gear is down. I
 
 ### Cockpit glide slope
 
-Pick a runway end with the Runway tool. With gear up, the cockpit shows the approach within 3 statute miles (4,828 m) of the nearest point on the runway, measured horizontally. Lower the gear to see it from farther away.
+Pick a runway end with the Runway tool. With gear up, the cockpit shows the approach within 4 NM of the nearest point on the runway, measured horizontally. Set **HUD / Runway Callout → Gear-up pattern range (NM)** from 1 to 10 NM. Lower the gear to remove the range limit.
 
 The line follows the minimap's curves from downwind through base and final to a short bar at touchdown. Look around to see the parts outside your forward view. **Flip** and **Slot** move the turns just as they do on the map.
 
@@ -224,7 +224,8 @@ When a release changes a default, its first start moves a setting still at the o
 | Map / Base Map | Grid colour | GridColor | `00FF00FF` | Colour of the grid lines. Grid square labels keep theirs. At the default, the game's stock green, the grid follows the game's colour theme. |
 | Map / Supply Sources | Supply glyphs | ShowGlyphs | `true` | Show your side's ammo and fuel sources on the minimap and full map with an ammo or fuel glyph instead of their own icon, and name an airbase's ammo and fuel with glyphs after its name. A unit that supplies both gets the ammo glyph. Warships and an airbase's own supplies keep their own icons. |
 | HUD / Runway Callout | Show runway callout | ShowRunwayCallout | `true` | Show the `RWY 27` label. |
-| HUD / Runway Callout | Pattern glide slope | PatternGlideslope | `true` | Show the selected runway's approach and turn heights in cockpit view. With gear up, show it only within 3 statute miles of the runway. |
+| HUD / Runway Callout | Pattern glide slope | PatternGlideslope | `true` | Show the selected runway's approach and turn heights in cockpit view. |
+| HUD / Runway Callout | Gear-up pattern range (NM) | PatternGearUpRangeNm | `4` | With gear up, show the cockpit pattern within 1 to 10 NM of the nearest point on the selected runway. With gear down, there is no range limit. |
 | HUD / Runway Callout | Only with gear down | OnlyWithGearDown | `false` | Show the label only while the landing gear is down. |
 | HUD / Runway Callout | Include airbase name | IncludeAirbaseName | `true` | Prefix the label with the abbreviated airbase name. |
 | HUD / Runway Callout | Callout colour | CalloutColor | `33FF33FF` | Label colour. |
