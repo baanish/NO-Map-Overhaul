@@ -38,7 +38,7 @@ public sealed class TrackMark : MapShape
     /// <summary>In ATC mode, the pilot's runway pick is off the end in use, so the track draws in the off-norm colour.</summary>
     public bool OffNorm { get; private set; }
 
-    /// <summary>In ATC mode, the glide path scale beside the block while the pilot is on final, else null.</summary>
+    /// <summary>In ATC mode, the glide path scale beside the block while the pilot is on the circuit or final, else null.</summary>
     public GlideScale? Glide { get; private set; }
 
     private ShapeColor Shown => OffNorm ? AtcView.OffNormColor : Color;
@@ -104,7 +104,7 @@ public sealed class TrackMark : MapShape
     /// </summary>
     /// <param name="reference">The block's third line, or null for none.</param>
     /// <param name="offNorm">The pilot's runway pick is off the end in use.</param>
-    /// <param name="glideDeviation">Meters above the glide path while the pilot is on final, else null.</param>
+    /// <param name="glideDeviation">Meters above the glide path while the pilot is on the circuit or final, else null.</param>
     /// <param name="emergency">The emergency the pilot sent, whose line draws in the emergency colour.</param>
     public void Refresh(in AircraftReading reading, float now, DistanceUnit units, string? reference, bool offNorm = false, float? glideDeviation = null,
         Emergency emergency = Emergency.None)
