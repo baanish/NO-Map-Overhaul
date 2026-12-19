@@ -128,6 +128,7 @@ public sealed class Plugin : BaseUnityPlugin
         AutopilotRightClickPatch.Apply(_mapTools, Logger);
         UnitKillPatch.Apply(_mapTools, Logger);
         RunwayServicePatch.Apply(_approaches, Logger);
+        PatternSlopePatch.Apply(_settings, _approaches, _hudCallout);
         MapColourPatch.Apply(_settings, Logger);
         SupplyMapGlyphs.Apply(Logger);
         SupplyGlyphs.Build();
@@ -402,6 +403,7 @@ public sealed class Plugin : BaseUnityPlugin
         ShutdownStep(AutopilotRightClickPatch.Remove);
         ShutdownStep(UnitKillPatch.Remove);
         ShutdownStep(RunwayServicePatch.Remove);
+        ShutdownStep(PatternSlopePatch.Remove);
         ShutdownStep(MapColourPatch.Remove);
         ShutdownStep(SupplyMapGlyphs.Remove);
         ShutdownStep(_mapOverlay.Reset);

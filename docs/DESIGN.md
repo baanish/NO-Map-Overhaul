@@ -107,6 +107,18 @@ From game 0.35 the player flies with a 3D HUD (`HUDModeManager`, `Physical3D` by
 
 The mod never calls `AirbaseOverlay`'s landing methods, because they send network commands and change runway usage.
 
+## Cockpit glide slope
+
+The stock overlays can lose their runway before the base turn. `PatternSlopePatch` runs after the active HUD updates, using the selected runway rather than changing the game's landing request. The callbacks are attached only while the setting and mod are on, a runway is selected and the player has an aircraft. A runway pick caches the endpoint transforms and subscribes to the aircraft's gear changes. The range setting caches the squared cutoff (1 to 10 NM, default 4 NM). With gear up, one horizontal squared-distance comparison against the segment gates projection. With gear down, there's no range check.
+
+The stock HUD's `DrawGlideslope` reports whether it drew the guide. The active overlay consumes that result in the same update. On success it keeps the turns through the exit onto final but skips the straight final, touchdown bar and replacement aiming circle. If the game didn't draw, the pattern reaches touchdown and a copy of `DrawGlideslope` can project the circle and line along the current leg with gear down.
+
+`PatternSlope` builds the approach in runway coordinates once per runway end, circuit layout or unit change. It uses the map's `TurnPath` cuts and arcs. Each arc covers the distance it replaces on the two straight legs, so its midpoint keeps the corner's target height. The 6% grade runs back from touchdown to 1,500 ft or the height at the start of final, whichever is higher. The turn labels round to 10 ft or 5 m.
+
+`PatternSlopeOverlay` places that path at the current runway heading and position, so it follows a moving deck. The vertical origin is the aircraft's height minus its radar height, not the airfield elevation. The view clips each segment to the near plane and screen edges before projection. The lines, diamonds and label backgrounds share one mesh on a separate HUD canvas.
+
+The line stays in the world even when the pilot looks away from the current leg. The aim circle sits a quarter of the way along the remaining leg when the pilot is heading within about 45 degrees of it, no farther than half a pattern width to either side or before its start, and short of the next turn or touchdown.
+
 ## Formation info on hover
 
 The game names a friendly aircraft near the player's aim with `AllyInfo`, on the HUD's icon layer. Every 0.5 s (`UpdateAllyInfoOnHover`) it picks, from the player's own faction's aircraft (`NetworkHQ.GetActiveAircraft`), the one closest to the camera's line of sight. Its label shows while that aircraft's HUD marker is within 200 canvas units of the HUD's centre, and hides while the aircraft is in the target list or the HUD is jammed (`AllyInfo.LateUpdate`). When the hovered aircraft changes, the game writes the pilot's name for a player, the aircraft's type, and blank lines into its private `hoveredAllyInfo` label. The label's lines are centred on the marker, so the blank lines lift the name and type above it.

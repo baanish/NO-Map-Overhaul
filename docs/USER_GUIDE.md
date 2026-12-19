@@ -76,6 +76,18 @@ With **Include airbase name** on, the label adds the airbase: `NBSCLI RWY 27`.
 
 With **Only with gear down** on, the label shows only while your gear is down. It appears as soon as you lower the gear lever.
 
+### Cockpit glide slope
+
+Pick a runway end with the Runway tool. With gear up, the cockpit shows the approach within 4 NM of the nearest point on the runway, measured horizontally. Set **HUD / Runway Callout → Gear-up pattern range (NM)** from 1 to 10 NM. Lower the gear to remove the range limit.
+
+The line follows the minimap's curves from downwind through base. With gear down, the game's glide slope takes over final when it appears. The pattern line stops at the end of the turn onto final. If the game's guide isn't showing, the line continues to a short bar at touchdown. Look around to see the parts outside your forward view. **Flip** and **Slot** move the turns just as they do on the map.
+
+Each diamond marks the middle of a turn and names the next leg and the radar height to reach there. For example, **BASE 1500 ft** means turn onto base at 1,500 ft above ground. With gear down, a circle shows where to aim along your current leg until the game's guide takes over.
+
+The guide works back from touchdown at 6% along the remaining legs. It levels off at 1,500 ft above ground, or higher if a long final needs more height at the turn. It uses radar height, not altitude above sea level. Hills and valleys under you move the guide even in level flight. Check the terrain ahead yourself.
+
+With no runway picked or with **Pattern glide slope** off, you get the game's usual guide.
+
 ### Formation info
 
 When you look at a friendly aircraft and the game names it above its HUD triangle, the mod adds range and altitude left of the triangle and closure and ETA right of it:
@@ -212,6 +224,8 @@ When a release changes a default, its first start moves a setting still at the o
 | Map / Base Map | Grid colour | GridColor | `00FF00FF` | Colour of the grid lines. Grid square labels keep theirs. At the default, the game's stock green, the grid follows the game's colour theme. |
 | Map / Supply Sources | Supply glyphs | ShowGlyphs | `true` | Show your side's ammo and fuel sources on the minimap and full map with an ammo or fuel glyph instead of their own icon, and name an airbase's ammo and fuel with glyphs after its name. A unit that supplies both gets the ammo glyph. Warships and an airbase's own supplies keep their own icons. |
 | HUD / Runway Callout | Show runway callout | ShowRunwayCallout | `true` | Show the `RWY 27` label. |
+| HUD / Runway Callout | Pattern glide slope | PatternGlideslope | `true` | Show the selected runway's approach and turn heights in cockpit view. With gear down, the game's glide slope takes over final when it appears. |
+| HUD / Runway Callout | Gear-up pattern range (NM) | PatternGearUpRangeNm | `4` | With gear up, show the cockpit pattern within 1 to 10 NM of the nearest point on the selected runway. With gear down, there is no range limit. |
 | HUD / Runway Callout | Only with gear down | OnlyWithGearDown | `false` | Show the label only while the landing gear is down. |
 | HUD / Runway Callout | Include airbase name | IncludeAirbaseName | `true` | Prefix the label with the abbreviated airbase name. |
 | HUD / Runway Callout | Callout colour | CalloutColor | `33FF33FF` | Label colour. |
@@ -420,7 +434,7 @@ The third table splits the mod's own time per frame:
 - **3D text** is the tools' per-frame work and 3D labels.
 - **3D rings** is the circles in the 3D view.
 - **Input** is the tools menu and its input.
-- **Runways** is the HUD callout and runway numbers.
+- **Runways** is the HUD callout, runway numbers and cockpit glide slope. The glide slope's line mesh counts under **Meshes**.
 - **Sharing** is sending and receiving teammates' drawings.
 - **Missile** is the missile estimate flying the selected missile to the target. It runs two to four times a second at **Estimate precision** Perfect and less often at the coarser settings, on a frame quicker than average when one comes, so its worst frame is the cost of one estimate.
 - **TTI** is the time to impact beside your missiles in flight: picking which get a label, setting their text, and placing them by their icons.
