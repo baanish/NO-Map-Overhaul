@@ -36,7 +36,7 @@ On the full map, click **Tools** or press `H` to open a menu of planning tools b
 7. **Recolour** gives one of your drawings the colour you've picked.
 8. **Track** puts an ATC data block on an aircraft: type, callsign and name, altitude and climb trend, speed, heading, the map grid square it's in, and `MAYDAY`, `PAN PAN` or `MIN FUEL` when the pilot's own game reports one. Tracks share with your teammates and show in the 3D view.
 
-Key `9` picks **Runway**, which targets a runway end for its approach line and traffic pattern.
+Key `9` picks **Runway**, which targets a runway end for its approach line and traffic pattern. **Racetrack**, picked from the menu, draws a holding pattern with an arrow on its inbound leg.
 
 ![The tools menu left of the map with Bearing/range picked: the band naming the channel alpha, the tool cells, the colours, the hint and the sharing rows](docs/images/tools-menu.jpg)
 
