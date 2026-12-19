@@ -138,7 +138,8 @@ public interface IMapCanvas : IMapView
     /// a second, so pass a cached string. A <paramref name="glide"/> scale stands a short gap right of the plate.
     /// </summary>
     /// <param name="accent">One line of the text in a colour of its own, or null for the whole text in <paramref name="color"/>.</param>
-    void Label(LabelAnchor anchor, string text, ShapeColor color, Runways.GlideScale? glide = null, LineAccent? accent = null);
+    /// <param name="textScale">The text's size as a multiple of <see cref="IMapView.TextSize"/>, for a note's size.</param>
+    void Label(LabelAnchor anchor, string text, ShapeColor color, Runways.GlideScale? glide = null, LineAccent? accent = null, float textScale = 1f);
 }
 
 /// <summary>Sizes the map drawing and the eraser's hit test share, in icon units.</summary>

@@ -483,7 +483,7 @@ internal sealed class PerfTest
             if (shapes[i] is TextNote note && pick-- == 0)
             {
                 var text = "Perf test note " + _churned.ToString(CultureInfo.InvariantCulture);
-                _context.Shapes.Replace(note, new TextNote(note.At, note.Elevation, text, note.Color));
+                _context.Shapes.Replace(note, new TextNote(note.At, note.Elevation, text, note.Color, note.Size));
                 return;
             }
         }

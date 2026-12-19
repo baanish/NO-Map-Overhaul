@@ -825,7 +825,7 @@ internal static class MeasureToolTests
         {
         }
 
-        public void Label(LabelAnchor anchor, string text, ShapeColor color, NoMapOverhaul.Runways.GlideScale? glide = null, LineAccent? accent = null) => Labels.Add((anchor, text));
+        public void Label(LabelAnchor anchor, string text, ShapeColor color, NoMapOverhaul.Runways.GlideScale? glide = null, LineAccent? accent = null, float textScale = 1f) => Labels.Add((anchor, text));
     }
 
     private sealed class RecordingLabels : IWorldLabels
