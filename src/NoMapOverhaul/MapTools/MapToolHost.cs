@@ -31,7 +31,13 @@ internal sealed class MapToolHost
     private readonly MapToolContext _context;
     private readonly MapTool[] _tools;
     private readonly RailIcon[] _icons;
-    private readonly ConfigEntry<KeyboardShortcut>[] _keys;
+    private readonly ConfigEntry<KeyboardShortcut>?[] _keys;
+    private readonly ConfigEntry<bool>[] _shownSettings;
+    private readonly System.Func<int, bool> _keyDown;
+
+    /// <summary>The tools the menu shows (<see cref="MenuPlan.ShownTools"/>), worked out again only when a Tools in Menu setting changes.</summary>
+    private int[] _shown;
+    private bool _shownChanged;
 
     /// <summary>
     /// The tool the Tools button opens the rail on: the last one picked this session, across missions, since it's a
@@ -277,24 +283,33 @@ internal sealed class MapToolHost
         _track = new TrackTool(_context, new GameTrackSource(settings, runways, _receivedEmergencies));
         _circle = new CircleTool(_context, id => _map != null ? _iconHover.ReadCircleRanges(_map, id) : default,
             () => settings.MapToolCircleRanges.Value, () => Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt));
-        // Rail order, each with its icon and the key that picks it, 1 to 9 by default. Each tool lives in its own folder under MapTools.
-        var tools = new (MapTool Tool, RailIcon Icon, ConfigEntry<KeyboardShortcut> Key)[]
+        // Rail order, each with its icon, the key that picks it (1 to 9 by default, null for a click-only tool) and its
+        // Tools in Menu switch. At most MenuPlan.ToolSlots. Each tool lives in its own folder under MapTools.
+        var tools = new (MapTool Tool, RailIcon Icon, ConfigEntry<KeyboardShortcut>? Key, ConfigEntry<bool> Shown)[]
         {
-            (new BearingRangeTool(_context), RailIcon.BearingRange, settings.MapToolBearingRangeKey),
-            (_circle, RailIcon.Circle, settings.MapToolCircleKey),
-            (new TextTool(_context), RailIcon.Text, settings.MapToolTextKey),
+            (new BearingRangeTool(_context), RailIcon.BearingRange, settings.MapToolBearingRangeKey, settings.MapToolBearingRangeShown),
+            (_circle, RailIcon.Circle, settings.MapToolCircleKey, settings.MapToolCircleShown),
+            (new TextTool(_context), RailIcon.Text, settings.MapToolTextKey, settings.MapToolTextShown),
             (new PenTool(_context, () => settings.MapToolStraightPen.Value &&
-                (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)), ScreenPointerInIconUnits), RailIcon.Pen, settings.MapToolPenKey),
-            (new WaypointTool(_context, settings), RailIcon.Waypoint, settings.MapToolWaypointKey),
-            (_eraser, RailIcon.Eraser, settings.MapToolEraserKey),
-            (new RecolorTool(_context, _layer), RailIcon.Recolor, settings.MapToolRecolorKey),
-            (_track, RailIcon.Track, settings.MapToolTrackKey),
-            (new RunwayTool(_context, runways), RailIcon.Runway, settings.MapToolRunwayKey),
+                (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)), ScreenPointerInIconUnits), RailIcon.Pen, settings.MapToolPenKey,
+                settings.MapToolPenShown),
+            (new WaypointTool(_context, settings), RailIcon.Waypoint, settings.MapToolWaypointKey, settings.MapToolWaypointShown),
+            (_eraser, RailIcon.Eraser, settings.MapToolEraserKey, settings.MapToolEraserShown),
+            (new RecolorTool(_context, _layer), RailIcon.Recolor, settings.MapToolRecolorKey, settings.MapToolRecolorShown),
+            (_track, RailIcon.Track, settings.MapToolTrackKey, settings.MapToolTrackShown),
+            (new RunwayTool(_context, runways), RailIcon.Runway, settings.MapToolRunwayKey, settings.MapToolRunwayShown),
         };
         _tools = System.Array.ConvertAll(tools, entry => entry.Tool);
         _openingTool = System.Array.FindIndex(_tools, tool => tool is BearingRange.BearingRangeTool);
         _icons = System.Array.ConvertAll(tools, entry => entry.Icon);
         _keys = System.Array.ConvertAll(tools, entry => entry.Key);
+        _keyDown = tool => _keys[tool] is { } key && key.Value.IsDown();
+        _shownSettings = System.Array.ConvertAll(tools, entry => entry.Shown);
+        _shown = MenuPlan.ShownTools(System.Array.ConvertAll(_shownSettings, entry => entry.Value));
+        foreach (var entry in _shownSettings)
+        {
+            entry.SettingChanged += (_, _) => _shownChanged = true;
+        }
         _menu = new MapToolMenu(settings);
         _worldLabels = new WorldLabelPool(settings);
     }
@@ -336,6 +351,17 @@ internal sealed class MapToolHost
         if (open)
         {
             RefreshCustomColors();
+            if (_shownChanged)
+            {
+                _shownChanged = false;
+                _shown = MenuPlan.ShownTools(System.Array.ConvertAll(_shownSettings, entry => entry.Value));
+                _menu.Reset();
+                if (_active >= 0)
+                {
+                    Select(MenuPlan.OpeningTool(_shown, _active));
+                }
+            }
+
             Apply(_menu.TakeCommand());
             ApplySharingMenu();
             ApplyColorPanel();
@@ -361,27 +387,23 @@ internal sealed class MapToolHost
                 }
                 else
                 {
-                    for (var i = 0; i < _keys.Length; i++)
+                    var keyed = MenuPlan.KeyedTool(_shown, _keyDown);
+                    if (keyed >= 0)
                     {
-                        if (_keys[i].Value.IsDown())
+                        Apply((MenuCommand.Tool, keyed)); // opens the rail on that tool if it's closed
+                        if (_tools[keyed] is BearingRangeTool bearing && _bearingKeyTap.Press(UnityEngine.Time.unscaledTime))
                         {
-                            Apply((MenuCommand.Tool, i)); // opens the rail on that tool if it's closed
-                            if (_tools[i] is BearingRangeTool bearing && _bearingKeyTap.Press(UnityEngine.Time.unscaledTime))
-                            {
-                                bearing.StartAtOwnAircraft();
-                            }
-                            else if (_tools[i] is CircleTool circle && circle.OnKeyPress(UnityEngine.Time.unscaledTime))
-                            {
-                                _input.Cancel();
-                            }
-
-                            break;
+                            bearing.StartAtOwnAircraft();
+                        }
+                        else if (_tools[keyed] is CircleTool circle && circle.OnKeyPress(UnityEngine.Time.unscaledTime))
+                        {
+                            _input.Cancel();
                         }
                     }
                 }
             }
 
-            _menu.Render(map, _tools, _icons, _keys, _active, _store, _context.Color, _customColors, hudStyle, ChannelStatus(), Channels,
+            _menu.Render(map, _tools, _icons, _shown, _keys, _active, _store, _context.Color, _customColors, hudStyle, ChannelStatus(), Channels,
                 ReceiveChannels, MenuPlan.Share(_settings.MapSharingEnabled.Value && ChannelsValid, _store.DrawingChannel.Length > 0,
                     ReceiveChannels.Names.Count > 0, SharingConnected), AtcMode, _settings.MapToolAtcMode.Value, UnityEngine.Time.unscaledTime < _bandFlashUntil,
                 Roster(), _rosterPage);
@@ -1001,7 +1023,7 @@ internal sealed class MapToolHost
         switch (command.Command)
         {
             case MenuCommand.Toggle:
-                Select(_active >= 0 ? -1 : _openingTool);
+                Select(_active >= 0 ? -1 : MenuPlan.OpeningTool(_shown, _openingTool));
                 break;
             case MenuCommand.Tool:
                 Select(command.Index);

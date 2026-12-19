@@ -322,15 +322,81 @@ internal static class MenuPlan
         };
     }
 
-    /// <summary>A tool cell's box, numbered left to right in three rows of three.</summary>
+    /// <summary>The most tools the grid holds: four rows of three.</summary>
+    public const int ToolSlots = 12;
+
+    /// <summary>
+    /// The tool grid's rows for <paramref name="shownTools"/> tools, one to four: just enough rows, so hiding tools pulls
+    /// the rest of the column up and a fourth row appears only for a tenth tool. Cells past the last tool show as empty.
+    /// </summary>
+    public static int ToolRows(int shownTools) => Math.Clamp((shownTools + 2) / 3, 1, ToolSlots / 3);
+
+    /// <summary>The bottom edge of a tool grid of <paramref name="toolRows"/> rows, which the rest of the column hangs from.</summary>
+    public static float ToolsBottom(int toolRows) => 54f + 34f * toolRows;
+
+    /// <summary>A tool cell's box, numbered left to right in rows of three.</summary>
     public static PixelBox ToolCell(int index) =>
         new(IL + 64f * (index % 3), 54f + 34f * (index / 3), 64f, 34f);
 
-    /// <summary>An action cell's box: Undo, Redo, then Clear.</summary>
-    public static PixelBox ActionCell(int index) => new(IL + 64f * index, 164f, 64f, 32f);
+    /// <summary>An action cell's box under a tool grid of <paramref name="toolRows"/> rows: Undo, Redo, then Clear.</summary>
+    public static PixelBox ActionCell(int index, int toolRows) => new(IL + 64f * index, ToolsBottom(toolRows) + 8f, 64f, 32f);
 
     /// <summary>A swatch cell's box: the built-in colours in row 0, the custom ones in row 1.</summary>
-    public static PixelBox SwatchCell(int row, int index) => new(IL + 22f * index, 206f + 22f * row, 22f, 22f);
+    public static PixelBox SwatchCell(int row, int index, int toolRows) =>
+        new(IL + 22f * index, ToolsBottom(toolRows) + 50f + 22f * row, 22f, 22f);
+
+    /// <summary>The top edge of the picked tool's name, under the swatches.</summary>
+    public static float ToolNameY(int toolRows) => ToolsBottom(toolRows) + 106f;
+
+    /// <summary>
+    /// The tools the menu shows, by index in rail order, filling the grid's cells from the first with no gaps. Hiding is
+    /// a menu choice only: a hidden tool's drawings stay on the map and are shared as before. With every tool hidden the
+    /// first stays, so the Tools button always opens on a tool.
+    /// </summary>
+    public static int[] ShownTools(IReadOnlyList<bool> shown)
+    {
+        var tools = new List<int>(shown.Count);
+        for (var i = 0; i < shown.Count && tools.Count < ToolSlots; i++)
+        {
+            if (shown[i])
+            {
+                tools.Add(i);
+            }
+        }
+
+        return tools.Count > 0 ? tools.ToArray() : new[] { 0 };
+    }
+
+    /// <summary>The tool the Tools button opens on: <paramref name="last"/> while it's shown, else the first shown tool.</summary>
+    public static int OpeningTool(IReadOnlyList<int> shown, int last)
+    {
+        for (var i = 0; i < shown.Count; i++)
+        {
+            if (shown[i] == last)
+            {
+                return last;
+            }
+        }
+
+        return shown[0];
+    }
+
+    /// <summary>
+    /// The first shown tool whose key is down, or -1. Only shown tools are asked, so a hidden tool's key does nothing and a
+    /// key it shares with a shown tool picks the shown one. A click-only tool's <paramref name="keyDown"/> is always false.
+    /// </summary>
+    public static int KeyedTool(IReadOnlyList<int> shown, Func<int, bool> keyDown)
+    {
+        for (var i = 0; i < shown.Count; i++)
+        {
+            if (keyDown(shown[i]))
+            {
+                return shown[i];
+            }
+        }
+
+        return -1;
+    }
 
     /// <summary>
     /// The band's text, starting past the armed tool's icon, with the name wrapped to the room before the step buttons or
@@ -355,17 +421,18 @@ internal static class MenuPlan
     /// then the PLAYERS roster's page <paramref name="rosterPage"/> when <paramref name="roster"/> isn't null, then the broadcast and
     /// receive lists, then the ATC mode switch.
     /// </summary>
-    public static MainPlan Body(string hint, IReadOnlyList<string> options, string status, IReadOnlyList<string> broadcast,
+    public static MainPlan Body(int toolRows, string hint, IReadOnlyList<string> options, string status, IReadOnlyList<string> broadcast,
         IReadOnlyList<string> receive, MeasureText measure, IReadOnlyList<RosterRow>? roster = null, int rosterPage = 0)
     {
+        var hintTop = ToolNameY(toolRows) + 20f;
         var hintLines = Wrap(hint, NameSize, InnerWidth, 5, measure);
         var planHint = new List<PlanLine>(hintLines.Count);
         for (var n = 0; n < hintLines.Count; n++)
         {
-            planHint.Add(new PlanLine(hintLines[n], IL, 282f + 17f * n, NameSize, false));
+            planHint.Add(new PlanLine(hintLines[n], IL, hintTop + 17f * n, NameSize, false));
         }
 
-        var y = hintLines.Count == 0 ? 282f : 282f + 17f * hintLines.Count + 6f;
+        var y = hintLines.Count == 0 ? hintTop : hintTop + 17f * hintLines.Count + 6f;
 
         var optionBoxes = new List<PixelBox>(options.Count);
         var x = IL;
