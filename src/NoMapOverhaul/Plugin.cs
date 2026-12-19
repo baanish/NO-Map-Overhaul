@@ -128,7 +128,7 @@ public sealed class Plugin : BaseUnityPlugin
         AutopilotRightClickPatch.Apply(_mapTools, Logger);
         UnitKillPatch.Apply(_mapTools, Logger);
         RunwayServicePatch.Apply(_approaches, Logger);
-        PatternSlopePatch.Apply(_settings, _approaches);
+        PatternSlopePatch.Apply(_settings, _approaches, _hudCallout);
         MapColourPatch.Apply(_settings, Logger);
         SupplyMapGlyphs.Apply(Logger);
         SupplyGlyphs.Build();

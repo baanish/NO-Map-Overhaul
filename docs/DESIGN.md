@@ -111,7 +111,11 @@ The mod never calls `AirbaseOverlay`'s landing methods, because they send networ
 
 The stock overlays can lose their runway before the base turn. `PatternSlopePatch` runs after the active HUD updates, using the selected runway rather than changing the game's landing request. It calls a copy of that HUD's `DrawGlideslope` with two points replaced. The game still projects the line and dot, including its checks for points behind the camera. The callbacks are attached only while the setting and mod are on, a runway is selected and the gear is down.
 
-`PatternSlope` checks final, base and downwind against the selected circuit's corners. The pilot must be heading within about 45 degrees of the leg, no farther than half a pattern width to either side or before its start, and short of the next turn or touchdown. The dot sits a quarter of the way along the remaining leg. Each point's height is 6% of the distance left to fly from there, capped at the higher of 1,500 ft and the height at the start of final. Subtracting radar height gives the vertical offset from the aircraft. Neither the airfield's elevation nor a second allowance for the landing gear enters the calculation.
+`PatternSlope` builds the approach in runway coordinates once per runway end, circuit layout or unit change. It works back from touchdown through final, base and downwind at a 6% grade, with a bend where the descent begins. The level section is at 1,500 ft or the height at the start of final, whichever is higher. The turn labels round to 10 ft or 5 m.
+
+`PatternSlopeOverlay` places that path at the current runway heading and position, so it follows a moving deck. The vertical origin is the aircraft's height minus its radar height, not the airfield elevation. The view clips each segment to the near plane and screen edges before projection. The lines, diamonds and label backgrounds share one mesh on a separate HUD canvas.
+
+The line stays in the world even when the pilot looks away from the current leg. The aim circle sits a quarter of the way along the remaining leg when the pilot is heading within about 45 degrees of it, no farther than half a pattern width to either side or before its start, and short of the next turn or touchdown.
 
 ## Formation info on hover
 

@@ -19,15 +19,20 @@ internal static class PatternSlopePatch
     private static readonly Flat[] Corners = new Flat[ApproachPattern.CornerCount];
     private static ModSettings _settings = null!;
     private static ApproachRunways _runways = null!;
+    private static RunwayHudCallout _callout = null!;
+    private static readonly PatternSlopeOverlay Overlay = new();
+    private static PatternSlope? _slope;
+    private static (Airbase.Runway Runway, bool Reverse, bool Left, int Slot, float Offset, float Upwind, bool Vtol, bool Metric) _builtFor;
     private static Aircraft? _aircraft;
     private static GlobalPosition _end;
     private static Vector3 _aim;
     private static bool _patched;
 
-    public static void Apply(ModSettings settings, ApproachRunways runways)
+    public static void Apply(ModSettings settings, ApproachRunways runways, RunwayHudCallout callout)
     {
         _settings = settings;
         _runways = runways;
+        _callout = callout;
         CopyDraw(typeof(PhysicalAirbaseOverlay), nameof(DrawPhysical));
         CopyDraw(typeof(AirbaseOverlay), nameof(DrawCanvas));
         settings.Enabled.SettingChanged += OnSetting;
@@ -43,6 +48,9 @@ internal static class PatternSlopePatch
         _runways.TargetChanged -= OnTarget;
         if (_aircraft != null) _aircraft.onSetGear -= OnGear;
         _aircraft = null;
+        Overlay.Reset();
+        _slope = null;
+        _builtFor = default;
         Harmony.UnpatchSelf();
         _patched = false;
     }
@@ -73,6 +81,7 @@ internal static class PatternSlopePatch
         }
         else
         {
+            Overlay.Hide();
             Harmony.UnpatchSelf();
         }
         _patched = enabled;
@@ -82,7 +91,7 @@ internal static class PatternSlopePatch
     {
         if (!PhysicalHud.Active) return;
         var start = ModTimings.Start();
-        if (Guide(out var usage))
+        if (DrawPattern(out var usage))
         {
             DrawPhysical(__instance, SceneSingleton<CameraStateManager>.i.mainCamera, _aircraft!, usage);
         }
@@ -93,14 +102,14 @@ internal static class PatternSlopePatch
     {
         if (PhysicalHud.Active) return;
         var start = ModTimings.Start();
-        if (Guide(out var usage))
+        if (DrawPattern(out var usage))
         {
             ___glideslope.enabled = ___glideslopeAimPoint.enabled = DrawCanvas(__instance, _aircraft!, usage);
         }
         ModTimings.Stop(ModSection.RunwayOverlays, start);
     }
 
-    private static bool Guide(out Usage usage)
+    private static bool DrawPattern(out Usage usage)
     {
         usage = default;
         var aircraft = _aircraft;
@@ -108,25 +117,40 @@ internal static class PatternSlopePatch
             aircraft.disabled || aircraft.radarAlt < 1f || CameraStateManager.cameraMode != CameraMode.cockpit ||
             SceneSingleton<CameraStateManager>.i is not { } view || view.followingUnit != aircraft || view.mainCamera == null ||
             !_runways.ToolsShown || _runways.Atc || _runways.SelectedRunway is not { } selected ||
-            selected.GetStart() == null || selected.GetEnd() == null)
+            selected.GetStart() == null || selected.GetEnd() == null || _runways.Orbit)
         {
+            Overlay.Hide();
             return false;
         }
 
         usage = selected;
-        var carrier = usage.Runway.airbase != null && usage.Runway.airbase.AttachedAirbase;
-        if (carrier && _runways.Orbit) return false;
-        var size = ApproachPattern.Size(carrier, _runways.Vtol,
-            _settings.ApproachPatternOffsetNm.Value * NavFormat.MetersPerNauticalMile);
-        ApproachPattern.Corners(Ground(usage.GetStart().position), Ground(usage.GetEnd().position), _runways.PatternLeft,
-            size.Offset, _settings.ApproachPatternUpwindNm.Value * NavFormat.MetersPerNauticalMile, size.Beside,
-            ApproachPattern.Stagger(_runways.Slot, size.SlotStep), Corners);
+        var offset = _settings.ApproachPatternOffsetNm.Value * NavFormat.MetersPerNauticalMile;
+        var upwind = _settings.ApproachPatternUpwindNm.Value * NavFormat.MetersPerNauticalMile;
+        var metric = PlayerSettings.unitSystem == PlayerSettings.UnitSystem.Metric;
+        var key = (usage.Runway, usage.Reverse, _runways.PatternLeft, _runways.Slot, offset, upwind, _runways.Vtol, metric);
+        if (_slope == null || _builtFor != key)
+        {
+            var size = ApproachPattern.Size(_runways.TargetedOnShip, _runways.Vtol, offset);
+            ApproachPattern.Corners(Flat.Zero, Flat.UnitY * usage.Runway.Length, _runways.PatternLeft,
+                size.Offset, upwind, size.Beside, ApproachPattern.Stagger(_runways.Slot, size.SlotStep), Corners);
+            var touchdown = Vector3.Distance(usage.GetStart().position, usage.GetTouchdownPoint().ToLocalPosition());
+            _slope = new PatternSlope(Corners, Flat.UnitY * touchdown, size.Offset, metric);
+            _builtFor = key;
+        }
+
         var position = aircraft.transform.position;
-        var guide = PatternSlope.Guide(Ground(position), Ground(aircraft.transform.forward), aircraft.radarAlt, Corners,
-            Ground(usage.GetTouchdownPoint().ToLocalPosition()), size.Offset);
+        var origin = usage.GetStart().position;
+        origin.y = position.y - aircraft.radarAlt;
+        var direction = usage.GetDirection();
+        direction.y = 0f;
+        var rotation = Quaternion.LookRotation(direction);
+        Overlay.Draw(_slope, origin, rotation, view.mainCamera, _callout.HudStyle);
+        var inverse = Quaternion.Inverse(rotation);
+        var guide = _slope.Guide(Ground(inverse * (position - origin)), Ground(inverse * aircraft.transform.forward), aircraft.radarAlt);
         if (guide is not { } line) return false;
-        _end = new Vector3(line.End.X, position.y + line.EndHeight, line.End.Y).ToGlobalPosition();
-        _aim = new Vector3(line.Aim.X, position.y + line.AimHeight, line.Aim.Y);
+        origin.y = position.y;
+        _end = (origin + rotation * new Vector3(line.End.X, line.EndHeight, line.End.Y)).ToGlobalPosition();
+        _aim = origin + rotation * new Vector3(line.Aim.X, line.AimHeight, line.Aim.Y);
         return true;
     }
 
