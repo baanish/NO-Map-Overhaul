@@ -107,6 +107,12 @@ From game 0.35 the player flies with a 3D HUD (`HUDModeManager`, `Physical3D` by
 
 The mod never calls `AirbaseOverlay`'s landing methods, because they send network commands and change runway usage.
 
+## Cockpit glide slope
+
+The stock overlays can lose their runway before the base turn. `PatternSlopePatch` runs after the active HUD updates, using the selected runway rather than changing the game's landing request. It calls a copy of that HUD's `DrawGlideslope` with two points replaced. The game still projects the line and dot, including its checks for points behind the camera. The callbacks are attached only while the setting and mod are on, a runway is selected and the gear is down.
+
+`PatternSlope` checks final, base and downwind against the selected circuit's corners. The pilot must be heading within about 45 degrees of the leg, no farther than half a pattern width to either side or before its start, and short of the next turn or touchdown. The dot sits a quarter of the way along the remaining leg. Each point's height is 6% of the distance left to fly from there, capped at the higher of 1,500 ft and the height at the start of final. Subtracting radar height gives the vertical offset from the aircraft. Neither the airfield's elevation nor a second allowance for the landing gear enters the calculation.
+
 ## Formation info on hover
 
 The game names a friendly aircraft near the player's aim with `AllyInfo`, on the HUD's icon layer. Every 0.5 s (`UpdateAllyInfoOnHover`) it picks, from the player's own faction's aircraft (`NetworkHQ.GetActiveAircraft`), the one closest to the camera's line of sight. Its label shows while that aircraft's HUD marker is within 200 canvas units of the HUD's centre, and hides while the aircraft is in the target list or the HUD is jammed (`AllyInfo.LateUpdate`). When the hovered aircraft changes, the game writes the pilot's name for a player, the aircraft's type, and blank lines into its private `hoveredAllyInfo` label. The label's lines are centred on the marker, so the blank lines lift the name and type above it.

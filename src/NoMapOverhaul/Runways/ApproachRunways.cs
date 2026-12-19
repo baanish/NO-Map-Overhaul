@@ -109,6 +109,11 @@ internal sealed class ApproachRunways : IRunwayTarget
     public Airbase.Runway.RunwayUsage? Hovered =>
         ToolsShown && _hovered is { } end && end.RunwayIndex < _runways.Count ? new Airbase.Runway.RunwayUsage(_runways[end.RunwayIndex], end.Reverse) : null;
 
+    public event System.Action? TargetChanged;
+
+    public Airbase.Runway.RunwayUsage? SelectedRunway =>
+        _targeted == null ? null : new Airbase.Runway.RunwayUsage(_targeted, _targetedReverse);
+
     public void Target(ApproachChoice? end)
     {
         _targeted = end is { } targeted ? _runways[targeted.RunwayIndex] : null;
@@ -124,6 +129,7 @@ internal sealed class ApproachRunways : IRunwayTarget
 
         Orbit = false;
         Slot = 1;
+        TargetChanged?.Invoke();
     }
 
     public void Hover(ApproachChoice? end) => _hovered = end;
@@ -146,6 +152,7 @@ internal sealed class ApproachRunways : IRunwayTarget
         if (_targeted != null && !_runways.Contains(_targeted))
         {
             _targeted = null;
+            TargetChanged?.Invoke();
         }
 
         foreach (var pair in _inUse)
