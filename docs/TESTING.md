@@ -111,7 +111,7 @@ The suite doesn't start Unity or the game. It doesn't cover drawing, map scale, 
 | Shared waypoint routes, two PCs over Steam | PASS | Plain clicks stayed private. After Shift+click, the other pilot flew the route with independent progress. Blocking hid the route and unblocking restored it. |
 | Draw-to channel | PASS | With the menu closed the channel stayed beside Tools on the full map and off the cockpit minimap. |
 | Glide guidance on the map | PASS | Pilot and controller saw radar height against the path on downwind, base and final at Sandrift 36. |
-| Cockpit pattern | PASS | The line curved through the turns with target heights. With gear up it appeared inside 3 statute miles and disappeared outside. The legacy canvas and carriers were not checked. |
+| Cockpit pattern | PASS | The line curved through the turns with target heights. With gear up it appeared inside the original range and disappeared outside. The new 1 to 10 NM slider, legacy canvas and carriers were not checked in game. |
 
 ## Shared waypoint routes
 
