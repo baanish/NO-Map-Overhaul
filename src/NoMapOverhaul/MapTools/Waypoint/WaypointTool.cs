@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Globalization;
+using NoMapOverhaul.Hud;
 using FlatVector = System.Numerics.Vector2;
 using WorldVector = System.Numerics.Vector3;
 
@@ -7,8 +8,10 @@ namespace NoMapOverhaul.MapTools.Waypoint;
 
 /// <summary>
 /// Plans a route: each click on the map adds a numbered waypoint to the end, on the unit under the cursor if there is
-/// one. While flying, the map joins the aircraft to the next waypoint, and the 3D view labels the next two with
-/// distance and bearing. A waypoint counts as reached by <see cref="RouteProgress.IsReached"/>, and the route moves on.
+/// one. A click keeps the route on this map; a Shift+click shares it with the channel it was drawn on, where each
+/// teammate without a route of their own flies it (<see cref="TeammateRoutes"/>). While flying, the map joins the
+/// aircraft to the next waypoint, and the 3D view labels the next two with distance, bearing and time to go. A waypoint
+/// counts as reached by <see cref="RouteProgress.IsReached"/>, and the route moves on.
 /// The route never reads NOAutopilot's: that mod plans with right clicks and this tool with left clicks, so each
 /// keeps its own route and labels.
 /// </summary>
@@ -21,20 +24,29 @@ public sealed class WaypointTool : MapTool
     private const int LabelledAhead = 2;
 
     private const string StartStatus = "Click the map to start a route.";
+    private const string StartSharedStatus = "Click the map to start a route, or Shift+click to share it with your channel.";
     private const string FlownStatus = "Route flown. Click to add a waypoint, or Restart.";
     private const string FullFlownStatus = "Route flown, and full. Restart, or erase it to plan another.";
+    private const string TeammateFlownStatus = "Teammate's route flown. Restart, or click to plan your own.";
 
     private static readonly IReadOnlyList<string> RouteOptions = new[] { "Skip", "Restart" };
 
     private readonly ModSettings _settings;
+    private readonly System.Func<bool> _shareHeld;
     private readonly RouteProgress _progress = new();
+    private readonly TeammateRoutes _teammates = new();
     private readonly WaypointCallout[] _callouts = { new(), new() };
-    private (int Count, int Next) _statusKey = (-1, -1);
+    private WaypointRoute? _overlayRoute;
+    private (int Count, int Next, bool Shared, bool Own, bool Local) _statusKey = (-1, -1, false, false, false);
     private string _status = string.Empty;
 
-    internal WaypointTool(IMapToolContext context, ModSettings settings)
-        : base(context) =>
+    /// <param name="shareHeld">Whether a click now shares the route, read only on a click: Shift is down.</param>
+    internal WaypointTool(IMapToolContext context, ModSettings settings, System.Func<bool> shareHeld)
+        : base(context)
+    {
         _settings = settings;
+        _shareHeld = shareHeld;
+    }
 
     public override string Name => "Waypoint";
 
@@ -44,19 +56,27 @@ public sealed class WaypointTool : MapTool
     {
         get
         {
-            _progress.Refresh(Context.Shapes);
+            Refresh();
             if (_progress.Route is not { } route)
             {
-                return Context.Shapes.IsFull ? string.Empty : StartStatus; // the menu explains a full store
+                return Context.Shapes.IsFull ? string.Empty // the menu explains a full store
+                    : Context.Shapes.DrawingChannel.Length > 0 ? StartSharedStatus : StartStatus;
             }
 
-            var key = (route.Count, _progress.Next);
+            var own = IsOwn(route);
+            var key = (route.Count, _progress.Next, route.Shared, own, route.Channel.Length == 0);
             if (key != _statusKey)
             {
                 _statusKey = key;
-                _status = _progress.HasNext
-                    ? "Next: WP" + (_progress.Next + 1).ToString(CultureInfo.InvariantCulture) + " of " +
-                      route.Count.ToString(CultureInfo.InvariantCulture) + (route.IsFull ? ". The route is full." : ". Click to add a waypoint.")
+                var next = "WP" + (_progress.Next + 1).ToString(CultureInfo.InvariantCulture) + " of " +
+                    route.Count.ToString(CultureInfo.InvariantCulture);
+                _status = !own
+                    ? _progress.HasNext ? "Flying a teammate's route, next " + next + ". Click to plan your own." : TeammateFlownStatus
+                    : _progress.HasNext
+                    ? "Next: " + next + (route.IsFull ? ". The route is full."
+                        : route.Shared ? ". Shared with your channel. Click to add a waypoint."
+                        : route.Channel.Length == 0 ? ". Click to add a waypoint."
+                        : ". Click to add a waypoint, Shift+click to share the route.")
                     : route.IsFull ? FullFlownStatus : FlownStatus;
             }
 
@@ -69,8 +89,8 @@ public sealed class WaypointTool : MapTool
     {
         get
         {
-            _progress.Refresh(Context.Shapes);
-            return _progress.Route is { IsFull: true };
+            Refresh();
+            return _progress.Route is { IsFull: true } route && IsOwn(route);
         }
     }
 
@@ -80,6 +100,9 @@ public sealed class WaypointTool : MapTool
 
     /// <summary>The route flown so far, which the perf test sets aside with the drawings and puts back after.</summary>
     public RouteProgress Progress => _progress;
+
+    /// <summary>The teammates' drawings shown on the map changed.</summary>
+    public void OnReceivedChanged(IReadOnlyList<MapShape> received) => _teammates.Update(received);
 
     public override void OnOption(int index)
     {
@@ -93,10 +116,12 @@ public sealed class WaypointTool : MapTool
         }
     }
 
+    /// <summary>Adds to the player's own route, or starts one, which then flies in place of a teammate's.</summary>
     public override void OnClick(MapPointer pointer)
     {
-        _progress.Refresh(Context.Shapes);
-        if (_progress.Route is { IsFull: true })
+        Refresh();
+        var own = _progress.Route is { } flown && IsOwn(flown) ? flown : null;
+        if (own is { IsFull: true })
         {
             return;
         }
@@ -108,13 +133,14 @@ public sealed class WaypointTool : MapTool
         }
 
         var waypoint = new RouteWaypoint(point, point.IsAnchored ? 0f : Context.GroundElevation(point.Position));
-        if (_progress.Route is { } route)
+        var share = _shareHeld() && (own?.Channel ?? Context.Shapes.DrawingChannel).Length > 0; // a local route has nobody to go to
+        if (own != null)
         {
-            Context.Shapes.Replace(route, route.With(waypoint));
+            Context.Shapes.Replace(own, own.With(waypoint, share));
         }
         else
         {
-            Context.Shapes.Add(new WaypointRoute(Context.Color, waypoint));
+            Context.Shapes.Add(new WaypointRoute(Context.Color, waypoint, share));
         }
     }
 
@@ -123,14 +149,14 @@ public sealed class WaypointTool : MapTool
     {
         get
         {
-            _progress.Refresh(Context.Shapes);
+            Refresh();
             return _progress.Route?.Channel;
         }
     }
 
     public override void DrawOverlay(IMapCanvas canvas)
     {
-        _progress.Refresh(Context.Shapes);
+        Refresh();
         if (_progress.Route is not { } route || !_progress.HasNext || canvas.OwnAircraft is not { } aircraft)
         {
             return;
@@ -142,8 +168,8 @@ public sealed class WaypointTool : MapTool
 
     public override void OnFrame(IWorldLabels labels)
     {
-        _progress.Refresh(Context.Shapes);
-        if (_progress.Route is not { } route || !TryGetFlight(out var aircraft, out var forward, out var airborne))
+        Refresh();
+        if (_progress.Route is not { } route || !TryGetFlight(out var aircraft, out var forward, out var velocity, out var airborne))
         {
             return;
         }
@@ -154,14 +180,39 @@ public sealed class WaypointTool : MapTool
                 _settings.MapToolWaypointPassedKm.Value * 1000f);
         }
 
+        var closing = false;
+        var along = 0f;
+        var from = aircraft;
         for (var i = 0; i < LabelledAhead && _progress.Next + i < route.Count; i++)
         {
             var waypoint = route[_progress.Next + i];
             var found = WorldPosition(waypoint, out var position);
-            var text = _callouts[i].Text(_progress.Next + i + 1, aircraft, new FlatVector(position.X, position.Z), Context.Units, !found);
+            var at = new FlatVector(position.X, position.Z);
+            closing |= i == 0 && FlatVector.Dot(velocity, at - aircraft) > 0f;
+            along += FlatVector.Distance(from, at);
+            from = at;
+            var seconds = closing ? FormationReadout.EtaSeconds(along, velocity.Length()) : null;
+            var text = _callouts[i].Text(_progress.Next + i + 1, aircraft, at, Context.Units, !found, seconds);
             labels.Add(position, text, route.Color);
         }
     }
+
+    /// <summary>
+    /// A teammate's route flies only while the player has none and the setting allows it. A route that arrives or goes
+    /// without a change to the player's own drawings still redraws the guide line.
+    /// </summary>
+    private void Refresh()
+    {
+        _progress.Refresh(Context.Shapes, _settings.MapToolTeammateRoutes.Value ? _teammates.Current : null);
+        if (!ReferenceEquals(_progress.Route, _overlayRoute))
+        {
+            _overlayRoute = _progress.Route;
+            InvalidateOverlay();
+        }
+    }
+
+    /// <summary>The store's IDs count up from 1; a teammate's drawing gets one below zero (ReceivedDrawings).</summary>
+    private static bool IsOwn(WaypointRoute route) => route.Id > 0;
 
     /// <summary>
     /// A fixed waypoint's ground height was found when it was placed; a unit's known altitude comes with its position.
@@ -179,21 +230,23 @@ public sealed class WaypointTool : MapTool
         return true;
     }
 
-    private static bool TryGetFlight(out FlatVector position, out FlatVector forward, out bool airborne)
+    private static bool TryGetFlight(out FlatVector position, out FlatVector forward, out FlatVector velocity, out bool airborne)
     {
         var hud = SceneSingleton<CombatHUD>.i;
         var aircraft = hud != null ? hud.aircraft : null;
         if (aircraft == null || aircraft.disabled)
         {
-            position = forward = default;
+            position = forward = velocity = default;
             airborne = false;
             return false;
         }
 
         var global = aircraft.GlobalPosition();
         var nose = aircraft.transform.forward;
+        var moving = aircraft.rb.linearVelocity;
         position = new FlatVector(global.x, global.z);
         forward = new FlatVector(nose.x, nose.z);
+        velocity = new FlatVector(moving.x, moving.z);
         airborne = aircraft.radarAlt >= AirborneRadarAlt;
         return true;
     }

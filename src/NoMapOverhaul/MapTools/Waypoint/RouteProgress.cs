@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Flight = (object? ReceivedIdentity, int Next, bool SeenAhead);
 
 namespace NoMapOverhaul.MapTools.Waypoint;
 
@@ -12,11 +13,13 @@ namespace NoMapOverhaul.MapTools.Waypoint;
 /// </summary>
 public sealed class RouteProgress
 {
-    /// <summary>Progress on routes other than the current one, by id, dropped once the store's history no longer holds them.</summary>
-    private readonly Dictionary<int, (int Next, bool SeenAhead)> _others = new();
+    /// <summary>Local routes last through undo. Each reusable negative drawing ID holds progress for just its last received route.</summary>
+    private readonly Dictionary<int, Flight> _others = new();
     private readonly List<int> _gone = new();
     private int _storeVersion = -1;
+    private WaypointRoute? _teammate;
     private int _routeId;
+    private object? _receivedIdentity;
 
     /// <summary>
     /// Whether the next waypoint has been ahead of the aircraft since it became next. Only then can it count as passed:
@@ -25,7 +28,10 @@ public sealed class RouteProgress
     /// </summary>
     private bool _seenAhead;
 
-    /// <summary>The route in the store, or null when there is none (never drawn, erased, undone, or cleared).</summary>
+    /// <summary>
+    /// The route in the store, or else the teammate's route passed to <see cref="Refresh"/>; null when there is neither
+    /// (never drawn, erased, undone, or cleared).
+    /// </summary>
     public WaypointRoute? Route { get; private set; }
 
     /// <summary>Index of the waypoint to fly to next; the route's count once every waypoint is flown.</summary>
@@ -47,31 +53,36 @@ public sealed class RouteProgress
         return distanceSquared < reach * reach || (behind && distanceSquared < passed * passed);
     }
 
-    /// <summary>Finds the route again after any store change. Cheap when nothing changed, so call it before each use.</summary>
-    public void Refresh(ShapeStore store)
+    /// <summary>
+    /// Finds the route again after any store change. Cheap when nothing changed, so call it before each use. The
+    /// player's own route comes first, then <paramref name="teammate"/>'s, whose progress is kept by its id the same way.
+    /// </summary>
+    public void Refresh(ShapeStore store, WaypointRoute? teammate = null)
     {
-        if (store.Version == _storeVersion)
+        if (store.Version == _storeVersion && ReferenceEquals(teammate, _teammate))
         {
             return;
         }
 
         _storeVersion = store.Version;
-        Route = Find(store);
+        _teammate = teammate;
+        Route = Find(store) ?? teammate;
         if (Route == null)
         {
             return; // keep the progress for an undo that brings the route back
         }
 
-        if (Route.Id != _routeId)
+        if (Route.Id != _routeId || Route.ReceivedIdentity != _receivedIdentity)
         {
             if (_routeId != 0)
             {
-                _others[_routeId] = (Next, _seenAhead);
+                _others[_routeId] = (_receivedIdentity, Next, _seenAhead);
             }
 
             _routeId = Route.Id;
-            (Next, _seenAhead) = _others.TryGetValue(_routeId, out var kept) ? kept : (0, false);
-            _others.Remove(_routeId);
+            _receivedIdentity = Route.ReceivedIdentity;
+            (Next, _seenAhead) = _others.Remove(_routeId, out var kept) && kept.ReceivedIdentity == _receivedIdentity
+                ? (kept.Next, kept.SeenAhead) : (0, false);
             ForgetGone(store);
         }
 
@@ -118,7 +129,8 @@ public sealed class RouteProgress
         }
         else if (_others.TryGetValue(before.Id, out var kept))
         {
-            _others[before.Id] = Remap(before, kept.Next, kept.SeenAhead, dropped);
+            var (next, seenAhead) = Remap(before, kept.Next, kept.SeenAhead, dropped);
+            _others[before.Id] = (kept.ReceivedIdentity, next, seenAhead);
         }
     }
 
@@ -152,14 +164,13 @@ public sealed class RouteProgress
     }
 
     /// <summary>Everything flown so far, for <see cref="Restore"/> after the perf test has swapped its own route in.</summary>
-    public Saved Save() => new(_routeId, Next, _seenAhead, new Dictionary<int, (int Next, bool SeenAhead)>(_others));
+    public Saved Save() => new(_routeId, (_receivedIdentity, Next, _seenAhead), new Dictionary<int, Flight>(_others));
 
     /// <summary>Puts back a <see cref="Save"/>. The route is found again on the next <see cref="Refresh"/>.</summary>
     public void Restore(Saved saved)
     {
         _routeId = saved.RouteId;
-        Next = saved.Next;
-        _seenAhead = saved.SeenAhead;
+        (_receivedIdentity, Next, _seenAhead) = saved.Current;
         _others.Clear();
         foreach (var pair in saved.Others)
         {
@@ -172,18 +183,16 @@ public sealed class RouteProgress
 
     public sealed class Saved
     {
-        internal Saved(int routeId, int next, bool seenAhead, Dictionary<int, (int Next, bool SeenAhead)> others)
+        internal Saved(int routeId, Flight current, Dictionary<int, Flight> others)
         {
             RouteId = routeId;
-            Next = next;
-            SeenAhead = seenAhead;
+            Current = current;
             Others = others;
         }
 
         internal int RouteId { get; }
-        internal int Next { get; }
-        internal bool SeenAhead { get; }
-        internal Dictionary<int, (int Next, bool SeenAhead)> Others { get; }
+        internal Flight Current { get; }
+        internal Dictionary<int, Flight> Others { get; }
     }
 
     /// <summary>A new mission: the old route's id means nothing now.</summary>
@@ -191,6 +200,7 @@ public sealed class RouteProgress
     {
         _storeVersion = -1;
         _routeId = 0;
+        _receivedIdentity = null;
         _others.Clear();
         Route = null;
         Next = 0;
@@ -202,7 +212,7 @@ public sealed class RouteProgress
         _gone.Clear();
         foreach (var id in _others.Keys)
         {
-            if (!store.InHistory(id))
+            if (id > 0 && !store.InHistory(id))
             {
                 _gone.Add(id);
             }

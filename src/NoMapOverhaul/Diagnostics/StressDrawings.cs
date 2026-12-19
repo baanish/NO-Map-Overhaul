@@ -86,7 +86,7 @@ public static class StressDrawings
             var t = i / (float)(TypicalWaypoints - 1);
             var position = center + radius * new Vector2(-0.8f + 1.6f * t, 0.3f * MathF.Sin(t * 2f * MathF.PI));
             var waypoint = new RouteWaypoint(new MapPoint(position), elevation(position));
-            route = route == null ? new WaypointRoute(Color(0), waypoint) : route.With(waypoint);
+            route = route == null ? new WaypointRoute(Color(0), waypoint, true) : route.With(waypoint);
         }
 
         var shapes = new List<MapShape> { route! };
@@ -131,7 +131,7 @@ public static class StressDrawings
             var waypoint = i % 10 == 9 && units.Count > 0
                 ? new RouteWaypoint(units[i / 10 % units.Count], 0f)
                 : new RouteWaypoint(new MapPoint(position), elevation(position));
-            route = route == null ? new WaypointRoute(Color(0), waypoint) : route.With(waypoint);
+            route = route == null ? new WaypointRoute(Color(0), waypoint, true) : route.With(waypoint);
         }
 
         return route!;

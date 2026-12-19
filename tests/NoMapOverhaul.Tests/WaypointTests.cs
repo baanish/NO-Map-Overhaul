@@ -2,7 +2,9 @@ using System.Numerics;
 using NoMapOverhaul.MapTools;
 using NoMapOverhaul.MapTools.Eraser;
 using NoMapOverhaul.MapTools.Waypoint;
-using static NoMapOverhaul.Tests.Program;
+using NoMapOverhaul.Sharing;
+using static
+ NoMapOverhaul.Tests.Program;
 
 namespace NoMapOverhaul.Tests;
 
@@ -32,6 +34,12 @@ internal static class WaypointTests
         ("no undo or redo brings a destroyed unit's waypoint back, and a route left empty goes", KilledWaypointsStayGone),
         ("a route erased or replaced before the kill keeps the same waypoint next when undo brings it back", KilledWaypointsRemapErasedRoutes),
         ("the 3D label re-formats only when its text changes, and says lost", CalloutReformatsOnlyOnChange),
+        ("the 3D label shows time to go when given one", CalloutShowsTimeToGo),
+        ("a Shift+click shares the route for good, and only a shared route is sent", ShiftClickSharesRoute),
+        ("a teammate's route flies while the player has none, keeping its place as it grows", TeammateRouteFliesWithoutOwn),
+        ("erasing a personal route resumes the teammate's next waypoint", ResumeTeammateRoute),
+        ("reusing a received drawing ID never transfers progress to a new route", ReusedRouteId),
+        ("the teammate route flown is the one sent or changed last, never a blocked teammate's", TeammateRoutePicksLastChanged),
     };
 
     private const float Reach = 2500f;
@@ -230,6 +238,130 @@ internal static class WaypointTests
         Expect(ReferenceEquals(first, same), "expected the same text object while the text reads the same");
         ExpectText(callout.Text(3, Vector2.Zero, new Vector2(12000, 0), DistanceUnit.Kilometres, lost: false), "WP3 12km 090°");
         ExpectText(callout.Text(3, Vector2.Zero, new Vector2(12000, 0), DistanceUnit.Kilometres, lost: true), "WP3 12km 090° lost");
+    }
+
+    private static void CalloutShowsTimeToGo()
+    {
+        var callout = new WaypointCallout();
+        var waypoint = new Vector2(0, NavFormat.MetersPerNauticalMile * 4.21f);
+        ExpectText(callout.Text(2, Vector2.Zero, waypoint, DistanceUnit.NauticalMiles, lost: false, seconds: 96), "WP2 4.2nm 000° 1:36");
+        ExpectText(callout.Text(2, Vector2.Zero, waypoint, DistanceUnit.NauticalMiles, lost: true, seconds: 3599), "WP2 4.2nm 000° 59:59 lost");
+        ExpectText(callout.Text(2, Vector2.Zero, waypoint, DistanceUnit.NauticalMiles, lost: false, seconds: null), "WP2 4.2nm 000°");
+    }
+
+    private static void ShiftClickSharesRoute()
+    {
+        var personal = new WaypointRoute(White, Fixed(0, 1000)).With(Fixed(0, 2000));
+        Expect(!personal.Shared && !SharedShapeVisibility.CanShare(personal), "expected a route of plain clicks to stay local");
+        var shared = personal.With(Fixed(0, 3000), share: true);
+        Expect(shared.Shared && SharedShapeVisibility.CanShare(shared), "expected a Shift+click to share the whole route");
+        Expect(shared.With(Fixed(0, 4000)).Shared, "expected a plain click on a shared route to keep it shared");
+        Expect(((WaypointRoute)shared.WithColor(new ShapeColor(255, 0, 0))).Shared && shared.Without(point => point.Position.Y == 1000)!.Shared,
+            "expected a recolour or a destroyed unit's waypoint leaving to keep the route shared");
+    }
+
+    private static void TeammateRouteFliesWithoutOwn()
+    {
+        var context = new FakeContext();
+        var progress = new RouteProgress();
+        var received = new ReceivedDrawings();
+        var sent = Sent(1, Fixed(0, 1000), Fixed(0, 2000), Fixed(0, 30000));
+        Expect(received.TryReplace(5, new MapShape[] { sent }), "expected the teammate's route to arrive");
+        var teammate = (WaypointRoute)received.Shapes[0];
+        progress.Refresh(context.Shapes, teammate);
+        Expect(ReferenceEquals(progress.Route, teammate) && teammate.Shared, "expected the teammate's route to fly, as shared");
+        progress.Advance(context, Vector2.Zero, North, Reach, Passed);
+        Expect(received.TryReplace(5, new MapShape[] { Sent(1, Fixed(0, 1000), Fixed(0, 2000), Fixed(0, 30000), Fixed(0, 40000)) }),
+            "expected the longer route to arrive");
+        var longer = (WaypointRoute)received.Shapes[0];
+        progress.Refresh(context.Shapes, longer);
+        Expect(ReferenceEquals(progress.Route, longer) && progress.Next == 1, $"expected WP2 still next on the longer route, got WP{progress.Next + 1}");
+        var own = AddRoute(context.Shapes, new Vector2(5000, 0));
+        progress.Refresh(context.Shapes, longer);
+        Expect(ReferenceEquals(progress.Route, own) && progress.Next == 0, "expected the player's own route to fly in place of the teammate's");
+        context.Shapes.Remove(own);
+        progress.Refresh(context.Shapes, null);
+        Expect(progress.Route == null, "expected no route once the teammate's route is gone or turned off");
+    }
+
+    private static void ResumeTeammateRoute()
+    {
+        var context = new FakeContext();
+        var progress = new RouteProgress();
+        var received = new ReceivedDrawings();
+        Expect(received.TryReplace(5, new[] { Sent(1, Fixed(0, 1000), Fixed(0, 30000)) }), "receive the route");
+        var teammate = (WaypointRoute)received.Shapes[0];
+        progress.Refresh(context.Shapes, teammate);
+        progress.Advance(context, Vector2.Zero, North, Reach, Passed);
+        Expect(progress.Next == 1, "fly to WP2");
+        var own = AddRoute(context.Shapes, new Vector2(5000, 0));
+        progress.Refresh(context.Shapes, teammate);
+        Expect(progress.Route == own && progress.Next == 0, "the personal route takes over");
+        context.Shapes.Remove(own);
+        progress.Refresh(context.Shapes, teammate);
+        Expect(progress.Route == teammate && progress.Next == 1, "resume at WP2");
+        Expect(received.TryReplace(6, new[] { Sent(1, Fixed(0, 4000)) }), "receive a second teammate's route");
+        progress.Refresh(context.Shapes, (WaypointRoute)received.Shapes[1]);
+        Expect(progress.Next == 0, "the second teammate starts at WP1");
+        progress.Refresh(context.Shapes, teammate);
+        Expect(progress.Next == 1, "switching teammates and back also resumes at WP2");
+    }
+
+    private static void ReusedRouteId()
+    {
+        foreach (var interrupted in new[] { false, true })
+        {
+            var store = new ShapeStore();
+            var progress = new RouteProgress();
+            var received = new ReceivedDrawings();
+            Expect(received.TryReplace(5, new[] { Sent(1, Fixed(0, 1000), Fixed(0, 30000)) }), "receive the first route");
+            var first = (WaypointRoute)received.Shapes[0];
+            progress.Refresh(store, first);
+            progress.Skip();
+            if (interrupted)
+            {
+                var own = AddRoute(store, new Vector2(5000, 0));
+                progress.Refresh(store, first);
+                store.Remove(own);
+            }
+            received.Remove(5);
+            Expect(received.TryReplace(6, new[] { Sent(1, Fixed(0, 4000), Fixed(0, 5000)) }), "receive a different route");
+            var second = (WaypointRoute)received.Shapes[0];
+            Expect(second.Id == first.Id, "the render ID was reused");
+            progress.Refresh(store, second);
+            Expect(progress.Route == second && progress.Next == 0, "the new route starts at WP1");
+        }
+    }
+
+    private static void TeammateRoutePicksLastChanged()
+    {
+        var received = new ReceivedDrawings();
+        var routes = new TeammateRoutes();
+        received.TryReplace(5, new MapShape[] { Sent(1, Fixed(0, 1000)) });
+        received.TryReplace(6, new MapShape[] { Sent(1, Fixed(9000, 0)) });
+        routes.Update(received.Shapes);
+        Expect(routes.Current is { } second && second[0].Point.Position.X == 9000, "expected the route that arrived last to fly");
+        received.TryReplace(5, new MapShape[] { Sent(1, Fixed(0, 1000)) });
+        routes.Update(received.Shapes);
+        Expect(routes.Current![0].Point.Position.X == 9000, "expected a heartbeat of the other route to change nothing");
+        received.TryReplace(5, new MapShape[] { Sent(1, Fixed(0, 1000), Fixed(0, 2000)) });
+        routes.Update(received.Shapes);
+        Expect(routes.Current is { Count: 2 }, "expected a replanned route to take over");
+        received.SetBlocked(new ulong[] { 5 });
+        routes.Update(received.Shapes);
+        Expect(routes.Current is { Count: 1 } kept && kept[0].Point.Position.X == 9000, "expected a blocked teammate's route never to fly");
+        received.Clear();
+        routes.Update(received.Shapes);
+        Expect(routes.Current == null, "expected no teammate route once the drawings clear");
+    }
+
+    /// <summary>A teammate's route as the decoder makes it, under the sender's ID.</summary>
+    private static WaypointRoute Sent(int id, params RouteWaypoint[] waypoints)
+    {
+        var route = WaypointRoute.Of(White, waypoints);
+        route.Id = id;
+        route.Channel = "a";
+        return route;
     }
 
     /// <summary>
