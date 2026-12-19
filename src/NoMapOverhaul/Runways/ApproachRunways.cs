@@ -75,18 +75,10 @@ internal sealed class ApproachRunways : IRunwayTarget
     public static float? GlideDeviation(Aircraft aircraft, Airbase.Runway.RunwayUsage usage, FlatVector[]? circuit)
     {
         var at = aircraft.GlobalPosition();
-        var flat = new FlatVector(at.x, at.z);
-        var heading = aircraft.transform.eulerAngles.y;
         var touchdown = usage.GetTouchdownPoint();
-        var touchdownFlat = new FlatVector(touchdown.x, touchdown.z);
         var landing = usage.GetDirection();
-        if (GlidePath.OnFinal(flat, heading, at.y - touchdown.y, touchdownFlat, new FlatVector(landing.x, landing.z)))
-        {
-            return usage.GetGlideslopeError(aircraft, 0f);
-        }
-
-        return circuit == null ? null : GlidePath.PatternDeviation(flat, heading,
-            at.y - touchdown.y - aircraft.definition.spawnOffset.y, touchdownFlat, circuit);
+        return GlidePath.Deviation(new FlatVector(at.x, at.z), aircraft.transform.eulerAngles.y, aircraft.radarAlt,
+            new FlatVector(touchdown.x, touchdown.z), new FlatVector(landing.x, landing.z), circuit);
     }
 
     public bool IsInUse(ApproachChoice end)

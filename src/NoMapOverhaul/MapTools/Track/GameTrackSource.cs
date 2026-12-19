@@ -175,10 +175,7 @@ internal sealed class GameTrackSource : ITrackSource
     }
 
     /// <summary>
-    /// The game's own glide slope error for the aircraft on that end while it's on final, else its height off the
-    /// pattern's path while on the circuit the controller's map draws for the pick. The
-    /// pattern's height is measured from where the game measures its own path, the touchdown point raised by the
-    /// aircraft's spawn offset, so the two read the same at the final turn.
+    /// Radar height above or below the path for the circuit the controller's map draws and the final it leads to.
     /// </summary>
     private float? GlideDeviation(uint unitId, Airbase.Runway.RunwayUsage usage, RunwayPick pick)
     {

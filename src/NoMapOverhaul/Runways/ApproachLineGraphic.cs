@@ -169,7 +169,7 @@ internal sealed class ApproachLineGraphic
                 if (pilot != null && pilot.definition != null && ApproachRunways.GlideDeviation(pilot, usage, _corners) is { } deviation)
                 {
                     _pilotGlide ??= new OutlinedText("PilotGlide", _layer, new Vector2(1f, 0f), TextAlignmentOptions.BottomRight);
-                    _pilotGlide.Set(GlidePath.PilotLabel(pilot.GlobalPosition().y, deviation, unit), labelSize * 1.2f, color,
+                    _pilotGlide.Set(GlidePath.PilotLabel(pilot.radarAlt, deviation, unit), labelSize * 1.2f, color,
                         settings.OutlineColor.Value, hudStyle, settings.TextOutlineWidth.Value);
                     _pilotGlide.Visible = true;
                 }

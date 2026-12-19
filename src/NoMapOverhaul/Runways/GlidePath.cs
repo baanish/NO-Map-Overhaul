@@ -31,9 +31,8 @@ public readonly struct GlideScale : IEquatable<GlideScale>
 }
 
 /// <summary>
-/// When a pilot counts as on final, and how far off the glide path reads on the scale. The deviation itself is the
-/// game's own: <c>RunwayUsage.GetGlideslopeError</c>, the height above a path rising 6 m per 100 m (about 3.4°) back
-/// from the runway end's touchdown point, which is what the game's AI flies and its HUD glide slope draws. Positive is high.
+/// The scale compares radar altitude with the target height above ground. Final follows the game's 6 percent slope
+/// back from touchdown, but the reference is the ground under the aircraft rather than runway elevation. Positive is high.
 /// <para>
 /// On the circuit (<see cref="PatternDeviation"/>) the same path is unfolded back along the
 /// legs, so the height to fly is <see cref="Slope"/> times the distance still to fly to the touchdown point, capped at
@@ -61,15 +60,14 @@ public static class GlidePath
     public const float HeadingDegrees = 30f;
 
     /// <summary>
-    /// The pilot is at least this high above the touchdown point. An aircraft lining up for takeoff on the same end sits
-    /// a few meters above it, the height of its gear; one on the path 300 m out is 18 m up.
+    /// Minimum radar altitude for guidance. On the path 300 m out the pilot is 18 m up.
     /// </summary>
     public const float MinHeightMeters = 10f;
 
     /// <summary>The game's glide path rises this many meters per meter back from the touchdown point.</summary>
     public const float Slope = 0.06f;
 
-    /// <summary>The circuit's height above the touchdown point, 1,500 ft, flown level on downwind.</summary>
+    /// <summary>The circuit's height above ground, 1,500 ft, flown level on downwind.</summary>
     public const float PatternMeters = 1500f * NavFormat.MetersPerFoot;
 
     /// <summary>
@@ -90,7 +88,7 @@ public static class GlidePath
     /// </summary>
     /// <param name="aircraft">Global meters: X east, Y north.</param>
     /// <param name="heading">Degrees true.</param>
-    /// <param name="height">Meters above the touchdown point.</param>
+    /// <param name="height">Radar altitude in meters.</param>
     /// <param name="touchdown">The game's touchdown point, global meters.</param>
     /// <param name="landing">The landing direction, any length.</param>
     public static bool OnFinal(FlatVector aircraft, float heading, float height, FlatVector touchdown, FlatVector landing)
@@ -119,8 +117,19 @@ public static class GlidePath
         return FlatVector.Dot(facing, landing) >= MathF.Cos(HeadingDegrees * MathF.PI / 180f);
     }
 
+    public static float? Deviation(FlatVector aircraft, float heading, float radarAltitude, FlatVector touchdown, FlatVector landing,
+        FlatVector[]? circuit)
+    {
+        if (OnFinal(aircraft, heading, radarAltitude, touchdown, landing))
+        {
+            return radarAltitude - Slope * FlatVector.Distance(aircraft, touchdown);
+        }
+
+        return circuit == null ? null : PatternDeviation(aircraft, heading, radarAltitude, touchdown, circuit);
+    }
+
     /// <summary>
-    /// The height to fly above the touchdown point with <paramref name="pathMeters"/> of the pattern still to fly to it,
+    /// The height above ground with <paramref name="pathMeters"/> of the pattern still to fly to touchdown,
     /// final included, on a circuit whose final turn is <paramref name="finalMeters"/> from it.
     /// </summary>
     public static float PatternHeight(float pathMeters, float finalMeters) =>
@@ -133,7 +142,7 @@ public static class GlidePath
     /// less <see cref="HeadingDegrees"/> of base's. The distance still to fly runs along the legs from the pilot's place
     /// on the leg, through the corners, to the touchdown point. Ask after <see cref="OnFinal"/>, which comes first.
     /// </summary>
-    /// <param name="height">Meters above the touchdown point.</param>
+    /// <param name="height">Radar altitude in meters.</param>
     /// <param name="corners">The circuit's corners from <see cref="ApproachPattern.Corners"/>.</param>
     public static float? PatternDeviation(FlatVector aircraft, float heading, float height, FlatVector touchdown, FlatVector[] corners)
     {
@@ -218,8 +227,8 @@ public static class GlidePath
         return length - Math.Clamp(distance, 0f, length);
     }
 
-    public static string PilotLabel(float altitude, float deviation, DistanceUnit unit) =>
-        "PATH " + Label(altitude - deviation, unit).TrimStart('+') + " MSL\n" + Label(deviation, unit);
+    public static string PilotLabel(float radarAltitude, float deviation, DistanceUnit unit) =>
+        "PATH " + Label(radarAltitude - deviation, unit).TrimStart('+') + " AGL\n" + Label(deviation, unit);
 
     /// <summary>The scale for a deviation in meters, positive high: the label to 10 ft, or to 5 m in metric units.</summary>
     public static GlideScale Scale(float deviation, DistanceUnit unit) =>
