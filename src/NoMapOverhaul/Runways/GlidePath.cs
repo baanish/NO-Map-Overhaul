@@ -34,6 +34,14 @@ public readonly struct GlideScale : IEquatable<GlideScale>
 /// When a pilot counts as on final, and how far off the glide path reads on the scale. The deviation itself is the
 /// game's own: <c>RunwayUsage.GetGlideslopeError</c>, the height above a path rising 6 m per 100 m (about 3.4°) back
 /// from the runway end's touchdown point, which is what the game's AI flies and its HUD glide slope draws. Positive is high.
+/// <para>
+/// On the circuit (<see cref="PatternDeviation"/>) the same path is unfolded back along the
+/// legs, so the height to fly is <see cref="Slope"/> times the distance still to fly to the touchdown point, capped at
+/// <see cref="PatternMeters"/>. Downwind is flown level at that height, the descent starts where the unfolded path
+/// drops below it, and at the final turn the target is the glide path's own height there, so the reading carries on
+/// unbroken onto final. A long final whose path is above the cap at the final turn raises the cap to that height,
+/// so the pilot never has to climb to join it.
+/// </para>
 /// </summary>
 public static class GlidePath
 {
@@ -57,6 +65,21 @@ public static class GlidePath
     /// a few meters above it, the height of its gear; one on the path 300 m out is 18 m up.
     /// </summary>
     public const float MinHeightMeters = 10f;
+
+    /// <summary>The game's glide path rises this many meters per meter back from the touchdown point.</summary>
+    public const float Slope = 0.06f;
+
+    /// <summary>The circuit's height above the touchdown point, 1,500 ft, flown level on downwind.</summary>
+    public const float PatternMeters = 1500f * NavFormat.MetersPerFoot;
+
+    /// <summary>
+    /// Downwind gives way to base halfway through the base turn, and base gives way to final at <see cref="HeadingDegrees"/>
+    /// off the landing direction, so the reading carries on through both turns.
+    /// </summary>
+    public const float DownwindDegrees = 45f;
+
+    /// <summary>A pilot is on a leg within half a downwind offset of it, the margin the way into the pattern allows (<see cref="ApproachGuidance"/>).</summary>
+    private const float LegMarginShare = 0.5f;
 
     /// <summary>A deviation this large puts the caret at the end of the scale, about 330 ft: the label still reads the full number.</summary>
     public const float FullScaleMeters = 100f;
@@ -95,6 +118,108 @@ public static class GlidePath
         var facing = new FlatVector(MathF.Sin(radians), MathF.Cos(radians));
         return FlatVector.Dot(facing, landing) >= MathF.Cos(HeadingDegrees * MathF.PI / 180f);
     }
+
+    /// <summary>
+    /// The height to fly above the touchdown point with <paramref name="pathMeters"/> of the pattern still to fly to it,
+    /// final included, on a circuit whose final turn is <paramref name="finalMeters"/> from it.
+    /// </summary>
+    public static float PatternHeight(float pathMeters, float finalMeters) =>
+        MathF.Min(MathF.Max(PatternMeters, Slope * finalMeters), Slope * pathMeters);
+
+    /// <summary>
+    /// The pilot's height off the circuit (<see cref="PatternHeight"/>), positive high;
+    /// null off the circuit. A pilot is on a leg within half its downwind offset of it, its
+    /// ends included, heading within <see cref="DownwindDegrees"/> of downwind's direction, or on base within 90 degrees
+    /// less <see cref="HeadingDegrees"/> of base's. The distance still to fly runs along the legs from the pilot's place
+    /// on the leg, through the corners, to the touchdown point. Ask after <see cref="OnFinal"/>, which comes first.
+    /// </summary>
+    /// <param name="height">Meters above the touchdown point.</param>
+    /// <param name="corners">The circuit's corners from <see cref="ApproachPattern.Corners"/>.</param>
+    public static float? PatternDeviation(FlatVector aircraft, float heading, float height, FlatVector touchdown, FlatVector[] corners)
+    {
+        if (height < MinHeightMeters)
+        {
+            return null;
+        }
+
+        var radians = heading * MathF.PI / 180f;
+        var facing = new FlatVector(MathF.Sin(radians), MathF.Cos(radians));
+        var finalTurn = corners[4];
+        var baseTurn = corners[3];
+        var final = FlatVector.Distance(finalTurn, touchdown);
+        var baseLength = FlatVector.Distance(baseTurn, finalTurn);
+        var margin = baseLength * LegMarginShare;
+        var turnRadius = MathF.Min(TurnPath.RadiusMeters, margin);
+        var turningBase = FlatVector.DistanceSquared(aircraft, baseTurn) <= turnRadius * turnRadius;
+        var downwind = Remaining(aircraft, facing, corners[2], baseTurn, margin, turningBase ? 90f - HeadingDegrees : DownwindDegrees);
+        if (downwind is { } along && !turningBase)
+        {
+            return height - PatternHeight(along + baseLength + final, final);
+        }
+
+        if (Remaining(aircraft, facing, baseTurn, finalTurn, margin, 90f - HeadingDegrees) is { } across)
+        {
+            var path = across + final;
+            var outbound = FlatVector.Dot(facing, FlatVector.Normalize(baseTurn - corners[2]));
+            if (downwind is { } before)
+            {
+                var weight = TurnWeight(outbound);
+                path += weight * (before + baseLength - across);
+            }
+            else if (outbound < 0f && across <= turnRadius)
+            {
+                path += TurnWeight(-outbound) * (FlatVector.Distance(aircraft, touchdown) - path);
+            }
+
+            return height - PatternHeight(path, final);
+        }
+
+        if (downwind is { } remaining)
+        {
+            return height - PatternHeight(remaining + baseLength + final, final);
+        }
+
+        var fromDownwind = FlatVector.Distance(corners[2], baseTurn) + baseLength + final;
+        if (Remaining(aircraft, facing, corners[1], corners[2], margin, DownwindDegrees) is { } crosswind)
+        {
+            return height - PatternHeight(crosswind + fromDownwind, final);
+        }
+
+        var upwindMargin = MathF.Min(margin, FlatVector.Distance(corners[0], corners[5]) * 0.75f);
+        return Remaining(aircraft, facing, corners[0], corners[1], upwindMargin, DownwindDegrees) is { } upwind
+            ? height - PatternHeight(upwind + FlatVector.Distance(corners[1], corners[2]) + fromDownwind, final)
+            : null;
+    }
+
+    private static float TurnWeight(float alignment)
+    {
+        var angle = HeadingDegrees * MathF.PI / 180f;
+        return Math.Clamp((alignment - MathF.Sin(angle)) / (MathF.Cos(angle) - MathF.Sin(angle)), 0f, 1f);
+    }
+
+    /// <summary>How much of the leg from <paramref name="from"/> to <paramref name="to"/> is still to fly, or null when the pilot isn't on it.</summary>
+    private static float? Remaining(FlatVector aircraft, FlatVector facing, FlatVector from, FlatVector to, float margin, float degrees)
+    {
+        var length = FlatVector.Distance(from, to);
+        if (length <= 0f)
+        {
+            return null;
+        }
+
+        var along = (to - from) / length;
+        var relative = aircraft - from;
+        var distance = FlatVector.Dot(relative, along);
+        if (distance < -margin || distance > length + margin || MathF.Abs(relative.X * along.Y - relative.Y * along.X) > margin ||
+            FlatVector.Dot(facing, along) < MathF.Cos(degrees * MathF.PI / 180f))
+        {
+            return null;
+        }
+
+        return length - Math.Clamp(distance, 0f, length);
+    }
+
+    public static string PilotLabel(float altitude, float deviation, DistanceUnit unit) =>
+        "PATH " + Label(altitude - deviation, unit).TrimStart('+') + " MSL\n" + Label(deviation, unit);
 
     /// <summary>The scale for a deviation in meters, positive high: the label to 10 ft, or to 5 m in metric units.</summary>
     public static GlideScale Scale(float deviation, DistanceUnit unit) =>

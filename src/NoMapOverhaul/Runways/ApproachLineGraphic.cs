@@ -62,6 +62,8 @@ internal sealed class ApproachLineGraphic
     private readonly FeatheredRectBatch _guidance;
     private readonly FeatheredRectBatch _hover;
     private readonly List<OutlinedText> _numbers = new();
+    private OutlinedText? _pilotGlide;
+    private float _nextGlide;
     private readonly FlatVector[] _corners = new FlatVector[ApproachPattern.CornerCount];
     private readonly float[] _cuts = new float[ApproachPattern.CornerCount];
     private readonly FlatVector[] _arc = new FlatVector[TurnPath.MaxPoints(360f)];
@@ -95,6 +97,7 @@ internal sealed class ApproachLineGraphic
     {
         if (approach is not { } usage)
         {
+            if (_pilotGlide != null) _pilotGlide.Visible = false;
             Rebuild(default);
             RebuildGuidance(default);
             HideNumbersFrom(0);
@@ -157,6 +160,29 @@ internal sealed class ApproachLineGraphic
         }
 
         HideNumbersFrom(numbered);
+        if (aircraft is { } position && picture == PatternPicture.Circuit && DynamicMap.mapMaximized && settings.MapToolGlideScale.Value)
+        {
+            if (Time.unscaledTime >= _nextGlide)
+            {
+                _nextGlide = Time.unscaledTime + 1f;
+                var pilot = SceneSingleton<CombatHUD>.i?.aircraft;
+                if (pilot != null && pilot.definition != null && ApproachRunways.GlideDeviation(pilot, usage, _corners) is { } deviation)
+                {
+                    _pilotGlide ??= new OutlinedText("PilotGlide", _layer, new Vector2(1f, 0f), TextAlignmentOptions.BottomRight);
+                    _pilotGlide.Set(GlidePath.PilotLabel(pilot.GlobalPosition().y, deviation, unit), labelSize * 1.2f, color,
+                        settings.OutlineColor.Value, hudStyle, settings.TextOutlineWidth.Value);
+                    _pilotGlide.Visible = true;
+                }
+                else if (_pilotGlide != null) _pilotGlide.Visible = false;
+            }
+
+            if (_pilotGlide != null && _pilotGlide.Rect.gameObject.activeSelf)
+            {
+                TransformWrites.SetLocalScale(_pilotGlide.Rect, Vector3.one * inverseScale);
+                TransformWrites.SetLocalPosition(_pilotGlide.Rect, Map(position, factor) + new Vector2(-16f, 16f) * inverseScale);
+            }
+        }
+        else if (_pilotGlide != null) _pilotGlide.Visible = false;
     }
 
     /// <summary>Called as the heading-up minimap turns, like the runway numbers.</summary>

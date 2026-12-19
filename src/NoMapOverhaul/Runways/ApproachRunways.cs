@@ -67,10 +67,27 @@ internal sealed class ApproachRunways : IRunwayTarget
     public Dictionary<Airbase, Airbase.Runway.RunwayUsage> InUse => _inUse;
 
     /// <summary>
-    /// In ATC mode, the runway end each tracked pilot shares, by the pilot's aircraft unit ID, and whether it's off the
-    /// end in use at its airbase.
+    /// In ATC mode, the runway end each tracked pilot shares, by the pilot's aircraft unit ID, whether it's off the
+    /// end in use at its airbase, and the pick itself for its pattern.
     /// </summary>
-    public Dictionary<uint, (Airbase.Runway.RunwayUsage Usage, bool OffNorm)> PilotPicks { get; } = new();
+    public Dictionary<uint, (Airbase.Runway.RunwayUsage Usage, bool OffNorm, RunwayPick Pick)> PilotPicks { get; } = new();
+
+    public static float? GlideDeviation(Aircraft aircraft, Airbase.Runway.RunwayUsage usage, FlatVector[]? circuit)
+    {
+        var at = aircraft.GlobalPosition();
+        var flat = new FlatVector(at.x, at.z);
+        var heading = aircraft.transform.eulerAngles.y;
+        var touchdown = usage.GetTouchdownPoint();
+        var touchdownFlat = new FlatVector(touchdown.x, touchdown.z);
+        var landing = usage.GetDirection();
+        if (GlidePath.OnFinal(flat, heading, at.y - touchdown.y, touchdownFlat, new FlatVector(landing.x, landing.z)))
+        {
+            return usage.GetGlideslopeError(aircraft, 0f);
+        }
+
+        return circuit == null ? null : GlidePath.PatternDeviation(flat, heading,
+            at.y - touchdown.y - aircraft.definition.spawnOffset.y, touchdownFlat, circuit);
+    }
 
     public bool IsInUse(ApproachChoice end)
     {

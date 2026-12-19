@@ -65,7 +65,8 @@ public readonly struct RunwayEnd
 
     /// <summary>
     /// In ATC mode, while the pilot is on final for this end (<see cref="Runways.GlidePath.OnFinal"/>), meters above the
-    /// game's glide path, negative below; null otherwise.
+    /// game's glide path, negative below, or on its circuit, meters above the pattern's path
+    /// (<see cref="Runways.GlidePath.PatternDeviation"/>); null otherwise.
     /// </summary>
     public float? GlideDeviation { get; }
 }

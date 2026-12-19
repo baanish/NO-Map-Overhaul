@@ -603,7 +603,7 @@ public sealed class Plugin : BaseUnityPlugin
                         var usage = new Airbase.Runway.RunwayUsage(runway, pick.Reverse);
                         var offNorm = AtcView.IsOffNorm(_inUseShown.TryGetValue(airbase, out var inUse) ? (inUse.Runway.index, inUse.Reverse) : null,
                             runway.index, pick.Reverse);
-                        _approaches.PilotPicks[pick.Aircraft.UnitId] = (usage, offNorm);
+                        _approaches.PilotPicks[pick.Aircraft.UnitId] = (usage, offNorm, pick);
                         if (!airbase.AttachedAirbase || _settings.ApproachCarriers.Value)
                         {
                             _atcPatterns.Add(new AtcPattern(usage, pick.PatternLeft, airbase.AttachedAirbase, pick.Orbit, pick.Vtol, pick.Slot,
