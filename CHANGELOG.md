@@ -11,7 +11,7 @@
 - **Text** remembers your choice of S, M, L or XL for new notes. Teammates on 0.7.6 see the size you chose.
 - Waypoint labels show time to go at your ground speed. Shift+click a waypoint to share the whole route. Teammates without a route of their own can fly it, each with independent progress.
 - The pilot's map and the controller's track show glide guidance using radar altitude on downwind, base and final.
-- The cockpit shows the selected runway's curved approach and target heights. **HUD / Runway Callout → Gear-up pattern range (NM)** sets when the line appears, from 1 to 10 NM (default 4 NM). Lower the gear to remove the range limit.
+- The cockpit shows the selected runway's curved approach and target heights. **HUD / Runway Callout → Gear-up pattern range (NM)** sets when the line appears, from 1 to 10 NM (default 4 NM). Lower the gear to remove the range limit. When the game's glide slope appears, it takes over final and the pattern stops at the end of the turn.
 
 ### Changed
 

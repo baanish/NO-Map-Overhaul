@@ -111,7 +111,7 @@ The suite doesn't start Unity or the game. It doesn't cover drawing, map scale, 
 | Shared waypoint routes, two PCs over Steam | PASS | Plain clicks stayed private. After Shift+click, the other pilot flew the route with independent progress. Blocking hid the route and unblocking restored it. |
 | Draw-to channel | PASS | With the menu closed the channel stayed beside Tools on the full map and off the cockpit minimap. |
 | Glide guidance on the map | PASS | Pilot and controller saw radar height against the path on downwind, base and final at Sandrift 36. |
-| Cockpit pattern | PASS | The line curved through the turns with target heights. With gear up it appeared inside the original range and disappeared outside. The new 1 to 10 NM slider, legacy canvas and carriers were not checked in game. |
+| Cockpit pattern | PASS | The line curved through the turns with target heights and handed final to the game's glide slope. With gear up it appeared inside the original range and disappeared outside. The new 1 to 10 NM slider, legacy canvas and carriers were not checked in game. |
 
 ## Shared waypoint routes
 
@@ -170,7 +170,7 @@ Two Tusko-Bs fired 5 s apart from 1,000 m at a small carrier 30 km out, air defe
 
 ## Cockpit glide slope
 
-On 0.35.2, a gear-down circuit to Sandrift 36 showed **BASE 1500 ft** on downwind, **FINAL 940 ft** on base and the line to the touchdown bar on final. Turning **Pattern glide slope** off at the same positions removed the line and labels and restored the game's aim point on final. The canvas HUD and carrier circuits were not checked in game.
+On 0.35.2, a gear-down circuit to Sandrift 36 showed **BASE 1500 ft** on downwind and **FINAL 940 ft** on base. In the 3D cockpit at 3840x2160, switching **Pattern glide slope** off on base removed the pattern and turn label. On final at 1.8 nm, both settings showed the same single line to the runway and the game's aiming circle. There was no second line or touchdown bar. The canvas HUD and carrier circuits were not checked in game.
 
 ## Runway selection after respawn and service
 
