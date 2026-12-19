@@ -77,7 +77,7 @@ internal sealed class ModSettings
         SupplyMapGlyphs = Bind(SettingSections.MapSupplySources, "ShowGlyphs", true, "Supply glyphs", "Show your side's ammo and fuel sources on the minimap and full map with an ammo or fuel glyph instead of their own icon, and name an airbase's ammo and fuel with glyphs after its name. A unit that supplies both gets the ammo glyph.");
 
         HudCallout = Bind(SettingSections.HudRunwayCallout, "ShowRunwayCallout", true, "Show runway callout", "Label the nearest runway end in the 3D view, for ATC calls.");
-        HudPatternSlope = Bind(SettingSections.HudRunwayCallout, "PatternGlideslope", true, "Pattern glide slope", "Show the selected runway's approach and turn heights in cockpit view.");
+        HudPatternSlope = Bind(SettingSections.HudRunwayCallout, "PatternGlideslope", true, "Pattern glide slope", "Show the selected runway's approach and turn heights in cockpit view. With gear down, the game's glide slope takes over final when it appears.");
         HudPatternGearUpRangeNm = Bind(SettingSections.HudRunwayCallout, "PatternGearUpRangeNm", 4f, "Gear-up pattern range (NM)", "With gear up, show the cockpit pattern within this many nautical miles of the nearest point on the selected runway. With gear down, there is no range limit.", new AcceptableValueRange<float>(1f, 10f));
         HudGearDownOnly = Bind(SettingSections.HudRunwayCallout, "OnlyWithGearDown", false, "Only with gear down", "Show the callout only while the landing gear is down.");
         HudAirbaseName = Bind(SettingSections.HudRunwayCallout, "IncludeAirbaseName", true, "Include airbase name", "Prefix the callout with the abbreviated airbase name, e.g. NBSCLI RWY 27.");

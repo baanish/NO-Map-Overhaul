@@ -33,15 +33,19 @@ internal static class PatternSlopeTests
         }
         var downwind = slope.Guide(new(4000, 0), -Vector2.UnitY, 500);
         Expect(downwind is { } d && Math.Abs(d.End.Y + 4000 - TurnPath.RadiusMeters) < 0.01f, "aim line stops at the tangent");
+        var handoff = slope.Path[slope.FinalTurnExit].Point;
+        Expect(Math.Abs(handoff.X) < 0.01f && Math.Abs(handoff.Z + 4000 - TurnPath.RadiusMeters) < 0.01f, "stock final begins at the exit tangent");
+        Expect(slope.Path.Skip(slope.FinalTurnExit).Count(p => p.Label != null) == 3, "all turn labels stay before the hand-off");
     }
 
     private static void GearUpRange()
     {
         var end = new Vector2(0, 3000);
-        Expect(PatternSlope.InGearUpRange(new(7408, 1500), Vector2.Zero, end, 4), "abeam midfield at the limit");
-        Expect(!PatternSlope.InGearUpRange(new(7409, 1500), end, Vector2.Zero, 4), "outside the limit with the opposite end selected");
-        Expect(PatternSlope.InGearUpRange(new(0, -7408), Vector2.Zero, end, 4), "four nautical miles before the threshold");
-        Expect(!PatternSlope.InGearUpRange(new(0, 10409), Vector2.Zero, end, 4), "past the far end, not an infinite line");
+        var range = new PatternSlope.GearUpRange(4);
+        Expect(range.Contains(new(7408, 1500), Vector2.Zero, end), "abeam midfield at the limit");
+        Expect(!range.Contains(new(7409, 1500), end, Vector2.Zero), "outside the limit with the opposite end selected");
+        Expect(range.Contains(new(0, -7408), Vector2.Zero, end), "four nautical miles before the threshold");
+        Expect(!range.Contains(new(0, 10409), Vector2.Zero, end), "past the far end, not an infinite line");
     }
 
     private static void GearUpRangeSetting()
@@ -49,8 +53,9 @@ internal static class PatternSlopeTests
         var end = new Vector2(0, 3000);
         foreach (var (nm, meters) in new[] { (1f, 1852), (2.5f, 4630), (10f, 18520) })
         {
-            Expect(PatternSlope.InGearUpRange(new(meters, 1500), Vector2.Zero, end, nm), "at the selected range");
-            Expect(!PatternSlope.InGearUpRange(new(meters + 1, 1500), Vector2.Zero, end, nm), "one metre beyond the selected range");
+            var range = new PatternSlope.GearUpRange(nm);
+            Expect(range.Contains(new(meters, 1500), Vector2.Zero, end), "at the selected range");
+            Expect(!range.Contains(new(meters + 1, 1500), Vector2.Zero, end), "one metre beyond the selected range");
         }
     }
 

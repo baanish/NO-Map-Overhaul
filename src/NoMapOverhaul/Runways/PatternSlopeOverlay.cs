@@ -27,7 +27,7 @@ internal sealed class PatternSlopeOverlay
         _root = null;
     }
 
-    public void Draw(PatternSlope slope, Vector3 origin, Quaternion rotation, Camera camera, TextMeshProUGUI? style)
+    public void Draw(PatternSlope slope, Vector3 origin, Quaternion rotation, Camera camera, TextMeshProUGUI? style, bool stockDrawn)
     {
         if (style == null || !style.transform.parent.gameObject.activeInHierarchy)
         {
@@ -49,12 +49,13 @@ internal sealed class PatternSlopeOverlay
         var previous = default(Point);
         var label = 0;
         _lines.Clear();
-        for (var i = 0; i < slope.Count; i++)
+        var first = stockDrawn ? slope.FinalTurnExit : 0;
+        for (var i = first; i < slope.Count; i++)
         {
             var (point, text) = slope.Path[i];
             var local = start + axes * new Vector3(point.X, point.Y, point.Z);
             var current = new Point(local.x, local.y, local.z);
-            if (i > 0 && RingProjection.TryClip(previous, current, view, out var enter, out var exit))
+            if (i > first && RingProjection.TryClip(previous, current, view, out var enter, out var exit))
             {
                 _lines.AddLine(Project(Point.Lerp(previous, current, enter)), Project(Point.Lerp(previous, current, exit)), 0.6f, Line, 0.6f);
             }

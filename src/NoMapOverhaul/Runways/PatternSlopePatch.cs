@@ -24,6 +24,12 @@ internal static class PatternSlopePatch
     private static PatternSlope? _slope;
     private static (Airbase.Runway Runway, bool Reverse, bool Left, int Slot, float Offset, float Upwind, bool Vtol, bool Metric) _builtFor;
     private static Aircraft? _aircraft;
+    private static Usage _selected;
+    private static Transform _start = null!;
+    private static Transform _finish = null!;
+    private static bool _gearDown;
+    private static bool _stockDrawn;
+    private static PatternSlope.GearUpRange _range;
     private static GlobalPosition _end;
     private static Vector3 _aim;
     private static bool _patched;
@@ -37,6 +43,8 @@ internal static class PatternSlopePatch
         CopyDraw(typeof(AirbaseOverlay), nameof(DrawCanvas));
         settings.Enabled.SettingChanged += OnSetting;
         settings.HudPatternSlope.SettingChanged += OnSetting;
+        settings.HudPatternGearUpRangeNm.SettingChanged += OnRange;
+        _range = new(settings.HudPatternGearUpRangeNm.Value);
         runways.TargetChanged += OnTarget;
         OnTarget();
     }
@@ -45,8 +53,9 @@ internal static class PatternSlopePatch
     {
         _settings.Enabled.SettingChanged -= OnSetting;
         _settings.HudPatternSlope.SettingChanged -= OnSetting;
+        _settings.HudPatternGearUpRangeNm.SettingChanged -= OnRange;
         _runways.TargetChanged -= OnTarget;
-        _aircraft = null;
+        ClearTarget();
         Overlay.Reset();
         _slope = null;
         _builtFor = default;
@@ -56,14 +65,41 @@ internal static class PatternSlopePatch
 
     private static void OnSetting(object? sender, EventArgs args) => OnTarget();
 
+    private static void OnRange(object? sender, EventArgs args) => _range = new(_settings.HudPatternGearUpRangeNm.Value);
+
+    private static void OnGear(Aircraft.OnSetGear gear) => _gearDown = _aircraft!.gearDeployed;
+
+    private static void StockSlope(bool __result) => _stockDrawn = __result;
+
+    private static void ClearTarget()
+    {
+        if (_aircraft != null) _aircraft.onSetGear -= OnGear;
+        _aircraft = null;
+        _selected = default;
+        _start = _finish = null!;
+        _stockDrawn = false;
+    }
+
     private static void OnTarget()
     {
-        _aircraft = _settings.Enabled.Value && _settings.HudPatternSlope.Value &&
-            _runways.SelectedRunway.HasValue && GameManager.GetLocalAircraft(out var aircraft) ? aircraft : null;
+        ClearTarget();
+        if (_settings.Enabled.Value && _settings.HudPatternSlope.Value &&
+            _runways.SelectedRunway is { } usage && GameManager.GetLocalAircraft(out var aircraft) && aircraft != null)
+        {
+            _selected = usage;
+            _start = usage.GetStart();
+            _finish = usage.GetEnd();
+            _aircraft = aircraft;
+            _gearDown = aircraft.gearDeployed;
+            aircraft.onSetGear += OnGear;
+        }
         var enabled = _aircraft != null;
         if (_patched == enabled) return;
         if (enabled)
         {
+            var stock = new HarmonyMethod(typeof(PatternSlopePatch), nameof(StockSlope));
+            Harmony.Patch(AccessTools.Method(typeof(PhysicalAirbaseOverlay), "DrawGlideslope"), postfix: stock);
+            Harmony.Patch(AccessTools.Method(typeof(AirbaseOverlay), "DrawGlideslope"), postfix: stock);
             Harmony.Patch(AccessTools.Method(typeof(PhysicalAirbaseOverlay), "LateUpdate"),
                 postfix: new HarmonyMethod(typeof(PatternSlopePatch), nameof(Physical)));
             Harmony.Patch(AccessTools.Method(typeof(AirbaseOverlay), "LateUpdate"),
@@ -101,22 +137,22 @@ internal static class PatternSlopePatch
 
     private static bool DrawPattern(out Usage usage)
     {
-        usage = default;
+        usage = _selected;
+        var stockDrawn = _stockDrawn;
+        _stockDrawn = false;
         var aircraft = _aircraft;
         if (aircraft == null || aircraft.disabled || aircraft.radarAlt < 1f || CameraStateManager.cameraMode != CameraMode.cockpit ||
             SceneSingleton<CameraStateManager>.i is not { } view || view.followingUnit != aircraft || view.mainCamera == null ||
-            !_runways.ToolsShown || _runways.Atc || _runways.SelectedRunway is not { } selected ||
-            selected.GetStart() == null || selected.GetEnd() == null || _runways.Orbit)
+            !_runways.ToolsShown || _runways.Atc || _start == null || _finish == null || _runways.Orbit)
         {
             Overlay.Hide();
             return false;
         }
 
-        usage = selected;
         var position = aircraft.transform.position;
-        var origin = usage.GetStart().position;
-        var end = usage.GetEnd().position;
-        if (!aircraft.gearDeployed && !PatternSlope.InGearUpRange(Ground(position), Ground(origin), Ground(end), _settings.HudPatternGearUpRangeNm.Value))
+        var origin = _start.position;
+        var end = _finish.position;
+        if (!_gearDown && !_range.Contains(Ground(position), Ground(origin), Ground(end)))
         {
             Overlay.Hide();
             return false;
@@ -140,8 +176,8 @@ internal static class PatternSlopePatch
         origin.y = position.y - aircraft.radarAlt;
         direction.y = 0f;
         var rotation = Quaternion.LookRotation(direction);
-        Overlay.Draw(_slope, origin, rotation, view.mainCamera, _callout.HudStyle);
-        if (!aircraft.gearDeployed) return false;
+        Overlay.Draw(_slope, origin, rotation, view.mainCamera, _callout.HudStyle, stockDrawn);
+        if (!_gearDown || stockDrawn) return false;
         var inverse = Quaternion.Inverse(rotation);
         var guide = _slope.Guide(Ground(inverse * (position - origin)), Ground(inverse * aircraft.transform.forward), aircraft.radarAlt);
         if (guide is not { } line) return false;

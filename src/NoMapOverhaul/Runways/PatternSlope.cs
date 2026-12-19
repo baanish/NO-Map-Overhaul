@@ -15,8 +15,25 @@ internal sealed class PatternSlope
     public readonly (Vector3 Point, string? Label)[] Path = new (Vector3, string?)[2 + 3 * TurnPath.MaxPoints(90)];
     public int Count { get; }
 
-    public static bool InGearUpRange(Vector2 aircraft, Vector2 start, Vector2 end, float rangeNm) =>
-        new RunwayLine(start, end).DistanceTo(aircraft) <= rangeNm * NavFormat.MetersPerNauticalMile;
+    public int FinalTurnExit { get; }
+
+    public readonly struct GearUpRange
+    {
+        private readonly float _squared;
+
+        public GearUpRange(float rangeNm)
+        {
+            var meters = rangeNm * NavFormat.MetersPerNauticalMile;
+            _squared = meters * meters;
+        }
+
+        public bool Contains(Vector2 aircraft, Vector2 start, Vector2 end)
+        {
+            var axis = end - start;
+            var along = Math.Clamp(Vector2.Dot(aircraft - start, axis) / axis.LengthSquared(), 0f, 1f);
+            return Vector2.DistanceSquared(aircraft, start + axis * along) <= _squared;
+        }
+    }
 
     public PatternSlope(Vector2[] corners, Vector2 touchdown, float offset, bool metric, float turnRadius = 0f)
     {
@@ -54,6 +71,7 @@ internal sealed class PatternSlope
                     bend.Y = _level;
                     Path[Count++] = (bend, null);
                 }
+                if (leg == 2 && i == last) FinalTurnExit = Count;
                 Path[Count++] = (point, i == last / 2 ? label : null);
                 previous = distance;
             }
