@@ -37,6 +37,8 @@ internal static class WaypointTests
         ("the 3D label shows time to go when given one", CalloutShowsTimeToGo),
         ("a Shift+click shares the route for good, and only a shared route is sent", ShiftClickSharesRoute),
         ("a teammate's route flies while the player has none, keeping its place as it grows", TeammateRouteFliesWithoutOwn),
+        ("erasing a personal route resumes the teammate's next waypoint", ResumeTeammateRoute),
+        ("reusing a received drawing ID never transfers progress to a new route", ReusedRouteId),
         ("the teammate route flown is the one sent or changed last, never a blocked teammate's", TeammateRoutePicksLastChanged),
     };
 
@@ -280,6 +282,55 @@ internal static class WaypointTests
         context.Shapes.Remove(own);
         progress.Refresh(context.Shapes, null);
         Expect(progress.Route == null, "expected no route once the teammate's route is gone or turned off");
+    }
+
+    private static void ResumeTeammateRoute()
+    {
+        var context = new FakeContext();
+        var progress = new RouteProgress();
+        var received = new ReceivedDrawings();
+        Expect(received.TryReplace(5, new[] { Sent(1, Fixed(0, 1000), Fixed(0, 30000)) }), "receive the route");
+        var teammate = (WaypointRoute)received.Shapes[0];
+        progress.Refresh(context.Shapes, teammate);
+        progress.Advance(context, Vector2.Zero, North, Reach, Passed);
+        Expect(progress.Next == 1, "fly to WP2");
+        var own = AddRoute(context.Shapes, new Vector2(5000, 0));
+        progress.Refresh(context.Shapes, teammate);
+        Expect(progress.Route == own && progress.Next == 0, "the personal route takes over");
+        context.Shapes.Remove(own);
+        progress.Refresh(context.Shapes, teammate);
+        Expect(progress.Route == teammate && progress.Next == 1, "resume at WP2");
+        Expect(received.TryReplace(6, new[] { Sent(1, Fixed(0, 4000)) }), "receive a second teammate's route");
+        progress.Refresh(context.Shapes, (WaypointRoute)received.Shapes[1]);
+        Expect(progress.Next == 0, "the second teammate starts at WP1");
+        progress.Refresh(context.Shapes, teammate);
+        Expect(progress.Next == 1, "switching teammates and back also resumes at WP2");
+    }
+
+    private static void ReusedRouteId()
+    {
+        foreach (var interrupted in new[] { false, true })
+        {
+            var store = new ShapeStore();
+            var progress = new RouteProgress();
+            var received = new ReceivedDrawings();
+            Expect(received.TryReplace(5, new[] { Sent(1, Fixed(0, 1000), Fixed(0, 30000)) }), "receive the first route");
+            var first = (WaypointRoute)received.Shapes[0];
+            progress.Refresh(store, first);
+            progress.Skip();
+            if (interrupted)
+            {
+                var own = AddRoute(store, new Vector2(5000, 0));
+                progress.Refresh(store, first);
+                store.Remove(own);
+            }
+            received.Remove(5);
+            Expect(received.TryReplace(6, new[] { Sent(1, Fixed(0, 4000), Fixed(0, 5000)) }), "receive a different route");
+            var second = (WaypointRoute)received.Shapes[0];
+            Expect(second.Id == first.Id, "the render ID was reused");
+            progress.Refresh(store, second);
+            Expect(progress.Route == second && progress.Next == 0, "the new route starts at WP1");
+        }
     }
 
     private static void TeammateRoutePicksLastChanged()

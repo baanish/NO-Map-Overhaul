@@ -75,6 +75,8 @@ public sealed class WaypointRoute : MapShape
     /// </summary>
     public bool Shared { get; }
 
+    internal object? ReceivedIdentity { get; set; }
+
     public int Count => _waypoints.Length;
 
     public bool IsFull => Count >= MaxWaypoints;

@@ -122,7 +122,11 @@ public sealed class ReceivedDrawings
         var nextId = -1;
         foreach (var entry in replacement)
         {
-            if (previous != null && previous.TryGetValue(entry.Key, out var old))
+            MapShape? old = null;
+            previous?.TryGetValue(entry.Key, out old);
+            if (entry.Value is WaypointRoute route)
+                route.ReceivedIdentity = (old as WaypointRoute)?.ReceivedIdentity ?? new object();
+            if (old != null)
             {
                 entry.Value.Id = old.Id;
             }
