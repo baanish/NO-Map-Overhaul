@@ -64,8 +64,7 @@ public readonly struct RunwayEnd
     public bool OffNorm { get; }
 
     /// <summary>
-    /// In ATC mode, while the pilot is on final for this end (<see cref="Runways.GlidePath.OnFinal"/>), meters above the
-    /// game's glide path, negative below; null otherwise.
+    /// In ATC mode, radar altitude minus the target height above ground in meters on the circuit or final; null otherwise.
     /// </summary>
     public float? GlideDeviation { get; }
 }

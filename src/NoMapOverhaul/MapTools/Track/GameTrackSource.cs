@@ -4,6 +4,7 @@ using System.IO;
 using BepInEx;
 using BepInEx.Bootstrap;
 using BepInEx.Logging;
+using NoMapOverhaul.MapTools.Runway;
 using NoMapOverhaul.Runways;
 using FlatVector = System.Numerics.Vector2;
 using WorldVector = System.Numerics.Vector3;
@@ -31,6 +32,7 @@ internal sealed class GameTrackSource : ITrackSource
     private readonly IReadOnlyDictionary<uint, Emergency> _emergencies;
     private (Airbase.Runway? Runway, bool Reverse, bool Painted) _runwayKey;
     private string _runwayName = string.Empty;
+    private readonly FlatVector[] _corners = new FlatVector[ApproachPattern.CornerCount];
     private readonly ManualLogSource _log = Logger.CreateLogSource("NO Map Overhaul Track");
 
     /// <summary>Each player's split name by SteamID64, kept until the name the game gives changes.</summary>
@@ -124,7 +126,7 @@ internal sealed class GameTrackSource : ITrackSource
     /// The threshold of the end targeted with the Runway tool, for a player's aircraft only, named by the airbase's short
     /// name and the end's number, "FLDSPR 06L". A carrier's deck isn't numbered, so it goes by the carrier's short name
     /// alone. In ATC mode it's the end that aircraft's pilot shares with ATC instead, marked when it's off the norm, with
-    /// the pilot's height off the glide path while on final when the Glide path scale setting is on.
+    /// the pilot's height off the glide path on the circuit or final when the Glide path scale setting is on.
     /// </summary>
     public Emergency BlockEmergency(uint unitId) => _emergencies.TryGetValue(unitId, out var emergency) ? emergency : Emergency.None;
 
@@ -142,7 +144,7 @@ internal sealed class GameTrackSource : ITrackSource
             }
 
             (runway, reverse, offNorm) = (pick.Usage.Runway, pick.Usage.Reverse, pick.OffNorm);
-            glide = _settings.MapToolGlideScale.Value ? GlideDeviation(unitId, pick.Usage) : null;
+            glide = _settings.MapToolGlideScale.Value ? GlideDeviation(unitId, pick.Usage, pick.Pick) : null;
         }
         else
         {
@@ -172,21 +174,33 @@ internal sealed class GameTrackSource : ITrackSource
         return new RunwayEnd(_runwayName, new FlatVector(global.x, global.z), offNorm, glide);
     }
 
-    /// <summary>The game's own glide slope error for the aircraft on that end, while it's on final.</summary>
-    private static float? GlideDeviation(uint unitId, Airbase.Runway.RunwayUsage usage)
+    /// <summary>
+    /// Radar height above or below the path for the circuit the controller's map draws and the final it leads to.
+    /// </summary>
+    private float? GlideDeviation(uint unitId, Airbase.Runway.RunwayUsage usage, RunwayPick pick)
     {
         if (!UnitRegistry.TryGetUnit(new PersistentID { Id = unitId }, out var unit) || unit is not Aircraft aircraft || aircraft.definition == null)
         {
             return null;
         }
 
-        var at = aircraft.GlobalPosition();
-        var touchdown = usage.GetTouchdownPoint();
-        var landing = usage.GetDirection();
-        return GlidePath.OnFinal(new FlatVector(at.x, at.z), aircraft.transform.eulerAngles.y, at.y - touchdown.y,
-            new FlatVector(touchdown.x, touchdown.z), new FlatVector(landing.x, landing.z))
-            ? usage.GetGlideslopeError(aircraft, 0f)
-            : null;
+        var carrier = usage.Runway.airbase != null && usage.Runway.airbase.AttachedAirbase;
+        var (offset, _, beside, slotStep) = ApproachPattern.Size(carrier, pick.Vtol,
+            _settings.ApproachPatternOffsetNm.Value * NavFormat.MetersPerNauticalMile);
+        var (picture, stagger) = ApproachPattern.Drawn(_settings.ApproachPattern.Value && (!carrier || _settings.ApproachCarriers.Value),
+            pick.Orbit, pick.Slot, slotStep);
+        var threshold = usage.GetStart();
+        var farEnd = usage.GetEnd();
+        if (picture != PatternPicture.Circuit || threshold == null || farEnd == null)
+        {
+            return ApproachRunways.GlideDeviation(aircraft, usage, null);
+        }
+
+        var start = threshold.GlobalPosition();
+        var end = farEnd.GlobalPosition();
+        ApproachPattern.Corners(new FlatVector(start.x, start.z), new FlatVector(end.x, end.z), pick.PatternLeft, offset,
+            _settings.ApproachPatternUpwindNm.Value * NavFormat.MetersPerNauticalMile, beside, stagger, _corners);
+        return ApproachRunways.GlideDeviation(aircraft, usage, _corners);
     }
 
     private static string RunwayName(Airbase.Runway runway, bool reverse, bool painted)

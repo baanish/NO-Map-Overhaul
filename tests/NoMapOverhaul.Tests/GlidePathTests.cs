@@ -18,6 +18,9 @@ internal static class GlidePathTests
     {
         ("on final means airborne, up to 10 nm before touchdown, within 10 degrees of the centre line, and heading the landing way", OnFinalPinned),
         ("the scale's caret reaches the end at 100 m off the path and its label reads to 10 ft or 5 m with a sign", ScalePinned),
+        ("the pattern's height is the glide path unfolded back along the legs, capped at 1500 ft or the path's height at the final turn", PatternHeightPinned),
+        ("the circuit reads the path by place and heading, handing over halfway through the base turn", PatternDeviationPinned),
+        ("pilot and controller read radar height on the circuit and on final over changing ground", RadarHeightPinned),
     };
 
     private static bool OnFinal(Vector2 at, float heading = 0f, float height = 300f) => GlidePath.OnFinal(at, heading, height, Vector2.Zero, North);
@@ -41,6 +44,76 @@ internal static class GlidePathTests
         Expect(GlidePath.OnFinal(new Vector2(-5f * Nm, 0f), 90f, 300f, Vector2.Zero, new Vector2(1500f, 0f)),
             "expected a landing direction of any length, here eastbound, to work");
     }
+
+    private static void RadarHeightPinned()
+    {
+        var corners = new Vector2[ApproachPattern.CornerCount];
+        ApproachPattern.Corners(Vector2.Zero, North * 2500f, true, 4630f, 926f, 463f, 0f, corners);
+        var downwind = GlidePath.Deviation(new Vector2(-4630f, 0f), 180f, 487.68f, Vector2.Zero, North, corners)!.Value;
+        ExpectText(GlidePath.PilotLabel(487.68f, downwind, DistanceUnit.NauticalMiles), "PATH 1500ft AGL\n+100ft");
+        var final = new Vector2(0f, -3000f);
+        var high = GlidePath.Deviation(final, 0f, 205f, Vector2.Zero, North, corners)!.Value;
+        var low = GlidePath.Deviation(final, 0f, 155f, Vector2.Zero, North, null)!.Value;
+        ExpectText(GlidePath.PilotLabel(205f, high, DistanceUnit.Kilometres), "PATH 180m AGL\n+25m");
+        ExpectText(GlidePath.PilotLabel(155f, low, DistanceUnit.Kilometres), "PATH 180m AGL\n-25m");
+        ExpectNear(GlidePath.Scale(low, DistanceUnit.Kilometres).Caret, -0.25f, "the controller's low reading");
+    }
+
+    private static void PatternHeightPinned()
+    {
+        ExpectNear(GlidePath.PatternHeight(4930f, 4930f), 295.8f, "the final turn at the glide path's own height");
+        ExpectNear(GlidePath.PatternHeight(7245f, 4930f), 434.7f, "halfway along base");
+        ExpectNear(GlidePath.PatternHeight(7620f, 4930f), 457.2f, "where the descent starts");
+        ExpectNear(GlidePath.PatternHeight(14190f, 4930f), 457.2f, "level at 1500 ft on downwind");
+        ExpectNear(GlidePath.PatternHeight(20000f, 10330f), 619.8f, "a long final's final turn raising the cap");
+    }
+
+    /// <summary>
+    /// A left-hand circuit to a 2500 m runway at the default size: downwind 2.5 nm (4630 m) west of the centre line,
+    /// upwind 0.5 nm past the far end and 0.25 nm beside, and the touchdown point 300 m past the threshold.
+    /// </summary>
+    private static float? Pattern(Vector2 at, float heading, float height = 400f, float stagger = 0f)
+    {
+        var corners = new Vector2[ApproachPattern.CornerCount];
+        ApproachPattern.Corners(Vector2.Zero, new Vector2(0f, 2500f), true, 4630f, 926f, 463f, stagger, corners);
+        return GlidePath.PatternDeviation(at, heading, height, new Vector2(0f, 300f), corners);
+    }
+
+    private static void PatternDeviationPinned()
+    {
+        ExpectText(Label(Pattern(new Vector2(-4630f, 0f), 180f, height: 457.2f)), "0ft");
+        ExpectText(Label(Pattern(new Vector2(-4630f, 0f), 180f, height: 500f)), "+140ft");
+        ExpectText(Label(Pattern(new Vector2(-2315f, -4630f), 90f)), "-110ft");
+        ExpectText(Label(Pattern(new Vector2(-10f, -4630f), 90f, height: 295.8f)), "0ft");
+        ExpectText(Label(Pattern(new Vector2(-2315f, -4630f - 5400f), 90f, stagger: 5400f)), "-720ft");
+        ExpectText(Label(Pattern(new Vector2(-4630f, -4630f), 136f)), "-190ft");
+        ExpectText(Label(Pattern(new Vector2(-4630f, -4630f), 134f)), "-190ft");
+        ExpectNear(Pattern(new Vector2(-4630f + 2300f, -4630f), 134f)!.Value, 400f - 0.06f * 7260f, "on base 15 m short of halfway");
+        Expect(Pattern(new Vector2(-4630f, -2000f), 136f) is not null, "expected 44 degrees off downwind to be downwind");
+        Expect(Pattern(new Vector2(-4630f, -2000f), 134f) is null, "expected 46 degrees off downwind, away from base, to read nothing");
+        Expect(Pattern(new Vector2(-2315f, -4630f), 31f) is not null, "expected 59 degrees off base to be base");
+        Expect(Pattern(new Vector2(-2315f, -4630f), 29f) is null, "expected 61 degrees off base to read nothing");
+        Expect(Pattern(new Vector2(-4630f + 2300f, 0f), 180f) is not null, "expected 2300 m inside downwind to be on it");
+        Expect(Pattern(new Vector2(-4630f + 2400f, 0f), 180f) is null, "expected 2400 m inside downwind, past half the offset, to be off it");
+        ExpectText(Label(Pattern(new Vector2(463f, 1000f), 0f)), "-190ft");
+        ExpectText(Label(Pattern(new Vector2(-2000f, 3426f), 270f)), "-190ft");
+        Expect(Pattern(new Vector2(0f, 1000f), 0f) is null, "the runway itself is not upwind");
+        ExpectText(GlidePath.PilotLabel(600f, 25f, DistanceUnit.Kilometres), "PATH 575m AGL\n+25m");
+        ExpectText(GlidePath.PilotLabel(600f, -25f, DistanceUnit.NauticalMiles), "PATH 2050ft AGL\n-80ft");
+        Expect(Pattern(new Vector2(-4630f, 0f), 180f, height: 5f) is null, "expected an aircraft on the ground to read nothing");
+        var tight = new Vector2[ApproachPattern.CornerCount];
+        ApproachPattern.Corners(Vector2.Zero, new Vector2(0f, 2500f), true, 926f, 926f, 463f, 0f, tight);
+        foreach (var heading in new[] { 134.99f, 135.01f })
+        {
+            ExpectNear(GlidePath.PatternDeviation(new Vector2(-790f, -790f), heading, 200f, new Vector2(0f, 300f), tight)!.Value,
+                69.81f, "halfway around a tight base turn");
+        }
+    }
+
+    private static string Label(float? deviation) => deviation is { } value ? GlidePath.Label(value, DistanceUnit.NauticalMiles) : "null";
+
+    private static void ExpectNear(float actual, float expected, string what) =>
+        Expect(MathF.Abs(actual - expected) < 0.05f, $"expected {what} at {expected} m, got {actual}");
 
     private static void ScalePinned()
     {
