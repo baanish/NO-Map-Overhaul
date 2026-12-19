@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.5 - 2026-12-19
+
+Hotfix for 0.7.4.
+
+### Fixed
+
+- With map sharing on, the game no longer logs thousands of `NetworkManagerNuclearOption was not preloaded by menu` errors while it starts, which also set off Blueprinter's error flood warning. Sharing is unchanged (protocol 11) and works with 0.7.4.
+
 ## 0.7.4 - 2026-12-17
 
 Early update for Nuclear Option 0.35.
