@@ -90,7 +90,6 @@ internal sealed class MapToolHost
     /// <summary>How long the closed menu shows its band after a channel key picks a channel.</summary>
     private const float BandFlashSeconds = 1.5f;
     private float _bandFlashUntil;
-    private readonly MinimapDrawTo _minimapDrawTo = new();
     private bool _pickingColor;
     private string? _customConfiguration;
     private IReadOnlyList<ShapeColor> _customColors = CustomColors.None;
@@ -415,7 +414,6 @@ internal sealed class MapToolHost
                 ReceiveChannels, MenuPlan.Share(_settings.MapSharingEnabled.Value && ChannelsValid, _store.DrawingChannel.Length > 0,
                     ReceiveChannels.Names.Count > 0, SharingConnected), AtcMode, _settings.MapToolAtcMode.Value, UnityEngine.Time.unscaledTime < _bandFlashUntil || DrawToIndicator().Length > 0,
                 Roster(), _rosterPage);
-            _minimapDrawTo.Hide();
         }
         else
         {
@@ -426,8 +424,6 @@ internal sealed class MapToolHost
                 TakeChannelShortcut();
             }
 
-            _minimapDrawTo.Show(map, DrawToIndicator(), hudStyle, MenuPlan.NameSize * MenuPlan.ClampScale(_settings.MapToolMenuScale.Value),
-                _settings.OutlineColor.Value);
             _editingChannels = false;
             _pickingColor = false;
         }
@@ -551,7 +547,6 @@ internal sealed class MapToolHost
         _input.Reset(gameQuitting);
         _iconHover.Reset();
         _menu.Reset();
-        _minimapDrawTo.Reset();
         _layer.Reset();
         _worldLabels.Reset();
         if (_active >= 0)

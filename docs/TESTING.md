@@ -308,13 +308,13 @@ NO-Agentic-Framework ran these on 2026-12-08, game build 26327221, in Escalation
 
 ## Automated in-game checks for the draw-to channel
 
-In single-player on Nuclear Option 0.35 (build 27462665) at 1920x1080, flying a KR-67 with sharing on and Broadcast `monsoon,mon1`:
+On Nuclear Option 0.35.2 (build 27525286) at 1920x1080 near Sandrift Airbase, with sharing on and Broadcast `reaper`, the full map showed `DRAW TO reaper` beside the Tools button with the menu closed. The cockpit minimap showed no channel before opening the full map or after closing it.
 
-- **Default settings.** In the cockpit, the minimap's top-left corner read `DRAW TO monsoon`. Shift+2 with the map closed left it on `monsoon`. On the full map the minimap label hid, and the band beside the Tools button named `monsoon` with the menu closed. Shift+2 moved the band to `mon1` (`2/2`), and it was still up three seconds later. Closing the map, the minimap read `DRAW TO mon1`.
-- **Channel keys in flight on.** With the map closed, Shift+2 changed the minimap label to `DRAW TO mon1`, and Shift+1 changed it back to `monsoon`.
-- **Show draw-to channel off.** The minimap showed no channel, and the closed menu on the full map was the Tools button alone.
+Earlier checks on Nuclear Option 0.35 (build 27462665) with Broadcast `monsoon,mon1`:
 
-All three runs logged no errors from NO Map Overhaul. Not checked in game: the throttle nudge from Left Shift with a keyboard throttle, and a multiplayer session.
+- **Default settings.** Shift+2 with the map closed left the channel on `monsoon`. On the full map, Shift+2 moved the band to `mon1` (`2/2`), and it was still up three seconds later.
+- **Channel keys in flight on.** With the map closed, Shift+2 selected `mon1` and Shift+1 switched back to `monsoon`.
+- **Show draw-to channel off.** The closed menu on the full map was the Tools button alone.
 
 ## In-game checks for straight pen lines
 
