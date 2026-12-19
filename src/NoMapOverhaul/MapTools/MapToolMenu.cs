@@ -43,7 +43,7 @@ internal enum MenuCommand
 /// first row, the player's own in the second, see <see cref="MapColorPanel"/>), the picked tool's name, hint and options,
 /// then sharing: its switch, the Channels button, the status, and the broadcast and receive lists. Channels swaps the
 /// column for the channel editor (<see cref="MapChannelsPage"/>). A warning turns the tool's name and hint amber. While
-/// the menu is closed, <c>flash</c> shows the band alone, so a channel picked by its key is seen.
+/// the menu is closed, <c>band</c> shows the band alone, so the channel being drawn to is seen.
 /// <see cref="MenuPlan"/> holds the layout in design pixels from the menu's origin, which are map canvas units. The map
 /// canvas, like the game's HUD, is a 1920x1080 reference scaled to the screen's height, so the menu and its text scale
 /// with the game's UI. Text is in the HUD label's font.
@@ -217,12 +217,12 @@ internal sealed class MapToolMenu
 
     /// <summary>
     /// Shows the menu on the full map: open with the tool at <paramref name="activeTool"/>, or closed for -1, when
-    /// <paramref name="flash"/> shows the band alone. The grid holds the <paramref name="shown"/> tools, which the menu is
+    /// <paramref name="band"/> shows the band alone. The grid holds the <paramref name="shown"/> tools, which the menu is
     /// built for: reset it when they change. A null key is a click-only tool's.
     /// </summary>
     public void Render(DynamicMap map, IReadOnlyList<MapTool> tools, IReadOnlyList<RailIcon> icons, IReadOnlyList<int> shown,
         IReadOnlyList<ConfigEntry<KeyboardShortcut>?> keys, int activeTool, ShapeStore store, ShapeColor color, IReadOnlyList<ShapeColor> customColors,
-        TextMeshProUGUI? hudStyle, string sharingStatus, DrawingChannels broadcast, DrawingChannels receive, ShareState share, bool atc, bool atcOn, bool flash,
+        TextMeshProUGUI? hudStyle, string sharingStatus, DrawingChannels broadcast, DrawingChannels receive, ShareState share, bool atc, bool atcOn, bool band,
         IReadOnlyList<RosterRow>? roster, int rosterPage)
     {
         EnsureBuilt(map, tools, icons, shown);
@@ -314,7 +314,7 @@ internal sealed class MapToolMenu
             _dirty = true;
         }
 
-        var shape = open ? MenuShape.Open : flash ? MenuShape.Band : MenuShape.Head;
+        var shape = open ? MenuShape.Open : band ? MenuShape.Band : MenuShape.Head;
         _dirty |= Set(ref _shape, (int)shape) | Set(ref _page, open && Channels.Open) | Set(ref _shownTool, activeTool) | Set(ref _hint, hint) |
             Set(ref _warning, warning) | Set(ref _status, sharingStatus) | Set(ref _receiveNames, receive.Names) | Set(ref _share, (int)share) |
             Set(ref _atc, atc) | Set(ref _atcOn, atcOn) | Set(ref _sharingOn, sharingOn) | Set(ref _roster, roster) |

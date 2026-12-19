@@ -8,7 +8,7 @@ Automated checks come first, then in-game checks. A screenshot from one flight s
 dotnet run --project tests/NoMapOverhaul.Tests -c Release
 ```
 
-595 tests pass. They cover:
+596 tests pass. They cover:
 
 - the approach: nothing beyond range, the closer end from either side and over the runway, a base leg flown side-on, the nearest of parallel and crossing runways, a one-way runway giving only its landing end, and a targeted end winning at any range or with no aircraft;
 - the approach line's layout: dashes, marks, and numbers in kilometres, nautical miles, and statute miles, the first mark's unit, the mark cap, and numbers and then marks hiding as the map zooms out;
@@ -37,7 +37,7 @@ dotnet run --project tests/NoMapOverhaul.Tests -c Release
 - notes on units: a click putting the note on a unit, following it, reading lost while stale and resuming, going when the unit is destroyed, and undo, redo, and undoing a Clear never bringing it back;
 - bearing and range, and circles: clicks and drags, cancelling, holding the centre unit for the tooltip, outer-edge radii and snap windows, the named preview, Alt bypass, and double-tapping Circle to place the weapon ring or warn when none is visible; short names with full-name fallback, the largest local or shared circle alone carrying the name, and undo, redo, and erase moving it without affecting Text notes; a named circle using one slot, following its unit, and showing its 3D label only with its ring; the unchanged circle packet, and double-tapping Bearing/range to measure from your aircraft;
 - label placement: each kind's candidate slots, a note beside its unit's icon, priority order, keeping a slot, leaders, a label drawn twice, crowded bearings, the minimap's upright and relayout steps, the spatial index choosing every slot a brute-force reference chooses, and which notes may share a glyph batch without changing which draws over which;
-- the tools menu's layout: the menu scale held between 0.75 and 1.5, outside the map where the screen has room left of it and inside its corner otherwise, at the smallest, default and largest menu scale on 16:9, 16:10, 4:3 and 5:4 screens, the tallest column staying on a 16:9 screen beside the map up to 1.25, the outline of the button, band and column, the tool, action and swatch cells, the tool grid taking one to four rows for the tools shown and the column moving with it, hidden tools closing up with the first tool kept when all are hidden and at most twelve shown, the Tools button opening on the first shown tool when the last one picked is hidden, a hidden or click-only tool's key picking nothing and a key shared with a hidden tool picking the shown one, the band's channel name wrapped beside the step buttons, the hint and option rows, the sharing state (off when disabled, receive only with only a receive list, waiting or on with both lists empty), the version warning and connection state in three lines with a Broadcast channel, the channel lists folding to a count, the PLAYERS roster with its rows, cut names, Block buttons and pages, every name wrapped to the column, between the status and the Broadcast list, and the ATC mode row under them;
+- the tools menu's layout: the menu scale held between 0.75 and 1.5, outside the map where the screen has room left of it and inside its corner otherwise, at the smallest, default and largest menu scale on 16:9, 16:10, 4:3 and 5:4 screens, the tallest column staying on a 16:9 screen beside the map up to 1.25, the outline of the button, band and column, the tool, action and swatch cells, the tool grid taking one to four rows for the tools shown and the column moving with it, hidden tools closing up with the first tool kept when all are hidden and at most twelve shown, the Tools button opening on the first shown tool when the last one picked is hidden, a hidden or click-only tool's key picking nothing and a key shared with a hidden tool picking the shown one, the band's channel name wrapped beside the step buttons, the hint and option rows, the sharing state (off when disabled, receive only with only a receive list, waiting or on with both lists empty), the version warning and connection state in three lines with a Broadcast channel, the channel lists folding to a count, the PLAYERS roster with its rows, cut names, Block buttons and pages, every name wrapped to the column, between the status and the Broadcast list, and the ATC mode row under them, and the draw-to indicator naming a channel only with its setting and sharing on and a channel to draw to;
 - the PLAYERS roster: only paired teammates, those broadcasting on the drawing channel first, then by name, blocked players last, each row saying what the teammate broadcasts or only receives among this side's channels, `Teammate` for a name the roster doesn't have, six rows a page, and the saved block list keeping distinct non-zero Steam IDs, with block and unblock adding and taking out one;
 - the author label beside the cursor: its offset at two screen sizes, flipping at the map's right and bottom edges, keeping clear of the menu, and staying inside the map;
 - the custom colour picker: hue, saturation, and brightness to RGB and back for every palette colour and a sweep of bytes, where a press lands on the wheel and what a drag past its rim picks, the wheel texture's colours and edge, and the saved `#RRGGBB` list skipping invalid entries, keeping six, adding and removing a slot, and adding no copy of a swatch's colour;
@@ -305,6 +305,16 @@ NO-Agentic-Framework ran these on 2026-12-08, game build 26327221, in Escalation
 - **Text size.** Before, the menu's smallest labels were about 7.5 pixels tall at 1920x1080. After, the menu and all its text are a third larger, and the menu takes the same share of the screen at all three resolutions.
 - **Placement.** At 16:9 the larger menu still stands left of the map, clear of the map's buttons, and the Channels page opens in its place. The log had no errors from the mod.
 - **Menu scale.** The shots are at the default Menu scale of 1. Other scales were checked by unit test only.
+
+## Automated in-game checks for the draw-to channel
+
+On Nuclear Option 0.35.2 (build 27525286) at 1920x1080 near Sandrift Airbase, with sharing on and Broadcast `reaper`, the full map showed `DRAW TO reaper` beside the Tools button with the menu closed. The cockpit minimap showed no channel before opening the full map or after closing it.
+
+Earlier checks on Nuclear Option 0.35 (build 27462665) with Broadcast `monsoon,mon1`:
+
+- **Default settings.** Shift+2 with the map closed left the channel on `monsoon`. On the full map, Shift+2 moved the band to `mon1` (`2/2`), and it was still up three seconds later.
+- **Channel keys in flight on.** With the map closed, Shift+2 selected `mon1` and Shift+1 switched back to `monsoon`.
+- **Show draw-to channel off.** The closed menu on the full map was the Tools button alone.
 
 ## In-game checks for straight pen lines
 
