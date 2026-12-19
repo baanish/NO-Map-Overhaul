@@ -77,7 +77,7 @@ internal sealed class ModSettings
         SupplyMapGlyphs = Bind(SettingSections.MapSupplySources, "ShowGlyphs", true, "Supply glyphs", "Show your side's ammo and fuel sources on the minimap and full map with an ammo or fuel glyph instead of their own icon, and name an airbase's ammo and fuel with glyphs after its name. A unit that supplies both gets the ammo glyph.");
 
         HudCallout = Bind(SettingSections.HudRunwayCallout, "ShowRunwayCallout", true, "Show runway callout", "Label the nearest runway end in the 3D view, for ATC calls.");
-        HudPatternSlope = Bind(SettingSections.HudRunwayCallout, "PatternGlideslope", true, "Pattern glide slope", "With gear down, show downwind, base and final for the runway you picked in cockpit view. Each turn shows the next leg and the target radar height.");
+        HudPatternSlope = Bind(SettingSections.HudRunwayCallout, "PatternGlideslope", true, "Pattern glide slope", "Show the selected runway's approach and turn heights in cockpit view. With gear up, the line appears within 3 statute miles of the runway.");
         HudGearDownOnly = Bind(SettingSections.HudRunwayCallout, "OnlyWithGearDown", false, "Only with gear down", "Show the callout only while the landing gear is down.");
         HudAirbaseName = Bind(SettingSections.HudRunwayCallout, "IncludeAirbaseName", true, "Include airbase name", "Prefix the callout with the abbreviated airbase name, e.g. NBSCLI RWY 27.");
         HudColor = Bind(SettingSections.HudRunwayCallout, "CalloutColor", new Color(0.2f, 1f, 0.2f, 1f), "Callout colour", "Colour of the HUD runway callout.");

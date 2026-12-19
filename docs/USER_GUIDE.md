@@ -78,9 +78,11 @@ With **Only with gear down** on, the label shows only while your gear is down. I
 
 ### Cockpit glide slope
 
-Pick a runway end with the Runway tool and lower the gear. In cockpit view, a line follows the whole approach from downwind through base and final to a short bar at touchdown. Look around to see the parts outside your forward view. **Flip** and **Slot** move the turns just as they do on the map.
+Pick a runway end with the Runway tool. With gear up, the cockpit shows the approach within 3 statute miles (4,828 m) of the nearest point on the runway, measured horizontally. Lower the gear to see it from farther away.
 
-Each diamond names the leg to turn onto and the radar height to reach there. For example, **BASE 1500 ft** means turn onto base at 1,500 ft above ground. The circle shows where to aim along your current leg.
+The line follows the minimap's curves from downwind through base and final to a short bar at touchdown. Look around to see the parts outside your forward view. **Flip** and **Slot** move the turns just as they do on the map.
+
+Each diamond marks the middle of a turn and names the next leg and the radar height to reach there. For example, **BASE 1500 ft** means turn onto base at 1,500 ft above ground. With gear down, a circle shows where to aim along your current leg.
 
 The guide works back from touchdown at 6% along the remaining legs. It levels off at 1,500 ft above ground, or higher if a long final needs more height at the turn. It uses radar height, not altitude above sea level. Hills and valleys under you move the guide even in level flight. Check the terrain ahead yourself.
 
@@ -222,7 +224,7 @@ When a release changes a default, its first start moves a setting still at the o
 | Map / Base Map | Grid colour | GridColor | `00FF00FF` | Colour of the grid lines. Grid square labels keep theirs. At the default, the game's stock green, the grid follows the game's colour theme. |
 | Map / Supply Sources | Supply glyphs | ShowGlyphs | `true` | Show your side's ammo and fuel sources on the minimap and full map with an ammo or fuel glyph instead of their own icon, and name an airbase's ammo and fuel with glyphs after its name. A unit that supplies both gets the ammo glyph. Warships and an airbase's own supplies keep their own icons. |
 | HUD / Runway Callout | Show runway callout | ShowRunwayCallout | `true` | Show the `RWY 27` label. |
-| HUD / Runway Callout | Pattern glide slope | PatternGlideslope | `true` | With gear down, show the selected runway's approach in cockpit view, including turns and target radar heights. |
+| HUD / Runway Callout | Pattern glide slope | PatternGlideslope | `true` | Show the selected runway's approach and turn heights in cockpit view. With gear up, show it only within 3 statute miles of the runway. |
 | HUD / Runway Callout | Only with gear down | OnlyWithGearDown | `false` | Show the label only while the landing gear is down. |
 | HUD / Runway Callout | Include airbase name | IncludeAirbaseName | `true` | Prefix the label with the abbreviated airbase name. |
 | HUD / Runway Callout | Callout colour | CalloutColor | `33FF33FF` | Label colour. |

@@ -11,7 +11,37 @@ internal static class PatternSlopeTests
         ("the cockpit guide aims at each turn then touchdown, relative to radar height", Heights),
         ("the cockpit guide follows a flipped and delayed base but ignores departures and distant flights", Circuit),
         ("the full cockpit pattern marks the turn heights and starts down exactly where the six percent path meets level flight", TurnHeights),
+        ("gear-up range ends three statute miles from the nearest point on the runway", GearUpRange),
+        ("the cockpit follows the map's arcs and marks the target halfway through each turn", Turns),
     };
+
+    private static void Turns()
+    {
+        var corners = new Vector2[6];
+        ApproachPattern.Corners(Vector2.Zero, new(0, 2000), false, 4000, 500, 0, 0, corners);
+        var slope = new PatternSlope(corners, new(0, 200), 4000, false, TurnPath.RadiusMeters);
+        var cuts = new float[6];
+        TurnPath.Cuts(corners, 6, TurnPath.RadiusMeters, cuts);
+        var arc = new Vector2[TurnPath.MaxPoints(90)];
+        var labels = new[] { "DOWNWIND 1500 ft", "BASE 1500 ft", "FINAL 830 ft" };
+        for (var i = 2; i <= 4; i++)
+        {
+            var count = TurnPath.Arc(corners[i - 1], corners[i], corners[i + 1], cuts[i], arc);
+            var turn = slope.Path.Single(p => p.Label == labels[i - 2]).Point;
+            Expect(Vector2.Distance(new(turn.X, turn.Z), arc[count / 2]) < 0.01f, "map turn midpoint");
+        }
+        var downwind = slope.Guide(new(4000, 0), -Vector2.UnitY, 500);
+        Expect(downwind is { } d && Math.Abs(d.End.Y + 4000 - TurnPath.RadiusMeters) < 0.01f, "aim line stops at the tangent");
+    }
+
+    private static void GearUpRange()
+    {
+        var end = new Vector2(0, 3000);
+        Expect(PatternSlope.InGearUpRange(new(4828, 1500), Vector2.Zero, end), "abeam midfield at the limit");
+        Expect(!PatternSlope.InGearUpRange(new(4829, 1500), end, Vector2.Zero), "outside the limit with the opposite end selected");
+        Expect(PatternSlope.InGearUpRange(new(0, -4828), Vector2.Zero, end), "three miles before the threshold");
+        Expect(!PatternSlope.InGearUpRange(new(0, 7829), Vector2.Zero, end), "past the far end, not an infinite line");
+    }
 
     private static void Heights()
     {

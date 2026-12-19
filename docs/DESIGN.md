@@ -109,9 +109,9 @@ The mod never calls `AirbaseOverlay`'s landing methods, because they send networ
 
 ## Cockpit glide slope
 
-The stock overlays can lose their runway before the base turn. `PatternSlopePatch` runs after the active HUD updates, using the selected runway rather than changing the game's landing request. It calls a copy of that HUD's `DrawGlideslope` with two points replaced. The game still projects the line and dot, including its checks for points behind the camera. The callbacks are attached only while the setting and mod are on, a runway is selected and the gear is down.
+The stock overlays can lose their runway before the base turn. `PatternSlopePatch` runs after the active HUD updates, using the selected runway rather than changing the game's landing request. The callbacks are attached only while the setting and mod are on, a runway is selected and the player has an aircraft. With gear up, a horizontal distance check against the runway segment skips projection beyond 4,828 m. With gear down, there's no range check. A copy of the HUD's `DrawGlideslope` projects the aiming circle and line along the straight part of the current leg, ending at the start of the turn or at touchdown.
 
-`PatternSlope` builds the approach in runway coordinates once per runway end, circuit layout or unit change. It works back from touchdown through final, base and downwind at a 6% grade, with a bend where the descent begins. The level section is at 1,500 ft or the height at the start of final, whichever is higher. The turn labels round to 10 ft or 5 m.
+`PatternSlope` builds the approach in runway coordinates once per runway end, circuit layout or unit change. It uses the map's `TurnPath` cuts and arcs. Each arc covers the distance it replaces on the two straight legs, so its midpoint keeps the corner's target height. The 6% grade runs back from touchdown to 1,500 ft or the height at the start of final, whichever is higher. The turn labels round to 10 ft or 5 m.
 
 `PatternSlopeOverlay` places that path at the current runway heading and position, so it follows a moving deck. The vertical origin is the aircraft's height minus its radar height, not the airfield elevation. The view clips each segment to the near plane and screen edges before projection. The lines, diamonds and label backgrounds share one mesh on a separate HUD canvas.
 

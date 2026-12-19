@@ -46,7 +46,6 @@ internal static class PatternSlopePatch
         _settings.Enabled.SettingChanged -= OnSetting;
         _settings.HudPatternSlope.SettingChanged -= OnSetting;
         _runways.TargetChanged -= OnTarget;
-        if (_aircraft != null) _aircraft.onSetGear -= OnGear;
         _aircraft = null;
         Overlay.Reset();
         _slope = null;
@@ -59,18 +58,9 @@ internal static class PatternSlopePatch
 
     private static void OnTarget()
     {
-        if (_aircraft != null) _aircraft.onSetGear -= OnGear;
         _aircraft = _settings.Enabled.Value && _settings.HudPatternSlope.Value &&
             _runways.SelectedRunway.HasValue && GameManager.GetLocalAircraft(out var aircraft) ? aircraft : null;
-        if (_aircraft != null) _aircraft.onSetGear += OnGear;
-        Sync();
-    }
-
-    private static void OnGear(Aircraft.OnSetGear gear) => Sync();
-
-    private static void Sync()
-    {
-        var enabled = _aircraft != null && _aircraft.gearDeployed;
+        var enabled = _aircraft != null;
         if (_patched == enabled) return;
         if (enabled)
         {
@@ -113,8 +103,7 @@ internal static class PatternSlopePatch
     {
         usage = default;
         var aircraft = _aircraft;
-        if (aircraft == null || !aircraft.gearDeployed ||
-            aircraft.disabled || aircraft.radarAlt < 1f || CameraStateManager.cameraMode != CameraMode.cockpit ||
+        if (aircraft == null || aircraft.disabled || aircraft.radarAlt < 1f || CameraStateManager.cameraMode != CameraMode.cockpit ||
             SceneSingleton<CameraStateManager>.i is not { } view || view.followingUnit != aircraft || view.mainCamera == null ||
             !_runways.ToolsShown || _runways.Atc || _runways.SelectedRunway is not { } selected ||
             selected.GetStart() == null || selected.GetEnd() == null || _runways.Orbit)
@@ -124,6 +113,15 @@ internal static class PatternSlopePatch
         }
 
         usage = selected;
+        var position = aircraft.transform.position;
+        var origin = usage.GetStart().position;
+        var end = usage.GetEnd().position;
+        if (!aircraft.gearDeployed && !PatternSlope.InGearUpRange(Ground(position), Ground(origin), Ground(end)))
+        {
+            Overlay.Hide();
+            return false;
+        }
+
         var offset = _settings.ApproachPatternOffsetNm.Value * NavFormat.MetersPerNauticalMile;
         var upwind = _settings.ApproachPatternUpwindNm.Value * NavFormat.MetersPerNauticalMile;
         var metric = PlayerSettings.unitSystem == PlayerSettings.UnitSystem.Metric;
@@ -133,18 +131,17 @@ internal static class PatternSlopePatch
             var size = ApproachPattern.Size(_runways.TargetedOnShip, _runways.Vtol, offset);
             ApproachPattern.Corners(Flat.Zero, Flat.UnitY * usage.Runway.Length, _runways.PatternLeft,
                 size.Offset, upwind, size.Beside, ApproachPattern.Stagger(_runways.Slot, size.SlotStep), Corners);
-            var touchdown = Vector3.Distance(usage.GetStart().position, usage.GetTouchdownPoint().ToLocalPosition());
-            _slope = new PatternSlope(Corners, Flat.UnitY * touchdown, size.Offset, metric);
+            var touchdown = Vector3.Distance(origin, usage.GetTouchdownPoint().ToLocalPosition());
+            _slope = new PatternSlope(Corners, Flat.UnitY * touchdown, size.Offset, metric, size.TurnRadius);
             _builtFor = key;
         }
 
-        var position = aircraft.transform.position;
-        var origin = usage.GetStart().position;
+        var direction = end - origin;
         origin.y = position.y - aircraft.radarAlt;
-        var direction = usage.GetDirection();
         direction.y = 0f;
         var rotation = Quaternion.LookRotation(direction);
         Overlay.Draw(_slope, origin, rotation, view.mainCamera, _callout.HudStyle);
+        if (!aircraft.gearDeployed) return false;
         var inverse = Quaternion.Inverse(rotation);
         var guide = _slope.Guide(Ground(inverse * (position - origin)), Ground(inverse * aircraft.transform.forward), aircraft.radarAlt);
         if (guide is not { } line) return false;
