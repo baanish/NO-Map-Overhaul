@@ -8,7 +8,7 @@ Automated checks come first, then in-game checks. A screenshot from one flight s
 dotnet run --project tests/NoMapOverhaul.Tests -c Release
 ```
 
-569 tests pass. They cover:
+577 tests pass. They cover:
 
 - the approach: nothing beyond range, the closer end from either side and over the runway, a base leg flown side-on, the nearest of parallel and crossing runways, a one-way runway giving only its landing end, and a targeted end winning at any range or with no aircraft;
 - the approach line's layout: dashes, marks, and numbers in kilometres, nautical miles, and statute miles, the first mark's unit, the mark cap, and numbers and then marks hiding as the map zooms out;
@@ -40,6 +40,8 @@ dotnet run --project tests/NoMapOverhaul.Tests -c Release
 - the PLAYERS roster: only paired teammates, those broadcasting on the drawing channel first, then by name, blocked players last, each row saying what the teammate broadcasts or only receives among this side's channels, `Teammate` for a name the roster doesn't have, six rows a page, and the saved block list keeping distinct non-zero Steam IDs, with block and unblock adding and taking out one;
 - the author label beside the cursor: its offset at two screen sizes, flipping at the map's right and bottom edges, keeping clear of the menu, and staying inside the map;
 - the custom colour picker: hue, saturation, and brightness to RGB and back for every palette colour and a sweep of bytes, where a press lands on the wheel and what a drag past its rim picks, the wheel texture's colours and edge, and the saved `#RRGGBB` list skipping invalid entries, keeping six, adding and removing a slot, and adding no copy of a swatch's colour;
+- existing channel lists: names and shortcut order survive the update, saved colours stay put and missing ones take the current drawing colour only once;
+- each channel's drawing colour: the saved `channel=#RRGGBB` list finding a channel by its exact name, none for a channel not listed or the local channel, skipping malformed entries, a new pick replacing the channel's old colour and moving it first, opaque, and the oldest inactive colour dropping past 20 without losing an active channel’s colour;
 - the perf test's frame statistics, report, slice order, per-part timings, and typical and heavy drawings, longer tests keeping the slice order and settle times, sharing modes starting on a shared half minute, the `-nomo-perftest` flag's mode and start, and the sharing table and per-cycle lines;
 - a failing drawing pausing for 1 second, doubling to 60, and resetting after 30 healthy seconds;
 - each part's worst frame, leaving out a frame that had a garbage collection;
@@ -150,6 +152,12 @@ Two Tusko-Bs fired 5 s apart from 1,000 m at a small carrier 30 km out, air defe
 On game build 26327221, a pilot picked Agrapol with `9`, ejected and spawned in another aircraft in the same mission. In 0.7.0 the pilot kept the pick and a teammate received it again for the new aircraft. With the fix the pilot had no selection and the pick stayed off the 0.7.0 teammate's map.
 
 On the ground, refuelling and rearming each cleared a selection on the same aircraft. In 0.7.0 both left it set.
+
+## Colour per channel
+
+On Nuclear Option 0.35.2 at 1920x1080 in single player, the old Broadcast list `Viper, Cobra, LEAD` opened as three lowercase rows in order, all in the default green. A separate check with saved colours showed orange, green and magenta. Receive only kept `command` and `watch`.
+
+Typing `Falcon`, picking cyan and clicking **Add** put `falcon` fourth with a cyan chip. Removing `cobra` and clicking **Apply** left `viper`, `lead` and `falcon` in that order on reopening. `Shift+3` selected `falcon` and cyan, and `Shift+1` restored `viper` and green. A previous check on 0.35 confirmed the colour picker changed new lines without recolouring existing ones. Not checked here: a teammate receiving the drawings.
 
 ## In-game checks on Nuclear Option 0.35
 

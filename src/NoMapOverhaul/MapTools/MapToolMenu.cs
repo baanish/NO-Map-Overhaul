@@ -228,7 +228,7 @@ internal sealed class MapToolMenu
         SetActive(_outside!.gameObject, true);
         SetActive(Catcher!.gameObject, open);
         var sharingOn = _settings.MapSharingEnabled.Value;
-        Channels!.Render(broadcast, receive, sharingOn, sharingStatus, hudStyle);
+        Channels!.Render(sharingStatus, hudStyle);
         if (!open)
         {
             ColorPanel!.Close();

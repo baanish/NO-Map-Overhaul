@@ -555,6 +555,11 @@ internal sealed class MapToolHost
 
         ChannelsValid = DrawingChannels.TryConfigurePair(Channels, ReceiveChannels, broadcast, receive, out var error);
         ChannelError = error;
+        if (ChannelsValid && perfJoins == null)
+        {
+            _settings.MapToolChannelColors.Value = ChannelColors.Migrate(Channels.Names,
+                _settings.MapToolChannelColors.Value, _context.Color);
+        }
         SetDrawingChannel(ChannelsValid ? Channels.Selected : string.Empty);
     }
 
@@ -575,10 +580,16 @@ internal sealed class MapToolHost
             }
             else
             {
+                _settings.MapToolChannelColors.Value = panel.DraftColors;
                 _settings.MapBroadcastChannels.Value = string.Join(",", Channels.Names);
                 _settings.MapReceiveChannels.Value = string.Join(",", ReceiveChannels.Names);
                 _settings.MapSharingEnabled.Value = panel.DraftEnabled;
                 RefreshChannels();
+                if (_settings.MapToolColorFollowsChannel.Value &&
+                    ChannelColors.TryFind(panel.DraftColors, Channels.Selected, out var color))
+                {
+                    SetDrawingColor(color);
+                }
                 panel.Close();
             }
         }
@@ -621,7 +632,7 @@ internal sealed class MapToolHost
         {
             var color = panel.Picked;
             SaveCustomColors(CustomColors.With(_customColors, color));
-            SetDrawingColor(color);
+            PickDrawingColor(color);
             panel.Close();
         }
 
@@ -667,6 +678,18 @@ internal sealed class MapToolHost
         RefreshCustomColors();
     }
 
+    /// <summary>A picked colour: the drawing colour, and the colour of the channel drawn to while Colour per channel is on.</summary>
+    private void PickDrawingColor(ShapeColor color)
+    {
+        if (_settings.MapToolColorFollowsChannel.Value)
+        {
+            _settings.MapToolChannelColors.Value =
+                ChannelColors.With(_settings.MapToolChannelColors.Value, _store.DrawingChannel, color);
+        }
+
+        SetDrawingColor(color);
+    }
+
     private void SetDrawingColor(ShapeColor color)
     {
         _settings.MapToolColor.Value = color.ToColor32();
@@ -696,6 +719,11 @@ internal sealed class MapToolHost
         }
 
         _store.DrawingChannel = channel;
+        if (_settings.MapToolColorFollowsChannel.Value &&
+            ChannelColors.TryFind(_settings.MapToolChannelColors.Value, channel, out var color))
+        {
+            SetDrawingColor(color);
+        }
     }
 
     private bool TakeChannelShortcut()
@@ -983,10 +1011,10 @@ internal sealed class MapToolHost
                 _tools[_active].InvalidateOverlay();
                 break;
             case MenuCommand.Swatch:
-                SetDrawingColor(ShapeColor.Palette[command.Index]);
+                PickDrawingColor(ShapeColor.Palette[command.Index]);
                 break;
             case MenuCommand.CustomSwatch when command.Index < _customColors.Count:
-                SetDrawingColor(_customColors[command.Index]);
+                PickDrawingColor(_customColors[command.Index]);
                 break;
             case MenuCommand.CustomSwatch when command.Index == _customColors.Count && _menu.ColorPanel != null:
                 _menu.ColorPanel.Show(_context.Color);
@@ -1016,7 +1044,8 @@ internal sealed class MapToolHost
                 break;
             case MenuCommand.EditChannels:
                 _menu.ColorPanel?.Close();
-                _menu.Channels?.OpenDraft();
+                _menu.Channels?.OpenDraft(Channels, ReceiveChannels, _settings.MapSharingEnabled.Value,
+                    _settings.MapToolChannelColors.Value, _context.Color);
                 break;
             case MenuCommand.StepPlayers when _roster != null:
                 _rosterPage = Mathf.Clamp(_rosterPage + command.Index, 0, PlayerRoster.Pages(_roster.Count) - 1);
