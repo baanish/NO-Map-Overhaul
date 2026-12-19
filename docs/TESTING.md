@@ -189,6 +189,13 @@ Run on 2026-12-17, game build 27462665, in single player at 3840x2160, with no e
 
 Not checked in game: `BOMB`.
 
+## Boot with sharing on
+
+NO-Agentic-Framework ran these on 2026-12-19, game 0.35.2 (build 27525286), with sharing on and Broadcast `alpha`.
+
+- **No error flood before the main menu.** Booting into a single-player mission, the released 0.7.4 logged `NetworkManagerNuclearOption was not preloaded by menu` 208 times, one per frame until the menu loaded the network manager. This build logged it once, and that one line comes from the framework's own start-up, not the mod. A slower boot logs proportionally more on 0.7.4.
+- **Sharing still works.** Two game instances on one PC, on the loopback build: a Pen line drawn on the host reached the client (`snapshot applied; seq=2; shapes=1`), with the same single start-up line in each log.
+
 ## In-game checks for the 0.7.0 release
 
 NO-Agentic-Framework ran these on 2026-12-11, game build 26327221, on the release's code. Each fix ran before and after, in single player, in two game instances on one PC, or in a Steam session between two PCs. They add evidence, but the owner's own check of how things look still decides.
