@@ -149,14 +149,34 @@ public static class GlidePath
         var final = FlatVector.Distance(finalTurn, touchdown);
         var baseLength = FlatVector.Distance(baseTurn, finalTurn);
         var margin = baseLength * LegMarginShare;
-        if (Remaining(aircraft, facing, corners[2], baseTurn, margin, DownwindDegrees) is { } downwind)
+        var turnRadius = MathF.Min(TurnPath.RadiusMeters, margin);
+        var turningBase = FlatVector.DistanceSquared(aircraft, baseTurn) <= turnRadius * turnRadius;
+        var downwind = Remaining(aircraft, facing, corners[2], baseTurn, margin, turningBase ? 90f - HeadingDegrees : DownwindDegrees);
+        if (downwind is { } along && !turningBase)
         {
-            return height - PatternHeight(downwind + baseLength + final, final);
+            return height - PatternHeight(along + baseLength + final, final);
         }
 
-        if (Remaining(aircraft, facing, baseTurn, finalTurn, margin, 90f - HeadingDegrees) is { } onBase)
+        if (Remaining(aircraft, facing, baseTurn, finalTurn, margin, 90f - HeadingDegrees) is { } across)
         {
-            return height - PatternHeight(onBase + final, final);
+            var path = across + final;
+            var outbound = FlatVector.Dot(facing, FlatVector.Normalize(baseTurn - corners[2]));
+            if (downwind is { } before)
+            {
+                var weight = TurnWeight(outbound);
+                path += weight * (before + baseLength - across);
+            }
+            else if (outbound < 0f && across <= turnRadius)
+            {
+                path += TurnWeight(-outbound) * (FlatVector.Distance(aircraft, touchdown) - path);
+            }
+
+            return height - PatternHeight(path, final);
+        }
+
+        if (downwind is { } remaining)
+        {
+            return height - PatternHeight(remaining + baseLength + final, final);
         }
 
         var fromDownwind = FlatVector.Distance(corners[2], baseTurn) + baseLength + final;
@@ -169,6 +189,12 @@ public static class GlidePath
         return Remaining(aircraft, facing, corners[0], corners[1], upwindMargin, DownwindDegrees) is { } upwind
             ? height - PatternHeight(upwind + FlatVector.Distance(corners[1], corners[2]) + fromDownwind, final)
             : null;
+    }
+
+    private static float TurnWeight(float alignment)
+    {
+        var angle = HeadingDegrees * MathF.PI / 180f;
+        return Math.Clamp((alignment - MathF.Sin(angle)) / (MathF.Cos(angle) - MathF.Sin(angle)), 0f, 1f);
     }
 
     /// <summary>How much of the leg from <paramref name="from"/> to <paramref name="to"/> is still to fly, or null when the pilot isn't on it.</summary>
