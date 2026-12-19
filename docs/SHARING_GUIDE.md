@@ -8,12 +8,12 @@ This guide is for players. [Sharing](SHARING.md) is the technical reference: the
 
 Everyone in the flight does this:
 
-1. Install NO Map Overhaul 0.7.0, and join the same side in a Steam multiplayer game.
+1. Install NO Map Overhaul and join the same side in a Steam multiplayer game.
 2. Open the full map and press `H` to open the tools menu. The band along its top reads `DRAW TO Local`. Click **Channels**, near the bottom of the menu.
-3. In **Broadcast**, type the flight's channel name, such as `viper`. Click **Sharing: Off** so it reads **Sharing: On**, then click **Apply**.
+3. In **Broadcast**, type the flight's channel name, such as `viper`, pick a colour and click **Add**. Click **Sharing: Off** so it reads **Sharing: On**, then click **Apply**.
 4. The band now reads `DRAW TO viper` and `SHARING ON`. Draw something, and it shows on your flight's maps once your games pair. To check, read the status under **Sharing** in the menu: `Broadcast: viper. Sharing with 3 teammate(s).`
 
-![The Channels page with alpha, bravo and charlie under Broadcast, command under Receive only, Sharing: On, and the status line reading Waiting for a Steam team session](images/sharing-channels.jpg)
+![Broadcast with falcon added in cyan below viper, cobra and lead, and a Remove button beside each name](images/sharing-channels.jpg)
 
 Your settings are saved, so next time you only need to join the same side.
 
@@ -42,7 +42,7 @@ With sharing on and both lists empty, the band reads `DRAW TO Local` and shows `
 
 | Player | Broadcast | Receive only |
 | --- | --- | --- |
-| Lead | `command, viper` | |
+| Lead | `command` and `viper` | |
 | Viper 2 and 3 | `viper` | `command` |
 | Cobra 1 to 4 | `cobra` | `command` |
 
@@ -51,9 +51,9 @@ With sharing on and both lists empty, the band reads `DRAW TO Local` and shows `
 - Viper's and Cobra's flight drawings stay inside each flight. Cobra never sees `viper`, and Viper never sees `cobra`.
 - If an AWACS player should also draw on `command`, they broadcast `command` too, and Lead and AWACS can then edit each other's `command` drawings.
 
-### Typing channel names
+### Adding and removing channels
 
-- Separate names with commas. Each list takes up to 10 names, 32 characters each.
+- Add one name at a time under **Broadcast** or **Receive only**. To leave a channel, click **Remove** beside its name, then **Apply**. Each list takes up to 10 names, 32 characters each.
 - Names use letters, digits, spaces, dots, underscores, and hyphens. Capitals turn lowercase as you type, so `Viper` and `viper` are the same channel.
 - **Apply** saves both lists and the Sharing button. If a name isn't allowed, the page shows why in amber and keeps your old lists.
 - **Cancel**, Escape, or closing the map throws away changes you haven't applied.
@@ -69,9 +69,9 @@ To change it, use either of these:
 
 To rebind those keys, tick **Advanced settings** in F1 and change **Channel 1 key** to **Channel 10 key** under **Map Tools / Keys and Limits**. Clear a binding to turn its shortcut off. Receive only channels have no keys, since you can't draw on them.
 
-Each Broadcast channel keeps its own drawing colour. Pick a swatch, one of your colours, or a new colour from the picker while drawing to a channel, and that becomes the channel's colour: switching to the channel later switches you to it, and it's kept for your next game. A channel you haven't picked a colour for keeps the colour you're drawing with. So a flight can agree that `mon1` draws blue and `monsoon` white, set each once, and `Shift+1` and `Shift+2` change both channel and colour. To use one colour for every channel, turn off **Colour per channel** in **F1 → Map Tools / Drawing**.
+Each Broadcast channel keeps its own drawing colour. Pick a swatch, one of your colours, or a new colour from the picker while drawing to a channel, and that becomes the channel's colour: switching to the channel later switches you to it, and it's kept for your next game. When you update, your old channels appear in the same order. Each keeps its saved colour or starts with your current drawing colour. So a flight can agree that `mon1` draws blue and `monsoon` white, set each once, and `Shift+1` and `Shift+2` change both channel and colour. To use one colour for every channel, turn off **Colour per channel** in **F1 → Map Tools / Drawing**.
 
-Teammates see your drawings in the colour you drew them in, whatever colours they gave their own channels, and teammates on 0.7.0 to 0.7.4 see them the same way. Changing a channel's colour doesn't recolour drawings already on it: use Recolour for that.
+Teammates see your drawings in the colour you drew them in, even if they use a different colour for that channel. Changing a channel's colour doesn't recolour drawings already on it: use Recolour for that.
 
 A drawing stays on the channel you drew it on. Changing Draw to later, or editing, undoing, or redoing the drawing, doesn't move it. Changing Draw to halfway through a drawing cancels that drawing.
 

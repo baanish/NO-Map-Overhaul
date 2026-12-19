@@ -8,6 +8,8 @@ internal static class ChannelColorsTests
 {
     public static readonly (string Name, Action Test)[] All =
     {
+        ("legacy channel lists keep their slots and colours on first load", LegacyLists),
+        ("adding a channel never evicts a current channel's colour", ActiveColorSurvives),
         ("a channel's saved colour is found by its exact name", SavedColorFound),
         ("a channel with no entry, or the local channel, has no colour", NoEntryNoColor),
         ("malformed entries are skipped", MalformedEntriesSkipped),
@@ -15,6 +17,29 @@ internal static class ChannelColorsTests
         ("the oldest entries drop past the cap", OldestDropPastCap),
         ("the local channel saves no colour", LocalChannelSavesNothing),
     };
+
+    private static void ActiveColorSurvives()
+    {
+        var colors = "lead=#4080FF";
+        for (var i = 1; i < ChannelColors.Max; i++)
+            colors = ChannelColors.With(colors, "old" + i, new ShapeColor(0, 0, 0));
+        colors = ChannelColors.With(colors, "viper", new ShapeColor(51, 255, 51), new[] { "lead", "viper" });
+        Expect(ChannelColors.TryFind(colors, "lead", out var lead) && lead == new ShapeColor(64, 128, 255), colors);
+        Expect(!ChannelColors.TryFind(colors, "old1", out _), colors);
+    }
+
+    private static void LegacyLists()
+    {
+        var broadcast = new DrawingChannels();
+        var receive = new DrawingChannels();
+        Expect(DrawingChannels.TryConfigurePair(broadcast, receive, " Viper, LEAD ,viper, Cobra ", " Command, tac ",
+            out var error), error);
+        ExpectText(string.Join(",", broadcast.Names), "viper,lead,cobra");
+        ExpectText(string.Join(",", receive.Names), "command,tac");
+        var colors = ChannelColors.Migrate(broadcast.Names, "lead=#4080FF,old=#FF4040", new ShapeColor(51, 255, 51));
+        ExpectText(colors, "viper=#33FF33,lead=#4080FF,cobra=#33FF33,old=#FF4040");
+        ExpectText(ChannelColors.Migrate(broadcast.Names, colors, new ShapeColor(255, 255, 255)), colors);
+    }
 
     private static void SavedColorFound()
     {

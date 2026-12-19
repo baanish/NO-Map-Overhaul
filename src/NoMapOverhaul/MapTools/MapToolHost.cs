@@ -555,6 +555,11 @@ internal sealed class MapToolHost
 
         ChannelsValid = DrawingChannels.TryConfigurePair(Channels, ReceiveChannels, broadcast, receive, out var error);
         ChannelError = error;
+        if (ChannelsValid && perfJoins == null)
+        {
+            _settings.MapToolChannelColors.Value = ChannelColors.Migrate(Channels.Names,
+                _settings.MapToolChannelColors.Value, _context.Color);
+        }
         SetDrawingChannel(ChannelsValid ? Channels.Selected : string.Empty);
     }
 
@@ -575,10 +580,16 @@ internal sealed class MapToolHost
             }
             else
             {
+                _settings.MapToolChannelColors.Value = panel.DraftColors;
                 _settings.MapBroadcastChannels.Value = string.Join(",", Channels.Names);
                 _settings.MapReceiveChannels.Value = string.Join(",", ReceiveChannels.Names);
                 _settings.MapSharingEnabled.Value = panel.DraftEnabled;
                 RefreshChannels();
+                if (_settings.MapToolColorFollowsChannel.Value &&
+                    ChannelColors.TryFind(panel.DraftColors, Channels.Selected, out var color))
+                {
+                    SetDrawingColor(color);
+                }
                 panel.Close();
             }
         }
@@ -1033,7 +1044,8 @@ internal sealed class MapToolHost
                 break;
             case MenuCommand.EditChannels:
                 _menu.ColorPanel?.Close();
-                _menu.Channels?.OpenDraft();
+                _menu.Channels?.OpenDraft(Channels, ReceiveChannels, _settings.MapSharingEnabled.Value,
+                    _settings.MapToolChannelColors.Value, _context.Color);
                 break;
             case MenuCommand.StepPlayers when _roster != null:
                 _rosterPage = Mathf.Clamp(_rosterPage + command.Index, 0, PlayerRoster.Pages(_roster.Count) - 1);

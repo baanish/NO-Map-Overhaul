@@ -14,9 +14,7 @@ internal sealed class MapChannelsPage
 {
     private const float PageWidth = 208f;
     private const float PageHeight = MenuPlan.ChannelsBottom - MenuPlan.BandHeight;
-    private const float Pad = 8f;
     private static readonly Color Green = Rgb(0x41FF52, 1f);
-    private static readonly Color Dim = Rgb(0x41FF52, 0.75f);
     private static readonly Color Hud = Rgb(0x2BE127, 0.9f);
     private static readonly Color Ink = Rgb(0x03140A, 1f);
     private static readonly Color Hint = Rgb(0xC8F5CD, 1f);
@@ -25,14 +23,20 @@ internal sealed class MapChannelsPage
     private readonly RectTransform _root;
     private readonly List<TextMeshProUGUI> _texts = new();
     private readonly TextMeshProUGUI _status;
-    private readonly TMP_InputField _broadcast;
-    private readonly TMP_InputField _receive;
+    private readonly TextMeshProUGUI _pilotInfo;
+    private readonly TMP_InputField _name;
     private readonly PanelButton _sharing;
+    private readonly PanelButton _broadcastTab;
+    private readonly PanelButton _receiveTab;
+    private readonly RectTransform _palette;
+    private readonly RectTransform _selection;
+    private readonly List<(TextMeshProUGUI Name, Image Chip, PanelButton Remove)> _rows = new();
+    private readonly List<string> _broadcast = new();
+    private readonly List<string> _receive = new();
+    private List<string> Names => _receiving ? _receive : _broadcast;
+    private bool _receiving;
+    private ShapeColor _color;
     private TMP_Text? _fontSource;
-    private DrawingChannels? _configuredBroadcast;
-    private IReadOnlyList<string>? _receiveNames;
-    private string _configuredReceive = string.Empty;
-    private bool _configuredEnabled;
     private string _error = string.Empty;
     private string _shownStatus = string.Empty;
     private Color _shownStatusColor;
@@ -49,43 +53,70 @@ internal sealed class MapChannelsPage
         var title = NewText(_root, "CHANNELS", 13f, Green);
         Box(title.rectTransform, 8f, 8f, 192f, 17f);
 
-        var broadcastLabel = NewText(_root, "BROADCAST", 10f, Dim);
-        Box(broadcastLabel.rectTransform, 8f, 32f, 192f, 14f);
-        _broadcast = NewInput(_root, "Broadcast", "e.g. flight, squadron");
-        Box(_broadcast.GetComponent<RectTransform>(), 8f, 46f, 192f, 28f);
-
-        var receiveLabel = NewText(_root, "RECEIVE ONLY", 10f, Dim);
-        Box(receiveLabel.rectTransform, 8f, 82f, 192f, 14f);
-        _receive = NewInput(_root, "ReceiveOnly", "e.g. flight, squadron");
-        Box(_receive.GetComponent<RectTransform>(), 8f, 96f, 192f, 28f);
-
-        var instructions = NewText(_root,
-            "Comma-separated, max 10. Letters, digits, spaces, dots, underscores and hyphens, up to 32 characters each.",
-            11f, Dim);
-        instructions.textWrappingMode = TextWrappingModes.Normal;
-        instructions.alignment = TextAlignmentOptions.TopLeft;
-        Box(instructions.rectTransform, 8f, 132f, 192f, 70f);
+        _broadcastTab = NewButton(_root, "BroadcastTab", "Broadcast", true, () => ShowList(false));
+        _receiveTab = NewButton(_root, "ReceiveTab", "Receive only", false, () => ShowList(true));
+        Box(_broadcastTab.Rect, 8f, 36f, 92f, 24f);
+        Box(_receiveTab.Rect, 108f, 36f, 92f, 24f);
+        _name = NewInput(_root, "ChannelName", "Channel name");
+        Box(_name.GetComponent<RectTransform>(), 8f, 66f, 132f, 26f);
+        var add = NewButton(_root, "AddChannel", "Add", false, AddChannel);
+        Box(add.Rect, 146f, 66f, 54f, 26f);
+        _palette = NewRect("Palette", _root);
+        Box(_palette, 8f, 96f, 192f, 24f);
+        _selection = NewPlate("Selection", _palette);
+        _selection.GetComponent<FeatheredRect>().SetEdges(1f, Color.white, 1f);
+        for (var i = 0; i < ShapeColor.Palette.Count; i++)
+        {
+            var index = i;
+            var chip = NewRect("ChannelColor" + i, _palette).gameObject.AddComponent<Image>();
+            Box(chip.rectTransform, 7f + i * 32f, 3f, 18f, 18f);
+            chip.color = ShapeColor.Palette[i].ToColor32();
+            var button = chip.gameObject.AddComponent<Button>();
+            button.navigation = new Navigation { mode = Navigation.Mode.None };
+            button.onClick.AddListener(() => Pick(index));
+        }
+        for (var i = 0; i < DrawingChannels.MaxChannels; i++)
+        {
+            var row = i;
+            var y = 126f + 21f * i;
+            var chip = NewRect("ChannelChip", _root).gameObject.AddComponent<Image>();
+            Box(chip.rectTransform, 8f, y + 4f, 11f, 11f);
+            var name = NewText(_root, string.Empty, 12f, Hint);
+            Box(name.rectTransform, 24f, y, 116f, 19f);
+            var remove = NewButton(_root, "RemoveChannel" + i, "Remove", false, () =>
+            {
+                Names.RemoveAt(row);
+                ShowList(_receiving);
+            });
+            remove.Label.fontSize = 11f;
+            Box(remove.Rect, 144f, y, 56f, 19f);
+            _rows.Add((name, chip, remove));
+        }
 
         _sharing = NewButton(_root, "Sharing", "Sharing: Off", false, () =>
         {
             DraftEnabled = !DraftEnabled;
             ShowSharing();
         });
-        Box(_sharing.Rect, 8f, 208f, 140f, 28f);
+        Box(_sharing.Rect, 92f, 6f, 108f, 24f);
 
         _status = NewText(_root, string.Empty, 11f, Hint);
         _status.textWrappingMode = TextWrappingModes.Normal;
         _status.alignment = TextAlignmentOptions.TopLeft;
-        Box(_status.rectTransform, 8f, 244f, 192f, 42f);
+        Box(_status.rectTransform, 8f, 338f, 192f, 44f);
 
-        var pilotInfo = NewText(_root,
+        _pilotInfo = NewText(_root,
             "With sharing on, emergencies go to every paired teammate and runway picks to teammates in ATC mode, even with no channels.",
             11f, Hint);
-        pilotInfo.textWrappingMode = TextWrappingModes.Normal;
-        pilotInfo.alignment = TextAlignmentOptions.TopLeft;
-        Box(pilotInfo.rectTransform, 8f, 300f, 192f, 78f);
+        _pilotInfo.textWrappingMode = TextWrappingModes.Normal;
+        _pilotInfo.alignment = TextAlignmentOptions.TopLeft;
+        Box(_pilotInfo.rectTransform, 8f, 254f, 192f, 80f);
 
-        var apply = NewButton(_root, "Apply", "Apply", true, () => _apply = true);
+        var apply = NewButton(_root, "Apply", "Apply", true, () =>
+        {
+            if (_name.text.Trim().Length > 0) ShowError("Click Add or clear the name before applying.");
+            else _apply = true;
+        });
         Box(apply.Rect, 8f, 384f, 92f, 28f);
         var cancel = NewButton(_root, "Cancel", "Cancel", false, Close);
         Box(cancel.Rect, 108f, 384f, 92f, 28f);
@@ -96,11 +127,9 @@ internal sealed class MapChannelsPage
     /// <summary>Whether the editor is showing its fields.</summary>
     public bool Open { get; private set; }
 
-    /// <summary>The broadcast field's text as the player typed it.</summary>
-    public string DraftBroadcast => _broadcast.text;
-
-    /// <summary>The receive field's text as the player typed it.</summary>
-    public string DraftReceive => _receive.text;
+    public string DraftBroadcast => string.Join(",", _broadcast);
+    public string DraftReceive => string.Join(",", _receive);
+    public string DraftColors { get; private set; } = string.Empty;
 
     /// <summary>Whether the sharing toggle is on in the draft.</summary>
     public bool DraftEnabled { get; private set; }
@@ -113,53 +142,90 @@ internal sealed class MapChannelsPage
         return apply;
     }
 
-    /// <summary>Fills the fields from the configured values, shows the page and focuses the broadcast field.</summary>
-    public void OpenDraft()
+    public void OpenDraft(DrawingChannels broadcast, DrawingChannels receive, bool enabled, string colors, ShapeColor color)
     {
-        if (_configuredBroadcast == null) return;
-        _broadcast.SetTextWithoutNotify(string.Join(", ", _configuredBroadcast.Names));
-        _receive.SetTextWithoutNotify(_configuredReceive);
-        DraftEnabled = _configuredEnabled;
+        _broadcast.Clear();
+        _broadcast.AddRange(broadcast.Names);
+        _receive.Clear();
+        _receive.AddRange(receive.Names);
+        DraftColors = colors;
+        DraftEnabled = enabled;
         ShowSharing();
-        _error = string.Empty;
-        ShowStatus(string.Empty, Hint);
+        _color = color;
+        SetActive(_selection.gameObject, false);
+        for (var i = 0; i < ShapeColor.Palette.Count; i++)
+        {
+            if (ShapeColor.Palette[i] == color) Pick(i);
+        }
+        _name.SetTextWithoutNotify(string.Empty);
+        ShowList(false);
         Open = true;
         SetActive(_root.gameObject, true);
-        _broadcast.ActivateInputField();
+        _name.ActivateInputField();
+    }
+
+    private void Pick(int index)
+    {
+        _color = ShapeColor.Palette[index];
+        Box(_selection, 4f + index * 32f, 0f, 24f, 24f);
+        SetActive(_selection.gameObject, true);
+    }
+
+    private void AddChannel()
+    {
+        var name = _name.text.Trim(' ').ToLowerInvariant();
+        if (!DrawingChannels.IsCanonicalName(name)) ShowError("Use 1 to 32 letters, digits, spaces, dots, underscores or hyphens.");
+        else if (Names.Contains(name)) ShowError("Already in this list.");
+        else if (Names.Count == DrawingChannels.MaxChannels) ShowError("List at most 10 channels.");
+        else
+        {
+            Names.Add(name);
+            if (!_receiving) DraftColors = ChannelColors.With(DraftColors, name, _color, _broadcast);
+            _name.SetTextWithoutNotify(string.Empty);
+            ShowList(_receiving);
+        }
+    }
+
+    private void ShowList(bool receiving)
+    {
+        _receiving = receiving;
+        _error = string.Empty;
+        _broadcastTab.Show(!receiving);
+        _receiveTab.Show(receiving);
+        SetActive(_palette.gameObject, !receiving);
+        SetActive(_pilotInfo.gameObject, Names.Count <= 6);
+        for (var i = 0; i < _rows.Count; i++)
+        {
+            var row = _rows[i];
+            var visible = i < Names.Count;
+            SetActive(row.Remove.Rect.gameObject, visible);
+            SetActive(row.Chip.gameObject, visible && !receiving);
+            row.Name.text = visible ? Names[i] : string.Empty;
+            if (visible && !receiving && ChannelColors.TryFind(DraftColors, Names[i], out var color))
+                row.Chip.color = color.ToColor32();
+        }
+        _inkDirty = true;
     }
 
     /// <summary>Hides the page and drops the pending apply and any error.</summary>
     public void Close()
     {
-        _broadcast.DeactivateInputField();
-        _receive.DeactivateInputField();
+        _name.DeactivateInputField();
         _error = string.Empty;
         _apply = false;
         Open = false;
         SetActive(_root.gameObject, false);
     }
 
-    /// <summary>Shows an error in place of the status line until the page is reopened.</summary>
+    /// <summary>Shows an error in place of the status line until the list changes.</summary>
     public void ShowError(string error)
     {
         _error = error;
         ShowStatus(error, Warning);
     }
 
-    /// <summary>
-    /// Remembers the configured channels for the next draft and shows the host's status line. Writes text and font only
-    /// when they differ from what is already shown.
-    /// </summary>
-    public void Render(DrawingChannels broadcast, DrawingChannels receive, bool enabled, string status, TMP_Text? hudStyle)
+    public void Render(string status, TMP_Text? hudStyle)
     {
-        _configuredBroadcast = broadcast;
-        if (!ReferenceEquals(_receiveNames, receive.Names))
-        {
-            _receiveNames = receive.Names;
-            _configuredReceive = string.Join(", ", receive.Names);
-        }
-
-        _configuredEnabled = enabled;
         if (hudStyle != null && !ReferenceEquals(hudStyle, _fontSource))
         {
             _fontSource = hudStyle;
@@ -170,8 +236,7 @@ internal sealed class MapChannelsPage
                 text.fontStyle = hudStyle.fontStyle;
             }
 
-            _broadcast.fontAsset = hudStyle.font;
-            _receive.fontAsset = hudStyle.font;
+            _name.fontAsset = hudStyle.font;
             _inkDirty = true;
         }
 
@@ -220,7 +285,7 @@ internal sealed class MapChannelsPage
         input.transition = Selectable.Transition.None;
         input.navigation = new Navigation { mode = Navigation.Mode.None };
         input.lineType = TMP_InputField.LineType.SingleLine;
-        input.characterLimit = DrawingChannels.MaxConfigurationLength;
+        input.characterLimit = DrawingChannels.MaxNameLength;
         input.onValidateInput = (_, _, character) => character >= 'A' && character <= 'Z'
             ? (char)(character + ('a' - 'A')) : character;
         input.richText = false;
