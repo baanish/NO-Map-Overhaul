@@ -74,6 +74,11 @@ public sealed class Plugin : BaseUnityPlugin
     private readonly List<ShapeColor> _atcAirbaseColors = new();
     private readonly Dictionary<Airbase, int> _atcColorSlots = new();
     private readonly List<(uint UnitId, FlatVector Position, ShapeColor Color)> _autoTracks = new();
+    private readonly AtcTrackLimit _autoTrackLimit = new();
+
+    /// <summary>Beside each of <see cref="_autoTracks"/> while they're chosen: the aircraft when it's on our side, else null, since only ours land at our airbases.</summary>
+    private readonly List<Aircraft?> _autoTrackOwn = new();
+    private System.Func<int, bool>? _onApproach;
     private readonly HashSet<uint> _atcTracked = new();
     private readonly List<RunwayInUse> _inUseShared = new();
     private readonly Dictionary<Airbase, Airbase.Runway.RunwayUsage> _inUseShown = new();
@@ -555,7 +560,7 @@ public sealed class Plugin : BaseUnityPlugin
     /// shows its runways as usual. Each pick from a pilot with a track on this map draws over them in the pilot's colour,
     /// or in the off-norm colour when it isn't the end in use there. Every
     /// aircraft the side knows within 10 nm of a friendly airbase, at the position its map shows, is tracked, in that airbase's colour, under the Track
-    /// tool's fair play rule and up to Most tracks, except the player's own aircraft.
+    /// tool's fair play rule and up to Most tracks (<see cref="AtcTrackLimit"/> picks which), except the player's own aircraft.
     /// </summary>
     private void CollectAtcPatterns(FactionHQ? hq, Aircraft? aircraft)
     {
@@ -564,6 +569,7 @@ public sealed class Plugin : BaseUnityPlugin
         _atcAirbaseColors.Clear();
         _approaches.PilotPicks.Clear();
         _autoTracks.Clear();
+        _autoTrackOwn.Clear();
         var atc = hq != null && _settings.MapToolAtcMode.Value && _approaches.ToolsShown;
         _approaches.Atc = atc;
         _mapTools.AtcMode = atc;
@@ -575,6 +581,7 @@ public sealed class Plugin : BaseUnityPlugin
         if (!atc)
         {
             _atcColorSlots.Clear();
+            _autoTrackLimit.Reset();
             _mapTools.SetAutoTracks(_autoTracks);
             return;
         }
@@ -639,14 +646,13 @@ public sealed class Plugin : BaseUnityPlugin
             }
         }
 
+        var limit = _settings.MapToolMaxTracks.Value;
+        var now = UnityEngine.Time.unscaledTime;
+        var choosing = _autoTrackLimit.ChoiceDue(limit, now);
         foreach (var other in UnitRegistry.allAircraft)
         {
-            if (_autoTracks.Count >= _settings.MapToolMaxTracks.Value)
-            {
-                break;
-            }
-
-            if (other == null || other == aircraft || other.disabled || (other.NetworkHQ != null && other.NetworkHQ != hq && !hq.IsTargetPositionAccurate(other, 20f)))
+            if (other == null || other == aircraft || other.disabled || (!choosing && !_autoTrackLimit.IsChosen(other.persistentID.Id)) ||
+                (other.NetworkHQ != null && other.NetworkHQ != hq && !hq.IsTargetPositionAccurate(other, 20f)))
             {
                 continue;
             }
@@ -656,11 +662,20 @@ public sealed class Plugin : BaseUnityPlugin
             if (AtcView.NearestAirbase(position, _atcAirbases) is { } nearest)
             {
                 _autoTracks.Add((other.persistentID.Id, position, _atcAirbaseColors[nearest]));
+                _autoTrackOwn.Add(other.NetworkHQ == hq ? other : null);
             }
+        }
+
+        if (choosing)
+        {
+            _autoTrackLimit.Choose(_autoTracks, _atcAirbases, limit, now, _onApproach ??= OnApproach);
         }
 
         _mapTools.SetAutoTracks(_autoTracks);
     }
+
+    private bool OnApproach(int track) => _autoTrackOwn[track] is { } own &&
+        AtcView.OnApproach(_autoTracks[track].Position, own.transform.eulerAngles.y, own.radarAlt, _approaches.Lines);
 
     /// <summary>
     /// In ATC mode, shares each runway end set in use with every teammate, on <paramref name="channel"/>; out of it,
