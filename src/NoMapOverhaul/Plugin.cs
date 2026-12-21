@@ -76,9 +76,9 @@ public sealed class Plugin : BaseUnityPlugin
     private readonly List<(uint UnitId, FlatVector Position, ShapeColor Color)> _autoTracks = new();
     private readonly AtcTrackLimit _autoTrackLimit = new();
 
-    /// <summary>Beside each of <see cref="_autoTracks"/> while they're chosen: the aircraft when it's on our side, else null, since only ours land at our airbases.</summary>
-    private readonly List<Aircraft?> _autoTrackOwn = new();
-    private System.Func<int, bool>? _onApproach;
+    /// <summary>Beside each of <see cref="_autoTracks"/> while they're chosen: its aircraft, and whether it's on our side, since only ours land at our airbases.</summary>
+    private readonly List<(Aircraft Aircraft, bool Own)> _autoTrackAircraft = new();
+    private System.Func<int, AtcPriority>? _trackPriority;
     private readonly HashSet<uint> _atcTracked = new();
     private readonly List<RunwayInUse> _inUseShared = new();
     private readonly Dictionary<Airbase, Airbase.Runway.RunwayUsage> _inUseShown = new();
@@ -569,7 +569,7 @@ public sealed class Plugin : BaseUnityPlugin
         _atcAirbaseColors.Clear();
         _approaches.PilotPicks.Clear();
         _autoTracks.Clear();
-        _autoTrackOwn.Clear();
+        _autoTrackAircraft.Clear();
         var atc = hq != null && _settings.MapToolAtcMode.Value && _approaches.ToolsShown;
         _approaches.Atc = atc;
         _mapTools.AtcMode = atc;
@@ -662,20 +662,28 @@ public sealed class Plugin : BaseUnityPlugin
             if (AtcView.NearestAirbase(position, _atcAirbases) is { } nearest)
             {
                 _autoTracks.Add((other.persistentID.Id, position, _atcAirbaseColors[nearest]));
-                _autoTrackOwn.Add(other.NetworkHQ == hq ? other : null);
+                _autoTrackAircraft.Add((other, other.NetworkHQ == hq));
             }
         }
 
         if (choosing)
         {
-            _autoTrackLimit.Choose(_autoTracks, _atcAirbases, limit, now, _onApproach ??= OnApproach);
+            _autoTrackLimit.Choose(_autoTracks, _atcAirbases, limit, now, _trackPriority ??= TrackPriority);
         }
 
         _mapTools.SetAutoTracks(_autoTracks);
     }
 
-    private bool OnApproach(int track) => _autoTrackOwn[track] is { } own &&
-        AtcView.OnApproach(_autoTracks[track].Position, own.transform.eulerAngles.y, own.radarAlt, _approaches.Lines);
+    private AtcPriority TrackPriority(int track)
+    {
+        var (aircraft, own) = _autoTrackAircraft[track];
+        if (own && AtcView.OnApproach(_autoTracks[track].Position, aircraft.transform.eulerAngles.y, aircraft.radarAlt, _approaches.Lines))
+        {
+            return AtcPriority.OnFinal;
+        }
+
+        return aircraft.radarAlt < AirborneRadarAlt ? AtcPriority.OnGround : AtcPriority.Airborne;
+    }
 
     /// <summary>
     /// In ATC mode, shares each runway end set in use with every teammate, on <paramref name="channel"/>; out of it,

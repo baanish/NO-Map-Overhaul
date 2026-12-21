@@ -5,9 +5,17 @@ using FlatVector = System.Numerics.Vector2;
 
 namespace NoMapOverhaul.Runways;
 
+/// <summary>What puts one aircraft's automatic track ahead of another's, first to last. The nearest comes first within each.</summary>
+internal enum AtcPriority
+{
+    OnFinal,
+    Airborne,
+    OnGround,
+}
+
 /// <summary>
-/// Which aircraft keep an automatic ATC track when more could have one than Most tracks allows: those on approach
-/// first, then the nearest to a friendly airbase. Any change to the tracks redraws every drawing on the map, so the
+/// Which aircraft keep an automatic ATC track when more could have one than Most tracks allows: those on final first,
+/// then others in the air, then those on the ground, each by distance to the nearest friendly airbase. Any change to the tracks redraws every drawing on the map, so the
 /// choice is made once a second, a tracked aircraft gives its place up only to one clearly nearer, and the tracks stay
 /// in the game's order whatever their rank. Up to the limit it does nothing.
 /// </summary>
@@ -19,15 +27,15 @@ internal sealed class AtcTrackLimit
     /// <summary>One nautical mile: how much nearer an untracked aircraft has to be than a tracked one to take its place.</summary>
     public const float SlackMeters = 1852f;
 
-    /// <summary>A tracked aircraft that strays off final still ranks as on approach for this long.</summary>
-    public const float ApproachHoldSeconds = 10f;
+    /// <summary>A tracked aircraft that strays off final or touches down keeps its earlier priority for this long.</summary>
+    public const float PriorityHoldSeconds = 10f;
 
     private static readonly Comparison<Candidate> ByRank = (a, b) =>
-        a.OnApproach != b.OnApproach ? (a.OnApproach ? -1 : 1) :
+        a.Priority != b.Priority ? a.Priority.CompareTo(b.Priority) :
         a.Distance != b.Distance ? a.Distance.CompareTo(b.Distance) : a.Index.CompareTo(b.Index);
 
-    /// <summary>The aircraft chosen while over the limit, by unit ID, and when each was last seen on approach. Empty up to the limit.</summary>
-    private readonly Dictionary<uint, float> _chosen = new();
+    /// <summary>The aircraft chosen while over the limit, by unit ID, with the priority each holds and when it last had it. Empty up to the limit.</summary>
+    private readonly Dictionary<uint, (AtcPriority Priority, float At)> _chosen = new();
     private readonly List<Candidate> _ranked = new();
     private int _limit;
     private float _nextChoice;
@@ -40,9 +48,9 @@ internal sealed class AtcTrackLimit
     public void Reset() => _chosen.Clear();
 
     /// <summary>Cuts <paramref name="tracks"/>, every aircraft in range, down to <paramref name="limit"/>, keeping their order.</summary>
-    /// <param name="onApproach">Whether the aircraft at an index in <paramref name="tracks"/> is on approach, asked only over the limit.</param>
+    /// <param name="priorityOf">The priority of the aircraft at an index in <paramref name="tracks"/>, asked only over the limit.</param>
     public void Choose(List<(uint UnitId, FlatVector Position, ShapeColor Color)> tracks, IReadOnlyList<FlatVector> airbases, int limit, float now,
-        Func<int, bool> onApproach)
+        Func<int, AtcPriority> priorityOf)
     {
         if (tracks.Count <= limit)
         {
@@ -56,21 +64,25 @@ internal sealed class AtcTrackLimit
             var distance = AtcView.NearestAirbase(tracks[i].Position, airbases) is { } nearest
                 ? FlatVector.Distance(tracks[i].Position, airbases[nearest])
                 : float.MaxValue;
-            var approachAt = onApproach(i) ? now : float.NegativeInfinity;
-            if (_chosen.TryGetValue(tracks[i].UnitId, out var lastApproach))
+            var priority = priorityOf(i);
+            var at = now;
+            if (_chosen.TryGetValue(tracks[i].UnitId, out var held))
             {
                 distance -= SlackMeters;
-                approachAt = Math.Max(approachAt, lastApproach);
+                if (held.Priority < priority && now - held.At < PriorityHoldSeconds)
+                {
+                    (priority, at) = held;
+                }
             }
 
-            _ranked.Add(new Candidate(i, distance, approachAt, now - approachAt < ApproachHoldSeconds));
+            _ranked.Add(new Candidate(i, distance, priority, at));
         }
 
         _ranked.Sort(ByRank);
         _chosen.Clear();
         for (var i = 0; i < limit; i++)
         {
-            _chosen[tracks[_ranked[i].Index].UnitId] = _ranked[i].ApproachAt;
+            _chosen[tracks[_ranked[i].Index].UnitId] = (_ranked[i].Priority, _ranked[i].At);
         }
 
         var kept = 0;
@@ -89,17 +101,17 @@ internal sealed class AtcTrackLimit
 
     private readonly struct Candidate
     {
-        public Candidate(int index, float distance, float approachAt, bool onApproach)
+        public Candidate(int index, float distance, AtcPriority priority, float at)
         {
             Index = index;
             Distance = distance;
-            ApproachAt = approachAt;
-            OnApproach = onApproach;
+            Priority = priority;
+            At = at;
         }
 
         public int Index { get; }
         public float Distance { get; }
-        public float ApproachAt { get; }
-        public bool OnApproach { get; }
+        public AtcPriority Priority { get; }
+        public float At { get; }
     }
 }

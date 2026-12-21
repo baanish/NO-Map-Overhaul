@@ -16,9 +16,10 @@ internal static class AtcTrackLimitTests
     public static readonly (string Name, Action Test)[] All =
     {
         ("over the limit an aircraft on short final last in the list gets a track, then the nearest do", ShortFinalComesFirst),
+        ("over the limit an aircraft in the air gets a track before nearer ones on the ground, which fill what's left", AirborneBeforeGround),
         ("two aircraft trading places at the cutoff change no track until one is a mile nearer", TradingPlacesKeepsTracks),
         ("up to the limit every aircraft is tracked in the list's order and none is ranked", UnderLimitTracksAll),
-        ("an aircraft keeps its approach place for 10 s off final", ApproachHeldBriefly),
+        ("an aircraft keeps its place for 10 s after leaving final or touching down", PriorityHeldBriefly),
         ("over the limit tracks are chosen once a second, or at once when the limit changes", ChosenOnceASecond),
         ("ATC counts an aircraft on final to either end as on approach, but not on departure or to a one-way runway's far end", OnApproachToEitherEnd),
     };
@@ -30,6 +31,15 @@ internal static class AtcTrackLimitTests
         var tracked = Choose(new AtcTrackLimit(), 32, 0f, onApproach: 40, distances);
         Expect(tracked.SequenceEqual(Enumerable.Range(9, 32).Select(i => (uint)i)),
             $"expected the 31 nearest and the one on final, in the list's order, got {string.Join(",", tracked)}");
+    }
+
+    private static void AirborneBeforeGround()
+    {
+        var limit = new AtcTrackLimit();
+        var tracks = Tracks(100f, 200f, 300f, 15000f, 18000f);
+        limit.Choose(tracks, Airbases, 3, 0f, index => index < 3 ? AtcPriority.OnGround : AtcPriority.Airborne);
+        Expect(tracks.Select(track => track.UnitId).SequenceEqual(new uint[] { 1, 4, 5 }),
+            $"expected both in the air and the nearest on the ground, got {string.Join(",", tracks.Select(track => track.UnitId))}");
     }
 
     private static void TradingPlacesKeepsTracks()
@@ -51,17 +61,30 @@ internal static class AtcTrackLimitTests
     {
         var limit = new AtcTrackLimit();
         var tracks = Tracks(9000f, 1000f, 5000f);
-        limit.Choose(tracks, Airbases, 3, 0f, _ => throw new InvalidOperationException("asked for an approach under the limit"));
+        limit.Choose(tracks, Airbases, 3, 0f, _ => throw new InvalidOperationException("ranked under the limit"));
         Expect(tracks.Select(track => track.UnitId).SequenceEqual(new uint[] { 1, 2, 3 }), "expected every aircraft in the list's order");
         Expect(limit.ChoiceDue(3, 0f), "expected every aircraft looked at on each refresh");
     }
 
-    private static void ApproachHeldBriefly()
+    private static void PriorityHeldBriefly()
     {
         var limit = new AtcTrackLimit();
         Expect(Choose(limit, 1, 0f, 2, 1000f, 15000f).Single() == 2, "expected the one on final");
         Expect(Choose(limit, 1, 9f, 0, 1000f, 15000f).Single() == 2, "expected it held 9 s after leaving final");
         Expect(Choose(limit, 1, 10f, 0, 1000f, 15000f).Single() == 1, "expected the nearest after 10 s");
+
+        limit = new AtcTrackLimit();
+        Expect(Landing(limit, 0f, AtcPriority.Airborne) == 1, "expected the nearer of two in the air");
+        Expect(Landing(limit, 9f, AtcPriority.OnGround) == 1, "expected it held 9 s after touching down");
+        Expect(Landing(limit, 10f, AtcPriority.OnGround) == 2, "expected the one in the air after 10 s");
+    }
+
+    /// <summary>One track between aircraft 1 near the airbase and aircraft 2, always in the air further out.</summary>
+    private static uint Landing(AtcTrackLimit limit, float now, AtcPriority first)
+    {
+        var tracks = Tracks(1000f, 15000f);
+        limit.Choose(tracks, Airbases, 1, now, index => index == 0 ? first : AtcPriority.Airborne);
+        return tracks.Single().UnitId;
     }
 
     private static void ChosenOnceASecond()
@@ -90,7 +113,7 @@ internal static class AtcTrackLimitTests
     private static uint[] Choose(AtcTrackLimit limit, int most, float now, uint onApproach, params float[] distances)
     {
         var tracks = Tracks(distances);
-        limit.Choose(tracks, Airbases, most, now, index => index + 1 == onApproach);
+        limit.Choose(tracks, Airbases, most, now, index => index + 1 == onApproach ? AtcPriority.OnFinal : AtcPriority.Airborne);
         return tracks.Select(track => track.UnitId).ToArray();
     }
 
