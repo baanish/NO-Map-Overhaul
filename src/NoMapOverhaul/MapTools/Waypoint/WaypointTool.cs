@@ -8,8 +8,8 @@ namespace NoMapOverhaul.MapTools.Waypoint;
 
 /// <summary>
 /// Plans a route: each click on the map adds a numbered waypoint to the end, on the unit under the cursor if there is
-/// one. A click keeps the route on this map; a Shift+click shares it with the channel it was drawn on, where each
-/// teammate without a route of their own flies it (<see cref="TeammateRoutes"/>). While flying, the map joins the
+/// one. The route shares to the channel it was drawn on, like any drawing, where each teammate without a route of
+/// their own flies it (<see cref="TeammateRoutes"/>). While flying, the map joins the
 /// aircraft to the next waypoint, and the 3D view labels the next two with distance, bearing and time to go. A waypoint
 /// counts as reached by <see cref="RouteProgress.IsReached"/>, and the route moves on.
 /// The route never reads NOAutopilot's: that mod plans with right clicks and this tool with left clicks, so each
@@ -24,7 +24,6 @@ public sealed class WaypointTool : MapTool
     private const int LabelledAhead = 2;
 
     private const string StartStatus = "Click the map to start a route.";
-    private const string StartSharedStatus = "Click the map to start a route, or Shift+click to share it with your channel.";
     private const string FlownStatus = "Route flown. Click to add a waypoint, or Restart.";
     private const string FullFlownStatus = "Route flown, and full. Restart, or erase it to plan another.";
     private const string TeammateFlownStatus = "Teammate's route flown. Restart, or click to plan your own.";
@@ -32,20 +31,17 @@ public sealed class WaypointTool : MapTool
     private static readonly IReadOnlyList<string> RouteOptions = new[] { "Skip", "Restart" };
 
     private readonly ModSettings _settings;
-    private readonly System.Func<bool> _shareHeld;
     private readonly RouteProgress _progress = new();
     private readonly TeammateRoutes _teammates = new();
     private readonly WaypointCallout[] _callouts = { new(), new() };
     private WaypointRoute? _overlayRoute;
-    private (int Count, int Next, bool Shared, bool Own, bool Local) _statusKey = (-1, -1, false, false, false);
+    private (int Count, int Next, bool Own, bool Local) _statusKey = (-1, -1, false, false);
     private string _status = string.Empty;
 
-    /// <param name="shareHeld">Whether a click now shares the route, read only on a click: Shift is down.</param>
-    internal WaypointTool(IMapToolContext context, ModSettings settings, System.Func<bool> shareHeld)
+    internal WaypointTool(IMapToolContext context, ModSettings settings)
         : base(context)
     {
         _settings = settings;
-        _shareHeld = shareHeld;
     }
 
     public override string Name => "Waypoint";
@@ -59,12 +55,11 @@ public sealed class WaypointTool : MapTool
             Refresh();
             if (_progress.Route is not { } route)
             {
-                return Context.Shapes.IsFull ? string.Empty // the menu explains a full store
-                    : Context.Shapes.DrawingChannel.Length > 0 ? StartSharedStatus : StartStatus;
+                return Context.Shapes.IsFull ? string.Empty : StartStatus; // the menu explains a full store
             }
 
             var own = IsOwn(route);
-            var key = (route.Count, _progress.Next, route.Shared, own, route.Channel.Length == 0);
+            var key = (route.Count, _progress.Next, own, route.Channel.Length == 0);
             if (key != _statusKey)
             {
                 _statusKey = key;
@@ -74,9 +69,8 @@ public sealed class WaypointTool : MapTool
                     ? _progress.HasNext ? "Flying a teammate's route, next " + next + ". Click to plan your own." : TeammateFlownStatus
                     : _progress.HasNext
                     ? "Next: " + next + (route.IsFull ? ". The route is full."
-                        : route.Shared ? ". Shared with your channel. Click to add a waypoint."
                         : route.Channel.Length == 0 ? ". Click to add a waypoint."
-                        : ". Click to add a waypoint, Shift+click to share the route.")
+                        : ". Shared with your channel. Click to add a waypoint.")
                     : route.IsFull ? FullFlownStatus : FlownStatus;
             }
 
@@ -133,14 +127,13 @@ public sealed class WaypointTool : MapTool
         }
 
         var waypoint = new RouteWaypoint(point, point.IsAnchored ? 0f : Context.GroundElevation(point.Position));
-        var share = _shareHeld() && (own?.Channel ?? Context.Shapes.DrawingChannel).Length > 0; // a local route has nobody to go to
         if (own != null)
         {
-            Context.Shapes.Replace(own, own.With(waypoint, share));
+            Context.Shapes.Replace(own, own.With(waypoint));
         }
         else
         {
-            Context.Shapes.Add(new WaypointRoute(Context.Color, waypoint, share));
+            Context.Shapes.Add(new WaypointRoute(Context.Color, waypoint));
         }
     }
 

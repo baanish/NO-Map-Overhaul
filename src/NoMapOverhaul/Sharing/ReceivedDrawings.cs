@@ -264,11 +264,10 @@ public static class SharedShapeVisibility
 {
     /// <summary>
     /// Every drawing kind shares, unit-linked ones included: the codec sends a unit anchor as its mission ID alone, with
-    /// zero position and elevation, and each recipient places it from its own tracks. A waypoint route shares only when
-    /// Shift+click made it <see cref="WaypointRoute.Shared"/>, since teammates fly every route they get.
+    /// zero position and elevation, and each recipient places it from its own tracks.
     /// </summary>
     public static bool CanShare(MapShape shape) =>
-        shape is BearingRangeShape or CircleShape or PenStroke or TextNote or WaypointRoute { Shared: true } or TrackMark or RunwayPick or RunwayInUse or EmergencyStatus;
+        shape is BearingRangeShape or CircleShape or PenStroke or TextNote or WaypointRoute or TrackMark or RunwayPick or RunwayInUse or EmergencyStatus;
 
     /// <summary>Every anchor must pass the recipient's visibility check; sender fallback data cannot establish visibility.</summary>
     public static bool HasKnownAnchors(MapShape shape, Func<uint, bool> known)

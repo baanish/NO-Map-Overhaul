@@ -288,7 +288,7 @@ internal sealed class MapToolHost
         _eraser = new EraserTool(_context, _layer, () => _erasableReceived, CanEraseReceived,
             shape => RequestSharedErase?.Invoke(shape) ?? false);
         _track = new TrackTool(_context, new GameTrackSource(settings, runways, _receivedEmergencies));
-        _waypoints = new WaypointTool(_context, settings, () => Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
+        _waypoints = new WaypointTool(_context, settings);
         _circle = new CircleTool(_context, id => _map != null ? _iconHover.ReadCircleRanges(_map, id) : default,
             () => settings.MapToolCircleRanges.Value, () => Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt));
         // Rail order, each with its icon, the key that picks it (1 to 9 by default, null for a click-only tool) and its
