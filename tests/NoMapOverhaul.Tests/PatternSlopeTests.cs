@@ -49,6 +49,9 @@ internal static class PatternSlopeTests
         ExpectAhead("on downwind", "FINAL 830 ft", "BASE 1500 ft");
         slope.DropFlownLegs(new(3700, -3700), new(-0.6f, -0.8f));
         ExpectAhead("turning base", "FINAL 830 ft", "BASE 1500 ft");
+        slope.DropFlownLegs(new(3744, -3744), new(-0.8f, -0.6f));
+        var last = slope.Path[slope.Remaining - 1].Point;
+        Expect(Vector2.Distance(new(last.X, last.Z), new(3744, -3744)) < 130f, "the rest of the turn onto base stays");
         slope.DropFlownLegs(new(2000, -4000), -Vector2.UnitX);
         ExpectAhead("on base", "FINAL 830 ft");
         slope.DropFlownLegs(new(0, -2000), Vector2.UnitY);

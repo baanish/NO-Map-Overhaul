@@ -19,7 +19,7 @@ internal sealed class PatternSlope
 
     public int FinalTurnExit => _turnExits[2];
 
-    /// <summary>How much of <see cref="Path"/> is still ahead: it ends where the leg being flown starts.</summary>
+    /// <summary>How much of <see cref="Path"/> is still ahead: it ends where the leg being flown starts, or abeam the aircraft in the turn onto it.</summary>
     public int Remaining { get; private set; }
 
     public readonly struct GearUpRange
@@ -85,13 +85,18 @@ internal sealed class PatternSlope
     }
 
     /// <summary>
-    /// Drops the legs before the one being flown. Between legs the last answer stands, and a pilot past touchdown gets
+    /// Drops the legs before the one being flown and, partway round the turn onto it, the part behind. Between legs the last answer stands, and a pilot past touchdown gets
     /// the whole pattern back for another circuit.
     /// </summary>
     public void DropFlownLegs(Vector2 at, Vector2 forward)
     {
         var leg = LegAt(at, forward);
-        if (leg >= 0) Remaining = _turnExits[leg] + 1;
+        if (leg >= 0)
+        {
+            Remaining = _turnExits[leg] + 1;
+            var turnEnd = leg > 0 ? _turnExits[leg - 1] : Count;
+            while (Remaining < turnEnd && Vector2.Dot(new Vector2(Path[Remaining].Point.X, Path[Remaining].Point.Z) - at, forward) > 0f) Remaining++;
+        }
         else if (Vector2.Dot(_legs[2].End - at, _legs[2].Direction) <= 0f) Remaining = Count;
     }
 
