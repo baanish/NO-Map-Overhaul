@@ -80,11 +80,11 @@ With **Only with gear down** on, the label shows only while your gear is down. I
 
 Pick a runway end with the Runway tool. With gear up, the cockpit shows the approach within 4 NM of the nearest point on the runway, measured horizontally. Set **HUD / Runway Callout → Gear-up pattern range (NM)** from 1 to 10 NM. Lower the gear to remove the range limit.
 
-The line follows the minimap's curves from downwind through base. With gear down, the game's glide slope takes over final when it appears. The pattern line stops at the end of the turn onto final. If the game's guide isn't showing, the line continues to a short bar at touchdown. Look around to see the parts outside your forward view. **Flip** and **Slot** move the turns just as they do on the map.
+The line follows the minimap's curves from downwind through base and looks like the game's glide slope line. Legs you've flown disappear within about two seconds of joining the next one, and the whole pattern comes back once you pass touchdown. With gear down, the game's glide slope takes over final when it appears. The pattern line stops at the end of the turn onto final. If the game's guide isn't showing, the line continues to a short bar at touchdown. Look around to see the parts outside your forward view. **Flip** and **Slot** move the turns just as they do on the map.
 
-Each diamond marks the middle of a turn and names the next leg and the radar height to reach there. For example, **BASE 1500 ft** means turn onto base at 1,500 ft above ground. With gear down, a circle shows where to aim along your current leg until the game's guide takes over.
+Each diamond marks the middle of a turn and names the next leg and the height above the runway to reach there. For example, **BASE 1500 ft** means turn onto base 1,500 ft above the runway. With gear down, a circle shows where to aim along your current leg until the game's guide takes over.
 
-The guide works back from touchdown at 6% along the remaining legs. It levels off at 1,500 ft above ground, or higher if a long final needs more height at the turn. It uses radar height, not altitude above sea level. Hills and valleys under you move the guide even in level flight. Check the terrain ahead yourself.
+The guide works back from touchdown at 6% along the remaining legs. It levels off 1,500 ft above the runway, or higher if a long final needs more height at the turn. Hills and valleys under you don't move it, so your radar altitude won't match the labels over uneven ground. Check the terrain ahead yourself.
 
 With no runway picked or with **Pattern glide slope** off, you get the game's usual guide.
 

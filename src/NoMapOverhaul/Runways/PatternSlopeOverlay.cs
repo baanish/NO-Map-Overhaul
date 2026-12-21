@@ -1,5 +1,7 @@
 using NoMapOverhaul.Drawing;
+using NoMapOverhaul.Hud;
 using NoMapOverhaul.MapTools.Circle;
+using NuclearOption.PhysicalHUD;
 using NuclearOption.UIStyleSystem;
 using TMPro;
 using UnityEngine;
@@ -9,25 +11,31 @@ namespace NoMapOverhaul.Runways;
 
 internal sealed class PatternSlopeOverlay
 {
-    private static readonly Color32 Line = new(139, 255, 192, 155);
+    private static readonly Color32 CanvasLine = new(139, 255, 192, 155);
     private static readonly Color32 Turn = new(178, 255, 208, 255);
     private static readonly Color32 Backing = new(8, 31, 27, 165);
     private readonly TextMeshProUGUI[] _labels = new TextMeshProUGUI[3];
     private RectTransform? _root;
     private FeatheredRectBatch _lines = null!;
+    private PhysicalLineBatch? _legs;
 
     public void Hide()
     {
         if (_root != null && _root.gameObject.activeSelf) _root.gameObject.SetActive(false);
+        _legs?.SetActive(false);
     }
 
     public void Reset()
     {
         if (_root != null) Object.Destroy(_root.gameObject);
         _root = null;
+        _legs?.Destroy();
+        _legs = null;
     }
 
-    public void Draw(PatternSlope slope, Vector3 origin, Quaternion rotation, Camera camera, TextMeshProUGUI? style, bool stockDrawn)
+    /// <param name="stockLine">The 3D HUD's glide slope line, whose look the legs take; null on the canvas HUD.</param>
+    public void Draw(PatternSlope slope, Vector3 origin, Quaternion rotation, Camera camera, TextMeshProUGUI? style, bool stockDrawn,
+        MeshRenderer? stockLine, float thickness)
     {
         if (style == null || !style.transform.parent.gameObject.activeInHierarchy)
         {
@@ -38,6 +46,14 @@ internal sealed class PatternSlopeOverlay
         if (_root == null) Create(style);
         var root = _root!;
         if (!root.gameObject.activeSelf) root.gameObject.SetActive(true);
+        if (stockLine != null && _legs is not { Alive: true })
+        {
+            _legs?.Destroy();
+            _legs = new PhysicalLineBatch("PatternLegs", stockLine);
+        }
+        var legs = stockLine != null ? _legs : null;
+        var hud = SceneSingleton<PhysicalHUDRoot>.i;
+        var collimation = hud != null ? hud.CollimationDistance : PhysicalHUDRoot.DefaultBaseCollimationDistance;
         var half = new System.Numerics.Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
         TransformWrites.SetPosition(root, new Vector3(half.X, half.Y, 0f));
         var scale = root.lossyScale.x;
@@ -49,15 +65,19 @@ internal sealed class PatternSlopeOverlay
         var previous = default(Point);
         var label = 0;
         _lines.Clear();
+        legs?.Clear();
         var first = stockDrawn ? slope.FinalTurnExit : 0;
-        for (var i = first; i < slope.Count; i++)
+        for (var i = first; i < slope.Remaining; i++)
         {
             var (point, text) = slope.Path[i];
             var local = start + axes * new Vector3(point.X, point.Y, point.Z);
             var current = new Point(local.x, local.y, local.z);
             if (i > first && RingProjection.TryClip(previous, current, view, out var enter, out var exit))
             {
-                _lines.AddLine(Project(Point.Lerp(previous, current, enter)), Project(Point.Lerp(previous, current, exit)), 0.6f, Line, 0.6f);
+                var from = Point.Lerp(previous, current, enter);
+                var to = Point.Lerp(previous, current, exit);
+                if (legs != null) legs.Add(Collimate(from), Collimate(to), thickness);
+                else _lines.AddLine(Project(from), Project(to), 0.6f, CanvasLine, 0.6f);
             }
 
             if (i == 0 && current.Z >= view.Near)
@@ -81,7 +101,15 @@ internal sealed class PatternSlopeOverlay
             }
             previous = current;
         }
+        for (; label < _labels.Length; label++)
+        {
+            if (_labels[label].enabled) _labels[label].enabled = false;
+        }
         _lines.Apply();
+        legs?.Apply();
+        legs?.SetActive(true);
+
+        Vector2 Collimate(Point p) => new Vector2(p.X, p.Y) * (collimation / p.Z);
 
         Vector2 Project(Point p) => new Vector2(p.X, p.Y) * (focal / (p.Z * scale));
     }
