@@ -131,17 +131,18 @@ internal static class PatternSlopePatch
         if (DrawPattern(___glideslopeLineRenderer, ___glideslopeLineThickness, out var usage))
         {
             DrawPhysical(__instance, SceneSingleton<CameraStateManager>.i.mainCamera, _aircraft!, usage);
+            ___glideslopeLineRenderer.enabled = false;
         }
         ModTimings.Stop(ModSection.RunwayOverlays, start);
     }
 
-    private static void Canvas(AirbaseOverlay __instance, Image ___glideslope, Image ___glideslopeAimPoint)
+    private static void Canvas(AirbaseOverlay __instance, Image ___glideslopeAimPoint)
     {
         if (PhysicalHud.Active) return;
         var start = ModTimings.Start();
         if (DrawPattern(null, 0f, out var usage))
         {
-            ___glideslope.enabled = ___glideslopeAimPoint.enabled = DrawCanvas(__instance, _aircraft!, usage);
+            ___glideslopeAimPoint.enabled = DrawCanvas(__instance, _aircraft!, usage);
         }
         ModTimings.Stop(ModSection.RunwayOverlays, start);
     }

@@ -34,6 +34,8 @@ internal static class PatternSlopeTests
         }
         var downwind = slope.Guide(new(4000, 0), -Vector2.UnitY);
         Expect(downwind is { } d && Math.Abs(d.End.Y + 4000 - TurnPath.RadiusMeters) < 0.01f, "aim line stops at the tangent");
+        var early = slope.Guide(new(5000, -4000), -Vector2.UnitX);
+        Expect(early is { } e && Math.Abs(e.Aim.X - 4000 + TurnPath.RadiusMeters) < 0.01f, "the aim circle stays on the line before the leg starts");
         var handoff = slope.Path[slope.FinalTurnExit].Point;
         Expect(Math.Abs(handoff.X) < 0.01f && Math.Abs(handoff.Z + 4000 - TurnPath.RadiusMeters) < 0.01f, "stock final begins at the exit tangent");
         Expect(slope.Path.Skip(slope.FinalTurnExit).Count(p => p.Label != null) == 3, "all turn labels stay before the hand-off");

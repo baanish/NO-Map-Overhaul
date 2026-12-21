@@ -110,8 +110,8 @@ internal sealed class PatternSlope
     {
         var leg = LegAt(at, forward);
         if (leg < 0) return null;
-        var (end, direction, _, remaining) = _legs[leg];
-        var aimBack = Vector2.Dot(end - at, direction) * 0.75f;
+        var (end, direction, length, remaining) = _legs[leg];
+        var aimBack = Math.Min(Vector2.Dot(end - at, direction) * 0.75f, length);
         return (end, Height(remaining), end - direction * aimBack, Height(remaining + aimBack));
     }
 
