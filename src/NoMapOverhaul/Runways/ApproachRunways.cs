@@ -72,13 +72,20 @@ internal sealed class ApproachRunways : IRunwayTarget
     /// </summary>
     public Dictionary<uint, (Airbase.Runway.RunwayUsage Usage, bool OffNorm, RunwayPick Pick)> PilotPicks { get; } = new();
 
+    /// <summary>
+    /// Meters from the selected threshold up to the aircraft, less its spawn offset as the game's own glide slope does.
+    /// Read each time, since a carrier's deck moves.
+    /// </summary>
+    public static float HeightAboveRunway(Aircraft aircraft, Airbase.Runway.RunwayUsage usage) =>
+        aircraft.transform.position.y - aircraft.definition.spawnOffset.y - usage.GetStart().position.y;
+
     public static float? GlideDeviation(Aircraft aircraft, Airbase.Runway.RunwayUsage usage, FlatVector[]? circuit)
     {
         var at = aircraft.GlobalPosition();
         var touchdown = usage.GetTouchdownPoint();
         var landing = usage.GetDirection();
         return GlidePath.Deviation(new FlatVector(at.x, at.z), aircraft.transform.eulerAngles.y, aircraft.radarAlt,
-            new FlatVector(touchdown.x, touchdown.z), new FlatVector(landing.x, landing.z), circuit);
+            HeightAboveRunway(aircraft, usage), new FlatVector(touchdown.x, touchdown.z), new FlatVector(landing.x, landing.z), circuit);
     }
 
     public bool IsInUse(ApproachChoice end)
