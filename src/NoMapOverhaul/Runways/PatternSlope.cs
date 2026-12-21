@@ -95,7 +95,8 @@ internal sealed class PatternSlope
         {
             Remaining = _turnExits[leg] + 1;
             var turnEnd = leg > 0 ? _turnExits[leg - 1] : Count;
-            while (Remaining < turnEnd && Vector2.Dot(new Vector2(Path[Remaining].Point.X, Path[Remaining].Point.Z) - at, forward) > 0f) Remaining++;
+            var turning = Vector2.Dot(forward, _legs[leg].Direction) < 0.98f;
+            while (turning && Remaining < turnEnd && Vector2.Dot(new Vector2(Path[Remaining].Point.X, Path[Remaining].Point.Z) - at, forward) > 0f) Remaining++;
         }
         else if (Vector2.Dot(_legs[2].End - at, _legs[2].Direction) <= 0f) Remaining = Count;
     }

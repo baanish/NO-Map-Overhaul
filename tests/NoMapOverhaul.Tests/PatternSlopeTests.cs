@@ -54,6 +54,8 @@ internal static class PatternSlopeTests
         Expect(Vector2.Distance(new(last.X, last.Z), new(3744, -3744)) < 130f, "the rest of the turn onto base stays");
         slope.DropFlownLegs(new(2000, -4000), -Vector2.UnitX);
         ExpectAhead("on base", "FINAL 830 ft");
+        slope.DropFlownLegs(new(0, -4500), Vector2.UnitY);
+        ExpectAhead("straight in, before the turn onto final");
         slope.DropFlownLegs(new(0, -2000), Vector2.UnitY);
         ExpectAhead("on final");
         Expect(slope.Remaining == slope.FinalTurnExit + 1, "only the straight final is left");
