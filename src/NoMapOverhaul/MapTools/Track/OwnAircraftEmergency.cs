@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.ExceptionServices;
 
 namespace NoMapOverhaul.MapTools.Track;
 
@@ -40,12 +41,30 @@ internal sealed class OwnAircraftEmergency
 
     public void Reset() => Watch(null);
 
+    /// <summary>
+    /// Each unhook runs on its own, and a failure is thrown only once the new aircraft is watched: another mod can leave an
+    /// engine's event unable to remove a handler, and stopping there would keep the broken engine watched and fail again on
+    /// every later read.
+    /// </summary>
     private void Watch(Aircraft? aircraft)
     {
+        Exception? unhookFailure = null;
+        void Unhook(Action unhook)
+        {
+            try
+            {
+                unhook();
+            }
+            catch (Exception exception)
+            {
+                unhookFailure ??= exception;
+            }
+        }
+
         foreach (var (engine, damaged, failed) in _watched)
         {
-            engine.OnEngineDamage -= damaged;
-            engine.OnEngineDisable -= failed;
+            Unhook(() => engine.OnEngineDamage -= damaged);
+            Unhook(() => engine.OnEngineDisable -= failed);
         }
 
         _watched.Clear();
@@ -70,6 +89,11 @@ internal sealed class OwnAircraftEmergency
             engine.OnEngineDamage += damaged;
             engine.OnEngineDisable += failed;
             _watched.Add((engine, damaged, failed));
+        }
+
+        if (unhookFailure != null)
+        {
+            ExceptionDispatchInfo.Capture(unhookFailure).Throw();
         }
     }
 }
