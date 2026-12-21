@@ -41,6 +41,15 @@ internal sealed class OwnAircraftEmergency
 
     public void Reset() => Watch(null);
 
+    /// <summary>A handler left on an engine that couldn't be unhooked still fires, so it counts only while its aircraft is the one watched.</summary>
+    private void Count(HashSet<IEngine> engines, Aircraft aircraft, IEngine engine)
+    {
+        if (ReferenceEquals(aircraft, _aircraft))
+        {
+            engines.Add(engine);
+        }
+    }
+
     /// <summary>
     /// Each unhook runs on its own, and a failure is thrown only once the new aircraft is watched: another mod can leave an
     /// engine's event unable to remove a handler, and stopping there would keep the broken engine watched and fail again on
@@ -84,8 +93,8 @@ internal sealed class OwnAircraftEmergency
                 continue;
             }
 
-            Action damaged = () => _damaged.Add(engine);
-            Action failed = () => _failed.Add(engine);
+            Action damaged = () => Count(_damaged, aircraft, engine);
+            Action failed = () => Count(_failed, aircraft, engine);
             engine.OnEngineDamage += damaged;
             engine.OnEngineDisable += failed;
             _watched.Add((engine, damaged, failed));

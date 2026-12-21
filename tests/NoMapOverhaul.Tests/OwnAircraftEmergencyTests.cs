@@ -65,6 +65,9 @@ internal static class OwnAircraftEmergencyTests
         Expect(threw, "the broken unhook is reported");
         Expect(healthy.Handlers == 0 && broken.Handlers == 1, "every other handler is unhooked");
 
+        broken.Damage();
+        Expect(emergency.Read(second) == Emergency.None, "the old engine's handler left behind doesn't count on the new aircraft");
+
         next.Damage();
         Expect(emergency.Read(second) == Emergency.PanPan, "the next read watches the new aircraft's engine");
         Expect(emergency.Read(second) == Emergency.PanPan, "and stays read without failing again");
