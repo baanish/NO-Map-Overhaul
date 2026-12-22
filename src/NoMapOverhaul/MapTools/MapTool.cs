@@ -222,7 +222,8 @@ public abstract class MapTool
     /// Every frame, whichever tool is active and whether the map is open or not: advance live state, such as a route
     /// passing a waypoint, and request this frame's 3D labels. No allocations here.
     /// </summary>
-    public virtual void OnFrame(IWorldLabels labels)
+    /// <param name="labels">Null while the player has the drawings in the 3D view hidden: skip the work only they need.</param>
+    public virtual void OnFrame(IWorldLabels? labels)
     {
     }
 }

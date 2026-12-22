@@ -36,6 +36,12 @@ The keys don't act while you type a note, chat, or type in one of the game's tex
 
 With a friendly unit selected, right click gives it a move order as usual, and the tools leave that click alone.
 
+## Hiding drawings in the 3D view
+
+With the full map closed, press `J` to hide every map drawing in the 3D view: circles, notes, bearing labels, waypoint labels and track blocks, yours and your teammates'. Press it again to bring them back. The full map and minimap keep showing them, a route still moves on as you fly it, and the runway callout and landing pattern stay. A new mission starts with drawings shown.
+
+The key is in the game's own control settings, not F1: look for **Map Overhaul: Toggle 3D Drawings** under Gameplay to rebind or clear it, or to put it on a joystick button. If you already use `J` for something else, that stays as it is and this control starts with no key.
+
 ## The menu
 
 ![The tools menu left of the map with Bearing/range picked: the band naming the channel alpha, the tool cells, the colours, the hint and the sharing rows](images/tools-menu.jpg)

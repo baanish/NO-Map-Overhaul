@@ -164,7 +164,7 @@ public sealed class RunwayTool : MapTool
     public override void OnMissionStart() => _target.Target(null);
 
     /// <summary>Finds the end under the cursor every frame, since a carrier moves under a still cursor.</summary>
-    public override void OnFrame(IWorldLabels labels)
+    public override void OnFrame(IWorldLabels? labels)
     {
         var hovered = _cursor is { } cursor ? EndAt(cursor) : null;
         if (!Nullable.Equals(hovered, _hovered))

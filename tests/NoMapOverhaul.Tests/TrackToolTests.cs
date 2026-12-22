@@ -55,6 +55,7 @@ internal static class TrackToolTests
         ("the block shows under the aircraft in the 3D view unless turned off", BlockInHud),
         ("the 3D block leaves out what formation info shows only on that aircraft, and the map block stays whole", HudBlockBesideFormation),
         ("a teammate's track gets its block from this player's game, and hides while the aircraft can't be read", ReceivedTrackUsesOwnGame),
+        ("tracks still refresh for the maps while the 3D view's drawings are hidden", RefreshesWhileHiddenInWorld),
         ("a shared track carries the aircraft's id and colour only", SharedTrackCarriesIdOnly),
         ("one block per aircraft: your own track first, then the first teammate's", OneBlockPerAircraft),
         ("a block filling in or hiding marks the track for a redraw, and an unchanged block doesn't", BlockChangeRedraws),
@@ -550,6 +551,19 @@ internal static class TrackToolTests
         received.Draw(canvas);
         Expect(received.Text.Length == 0 && canvas.Rings.Count == 0 && canvas.Labels.Count == 0, "expected an unreadable aircraft's track hidden");
         Expect(new TrackMark(new MapPoint(Vector2.Zero, Tanker), Cyan) is var fresh && Draws(fresh) == 0, "expected nothing drawn before the first block");
+    }
+
+    private static void RefreshesWhileHiddenInWorld()
+    {
+        var (tool, source, context) = Setup();
+        tool.OnClick(OnUnit(Viper));
+        var received = new TrackMark(new MapPoint(Vector2.Zero, Tanker), Cyan);
+        source.Climb(Viper, 300f);
+        source.Time = 11f;
+        tool.OnFrame(null);
+        tool.FollowReceived(received, null);
+        Expect(Marks(context)[0].Text.Contains("13.4k ft ^", StringComparison.Ordinal), $"expected the block refreshed, got {Marks(context)[0].Text}");
+        Expect(received.Text.Length > 0, "expected a teammate's track to get its block");
     }
 
     private static void SharedTrackCarriesIdOnly()

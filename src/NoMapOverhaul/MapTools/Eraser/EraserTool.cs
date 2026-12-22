@@ -69,7 +69,7 @@ public sealed class EraserTool : MapTool
     /// still cursor, and the highlight must show what a click would take. Redraws the highlight only when that's a
     /// different shape, since a long pen stroke is costly to redraw.
     /// </summary>
-    public override void OnFrame(IWorldLabels labels)
+    public override void OnFrame(IWorldLabels? labels)
     {
         if (_cursor is not { } cursor)
         {

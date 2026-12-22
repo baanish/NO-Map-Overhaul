@@ -57,7 +57,7 @@ public sealed class RecolorTool : MapTool
     /// cursor. Redraws the preview only when that's a different drawing, or the colour changed some way other than the
     /// menu's swatches, such as in F1, which would otherwise leave it showing a colour a click no longer applies.
     /// </summary>
-    public override void OnFrame(IWorldLabels labels)
+    public override void OnFrame(IWorldLabels? labels)
     {
         if (_cursor is not { } cursor)
         {

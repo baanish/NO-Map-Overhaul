@@ -154,7 +154,7 @@ public sealed class TrackTool : MapTool
     /// what decides that and where the aircraft is drawn; the block's telemetry is read on the frames that rebuild it.
     /// No allocations unless a block is rebuilt.
     /// </summary>
-    public override void OnFrame(IWorldLabels labels)
+    public override void OnFrame(IWorldLabels? labels)
     {
         _shown.Clear();
         var now = _source.Time;
@@ -179,7 +179,7 @@ public sealed class TrackTool : MapTool
     /// while the aircraft can't be read here, or while another track already shows a block on the aircraft; the
     /// owner's game forgets it once the aircraft is gone.
     /// </summary>
-    public void FollowReceived(TrackMark mark, IWorldLabels labels)
+    public void FollowReceived(TrackMark mark, IWorldLabels? labels)
     {
         var shown = mark.Text.Length > 0;
         if (_shown.Contains(mark.At.UnitId) || !Follow(mark, labels, _source.Time))
@@ -207,7 +207,7 @@ public sealed class TrackTool : MapTool
     /// Adds the block to the aircraft for this frame, rebuilt when its refresh is due. False while the aircraft can't
     /// be tracked here, which leaves the caller to forget this player's track or hide a teammate's.
     /// </summary>
-    private bool Follow(TrackMark mark, IWorldLabels labels, float now)
+    private bool Follow(TrackMark mark, IWorldLabels? labels, float now)
     {
         var unitId = mark.At.UnitId;
         var due = MathF.Floor(now / RefreshSeconds) != MathF.Floor(mark.RefreshedAt / RefreshSeconds) || now < mark.RefreshedAt ||
@@ -229,7 +229,7 @@ public sealed class TrackTool : MapTool
             Refresh(mark, reading, now);
         }
 
-        if (_source.ShowInHud)
+        if (labels != null && _source.ShowInHud)
         {
             mark.AddWorldLabel(Context, labels, _source.FormationUnitId == unitId);
         }
