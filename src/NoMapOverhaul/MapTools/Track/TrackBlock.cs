@@ -64,7 +64,7 @@ public readonly struct RunwayEnd
     public bool OffNorm { get; }
 
     /// <summary>
-    /// In ATC mode, radar altitude minus the target height above ground in meters on the circuit or final; null otherwise.
+    /// In ATC mode, meters above the glide path on the circuit or final; null otherwise.
     /// </summary>
     public float? GlideDeviation { get; }
 }

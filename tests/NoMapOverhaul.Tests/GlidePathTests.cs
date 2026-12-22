@@ -20,7 +20,8 @@ internal static class GlidePathTests
         ("the scale's caret reaches the end at 100 m off the path and its label reads to 10 ft or 5 m with a sign", ScalePinned),
         ("the pattern's height is the glide path unfolded back along the legs, capped at 1500 ft or the path's height at the final turn", PatternHeightPinned),
         ("the circuit reads the path by place and heading, handing over halfway through the base turn", PatternDeviationPinned),
-        ("pilot and controller read radar height on the circuit and on final over changing ground", RadarHeightPinned),
+        ("pilot and controller read height above the runway on the circuit and on final", RunwayHeightPinned),
+        ("the same position reads the same over high and low ground, for a runway well above sea level", GroundIgnoredPinned),
     };
 
     private static bool OnFinal(Vector2 at, float heading = 0f, float height = 300f) => GlidePath.OnFinal(at, heading, height, Vector2.Zero, North);
@@ -45,18 +46,40 @@ internal static class GlidePathTests
             "expected a landing direction of any length, here eastbound, to work");
     }
 
-    private static void RadarHeightPinned()
+    private static void RunwayHeightPinned()
     {
         var corners = new Vector2[ApproachPattern.CornerCount];
         ApproachPattern.Corners(Vector2.Zero, North * 2500f, true, 4630f, 926f, 463f, 0f, corners);
-        var downwind = GlidePath.Deviation(new Vector2(-4630f, 0f), 180f, 487.68f, Vector2.Zero, North, corners)!.Value;
-        ExpectText(GlidePath.PilotLabel(487.68f, downwind, DistanceUnit.NauticalMiles), "PATH 1500ft AGL\n+100ft");
+        var downwind = GlidePath.Deviation(new Vector2(-4630f, 0f), 180f, 487.68f, 487.68f, Vector2.Zero, North, corners)!.Value;
+        ExpectText(GlidePath.PilotLabel(487.68f, downwind, DistanceUnit.NauticalMiles), "PATH 1500ft above RWY\n+100ft");
         var final = new Vector2(0f, -3000f);
-        var high = GlidePath.Deviation(final, 0f, 205f, Vector2.Zero, North, corners)!.Value;
-        var low = GlidePath.Deviation(final, 0f, 155f, Vector2.Zero, North, null)!.Value;
-        ExpectText(GlidePath.PilotLabel(205f, high, DistanceUnit.Kilometres), "PATH 180m AGL\n+25m");
-        ExpectText(GlidePath.PilotLabel(155f, low, DistanceUnit.Kilometres), "PATH 180m AGL\n-25m");
+        var high = GlidePath.Deviation(final, 0f, 205f, 205f, Vector2.Zero, North, corners)!.Value;
+        var low = GlidePath.Deviation(final, 0f, 155f, 155f, Vector2.Zero, North, null)!.Value;
+        ExpectText(GlidePath.PilotLabel(205f, high, DistanceUnit.Kilometres), "PATH 180m above RWY\n+25m");
+        ExpectText(GlidePath.PilotLabel(155f, low, DistanceUnit.Kilometres), "PATH 180m above RWY\n-25m");
         ExpectNear(GlidePath.Scale(low, DistanceUnit.Kilometres).Caret, -0.25f, "the controller's low reading");
+    }
+
+    /// <summary>A runway 800 m above sea level, flown over a 250 m hill and a 300 m deep valley beside it.</summary>
+    private static void GroundIgnoredPinned()
+    {
+        const float runway = 800f;
+        var corners = new Vector2[ApproachPattern.CornerCount];
+        ApproachPattern.Corners(Vector2.Zero, North * 2500f, true, 4630f, 926f, 463f, 0f, corners);
+        foreach (var ground in new[] { runway - 300f, runway, runway + 250f })
+        {
+            float? Read(Vector2 at, float heading, float altitude) =>
+                GlidePath.Deviation(at, heading, altitude - ground, altitude - runway, Vector2.Zero, North, corners);
+
+            ExpectNear(Read(new Vector2(-4630f, 0f), 180f, 1300f)!.Value, 42.8f, $"downwind over ground at {ground} m");
+            ExpectNear(Read(new Vector2(-2315f, -4630f), 90f, 1200f)!.Value, -16.7f, $"base over ground at {ground} m");
+            ExpectNear(Read(new Vector2(0f, -5000f), 0f, 1080f)!.Value, -20f, $"final over ground at {ground} m");
+        }
+
+        ExpectNear(GlidePath.Deviation(new Vector2(0f, -5000f), 0f, 100f, -50f, Vector2.Zero, North, corners)!.Value, -350f,
+            "airborne over a valley, below the runway");
+        Expect(GlidePath.Deviation(new Vector2(0f, -500f), 0f, 0f, 30f, Vector2.Zero, North, corners) is null,
+            "expected an aircraft on ground 30 m above the runway to read nothing");
     }
 
     private static void PatternHeightPinned()
@@ -76,7 +99,7 @@ internal static class GlidePathTests
     {
         var corners = new Vector2[ApproachPattern.CornerCount];
         ApproachPattern.Corners(Vector2.Zero, new Vector2(0f, 2500f), true, 4630f, 926f, 463f, stagger, corners);
-        return GlidePath.PatternDeviation(at, heading, height, new Vector2(0f, 300f), corners);
+        return GlidePath.PatternDeviation(at, heading, height, height, new Vector2(0f, 300f), corners);
     }
 
     private static void PatternDeviationPinned()
@@ -98,14 +121,14 @@ internal static class GlidePathTests
         ExpectText(Label(Pattern(new Vector2(463f, 1000f), 0f)), "-190ft");
         ExpectText(Label(Pattern(new Vector2(-2000f, 3426f), 270f)), "-190ft");
         Expect(Pattern(new Vector2(0f, 1000f), 0f) is null, "the runway itself is not upwind");
-        ExpectText(GlidePath.PilotLabel(600f, 25f, DistanceUnit.Kilometres), "PATH 575m AGL\n+25m");
-        ExpectText(GlidePath.PilotLabel(600f, -25f, DistanceUnit.NauticalMiles), "PATH 2050ft AGL\n-80ft");
+        ExpectText(GlidePath.PilotLabel(600f, 25f, DistanceUnit.Kilometres), "PATH 575m above RWY\n+25m");
+        ExpectText(GlidePath.PilotLabel(600f, -25f, DistanceUnit.NauticalMiles), "PATH 2050ft above RWY\n-80ft");
         Expect(Pattern(new Vector2(-4630f, 0f), 180f, height: 5f) is null, "expected an aircraft on the ground to read nothing");
         var tight = new Vector2[ApproachPattern.CornerCount];
         ApproachPattern.Corners(Vector2.Zero, new Vector2(0f, 2500f), true, 926f, 926f, 463f, 0f, tight);
         foreach (var heading in new[] { 134.99f, 135.01f })
         {
-            ExpectNear(GlidePath.PatternDeviation(new Vector2(-790f, -790f), heading, 200f, new Vector2(0f, 300f), tight)!.Value,
+            ExpectNear(GlidePath.PatternDeviation(new Vector2(-790f, -790f), heading, 200f, 200f, new Vector2(0f, 300f), tight)!.Value,
                 69.81f, "halfway around a tight base turn");
         }
     }

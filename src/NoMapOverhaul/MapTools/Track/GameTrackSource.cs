@@ -175,7 +175,7 @@ internal sealed class GameTrackSource : ITrackSource
     }
 
     /// <summary>
-    /// Radar height above or below the path for the circuit the controller's map draws and the final it leads to.
+    /// Height above or below the path for the circuit the controller's map draws and the final it leads to.
     /// </summary>
     private float? GlideDeviation(uint unitId, Airbase.Runway.RunwayUsage usage, RunwayPick pick)
     {
