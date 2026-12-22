@@ -131,6 +131,15 @@ On two PCs over Steam, in two sessions, both broadcast `alpha` on the same side.
 
 In single player, with **Show map tools** off at the start and turned on in flight, the menu is still built on the next full map, so the stall stays. In one run of each build, the worst frame was 38.5 ms for the mod and 52.7 ms in all on 0.7.6, and 36.3 and 50.4 ms with the menu built during load. The menu, a Bearing/range arrow and the Channels page worked and looked the same on both.
 
+## ATC tracks over the limit
+
+NO-Agentic-Framework ran these on 2026-12-21 on Nuclear Option 0.35 (game build 27560655), in single player at 1920x1080.
+
+- **Who gets a track.** With **Most tracks** at 8, twelve CI-22s flew near Sandrift Airbase and a KR-67 joined last, about 7 km out on final to 36. 0.7.6 tracked the first eight CI-22s and not the KR-67. With the change, the KR-67 was tracked, then three CI-22s lined up with Dustbowl Highway Strip's 34, then the four nearest to Sandrift.
+- **Crowded field.** With **Most tracks** at 32 and 50 or more aircraft in range, 32 tracks showed throughout. The log had no errors from the mod.
+
+Not checked in game: aircraft on the ground coming last, an aircraft keeping its place for 10 s after landing, and multiplayer.
+
 ## Shared waypoint routes
 
 NO-Agentic-Framework ran this on 2026-12-17 on Nuclear Option 0.35 (game build 27462665), in single player at 1920x1080. Sharing was on, broadcasting `alpha`, with no teammate. Waypoints went on two friendly trucks ahead. A plain click on the first made a personal route, and the status offered Shift+click. A Shift+click on the second shared the whole route: `Next: WP1 of 2. Shared with your channel.` With the map closed, the 3D labels read `WP1 4.9nm 350° 0:25` and `WP2 10nm 008° 0:55` at 689 kt. 4.9 nm at 689 kt is 25.6 s.
