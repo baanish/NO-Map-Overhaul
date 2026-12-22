@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.7.7 - 2026-12-22
+
+### Added
+
+- `J` hides every map drawing in the 3D view, yours and your teammates', and shows them again on the next press. The full map and minimap keep them, the runway callout and landing pattern stay, and a new mission starts with the drawings shown.
+- A **Map Overhaul** section in the game's controls menu lists all 23 map keys, where you can change or clear them.
+
+### Changed
+
+- The map keys are no longer settings in F1. Their defaults are the same. Keys you changed move to the controls menu once, on the first start. A combination of ordinary keys (such as `G + W`), a mouse button with a modifier and a joystick button can't move and go back to their defaults, and the log names each one.
+- Every waypoint route shares to the channel it's drawn on, like any other drawing. Shift+click no longer does anything special. A route started on Local stays on your map.
+- The cockpit landing pattern sits at the runway's height instead of following the ground under you. Its line matches the game's glide slope line, and legs disappear about two seconds after you join the next one.
+- The full map's **PATH** reading and the controller's glide scale measure height above the runway instead of above the ground. The label now reads `PATH 1500ft above RWY`.
+- With more aircraft in range than **Most tracks**, ATC mode tracks your side's aircraft on final first, then others in the air, then those on the ground.
+
+### Fixed
+
+- The circle's radius shows above the cursor while you place it, instead of on the ring where it could be off the map.
+- With the map tools on when a mission starts, the tools menu is built during loading instead of on the first full map, which shortens the stutter there. Turning **Show map tools** on during a mission still builds it on the next full map.
+- When another mod leaves an engine event that can't be unhooked, the map keeps drawing (#106).
+
 ## 0.7.6 - 2026-12-19
 
 ### Added

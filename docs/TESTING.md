@@ -100,6 +100,25 @@ Its seven offline cases cover owned, foreign, invalid, and terminal callbacks. I
 
 The suite doesn't start Unity or the game. It doesn't cover drawing, map scale, font borrowing, input handling, 3D label stacking, the perf test switching the mod and map, or game-version compatibility.
 
+## In-game checks for 0.7.7
+
+Every change in 0.7.7 ran together in one build on Nuclear Option 0.35 (game build 27560655). Single player ran at 1920x1080. The two rows marked "two games" ran two copies of the game on one PC with the loopback build, which shares without Steam.
+
+| Check | Result | What showed in game |
+| --- | --- | --- |
+| Keys in the controls menu | PASS | On a copy of a real player's saved controls, all 23 keys had their defaults and the game's 58 keyboard and mouse bindings didn't change, with the mod on, removed and put back. Keys changed in F1 moved over once. `G + W` and a joystick button went to their defaults, and the log named both. |
+| `J` hides the 3D drawings | PASS | A circle, notes, waypoint labels, a bearing label, a track block and a teammate's circle and note went and came back. The minimap kept them, and the runway callout and landing pattern stayed. A new mission showed them again. The teammate's drawings were put in locally. |
+| Shared waypoint routes, two games | PASS | Two plain clicks read `Next: WP1 of 2. Shared with your channel.`, and the route reached the teammate, whose 3D view labelled both waypoints and whose Waypoint tool flew it. A teammate on 0.7.6 flew it too. One on 0.7.5 saw it on the map only. |
+| Cockpit landing pattern | PASS | On a gear-down circuit to Sandrift 36, with the ground between 280 and 1,730 ft below the aircraft, the pattern's height above the runway and the map's **PATH** height agreed within 17 ft at all 264 readings. Downwind disappeared once the aircraft was on base. |
+| Glide readings | PASS | On final the map's difference and the game's own `GetGlideslopeError` agreed within 1 ft. |
+| Controller's glide scale, two games | PASS | The scale beside the pilot's track showed about the same difference on downwind and base, over the same high ground. |
+| ATC tracks over the limit | PASS | With **Most tracks** at 8 and thirteen aircraft in range, the KR-67 on final, which joined last, was tracked. |
+| Circle's radius while placing | PASS | It showed above the cursor and whole at the right, left and bottom edges, in the corner and past it, and below the cursor at the top edge. |
+| First full map | PASS | The tools menu, a drawing, the Channels page and the map after a restart worked, with **Show map tools** on from the start and turned on in flight. In three runs of each version on a slower PC than the one in [First full map of a mission](#first-full-map-of-a-mission), the first full map's worst frame averaged 65.1 ms, against 87.6 ms on 0.7.6. The mod's share fell from 55.0 to 19.8 ms. |
+| Engine event that can't be unhooked | PASS | With the fault injected, a new aircraft still read PAN PAN after engine damage, and the map kept drawing. |
+
+Not checked in game: 0.7.7 over Steam, carriers, the canvas HUD, a controller, and a display other than 1920x1080.
+
 ## In-game checks for 0.7.6
 
 | Check | Result | What showed in game |
