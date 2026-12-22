@@ -53,6 +53,9 @@ internal sealed class MapToolHost
     /// <summary>The Bearing/range key pressed twice puts the measurement's start on the player's aircraft.</summary>
     private readonly DoubleTap _bearingKeyTap = new();
     private readonly WorldLabelPool _worldLabels;
+
+    /// <summary>The player has hidden the drawings in the 3D view (<see cref="WorldDrawingsKey"/>). A new mission shows them again.</summary>
+    private bool _worldDrawingsHidden;
     private readonly CircleTool _circle;
     private readonly WaypointTool _waypoints;
     private readonly EraserTool _eraser;
@@ -433,6 +436,12 @@ internal sealed class MapToolHost
                 TakeChannelShortcut();
             }
 
+            if (WorldDrawingsKey.Pressed && KeysFree)
+            {
+                _worldDrawingsHidden = !_worldDrawingsHidden;
+                _worldLabels.Reset();
+            }
+
             _editingChannels = false;
             _pickingColor = false;
         }
@@ -494,7 +503,8 @@ internal sealed class MapToolHost
         ModTimings.Stop(ModSection.InputAndMenu, input);
         var world = ModTimings.Start();
         _context.UpdateCircleNames(_visibleReceived);
-        _worldLabels.Begin(hudStyle);
+        var worldLabels = _worldDrawingsHidden ? null : _worldLabels;
+        worldLabels?.Begin(hudStyle);
         if (_indexedReceivedVersion != _visibleReceivedVersion)
         {
             IndexVisibleReceived();
@@ -504,7 +514,7 @@ internal sealed class MapToolHost
         {
             if (tool != _circle)
             {
-                tool.OnFrame(_worldLabels);
+                tool.OnFrame(worldLabels);
             }
         }
 
@@ -512,19 +522,23 @@ internal sealed class MapToolHost
         {
             switch (_receivedDynamic[i])
             {
-                case BearingRangeShape bearing: bearing.AddWorldLabel(_context, _worldLabels); break;
-                case TextNote note: note.AddWorldLabel(_context, _worldLabels); break;
-                case TrackMark track: _track.FollowReceived(track, _worldLabels); break;
+                case BearingRangeShape bearing when worldLabels != null: bearing.AddWorldLabel(_context, worldLabels); break;
+                case TextNote note when worldLabels != null: note.AddWorldLabel(_context, worldLabels); break;
+                case TrackMark track: _track.FollowReceived(track, worldLabels); break;
             }
         }
 
-        _circle.OnFrame(_worldLabels);
-        foreach (var circle in _receivedCircles)
+        if (worldLabels != null)
         {
-            circle.AddWorldRing(_context, _worldLabels);
+            _circle.OnFrame(worldLabels);
+            foreach (var circle in _receivedCircles)
+            {
+                circle.AddWorldRing(_context, worldLabels);
+            }
+
+            worldLabels.End();
         }
 
-        _worldLabels.End();
         ModTimings.Stop(ModSection.WorldLabels, world);
         _layer.Render(map, _store, _tools, hudStyle, _menu.Areas, _menu.LayoutVersion,
             _visibleReceived, _visibleReceivedVersion);
@@ -892,6 +906,7 @@ internal sealed class MapToolHost
         if (newMission) _store.Reset();
         else _store.KeepLocal();
         if (newMission) _killedUnits.Clear();
+        if (newMission) _worldDrawingsHidden = false;
         Received.Clear();
         _context.ForgetUnits();
         if (newMission) foreach (var tool in _tools)

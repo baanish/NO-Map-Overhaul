@@ -159,7 +159,7 @@ public sealed class WaypointTool : MapTool
         canvas.Line(aircraft.Position, next, route.Color);
     }
 
-    public override void OnFrame(IWorldLabels labels)
+    public override void OnFrame(IWorldLabels? labels)
     {
         Refresh();
         if (_progress.Route is not { } route || !TryGetFlight(out var aircraft, out var forward, out var velocity, out var airborne))
@@ -171,6 +171,11 @@ public sealed class WaypointTool : MapTool
         {
             _progress.Advance(Context, aircraft, forward, _settings.MapToolWaypointReachKm.Value * 1000f,
                 _settings.MapToolWaypointPassedKm.Value * 1000f);
+        }
+
+        if (labels == null)
+        {
+            return;
         }
 
         var closing = false;

@@ -137,6 +137,7 @@ public sealed class Plugin : BaseUnityPlugin
         PatternSlopePatch.Apply(_settings, _approaches, _hudCallout);
         MapColourPatch.Apply(_settings, Logger);
         SupplyMapGlyphs.Apply(Logger);
+        WorldDrawingsKey.Apply(Logger);
         SupplyGlyphs.Build();
         RingShader.Load(Logger);
 
@@ -419,6 +420,7 @@ public sealed class Plugin : BaseUnityPlugin
         ShutdownStep(PatternSlopePatch.Remove);
         ShutdownStep(MapColourPatch.Remove);
         ShutdownStep(SupplyMapGlyphs.Remove);
+        ShutdownStep(WorldDrawingsKey.Remove);
         ShutdownStep(_mapOverlay.Reset);
         ShutdownStep(_hudCallout.Reset);
         ShutdownStep(_formationHover.Reset);

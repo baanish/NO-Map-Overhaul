@@ -154,8 +154,13 @@ public sealed class TextTool : MapTool
     /// Reads the store each frame, so a note undone or erased loses its 3D label at once. A note on a destroyed unit
     /// goes from the store before then (<see cref="UnitDeath"/>).
     /// </summary>
-    public override void OnFrame(IWorldLabels labels)
+    public override void OnFrame(IWorldLabels? labels)
     {
+        if (labels == null)
+        {
+            return;
+        }
+
         var shapes = Context.Shapes.Shapes;
         for (var i = 0; i < shapes.Count; i++)
         {

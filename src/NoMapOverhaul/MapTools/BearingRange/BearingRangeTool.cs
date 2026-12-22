@@ -126,8 +126,13 @@ public sealed class BearingRangeTool : MapTool
         BearingRangeShape.DrawMeasurement(canvas, _previewLabel, from, to, hover.IsAnchored, !startFound || !hoverFound, Context.Color);
     }
 
-    public override void OnFrame(IWorldLabels labels)
+    public override void OnFrame(IWorldLabels? labels)
     {
+        if (labels == null)
+        {
+            return;
+        }
+
         var shapes = Context.Shapes.Shapes;
         for (var i = 0; i < shapes.Count; i++)
         {

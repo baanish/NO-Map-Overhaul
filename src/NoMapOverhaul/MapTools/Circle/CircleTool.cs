@@ -193,8 +193,13 @@ public sealed class CircleTool : MapTool
         canvas.Label(LabelAnchor.Cursor(_edge), label, Context.Color);
     }
 
-    public override void OnFrame(IWorldLabels labels)
+    public override void OnFrame(IWorldLabels? labels)
     {
+        if (labels == null)
+        {
+            return;
+        }
+
         var shapes = Context.Shapes.Shapes;
         for (var i = shapes.Count - 1; i >= 0; i--)
         {
