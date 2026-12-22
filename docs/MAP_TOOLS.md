@@ -54,7 +54,7 @@ You fly one route at a time. Skip and Restart act on it, and new waypoints go on
 
 Click the map to add a waypoint to the end of your route. Waypoints are numbered in order and joined by one line. Click on or beside a unit's icon to put the waypoint on that unit, and it moves with the unit.
 
-A route you click stays on your map. Shift+click a waypoint to share the whole route with its channel instead: every teammate on that channel who has no route of their own flies it as theirs, with the same 3D labels, line, Skip, and Restart (see [sharing](SHARING_GUIDE.md#shared-routes)). Once shared, a route stays shared until you erase it. Undo takes the Shift+click back like any waypoint.
+A route shares to the channel it's drawn on, like any drawing: every teammate on that channel who has no route of their own flies it as theirs, with the same 3D labels, line, Skip, and Restart (see [sharing](SHARING_GUIDE.md#shared-routes)). With Draw to set to Local, the route stays on your map. To keep a route between a few pilots, draw it on a channel only they use.
 
 ![A seven-waypoint route with numbered markers, and a line from the aircraft to the next waypoint](images/waypoint-route.jpg)
 

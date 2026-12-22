@@ -32,7 +32,7 @@ On the full map, click **Tools** or press `H` to open a menu of planning tools b
 2. **Circle** draws a range ring on the map and in the 3D view. Snap to the outer edge of a unit's range ring, or double-tap Circle and click the unit to mark its red weapon ring. The largest circle on each unit shows its name on the rim.
 3. **Text** places a note, in size S, M, L or XL. Put it on a contact to tag it, and the tag follows the contact.
 4. **Pen** draws freehand lines, or straight lines with Shift held.
-5. **Waypoint** builds a numbered route, with the next two waypoints labelled in the 3D view with distance, bearing and time to go. Shift+click shares the route, and teammates fly it as their own.
+5. **Waypoint** builds a numbered route, with the next two waypoints labelled in the 3D view with distance, bearing and time to go. The route shares to its channel, and teammates fly it as their own.
 6. **Eraser** deletes a drawing.
 7. **Recolour** gives one of your drawings the colour you've picked.
 8. **Track** puts an ATC data block on an aircraft: type, callsign and name, altitude and climb trend, speed, heading, the map grid square it's in, and `MAYDAY`, `PAN PAN` or `MIN FUEL` when the pilot's own game reports one. Tracks share with your teammates and show in the 3D view.
