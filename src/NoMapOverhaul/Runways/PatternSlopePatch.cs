@@ -57,7 +57,6 @@ internal static class PatternSlopePatch
         _runways.TargetChanged -= OnTarget;
         ClearTarget();
         Overlay.Reset();
-        _slope = null;
         _builtFor = default;
         Harmony.UnpatchSelf();
         _patched = false;
@@ -77,6 +76,7 @@ internal static class PatternSlopePatch
         _aircraft = null;
         _selected = default;
         _start = _finish = null!;
+        _slope = null;
         _stockDrawn = false;
     }
 
@@ -104,6 +104,8 @@ internal static class PatternSlopePatch
                 postfix: new HarmonyMethod(typeof(PatternSlopePatch), nameof(Physical)));
             Harmony.Patch(AccessTools.Method(typeof(AirbaseOverlay), "LateUpdate"),
                 postfix: new HarmonyMethod(typeof(PatternSlopePatch), nameof(Canvas)));
+            Harmony.Patch(AccessTools.Method(typeof(PhysicalAirbaseOverlay), "UpdateNearestAirbase"),
+                postfix: new HarmonyMethod(typeof(PatternSlopePatch), nameof(DropFlownLegs)));
         }
         else
         {
@@ -113,29 +115,39 @@ internal static class PatternSlopePatch
         _patched = enabled;
     }
 
-    private static void Physical(PhysicalAirbaseOverlay __instance)
+    /// <summary>Runs with the game's own search for the nearest airbase, every 2 s, and once when the pattern is built.</summary>
+    private static void DropFlownLegs()
+    {
+        if (_slope == null || _aircraft == null || _start == null || _finish == null) return;
+        var origin = _start.position;
+        var inverse = Quaternion.Inverse(Heading(origin, _finish.position));
+        _slope.DropFlownLegs(Ground(inverse * (_aircraft.transform.position - origin)), Ground(inverse * _aircraft.transform.forward));
+    }
+
+    private static void Physical(PhysicalAirbaseOverlay __instance, MeshRenderer ___glideslopeLineRenderer, float ___glideslopeLineThickness)
     {
         if (!PhysicalHud.Active) return;
         var start = ModTimings.Start();
-        if (DrawPattern(out var usage))
+        if (DrawPattern(___glideslopeLineRenderer, ___glideslopeLineThickness, out var usage))
         {
             DrawPhysical(__instance, SceneSingleton<CameraStateManager>.i.mainCamera, _aircraft!, usage);
+            ___glideslopeLineRenderer.enabled = false;
         }
         ModTimings.Stop(ModSection.RunwayOverlays, start);
     }
 
-    private static void Canvas(AirbaseOverlay __instance, Image ___glideslope, Image ___glideslopeAimPoint)
+    private static void Canvas(AirbaseOverlay __instance, Image ___glideslopeAimPoint)
     {
         if (PhysicalHud.Active) return;
         var start = ModTimings.Start();
-        if (DrawPattern(out var usage))
+        if (DrawPattern(null, 0f, out var usage))
         {
-            ___glideslope.enabled = ___glideslopeAimPoint.enabled = DrawCanvas(__instance, _aircraft!, usage);
+            ___glideslopeAimPoint.enabled = DrawCanvas(__instance, _aircraft!, usage);
         }
         ModTimings.Stop(ModSection.RunwayOverlays, start);
     }
 
-    private static bool DrawPattern(out Usage usage)
+    private static bool DrawPattern(MeshRenderer? stockLine, float thickness, out Usage usage)
     {
         usage = _selected;
         var stockDrawn = _stockDrawn;
@@ -170,22 +182,22 @@ internal static class PatternSlopePatch
             var touchdown = Vector3.Distance(origin, usage.GetTouchdownPoint().ToLocalPosition());
             _slope = new PatternSlope(Corners, Flat.UnitY * touchdown, size.Offset, metric, size.TurnRadius);
             _builtFor = key;
+            DropFlownLegs();
         }
 
-        var direction = end - origin;
-        origin.y = position.y - aircraft.radarAlt;
-        direction.y = 0f;
-        var rotation = Quaternion.LookRotation(direction);
-        Overlay.Draw(_slope, origin, rotation, view.mainCamera, _callout.HudStyle, stockDrawn);
+        var rotation = Heading(origin, end);
+        Overlay.Draw(_slope, origin, rotation, view.mainCamera, _callout.HudStyle, stockDrawn, stockLine, thickness);
         if (!_gearDown || stockDrawn) return false;
         var inverse = Quaternion.Inverse(rotation);
-        var guide = _slope.Guide(Ground(inverse * (position - origin)), Ground(inverse * aircraft.transform.forward), aircraft.radarAlt);
+        var guide = _slope.Guide(Ground(inverse * (position - origin)), Ground(inverse * aircraft.transform.forward));
         if (guide is not { } line) return false;
-        origin.y = position.y;
         _end = (origin + rotation * new Vector3(line.End.X, line.EndHeight, line.End.Y)).ToGlobalPosition();
         _aim = origin + rotation * new Vector3(line.Aim.X, line.AimHeight, line.Aim.Y);
         return true;
     }
+
+    private static Quaternion Heading(Vector3 origin, Vector3 end) =>
+        Quaternion.LookRotation(new Vector3(end.x - origin.x, 0f, end.z - origin.z));
 
     private static Flat Ground(Vector3 point) => new(point.x, point.z);
 

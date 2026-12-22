@@ -15,7 +15,12 @@ internal sealed class PatternSlope
     public readonly (Vector3 Point, string? Label)[] Path = new (Vector3, string?)[2 + 3 * TurnPath.MaxPoints(90)];
     public int Count { get; }
 
-    public int FinalTurnExit { get; }
+    private readonly int[] _turnExits = new int[3];
+
+    public int FinalTurnExit => _turnExits[2];
+
+    /// <summary>How much of <see cref="Path"/> is still ahead: it ends where the leg being flown starts, or abeam the aircraft in the turn onto it.</summary>
+    public int Remaining { get; private set; }
 
     public readonly struct GearUpRange
     {
@@ -71,32 +76,58 @@ internal sealed class PatternSlope
                     bend.Y = _level;
                     Path[Count++] = (bend, null);
                 }
-                if (leg == 2 && i == last) FinalTurnExit = Count;
+                if (i == last) _turnExits[leg] = Count;
                 Path[Count++] = (point, i == last / 2 ? label : null);
                 previous = distance;
             }
         }
+        Remaining = Count;
+    }
+
+    /// <summary>
+    /// Drops the legs before the one being flown and, partway round the turn onto it, the part behind. Between legs the last answer stands, and a pilot past touchdown gets
+    /// the whole pattern back for another circuit.
+    /// </summary>
+    public void DropFlownLegs(Vector2 at, Vector2 forward)
+    {
+        var leg = LegAt(at, forward);
+        if (leg >= 0)
+        {
+            Remaining = _turnExits[leg] + 1;
+            var turnEnd = leg > 0 ? _turnExits[leg - 1] : Count;
+            var turning = Vector2.Dot(forward, _legs[leg].Direction) < 0.98f;
+            while (turning && Remaining < turnEnd && Vector2.Dot(new Vector2(Path[Remaining].Point.X, Path[Remaining].Point.Z) - at, forward) > 0f) Remaining++;
+        }
+        else if (Vector2.Dot(_legs[2].End - at, _legs[2].Direction) <= 0f) Remaining = Count;
     }
 
     private static Vector3 Point(Vector2 ground, float height) => new(ground.X, height, ground.Y);
 
     private float Height(float remaining) => Math.Min(_level, remaining * Grade);
 
-    public (Vector2 End, float EndHeight, Vector2 Aim, float AimHeight)? Guide(Vector2 at, Vector2 forward, float radarHeight)
+    /// <summary>Where to aim along the leg being flown and where it ends, with heights above the runway.</summary>
+    public (Vector2 End, float EndHeight, Vector2 Aim, float AimHeight)? Guide(Vector2 at, Vector2 forward)
+    {
+        var leg = LegAt(at, forward);
+        if (leg < 0) return null;
+        var (end, direction, length, remaining) = _legs[leg];
+        var aimBack = Math.Min(Vector2.Dot(end - at, direction) * 0.75f, length);
+        return (end, Height(remaining), end - direction * aimBack, Height(remaining + aimBack));
+    }
+
+    private int LegAt(Vector2 at, Vector2 forward)
     {
         for (var i = _legs.Length - 1; i >= 0; i--)
         {
-            var (end, direction, length, remaining) = _legs[i];
+            var (end, direction, length, _) = _legs[i];
             var toEnd = Vector2.Dot(end - at, direction);
             var across = end - at - direction * toEnd;
             if (toEnd > 0f && toEnd <= length + _halfWidth &&
                 across.LengthSquared() <= _halfWidth * _halfWidth && Vector2.Dot(forward, direction) > 0.7f)
             {
-                var aimBack = toEnd * 0.75f;
-                return (end, Height(remaining) - radarHeight,
-                    end - direction * aimBack, Height(remaining + aimBack) - radarHeight);
+                return i;
             }
         }
-        return null;
+        return -1;
     }
 }

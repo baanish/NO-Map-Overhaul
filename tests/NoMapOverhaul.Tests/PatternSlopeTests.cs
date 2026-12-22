@@ -8,12 +8,13 @@ internal static class PatternSlopeTests
 {
     public static readonly (string Name, Action Test)[] All =
     {
-        ("the cockpit guide aims at each turn then touchdown, relative to radar height", Heights),
+        ("the cockpit guide aims at each turn then touchdown, at heights above the runway", Heights),
         ("the cockpit guide follows a flipped and delayed base but ignores departures and distant flights", Circuit),
         ("the full cockpit pattern marks the turn heights and starts down exactly where the six percent path meets level flight", TurnHeights),
         ("gear-up range is measured from the nearest point on the runway", GearUpRange),
         ("the gear-up slider sets the range in nautical miles", GearUpRangeSetting),
         ("the cockpit follows the map's arcs and marks the target halfway through each turn", Turns),
+        ("legs already flown drop off the cockpit pattern and come back past touchdown", FlownLegs),
     };
 
     private static void Turns()
@@ -31,11 +32,40 @@ internal static class PatternSlopeTests
             var turn = slope.Path.Single(p => p.Label == labels[i - 2]).Point;
             Expect(Vector2.Distance(new(turn.X, turn.Z), arc[count / 2]) < 0.01f, "map turn midpoint");
         }
-        var downwind = slope.Guide(new(4000, 0), -Vector2.UnitY, 500);
+        var downwind = slope.Guide(new(4000, 0), -Vector2.UnitY);
         Expect(downwind is { } d && Math.Abs(d.End.Y + 4000 - TurnPath.RadiusMeters) < 0.01f, "aim line stops at the tangent");
+        var early = slope.Guide(new(5000, -4000), -Vector2.UnitX);
+        Expect(early is { } e && Math.Abs(e.Aim.X - 4000 + TurnPath.RadiusMeters) < 0.01f, "the aim circle stays on the line before the leg starts");
         var handoff = slope.Path[slope.FinalTurnExit].Point;
         Expect(Math.Abs(handoff.X) < 0.01f && Math.Abs(handoff.Z + 4000 - TurnPath.RadiusMeters) < 0.01f, "stock final begins at the exit tangent");
         Expect(slope.Path.Skip(slope.FinalTurnExit).Count(p => p.Label != null) == 3, "all turn labels stay before the hand-off");
+    }
+
+    private static void FlownLegs()
+    {
+        var corners = new Vector2[6];
+        ApproachPattern.Corners(Vector2.Zero, new(0, 2000), false, 4000, 500, 0, 0, corners);
+        var slope = new PatternSlope(corners, new(0, 200), 4000, false, TurnPath.RadiusMeters);
+        ExpectAhead("before joining", "FINAL 830 ft", "BASE 1500 ft", "DOWNWIND 1500 ft");
+        slope.DropFlownLegs(new(4000, 0), -Vector2.UnitY);
+        ExpectAhead("on downwind", "FINAL 830 ft", "BASE 1500 ft");
+        slope.DropFlownLegs(new(3700, -3700), new(-0.6f, -0.8f));
+        ExpectAhead("turning base", "FINAL 830 ft", "BASE 1500 ft");
+        slope.DropFlownLegs(new(3744, -3744), new(-0.8f, -0.6f));
+        var last = slope.Path[slope.Remaining - 1].Point;
+        Expect(Vector2.Distance(new(last.X, last.Z), new(3744, -3744)) < 130f, "the rest of the turn onto base stays");
+        slope.DropFlownLegs(new(2000, -4000), -Vector2.UnitX);
+        ExpectAhead("on base", "FINAL 830 ft");
+        slope.DropFlownLegs(new(0, -4500), Vector2.UnitY);
+        ExpectAhead("straight in, before the turn onto final");
+        slope.DropFlownLegs(new(0, -2000), Vector2.UnitY);
+        ExpectAhead("on final");
+        Expect(slope.Remaining == slope.FinalTurnExit + 1, "only the straight final is left");
+        slope.DropFlownLegs(new(0, 1500), Vector2.UnitY);
+        ExpectAhead("going around", "FINAL 830 ft", "BASE 1500 ft", "DOWNWIND 1500 ft");
+
+        void ExpectAhead(string when, params string[] labels) =>
+            Expect(slope.Path.Take(slope.Remaining).Where(p => p.Label != null).Select(p => p.Label).SequenceEqual(labels), when);
     }
 
     private static void GearUpRange()
@@ -64,13 +94,13 @@ internal static class PatternSlopeTests
         var corners = new Vector2[6];
         ApproachPattern.Corners(Vector2.Zero, new(0, 2000), true, 4000, 500, 0, 0, corners);
         var slope = new PatternSlope(corners, new(0, 200), 4000, false);
-        var downwind = slope.Guide(new(-4000, 0), -Vector2.UnitY, 500);
-        Expect(downwind is { } d && d.End == corners[3] && Math.Abs(d.AimHeight + 42.8f) < 0.01f, "level at 1500 ft");
-        var onBase = slope.Guide(new(-2000, -4000), Vector2.UnitX, 400);
-        Expect(onBase is { } b && b.End == corners[4] && Math.Abs(b.EndHeight + 148) < 0.01f, "252 m at intercept");
-        var final = slope.Guide(new(0, -1800), Vector2.UnitY, 120);
-        Expect(final is { } f && f.End == new Vector2(0, 200) && f.EndHeight == -120 &&
-            Math.Abs(f.AimHeight + 30) < 0.01f, "6 percent down to touchdown");
+        var downwind = slope.Guide(new(-4000, 0), -Vector2.UnitY);
+        Expect(downwind is { } d && d.End == corners[3] && Math.Abs(d.AimHeight - 457.2f) < 0.01f, "level at 1500 ft");
+        var onBase = slope.Guide(new(-2000, -4000), Vector2.UnitX);
+        Expect(onBase is { } b && b.End == corners[4] && Math.Abs(b.EndHeight - 252) < 0.01f, "252 m at intercept");
+        var final = slope.Guide(new(0, -1800), Vector2.UnitY);
+        Expect(final is { } f && f.End == new Vector2(0, 200) && f.EndHeight == 0 &&
+            Math.Abs(f.AimHeight - 90) < 0.01f, "6 percent down to touchdown");
     }
 
     private static void Circuit()
@@ -78,10 +108,10 @@ internal static class PatternSlopeTests
         var corners = new Vector2[6];
         ApproachPattern.Corners(Vector2.Zero, new(0, 2000), false, 4000, 500, 0, 1800, corners);
         var slope = new PatternSlope(corners, Vector2.Zero, 4000, false);
-        var guide = slope.Guide(new(4000, 0), -Vector2.UnitY, 400);
+        var guide = slope.Guide(new(4000, 0), -Vector2.UnitY);
         Expect(guide?.End == new Vector2(4000, -5800), "right downwind turns later");
-        Expect(slope.Guide(new(0, 200), Vector2.UnitY, 100) == null, "past touchdown");
-        Expect(slope.Guide(new(0, -12000), Vector2.UnitY, 500) == null, "outside circuit");
+        Expect(slope.Guide(new(0, 200), Vector2.UnitY) == null, "past touchdown");
+        Expect(slope.Guide(new(0, -12000), Vector2.UnitY) == null, "outside circuit");
     }
 
     private static void TurnHeights()
