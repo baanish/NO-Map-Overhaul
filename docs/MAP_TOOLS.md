@@ -112,7 +112,7 @@ The range is the straight line between the two ends, through the air: a unit's e
 
 ## Circle
 
-Press on the centre and drag out to the radius, or click the centre and then the edge. The radius is written on the ring.
+Press on the centre and drag out to the radius, or click the centre and then the edge. The radius shows above the cursor until you place the circle, then on the ring. Near the top of the map it shows below the cursor.
 
 ![Two 2 nm range circles with their radius labels](images/circles.jpg)
 

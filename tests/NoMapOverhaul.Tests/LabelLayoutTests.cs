@@ -18,6 +18,8 @@ internal static class LabelLayoutTests
         ("last, a bearing label takes a free slot on a leader", BearingFallsBackToLeader),
         ("with no clear slot a label keeps its first", NoClearSlotKeepsFirst),
         ("a radius tries 12, 2, then 10 o'clock on its ring", RadiusTriesClockPositions),
+        ("the radius of a circle being placed sits above the cursor, inside the map", CursorLabelStaysOnMap),
+        ("at the map's top edge it goes below the cursor without flipping back and forth", CursorLabelGoesBelowAtTopEdge),
         ("a waypoint number tries upper right, then upper left", WaypointTriesCorners),
         ("a note on a unit sits beside its icon, then round it, then further out", UnitNoteSitsBesideIcon),
         ("notes come first, then newer bearings, then radii", PriorityOrder),
@@ -104,6 +106,38 @@ internal static class LabelLayoutTests
         Expect(two.Slot == 1 && Near(two.Center, new Vector2(86.6f, 50)) && two.Origin == two.Center, $"expected 2 o'clock, got {two.Center}");
         var ten = Place(Label(ring), noon, Box(80, 45, 90, 55));
         Expect(ten.Slot == 2 && Near(ten.Center, new Vector2(-86.6f, 50)), $"expected 10 o'clock, got {ten.Center}");
+    }
+
+    private static void CursorLabelStaysOnMap()
+    {
+        Vector2 At(float x, float y) => Place(CursorLabel(x, y), Box(-1000, -1000, 1000, 1000)).Center;
+        Expect(At(0, 0) == new Vector2(0, 14), $"expected 6 above the cursor whatever is there, got {At(0, 0)}");
+        Expect(At(-440, 0) == new Vector2(-430, 14) && At(445, 0) == new Vector2(430, 14), "expected it moved just inside the side edges");
+        Expect(At(0, -450) == new Vector2(0, -436), $"expected it above a cursor on the bottom edge, got {At(0, -450)}");
+        Expect(At(-600, -600) == new Vector2(-430, -442), $"expected it on the map while a drag runs off it, got {At(-600, -600)}");
+    }
+
+    private static void CursorLabelGoesBelowAtTopEdge()
+    {
+        var label = CursorLabel(0, 428);
+        Vector2 MoveTo(float y)
+        {
+            label.Anchor = LabelAnchor.Cursor(new Vector2(0, y));
+            return Place(label).Center;
+        }
+
+        Expect(MoveTo(428) == new Vector2(0, 442), "expected it above while it just fits");
+        Expect(MoveTo(429) == new Vector2(0, 397), "expected it below, clear of the pointer's arrow, once it doesn't");
+        Expect(MoveTo(428) == new Vector2(0, 396) && MoveTo(423) == new Vector2(0, 391), "expected it to stay below as the cursor wavers");
+        Expect(MoveTo(422) == new Vector2(0, 436) && MoveTo(428) == new Vector2(0, 442), "expected it back above with a gap to spare");
+    }
+
+    /// <summary>On a map 900 across, centred on the origin.</summary>
+    private static PlacedLabel CursorLabel(float x, float y)
+    {
+        var label = Label(LabelAnchor.Cursor(new Vector2(x, y)));
+        label.MapArea = Box(-450, -450, 450, 450);
+        return label;
     }
 
     private static void WaypointTriesCorners()

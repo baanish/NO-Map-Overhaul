@@ -8,7 +8,7 @@ Automated checks come first, then in-game checks. A screenshot from one flight s
 dotnet run --project tests/NoMapOverhaul.Tests -c Release
 ```
 
-605 tests pass. They cover:
+607 tests pass. They cover:
 
 - the approach: nothing beyond range, the closer end from either side and over the runway, a base leg flown side-on, the nearest of parallel and crossing runways, a one-way runway giving only its landing end, and a targeted end winning at any range or with no aircraft;
 - the approach line's layout: dashes, marks, and numbers in kilometres, nautical miles, and statute miles, the first mark's unit, the mark cap, and numbers and then marks hiding as the map zooms out;
@@ -37,7 +37,7 @@ dotnet run --project tests/NoMapOverhaul.Tests -c Release
 - text notes: typing, Escape, Backspace, the length cap, and placing, and sizes: the S to XL buttons saving the size, the preview and the placed note drawn at it, a recolour keeping it, and each size's scale of Text size pinned (0.8, 1, 1.4 and 2);
 - notes on units: a click putting the note on a unit, following it, reading lost while stale and resuming, going when the unit is destroyed, and undo, redo, and undoing a Clear never bringing it back;
 - bearing and range, and circles: clicks and drags, cancelling, holding the centre unit for the tooltip, outer-edge radii and snap windows, the named preview, Alt bypass, and double-tapping Circle to place the weapon ring or warn when none is visible; short names with full-name fallback, the largest local or shared circle alone carrying the name, and undo, redo, and erase moving it without affecting Text notes; a named circle using one slot, following its unit, and showing its 3D label only with its ring; the unchanged circle packet, and double-tapping Bearing/range to measure from your aircraft;
-- label placement: each kind's candidate slots, a note beside its unit's icon, priority order, keeping a slot, leaders, a label drawn twice, crowded bearings, the minimap's upright and relayout steps, the spatial index choosing every slot a brute-force reference chooses, and which notes may share a glyph batch without changing which draws over which;
+- label placement: each kind's candidate slots, the radius of a circle being placed staying above the cursor and inside the map and going below the cursor at the top edge without flipping back and forth, a note beside its unit's icon, priority order, keeping a slot, leaders, a label drawn twice, crowded bearings, the minimap's upright and relayout steps, the spatial index choosing every slot a brute-force reference chooses, and which notes may share a glyph batch without changing which draws over which;
 - the tools menu's layout: the menu scale held between 0.75 and 1.5, outside the map where the screen has room left of it and inside its corner otherwise, at the smallest, default and largest menu scale on 16:9, 16:10, 4:3 and 5:4 screens, the tallest column staying on a 16:9 screen beside the map up to 1.25, the outline of the button, band and column, the tool, action and swatch cells, the tool grid taking one to four rows for the tools shown and the column moving with it, hidden tools closing up with the first tool kept when all are hidden and at most twelve shown, the Tools button opening on the first shown tool when the last one picked is hidden, a hidden or click-only tool's key picking nothing and a key shared with a hidden tool picking the shown one, the band's channel name wrapped beside the step buttons, the hint and option rows, the sharing state (off when disabled, receive only with only a receive list, waiting or on with both lists empty), the version warning and connection state in three lines with a Broadcast channel, the channel lists folding to a count, the PLAYERS roster with its rows, cut names, Block buttons and pages, every name wrapped to the column, between the status and the Broadcast list, and the ATC mode row under them, and the draw-to indicator naming a channel only with its setting and sharing on and a channel to draw to;
 - the PLAYERS roster: only paired teammates, those broadcasting on the drawing channel first, then by name, blocked players last, each row saying what the teammate broadcasts or only receives among this side's channels, `Teammate` for a name the roster doesn't have, six rows a page, and the saved block list keeping distinct non-zero Steam IDs, with block and unblock adding and taking out one;
 - the author label beside the cursor: its offset at two screen sizes, flipping at the map's right and bottom edges, keeping clear of the menu, and staying inside the map;
@@ -216,6 +216,17 @@ Not checked in game: runway numbers on the runway and turned with it, parallel a
 ## In-game checks for hiding map tools
 
 Run on Nuclear Option 0.35 (build 27462665), single player at 1920x1080, airborne with the full map open. With all nine tools shown they filled three rows. Switching Circle and Pen off with the menu open took both out, closed the rest up to seven tools with two dotted cells, and moved the menu from Pen to Bearing/range. A Pen line drawn before stayed on the map, and keys `4` and `2` picked nothing. With Text off too, six tools filled two rows and the column moved up. Switching all three back on brought back the nine tools, and `4` picked Pen again. Not seen in game: the F1 window's switches, every tool hidden, or a fourth row, which needs a tenth tool.
+
+## In-game checks for the circle's radius label
+
+Run on Nuclear Option 0.35.3 (build 27560655), single player at 1920x1080, with time stopped and the full map open.
+
+- **While placing.** With the cursor near the right edge, 0.7.6 put the label off the map. It now shows above the cursor, whole, near the right, left and bottom edges, in the top right corner, and while a drag runs off the map.
+- **Top edge.** The label went below the cursor. As the cursor came back down it stayed below until 8 pixels of room were spare, then went above once.
+- **Map view and text size.** The label held its place at map zoom 1, 2 and 3.6, with the map panned, and with Text size 18 and Menu scale 1.5. The full map always has north up, so there was no rotation to check.
+- **Placed circle.** Its label sat at 12 o'clock on the ring, as in 0.7.6.
+
+Not seen in game: a radius snapped to a unit's range ring, whose longer label names the unit, a resolution other than 1920x1080, and the pointer itself, which captures leave out.
 
 ## In-game checks for the Racetrack tool
 

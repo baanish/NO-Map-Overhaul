@@ -339,6 +339,7 @@ A shape's draw only sets the text. Once every changed shape has drawn, the layer
 
 - A bearing tries past its arrowhead with an 8-pixel gap. Next it tries beside the head, on the side the shaft leans away from, then slid back along the shaft, above then below it, up to 40% of its length. Last it tries the nearest free slot within 48 pixels, joined to the head by a 1.5-pixel leader at 70%.
 - A radius tries its ring at 12, 2, 10, 6, 4, and 8 o'clock.
+- The radius of a circle still being placed sits 8 pixels above the cursor, whatever is there, and is pushed back to 8 pixels inside the map near a side edge, since the map fades out there. Where the map's top edge leaves no room above, it goes 32 pixels below the cursor's tip, clear of the pointer's arrow. It goes back above once there are 8 pixels to spare, so it doesn't flip at the limit.
 - A waypoint number tries upper right, upper left, lower right, then lower left of its marker.
 - A note on a unit tries right, left, above, then below the unit, 8 pixels clear of an icon the size of the waypoint marker. Then it tries the same again 13 pixels further out, clear of an icon twice that size. It goes with the other notes. A fixed note never moves.
 - A track's data block puts its near corner on a diagonal 32 pixels from the aircraft: upper right, upper left, lower right, then lower left, then the same at 64 pixels. A leader always joins it to the track's ring, from the ring's edge (`MapCanvasMetrics.TrackRingRadius`) to the block's nearest point. It goes with the radii, newest first.
