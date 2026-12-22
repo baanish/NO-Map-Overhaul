@@ -124,7 +124,10 @@ internal static class MapKeyBindings
     private static ControllerMap? KeyMap(ControllerType type) =>
         ReInput.players.GetPlayer(LocalPlayer)?.controllers.maps.GetMap(type, 0, Section, Layout);
 
-    /// <summary>The key's own modifiers are held, on either side of the keyboard, and no other key is, so Shift+1 never does what 1 does.</summary>
+    /// <summary>
+    /// The key's own modifiers are held, on either side of the keyboard, and no other key is, so Shift+1 never does what 1 does.
+    /// The 3D drawings key is for flying, so it works with flight keys held too.
+    /// </summary>
     private static bool OnlyItsModifiersHeld(Keyboard keyboard, ActionElementMap key)
     {
         var flags = key.modifierKeyFlags;
@@ -139,11 +142,17 @@ internal static class MapKeyBindings
             .Where(code => code != key.keyCode && code != KeyCode.AltGr)
             .Select(code => code switch
             {
+                KeyCode.RightShift => KeyCode.LeftShift,
                 KeyCode.RightControl => KeyCode.LeftControl,
                 KeyCode.RightAlt => KeyCode.LeftAlt,
                 KeyCode.RightCommand => KeyCode.LeftCommand,
                 _ => code,
             });
+        if (key.actionId == MapKey.WorldDrawings.Id)
+        {
+            held = held.Where(wanted.Contains);
+        }
+
         return ChannelKeyModifiers.Match(wanted, held, KeyCode.LeftShift, KeyCode.RightShift);
     }
 

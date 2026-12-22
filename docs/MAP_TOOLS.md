@@ -44,7 +44,7 @@ Every key is in the game's own controls menu: press **Map Overhaul** beside Game
 
 The game also has `H` on **ToggleHoldSelectedUnits**, which tells selected ground vehicles to hold position. With some selected on the full map, `H` does that as well as opening the menu. Move either one if that gets in your way.
 
-Up to 0.7.6 these keys were settings in F1. Any you changed move to the controls menu the first time you start this version. The controls menu can't hold a letter or other ordinary key as a modifier (such as `G+W`), or a mouse button with a modifier. A key like that goes back to its default, and the log names it.
+Up to 0.7.6 these keys were settings in F1. Any you changed move to the controls menu the first time you start this version, except a combination with a letter or other ordinary key as the modifier (such as `G+W`), a mouse button with a modifier, or a joystick button. A key like that goes back to its default, and the log names it.
 
 ## Hiding drawings in the 3D view
 
