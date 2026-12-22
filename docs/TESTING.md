@@ -125,7 +125,11 @@ On Nuclear Option 0.35.3 (build 27560655) at 1920x1080, in single player near Sa
 | First time the menu opens, mod | 9.8 ms | 12.5 ms |
 | Mission load, mod | 18.9 ms | 48.0 ms |
 
-In screenshots the closed menu, open menu, Channels page, colour picker, the menu after hiding Racetrack and the menu after restarting the mission matched 0.7.6. With two game instances on one PC on the loopback build, both broadcasting `alpha`, the roster listed the teammate with a **Block** button on both sides, and a Bearing/range arrow drawn on one showed on the other, as in 0.7.6. Not checked: two PCs over Steam.
+In screenshots the closed menu, open menu, Channels page, colour picker, the menu after hiding Racetrack and the menu after restarting the mission matched 0.7.6. With two game instances on one PC on the loopback build, both broadcasting `alpha`, the roster listed the teammate with a **Block** button on both sides, and a Bearing/range arrow drawn on one showed on the other, as in 0.7.6.
+
+On two PCs over Steam, in two sessions, both broadcast `alpha` on the same side. Each roster listed the other player, and a Bearing/range arrow drawn on each showed on the other. The first full map's worst frames were 13.0 and 14.2 ms for the mod and 27.9 and 31.4 ms for the whole frame on the host. On the slower joined PC they were 27.3 and 20.7 ms, and 61.1 and 63.8 ms, no longer than its worst frames with the map closed. 0.7.6 was not timed over Steam.
+
+In single player, with **Show map tools** off at the start and turned on in flight, the menu is still built on the next full map, so the stall stays. In one run of each build, the worst frame was 38.5 ms for the mod and 52.7 ms in all on 0.7.6, and 36.3 and 50.4 ms with the menu built during load. The menu, a Bearing/range arrow and the Channels page worked and looked the same on both.
 
 ## Shared waypoint routes
 
