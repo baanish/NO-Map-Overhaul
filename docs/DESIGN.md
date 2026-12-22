@@ -411,7 +411,7 @@ Menu buttons and the catcher only record what happened. `MapToolHost` acts on it
 
 `WorldLabelPool` generalises the HUD callout. Each label is a copy of the callout's label, so it shares the HUD canvas, font, and visibility, and hides with the HUD and while the map is open. Tools request labels in `MapTool.OnFrame` with a global position in meters, Y being height above sea level. The pool projects each through the camera and hides the ones behind it, or more than 200 pixels plus half the text's longest possible width off screen. It reuses its copies from frame to frame, up to 32 at once.
 
-While the player has the drawings in the 3D view hidden (`WorldDrawingsKey`), the host takes the pool's labels and rings down and passes `OnFrame` a null `IWorldLabels`. Tools then skip their 3D work and keep what the maps need: a route still advances and tracks still refresh. A new mission clears the choice, so a player never starts one with drawings missing.
+While the player has the drawings in the 3D view hidden (`MapKey.WorldDrawings`), the host takes the pool's labels and rings down and passes `OnFrame` a null `IWorldLabels`. Tools then skip their 3D work and keep what the maps need: a route still advances and tracks still refresh. A new mission clears the choice, so a player never starts one with drawings missing.
 
 Labels whose points land within 4 pixels of each other on screen, such as a bearing and a note on the same unit, stack downward in the order the tools add them. So the host's tool order puts a bearing above a note. A label within 4 pixels of any label in a stack joins the bottom of that stack.
 
