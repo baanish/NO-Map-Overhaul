@@ -46,6 +46,23 @@ internal static class AtcView
         return nearest;
     }
 
+    /// <summary>The aircraft is on final (<see cref="GlidePath.OnFinal"/>) to an end the game lands on, of any runway among <paramref name="runways"/>.</summary>
+    public static bool OnApproach(FlatVector aircraft, float heading, float height, IReadOnlyList<RunwayLine> runways)
+    {
+        for (var i = 0; i < runways.Count; i++)
+        {
+            var runway = runways[i];
+            var landing = runway.End - runway.Start;
+            if (GlidePath.OnFinal(aircraft, heading, height, runway.Start, landing) ||
+                (runway.Reversable && GlidePath.OnFinal(aircraft, heading, height, runway.End, -landing)))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Adds the aircraft each track among <paramref name="shapes"/> is on: ATC shows only these pilots' picks.</summary>
     public static void AddTrackedUnits(HashSet<uint> tracked, IReadOnlyList<MapShape> shapes)
     {

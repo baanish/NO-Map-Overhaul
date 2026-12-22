@@ -31,6 +31,7 @@ internal static class Program
             ("runway line names the airbase without its kind", ReferenceNameDropsKind),
         };
         tests.AddRange(ApproachLineTests.All);
+        tests.AddRange(AtcTrackLimitTests.All);
         tests.AddRange(MapToolTests.All);
         tests.AddRange(ChannelTests.All);
         tests.AddRange(ChannelKeyModifiersTests.All);
