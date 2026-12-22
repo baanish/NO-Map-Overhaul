@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace NoMapOverhaul.MapTools;
 
-/// <summary>Channel bindings treat either Shift key, or both together, as the same modifier. All other keys match exactly.</summary>
+/// <summary>Key bindings treat either Shift key, or both together, as the same modifier. All other keys match exactly.</summary>
 internal static class ChannelKeyModifiers
 {
     public static bool Match<TKey>(IEnumerable<TKey> required, IEnumerable<TKey> held, TKey leftShift, TKey rightShift)

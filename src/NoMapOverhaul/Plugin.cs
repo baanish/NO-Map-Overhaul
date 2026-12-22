@@ -88,7 +88,7 @@ public sealed class Plugin : BaseUnityPlugin
     private void Awake()
     {
         StopOldPlugin();
-        MoveSavedSettings();
+        var saved = MoveSavedSettings();
         _settings = new ModSettings(Config);
         _mapOverlay = new RunwayMapOverlay(_settings);
         _hudCallout = new RunwayHudCallout(_settings);
@@ -137,7 +137,13 @@ public sealed class Plugin : BaseUnityPlugin
         PatternSlopePatch.Apply(_settings, _approaches, _hudCallout);
         MapColourPatch.Apply(_settings, Logger);
         SupplyMapGlyphs.Apply(Logger);
-        WorldDrawingsKey.Apply(Logger);
+        MapKeyBindings.Apply(Logger, SettingsMigration.ChangedKeys(saved, (section, key) => new ConfigDefinition(section, key)), () =>
+        {
+            if (SettingsMigration.DropKeys(saved, (section, key) => new ConfigDefinition(section, key)) > 0)
+            {
+                Config.Save();
+            }
+        });
         SupplyGlyphs.Build();
         RingShader.Load(Logger);
 
@@ -169,13 +175,13 @@ public sealed class Plugin : BaseUnityPlugin
     /// Runs before anything is bound, while BepInEx still holds every saved value as an unclaimed ("orphaned") entry, so
     /// each moved setting then picks up its value from the new place as it binds. BepInEx keeps that dictionary private.
     /// </summary>
-    private void MoveSavedSettings()
+    private IDictionary<ConfigDefinition, string> MoveSavedSettings()
     {
         var orphans = typeof(ConfigFile).GetProperty("OrphanedEntries", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(Config);
         if (orphans is not IDictionary<ConfigDefinition, string> saved)
         {
             Logger.LogWarning("Can't read the saved settings in this BepInEx version, so settings saved by Baanish UI Improvements or 0.4.0 go back to their defaults.");
-            return;
+            return new Dictionary<ConfigDefinition, string>();
         }
 
         var carried = CarryOverOldSettings(saved);
@@ -188,6 +194,8 @@ public sealed class Plugin : BaseUnityPlugin
         {
             Logger.LogInfo($"Moved {moved} saved settings to their new sections.");
         }
+
+        return saved;
     }
 
     /// <summary>
@@ -224,6 +232,7 @@ public sealed class Plugin : BaseUnityPlugin
         var start = _performance.Start();
         Guard(_frameStep ??= () =>
         {
+            MapKeyBindings.Update();
             _mapTools.RefreshChannels();
             _mapTools.RefreshBlockedPlayers();
             ListenToMap(SceneSingleton<DynamicMap>.i);
@@ -420,7 +429,7 @@ public sealed class Plugin : BaseUnityPlugin
         ShutdownStep(PatternSlopePatch.Remove);
         ShutdownStep(MapColourPatch.Remove);
         ShutdownStep(SupplyMapGlyphs.Remove);
-        ShutdownStep(WorldDrawingsKey.Remove);
+        ShutdownStep(MapKeyBindings.Remove);
         ShutdownStep(_mapOverlay.Reset);
         ShutdownStep(_hudCallout.Reset);
         ShutdownStep(_formationHover.Reset);

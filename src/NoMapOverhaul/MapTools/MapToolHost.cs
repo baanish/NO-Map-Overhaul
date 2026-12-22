@@ -32,7 +32,7 @@ internal sealed class MapToolHost
     private readonly MapToolContext _context;
     private readonly MapTool[] _tools;
     private readonly RailIcon[] _icons;
-    private readonly ConfigEntry<KeyboardShortcut>?[] _keys;
+    private readonly MapKey?[] _keys;
     private readonly ConfigEntry<bool>[] _shownSettings;
     private readonly System.Func<int, bool> _keyDown;
 
@@ -54,7 +54,7 @@ internal sealed class MapToolHost
     private readonly DoubleTap _bearingKeyTap = new();
     private readonly WorldLabelPool _worldLabels;
 
-    /// <summary>The player has hidden the drawings in the 3D view (<see cref="WorldDrawingsKey"/>). A new mission shows them again.</summary>
+    /// <summary>The player has hidden the drawings in the 3D view (<see cref="MapKey.WorldDrawings"/>). A new mission shows them again.</summary>
     private bool _worldDrawingsHidden;
     private readonly CircleTool _circle;
     private readonly WaypointTool _waypoints;
@@ -296,26 +296,26 @@ internal sealed class MapToolHost
             () => settings.MapToolCircleRanges.Value, () => Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt));
         // Rail order, each with its icon, the key that picks it (1 to 9 by default, null for a click-only tool) and its
         // Tools in Menu switch. At most MenuPlan.ToolSlots. Each tool lives in its own folder under MapTools.
-        var tools = new (MapTool Tool, RailIcon Icon, ConfigEntry<KeyboardShortcut>? Key, ConfigEntry<bool> Shown)[]
+        var tools = new (MapTool Tool, RailIcon Icon, MapKey? Key, ConfigEntry<bool> Shown)[]
         {
-            (new BearingRangeTool(_context), RailIcon.BearingRange, settings.MapToolBearingRangeKey, settings.MapToolBearingRangeShown),
-            (_circle, RailIcon.Circle, settings.MapToolCircleKey, settings.MapToolCircleShown),
-            (new TextTool(_context, () => settings.MapToolNoteSize.Value, size => settings.MapToolNoteSize.Value = size), RailIcon.Text, settings.MapToolTextKey, settings.MapToolTextShown),
+            (new BearingRangeTool(_context), RailIcon.BearingRange, MapKey.BearingRange, settings.MapToolBearingRangeShown),
+            (_circle, RailIcon.Circle, MapKey.Circle, settings.MapToolCircleShown),
+            (new TextTool(_context, () => settings.MapToolNoteSize.Value, size => settings.MapToolNoteSize.Value = size), RailIcon.Text, MapKey.Text, settings.MapToolTextShown),
             (new PenTool(_context, () => settings.MapToolStraightPen.Value &&
-                (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)), ScreenPointerInIconUnits), RailIcon.Pen, settings.MapToolPenKey,
+                (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)), ScreenPointerInIconUnits), RailIcon.Pen, MapKey.Pen,
                 settings.MapToolPenShown),
-            (_waypoints, RailIcon.Waypoint, settings.MapToolWaypointKey, settings.MapToolWaypointShown),
-            (_eraser, RailIcon.Eraser, settings.MapToolEraserKey, settings.MapToolEraserShown),
-            (new RecolorTool(_context, _layer), RailIcon.Recolor, settings.MapToolRecolorKey, settings.MapToolRecolorShown),
-            (_track, RailIcon.Track, settings.MapToolTrackKey, settings.MapToolTrackShown),
-            (new RunwayTool(_context, runways), RailIcon.Runway, settings.MapToolRunwayKey, settings.MapToolRunwayShown),
+            (_waypoints, RailIcon.Waypoint, MapKey.Waypoint, settings.MapToolWaypointShown),
+            (_eraser, RailIcon.Eraser, MapKey.Eraser, settings.MapToolEraserShown),
+            (new RecolorTool(_context, _layer), RailIcon.Recolor, MapKey.Recolor, settings.MapToolRecolorShown),
+            (_track, RailIcon.Track, MapKey.Track, settings.MapToolTrackShown),
+            (new RunwayTool(_context, runways), RailIcon.Runway, MapKey.Runway, settings.MapToolRunwayShown),
             (new RacetrackTool(_context), RailIcon.Racetrack, null, settings.MapToolRacetrackShown),
         };
         _tools = System.Array.ConvertAll(tools, entry => entry.Tool);
         _openingTool = System.Array.FindIndex(_tools, tool => tool is BearingRange.BearingRangeTool);
         _icons = System.Array.ConvertAll(tools, entry => entry.Icon);
         _keys = System.Array.ConvertAll(tools, entry => entry.Key);
-        _keyDown = tool => _keys[tool] is { } key && key.Value.IsDown();
+        _keyDown = tool => _keys[tool] is { } key && MapKeyBindings.IsDown(key);
         _shownSettings = System.Array.ConvertAll(tools, entry => entry.Shown);
         _shown = MenuPlan.ShownTools(System.Array.ConvertAll(_shownSettings, entry => entry.Value));
         foreach (var entry in _shownSettings)
@@ -392,15 +392,15 @@ internal sealed class MapToolHost
                 {
                     // Channel keys belong to channel selection even when that channel is not configured.
                 }
-                else if (_settings.MapToolUndoKey.Value.IsDown())
+                else if (MapKeyBindings.IsDown(MapKey.Undo))
                 {
                     _store.Undo();
                 }
-                else if (_settings.MapToolRedoKey.Value.IsDown())
+                else if (MapKeyBindings.IsDown(MapKey.Redo))
                 {
                     _store.Redo();
                 }
-                else if (_settings.MapToolsKey.Value.IsDown())
+                else if (MapKeyBindings.IsDown(MapKey.Tools))
                 {
                     Apply((MenuCommand.Toggle, 0));
                 }
@@ -436,7 +436,7 @@ internal sealed class MapToolHost
                 TakeChannelShortcut();
             }
 
-            if (WorldDrawingsKey.Pressed && KeysFree)
+            if (MapKeyBindings.IsDown(MapKey.WorldDrawings) && KeysFree)
             {
                 _worldDrawingsHidden = !_worldDrawingsHidden;
                 _worldLabels.Reset();
@@ -787,9 +787,9 @@ internal sealed class MapToolHost
 
     private bool TakeChannelShortcut()
     {
-        for (var index = 0; index < _settings.MapChannelKeys.Length; index++)
+        for (var index = 0; index < MapKey.Channels.Count; index++)
         {
-            if (!ChannelKeyDown(_settings.MapChannelKeys[index].Value))
+            if (!MapKeyBindings.IsDown(MapKey.Channels[index]))
             {
                 continue;
             }
@@ -804,17 +804,6 @@ internal sealed class MapToolHost
         }
 
         return false;
-    }
-
-    private static bool ChannelKeyDown(KeyboardShortcut shortcut)
-    {
-        if (shortcut.MainKey == KeyCode.None || !Input.GetKeyDown(shortcut.MainKey)) return false;
-        if (!shortcut.Modifiers.Any(key => key == KeyCode.LeftShift || key == KeyCode.RightShift)) return shortcut.IsDown();
-
-        // Match BepInEx's exact combination check, ignoring unbound mouse buttons as it does, but accepting either Shift.
-        var held = BepInEx.UnityInput.Current.SupportedKeyCodes.Where(key => key != shortcut.MainKey && key != KeyCode.None &&
-            (key < KeyCode.Mouse0 || key > KeyCode.Mouse6 || shortcut.Modifiers.Contains(key)) && Input.GetKey(key));
-        return ChannelKeyModifiers.Match(shortcut.Modifiers, held, KeyCode.LeftShift, KeyCode.RightShift);
     }
 
     /// <summary>

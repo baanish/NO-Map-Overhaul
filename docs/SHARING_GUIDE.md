@@ -76,7 +76,7 @@ To change it, use either of these:
 - With two or more Broadcast channels, the band shows your place in the list, such as `2/3`, and two arrows. Click an arrow, or roll the mouse wheel with the pointer on the band, to step to the next or previous channel. Stepping past either end goes round to the other.
 - With the full map open, press `Shift+1` to `Shift+9` for Broadcast channels 1 to 9, and `Shift+0` for channel 10. Either Shift key works.
 
-To rebind those keys, tick **Advanced settings** in F1 and change **Channel 1 key** to **Channel 10 key** under **Map Tools / Keys and Limits**. Clear a binding to turn its shortcut off. Receive only channels have no keys, since you can't draw on them.
+To rebind those keys, change **Draw to Channel 1** to **Draw to Channel 10** in the game's controls menu, under **Map Overhaul**. Clear one to turn its shortcut off. Receive only channels have no keys, since you can't draw on them.
 
 Each Broadcast channel keeps its own drawing colour. Pick a swatch, one of your colours, or a new colour from the picker while drawing to a channel, and that becomes the channel's colour: switching to the channel later switches you to it, and it's kept for your next game. When you update, your old channels appear in the same order. Each keeps its saved colour or starts with your current drawing colour. So a flight can agree that `mon1` draws blue and `monsoon` white, set each once, and `Shift+1` and `Shift+2` change both channel and colour. To use one colour for every channel, turn off **Colour per channel** in **F1 → Map Tools / Drawing**.
 

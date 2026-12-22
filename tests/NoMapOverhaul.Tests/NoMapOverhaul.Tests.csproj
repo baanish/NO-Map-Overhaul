@@ -60,6 +60,7 @@
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\LabelLayout.cs" Link="MapTools\LabelLayout.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\LineAccent.cs" Link="MapTools\LineAccent.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\NoteRuns.cs" Link="MapTools\NoteRuns.cs" />
+    <Compile Include="..\..\src\NoMapOverhaul\MapTools\MapKey.cs" Link="MapTools\MapKey.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\MapShape.cs" Link="MapTools\MapShape.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\MapTool.cs" Link="MapTools\MapTool.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\MenuLayout.cs" Link="MapTools\MenuLayout.cs" />

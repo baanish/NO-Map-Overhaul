@@ -30,8 +30,8 @@ Keys 1 to 6 pick Bearing/range, Circle, Text, Pen, Waypoint, and Eraser.
 Z undoes and Y redoes. Measure bearing, range, and a contact's altitude,
 draw range circles that also show in the 3D view, tag contacts with notes
 that follow them, and fly a waypoint route labelled in the 3D view.
-In flight, J hides or shows the drawings in the 3D view. Rebind it in the
-game's own control settings.
+In flight, J hides or shows the drawings in the 3D view.
+Change any of these keys in the game's controls menu, under Map Overhaul.
 Drawings on other units use only what your side knows, and read "lost"
 when your side loses the contact.
 
