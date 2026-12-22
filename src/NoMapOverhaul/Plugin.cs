@@ -46,6 +46,7 @@ public sealed class Plugin : BaseUnityPlugin
     private readonly List<Airbase.Runway> _runways = new();
     private readonly ApproachRunways _approaches = new();
     private readonly OwnAircraftEmergency _ownEmergency = new();
+    private bool _emergencyReadFailed;
     private ModSettings _settings = null!;
     private RunwayMapOverlay _mapOverlay = null!;
     private RunwayHudCallout _hudCallout = null!;
@@ -522,7 +523,22 @@ public sealed class Plugin : BaseUnityPlugin
     /// </summary>
     private void ShareEmergency(Aircraft? aircraft)
     {
-        var emergency = _ownEmergency.Read(aircraft);
+        Emergency emergency;
+        try
+        {
+            emergency = _ownEmergency.Read(aircraft);
+        }
+        catch (System.Exception exception)
+        {
+            if (!_emergencyReadFailed)
+            {
+                _emergencyReadFailed = true;
+                Logger.LogError($"Couldn't read the aircraft's emergency; the map carries on drawing. {exception}");
+            }
+
+            return;
+        }
+
         var id = aircraft == null || emergency == Emergency.None ? 0 : aircraft.persistentID.Id;
         _mapTools.SetEmergency(EmergencyStatus.Update(_mapTools.OwnEmergency, _approaches.ToolsShown, id,
             emergency, _mapTools.Context.Color, out var change));
