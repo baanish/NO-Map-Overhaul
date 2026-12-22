@@ -27,20 +27,30 @@ These work on the full map. The mouse works while the menu is open. The keys wor
 | `H` | Open or close the menu, like clicking **Tools**. |
 | `1` to `9` | Pick Bearing/range, Circle, Text, Pen, Waypoint, Eraser, Recolour, Track, or Runway, in the menu's order. With the menu closed, this opens it on that tool. |
 | `1` twice, quickly | Pick Bearing/range and measure from your aircraft: your next click sets the other end. |
-| `Shift+1` to `Shift+9`, `Shift+0` by default | Pick the next drawing's Broadcast channel, slots 1 through 10. Rebind **Channel 1 key** to **Channel 10 key** in F1. Receive channels have no shortcut slots. |
+| `Shift+1` to `Shift+9`, `Shift+0` by default | Pick the next drawing's Broadcast channel, slots 1 through 10. Receive channels have no shortcut slots. |
 | `Z` | Undo. |
 | `Y` | Redo. |
 | Drag on empty map | Pan the map, except with Pen and Circle, which draw by dragging. |
 
-The keys don't act while you type a note, chat, or type in one of the game's text boxes, or while a game menu is open. Shift+digits select Broadcast channels by default, with either Shift key. Rebind them in **F1 → Map Tools / Keys and Limits**, with **Advanced settings** ticked, using **Channel 1 key** to **Channel 10 key**. Clear a binding to disable that slot's shortcut. Ordinary tool shortcuts don't act with Shift or Ctrl held. Change tool keys with **Tools key**, **Undo key**, **Redo key**, and the advanced **Bearing/range key** to **Runway key**.
+The keys don't act while you type a note, chat, or type in one of the game's text boxes, or while a game menu is open. Shift+digits select Broadcast channels by default, with either Shift key. Ordinary tool shortcuts don't act with Shift or Ctrl held.
 
 With a friendly unit selected, right click gives it a move order as usual, and the tools leave that click alone.
+
+## Changing the keys
+
+![The Map Overhaul section of the game's controls menu, listing the map keys](images/controls-menu.jpg)
+
+Every key is in the game's own controls menu: press **Map Overhaul** beside Game, Chat, Mission Editor, and Debug. Change or clear a key there as you would one of the game's, or put it on a mouse or joystick button. **Restore Defaults** on that screen resets these keys along with the game's.
+
+The game also has `H` on **ToggleHoldSelectedUnits**, which tells selected ground vehicles to hold position. With some selected on the full map, `H` does that as well as opening the menu. Move either one if that gets in your way.
+
+Up to 0.7.6 these keys were settings in F1. Any you changed move to the controls menu the first time you start this version. The controls menu can't hold a letter or other ordinary key as a modifier (such as `G+W`), or a mouse button with a modifier. A key like that goes back to its default, and the log names it.
 
 ## Hiding drawings in the 3D view
 
 With the full map closed, press `J` to hide every map drawing in the 3D view: circles, notes, bearing labels, waypoint labels and track blocks, yours and your teammates'. Press it again to bring them back. The full map and minimap keep showing them, a route still moves on as you fly it, and the runway callout and landing pattern stay. A new mission starts with drawings shown.
 
-The key is in the game's own control settings, not F1: look for **Map Overhaul: Toggle 3D Drawings** under Gameplay to rebind or clear it, or to put it on a joystick button. If you already use `J` for something else, that stays as it is and this control starts with no key.
+If you already use `J` for one of the game's controls, it does both until you change one: this one is **Toggle 3D Drawings** (see [changing the keys](#changing-the-keys)).
 
 ## The menu
 

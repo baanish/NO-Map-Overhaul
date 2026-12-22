@@ -231,7 +231,7 @@ internal sealed class MapToolMenu
     /// built for: reset it when they change. A null key is a click-only tool's.
     /// </summary>
     public void Render(DynamicMap map, IReadOnlyList<MapTool> tools, IReadOnlyList<RailIcon> icons, IReadOnlyList<int> shown,
-        IReadOnlyList<ConfigEntry<KeyboardShortcut>?> keys, int activeTool, ShapeStore store, ShapeColor color, IReadOnlyList<ShapeColor> customColors,
+        IReadOnlyList<MapKey?> keys, int activeTool, ShapeStore store, ShapeColor color, IReadOnlyList<ShapeColor> customColors,
         TextMeshProUGUI? hudStyle, string sharingStatus, DrawingChannels broadcast, DrawingChannels receive, ShareState share, bool atc, bool atcOn, bool band,
         IReadOnlyList<RosterRow>? roster, int rosterPage)
     {
@@ -344,11 +344,11 @@ internal sealed class MapToolMenu
             {
                 for (var i = 0; i < _toolCells.Count; i++)
                 {
-                    _toolCells[i].SetKey(keys[shown[i]] is { } key ? KeyText(key.Value) : string.Empty);
+                    _toolCells[i].SetKey(keys[shown[i]] is { } key ? MapKeyBindings.Text(key) : string.Empty);
                 }
 
-                _undo.SetKey(KeyText(_settings.MapToolUndoKey.Value));
-                _redo.SetKey(KeyText(_settings.MapToolRedoKey.Value));
+                _undo.SetKey(MapKeyBindings.Text(MapKey.Undo));
+                _redo.SetKey(MapKeyBindings.Text(MapKey.Redo));
             }
         }
 
@@ -1189,10 +1189,6 @@ internal sealed class MapToolMenu
         field = value;
         return true;
     }
-
-    /// <summary>The key as the cell shows it: "3", not "Alpha3", and nothing for an unbound key.</summary>
-    private static string KeyText(KeyboardShortcut shortcut) =>
-        shortcut.MainKey == KeyCode.None ? string.Empty : shortcut.ToString().Replace("Alpha", string.Empty);
 
     /// <summary>A design-pixel point, measured right and down from the parent's top-left corner, in canvas units.</summary>
     private static Vector2 P(float x, float y) => new(x, -y);

@@ -47,7 +47,7 @@ Drawings clear when you leave the mission. A drawing on another unit uses only w
 
 The tools work alongside [NOAutopilot](https://github.com/qwerty1423/no-autopilot-mod). Its right-click waypoints work as usual while the tools menu is closed. While it is open, an optional NOAutopilot patch holds them back, so a right click that deletes a drawing doesn't also move your autopilot route.
 
-In flight, press `J` to hide every drawing in the 3D view, yours and your teammates', and again to bring them back. Rebind it in the game's own control settings.
+In flight, press `J` to hide every drawing in the 3D view, yours and your teammates', and again to bring them back. Every key is listed in the game's controls menu under **Map Overhaul**, where you can change it.
 
 See the [map tools guide](docs/MAP_TOOLS.md) for every tool, the keys, and planning ideas.
 

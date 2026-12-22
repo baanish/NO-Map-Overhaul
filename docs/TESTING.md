@@ -8,7 +8,7 @@ Automated checks come first, then in-game checks. A screenshot from one flight s
 dotnet run --project tests/NoMapOverhaul.Tests -c Release
 ```
 
-618 tests pass. They cover:
+620 tests pass. They cover:
 
 - the approach: nothing beyond range, the closer end from either side and over the runway, a base leg flown side-on, the nearest of parallel and crossing runways, a one-way runway giving only its landing end, and a targeted end winning at any range or with no aircraft;
 - the approach line's layout: dashes, marks, and numbers in kilometres, nautical miles, and statute miles, the first mark's unit, the mark cap, and numbers and then marks hiding as the map zooms out;
@@ -19,7 +19,7 @@ dotnet run --project tests/NoMapOverhaul.Tests -c Release
 - sharing the same runway end without allocating a new record, and switching ends without changing the previous record;
 - callout text, a targeted end's distance after it in each unit and rebuilt only when it shows differently, painted-number overrides, L, C and R on parallel runways (Feldspar and Harmony Sands from the game data, and three lines), the abbreviation table, and the fallback abbreviation rule;
 - the drawing store: undo and redo, Clear as one step, the shape and point caps, replace, reset, save and restore, the 100-step history, and a destroyed unit taking its arrows, circles, and notes out of every step, and its waypoint out of a route under the same id, while other drawings stay;
-- channel key modifiers: either Shift key or both matching a Shift binding, missing or extra keys blocking it, combinations requiring every other bound key, and non-Shift modifiers keeping their bound side;
+- key modifiers: either Shift key or both matching a Shift binding, missing or extra keys blocking it, combinations requiring every other bound key, and non-Shift modifiers keeping their bound side;
 - bearing, distance, and altitude text in each unit, which unit the game's setting picks, and the straight-line range, so a target overhead reads its height;
 - the eraser and right-click: hit testing lines, rings, and labels where the map placed them, the topmost shape winning, reach, undoing an erase, and when a right-click is the game's, cancels, removes the tool's own mark, or deletes;
 - ATC tracks: the speed in each unit, altitude to the nearest 100 ft or 10 m, a player's name split into name and callsign at its last bar, north as 360, the climb and descent threshold, the whole data block pinned in nautical miles and kilometres with a grid square and off the grid, the block beside formation info without the type and altitude and without an empty first line, a block changing only when its grid square does, a block whose values read the same again keeping the string it has, the runway line's name and range pinned, its airbase named without the kind of field for several airbases (`FLDSPR 06L`, `DSTBWL 16`) with Ashwood's auxiliary field kept apart, a carrier by its short name, and the HUD callout keeping the long form, the line showing only while a runway end is targeted, a click tracking and a second dropping, undo of both, the ground and other units refused, a click taking the aircraft in reach over a nearer ground unit, the track and drawing limits' warning, a track going with its aircraft beyond undo's reach, refreshing once a second with the trend since the last refresh, the aircraft's telemetry read only on the frames a block refreshes, a unit change rebuilding at once, the ring and block drawn in each track's colour and kept through a recolour, the block under the aircraft in the 3D view and its setting, the 3D block shortened only on the aircraft formation info shows on while the map block stays whole, a teammate's track built from this game and hidden while unreadable, the shared track carrying only the aircraft's id and colour, one block per aircraft with your own first, a redraw when a block fills in or hides, a track shown at the last known position while its fix holds and its grid square named and runway line measured from there, a log line per track event, the block's corners and leader, a track drawn in the off-norm colour while its pilot's pick is off the norm and as placed once it's back, and the off-norm track's second ring on a track of every palette colour, white included, with the runway line unchanged, and the glide path scale beside the block on final in the block's units, kept through a recolour, with the block's text unchanged;
@@ -60,7 +60,7 @@ dotnet run --project tests/NoMapOverhaul.Tests -c Release
 - the missile flight model: a straight shot matching the rocket equation, a blank when the missile slows below its self-destruct speed short of the target, longer times off the nose and shorter against a closing target, a blank against a target it can't catch; and twelve launches recorded in game (two IRM-S2, three AAM-29 Scythe, one ARAD-116, four AGM-68, two Tusko-B), each predicted time pinned and within 5% (at least 0.5 s) of the time the missile flew, and within a second at Estimate precision ±1 s and a second and a half at Rough; and the cost of one estimate, under 0.15 ms for the longest of those shots and under 0.06 ms for the shortest, with nothing allocated beyond the flight it starts;
 - sharing's security checks: a Steam ID listed twice or on another faction getting no drawings, a flooding teammate or stranger leaving the receive budget to honest teammates, and a snapshot with the wrong session or an old sequence rejected before its drawings are decoded or cached;
 - note text: line and paragraph separators and text-direction controls rejected when typed, sent, and received, and characters the font lacks shown as one question mark each, surrogate pairs included;
-- settings migration from a real 0.4.0 file, a new value winning, and dropping a removed setting, the missile estimate's old switch among them;
+- settings migration from a real 0.4.0 file, a new value winning, changed keys carried to the game's controls once and their ids pinned, and dropping a removed setting, the missile estimate's old switch among them;
 - each release's one-time look switch (0.6.0's, and 0.7.0's for the approach line's colour): a setting saved at an old default moving to the new one, one a player changed staying, the new defaults pinned, and a file a release already marked keeping that release's and earlier old values, with no other key touched;
 - carrying settings over from the Baanish UI Improvements file on the first start, without the missile arrows, and never over settings already saved.
 
@@ -146,15 +146,28 @@ NO-Agentic-Framework ran these on 2026-12-21 on Nuclear Option 0.35, in single p
 
 | Check | Result | What showed in game |
 | --- | --- | --- |
-| Default key | PASS | `J` was set for a player with no saved controls, and for one with controls saved before the mod. |
-| `J` already used | PASS | With Night Vision saved on `J`, Night Vision kept it and this control started with no key. |
-| Removing the mod | PASS | With the key left on `J` or rebound to `K`, starting and saving without the mod left every keyboard and mouse binding, and the saved controller data, as before. With the mod back, `K` was still set. |
-| Beside NoWingmen | PASS | With NoWingmen 2.2.5, the controls screen listed both mods' controls. NoWingmen's starts with no key, so it was put on `I`: `I` and `J` each worked only their own. Removing both mods left the bindings as before. |
 | Hide and show | PASS | One press took a circle, a note, a bearing label, waypoint labels, a track block, and a teammate's circle and note out of the 3D view. The next brought them back. The minimap didn't change. The teammate's drawings were put in locally, not sent over Steam. |
 | New mission | PASS | Restarting with drawings hidden showed them again. |
 | Keys that must not act | PASS | `J` did nothing in chat, in an IMGUI text field, in the pause menu, on the controls screen, on the full map, or while typing a note. |
 
-The runway callout, the landing pattern, a joystick button, and rebinding by hand on the controls screen were not checked.
+The runway callout and the landing pattern were not checked.
+
+## The keys in the controls menu
+
+NO-Agentic-Framework ran these on 2026-12-22 on Nuclear Option 0.35 (game build 27560655), in single player at 1920x1080. The saved controls were a copy of a real player's, put back before each start.
+
+| Check | Result | What showed in game |
+| --- | --- | --- |
+| Section | PASS | **Map Overhaul** stood beside Game, Chat, Mission Editor, and Debug, and listed all 23 keys. |
+| Defaults | PASS | Every key had its default for a player with no saved controls and for one with controls saved before the mod. The game kept `H` on ToggleHoldSelectedUnits. |
+| Rebinding | PASS | Tools moved from `H` to `K` on the controls screen. On the full map `K` then opened the menu, and `H` left it open. A key already in use brought up the game's Replace, Add, or Cancel question. The tools menu showed changed keys and left a cleared one blank. |
+| Restore Defaults | PASS | Every keyboard and mouse binding, the game's and the mod's, matched a new player's, and the flight keys still worked. |
+| Old settings | PASS | Keys changed in F1 moved over once: a letter, a function key, a cleared key, one with two modifiers, and a mouse button. `G + W` and a joystick button went to their defaults, and the log named both. The old settings were gone from the file. Putting the old file back later didn't replace a key changed in the controls menu. |
+| Removing the mod | PASS | With the keys at their defaults, rebound, or moved from the old settings, starting without the mod left all 58 of the game's keyboard and mouse bindings as before. With the mod back, the rebound keys were still set. |
+| Where the keys work | PASS | In flight, tool keys did nothing, and channel keys worked only with Channel keys in flight on. On the full map both worked, `2` and `Shift+2` apart. `Shift+3` left the game's throttle on Shift working. `J` in chat or an IMGUI text field, `Shift+3` in chat, and `4` while typing a note did nothing. |
+| Beside NoWingmen | PASS | With NoWingmen 2.2.5's control on `I`, `I` and `J` each worked only their own. |
+
+No controller was connected, so putting a key on a joystick button, and joystick bindings with the mod removed, were not checked. Pressing a mouse button set for a key was not checked either.
 
 ## Shared waypoint routes
 

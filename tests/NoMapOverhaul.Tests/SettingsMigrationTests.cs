@@ -1,3 +1,4 @@
+using NoMapOverhaul.MapTools;
 using static NoMapOverhaul.Tests.Program;
 
 namespace NoMapOverhaul.Tests;
@@ -17,6 +18,8 @@ internal static class SettingsMigrationTests
         ("the old plugin's 0.4.0 settings carry over on the first start", OldPluginFileCarriesOver),
         ("the old plugin's grouped settings carry over without the missile arrows", GroupedFileCarriesOverWithoutMissileArrows),
         ("settings already saved under the new name aren't replaced", ExistingSettingsAreNotReplaced),
+        ("keys changed in the old settings carry to the game's controls once", ChangedKeysCarryOnce),
+        ("the ids and old settings of the map keys stay as released", MapKeysStayAsReleased),
     };
 
     private static void OldFileMovesIntoNewSections()
@@ -65,6 +68,41 @@ internal static class SettingsMigrationTests
         };
         SettingsMigration.MoveSavedValues(saved, (section, key) => (section, key));
         Expect(saved.Count == 1 && saved.ContainsKey((SettingSections.MapAirbaseNames, "ShowNames")), "expected only ShowNames left");
+    }
+
+    private static void ChangedKeysCarryOnce()
+    {
+        var saved = new Dictionary<(string, string), string>
+        {
+            [("Map Tools", "UndoKey")] = "U",
+            [(SettingSections.MapToolsKeysAndLimits, "ToolsKey")] = "H",
+            [(SettingSections.MapToolsKeysAndLimits, "PenKey")] = "Alpha4",
+            [(SettingSections.MapToolsKeysAndLimits, "TextKey")] = "None",
+            [(SettingSections.MapToolsKeysAndLimits, "ChannelKey1")] = "Alpha1 + LeftShift",
+            [(SettingSections.MapToolsKeysAndLimits, "ChannelKey10")] = "Alpha0 + LeftControl + LeftShift",
+            [(SettingSections.MapToolsKeysAndLimits, "MaxShapes")] = "50",
+        };
+        SettingsMigration.MoveSavedValues(saved, (section, key) => (section, key));
+        var changed = SettingsMigration.ChangedKeys(saved, (section, key) => (section, key));
+        ExpectText(string.Join("; ", changed.Select(c => c.Key.Name + "=" + c.Value)),
+            "Text Tool=None; Undo Drawing=U; Draw to Channel 10=Alpha0 + LeftControl + LeftShift");
+
+        Expect(SettingsMigration.DropKeys(saved, (section, key) => (section, key)) == 6, "expected all six saved keys dropped");
+        Expect(saved.Count == 1 && saved.ContainsKey((SettingSections.MapToolsKeysAndLimits, "MaxShapes")), "expected only MaxShapes left");
+        Expect(SettingsMigration.ChangedKeys(saved, (section, key) => (section, key)).Count == 0, "expected nothing to carry a second time");
+    }
+
+    /// <summary>Players' saved controls hold the ids, and their old settings files the names and defaults, so none may change.</summary>
+    private static void MapKeysStayAsReleased()
+    {
+        ExpectText(string.Join("; ", MapKey.All.OrderBy(k => k.Id).Select(k => k.Id + " " + (k.OldSetting ?? "new") + " " + k.OldDefault)),
+            "5641 ToolsKey H; 5642 UndoKey Z; 5643 RedoKey Y; 5644 BearingRangeKey Alpha1; 5645 CircleKey Alpha2; 5646 TextKey Alpha3; " +
+            "5647 PenKey Alpha4; 5648 WaypointKey Alpha5; 5649 EraserKey Alpha6; 5650 RecolorKey Alpha7; 5651 TrackKey Alpha8; 5652 RunwayKey Alpha9; " +
+            "5653 ChannelKey1 Alpha1 + LeftShift; 5654 ChannelKey2 Alpha2 + LeftShift; 5655 ChannelKey3 Alpha3 + LeftShift; " +
+            "5656 ChannelKey4 Alpha4 + LeftShift; 5657 ChannelKey5 Alpha5 + LeftShift; 5658 ChannelKey6 Alpha6 + LeftShift; " +
+            "5659 ChannelKey7 Alpha7 + LeftShift; 5660 ChannelKey8 Alpha8 + LeftShift; 5661 ChannelKey9 Alpha9 + LeftShift; " +
+            "5662 ChannelKey10 Alpha0 + LeftShift; 5663 new J");
+        Expect(MapKey.Channels.Count == DrawingChannels.MaxChannels, "expected a key for each Broadcast slot");
     }
 
     private static void MovesAreDistinct()

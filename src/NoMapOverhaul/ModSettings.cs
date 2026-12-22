@@ -117,7 +117,7 @@ internal sealed class ModSettings
         MapToolRacetrackShown = BindToolShown("ShowRacetrack", "Racetrack");
 
         MapSharingEnabled = Bind(SettingSections.MapToolsSharing, "Enabled", false, "Share drawings", "Managed by Channels in the full map's Tools menu. Off stops sending and receiving drawings.", display: new ConfigurationManagerAttributes { Browsable = false });
-        MapBroadcastChannels = Bind(SettingSections.MapToolsSharing, "BroadcastChannels", string.Empty, "Broadcast channels", "Managed by Channels in the full map's Tools menu. Channels where you send, receive and collaborate, up to 10. Empty keeps your drawings local. Channel keys choose the channel for new drawings, defaulting to Shift+1 to Shift+9 and Shift+0. Rebind them in F1.", display: new ConfigurationManagerAttributes { Browsable = false });
+        MapBroadcastChannels = Bind(SettingSections.MapToolsSharing, "BroadcastChannels", string.Empty, "Broadcast channels", "Managed by Channels in the full map's Tools menu. Channels where you send, receive and collaborate, up to 10. Empty keeps your drawings local. Channel keys choose the channel for new drawings, defaulting to Shift+1 to Shift+9 and Shift+0. Change them in the game's controls menu, under Map Overhaul.", display: new ConfigurationManagerAttributes { Browsable = false });
         MapBlockedPlayers = Bind(SettingSections.MapToolsSharing, "BlockedPlayers", string.Empty, "Blocked players", "Managed by Block and Unblock under Players in the full map's Tools menu. Comma-separated Steam IDs of players whose shared drawings, tracks, runway picks and emergencies you don't see. They aren't told.", display: new ConfigurationManagerAttributes { Browsable = false });
         MapReceiveChannels = Bind(SettingSections.MapToolsSharing, "ReceiveChannels", string.Empty, "Receive-only channels", "Managed by Channels in the full map's Tools menu. Extra channels whose drawings you only view, up to 10. Broadcast channels are already received and allow collaboration. Names use ASCII letters, digits, spaces, dots, underscores or hyphens, up to 32 characters.", display: new ConfigurationManagerAttributes { Browsable = false });
 
@@ -142,30 +142,8 @@ internal sealed class ModSettings
         MapToolGlideScale = Bind(SettingSections.MapToolsTracks, "GlideScale", true, "Glide path scale", "On your full map, show the target height above the runway and how far off it you are while you fly a selected circuit. In ATC mode, show a high or low reading beside each tracked pilot's block on the circuit and final.");
         MapToolMaxTracks = Bind(SettingSections.MapToolsTracks, "MaxTracks", 32, "Most tracks", "Most aircraft you track at once. Click a tracked aircraft to drop its track and make room. Teammates' tracks don't count.", new AcceptableValueRange<int>(1, 64), advanced: true);
 
-        MapToolsKey = Bind(SettingSections.MapToolsKeysAndLimits, "ToolsKey", new KeyboardShortcut(KeyCode.H), "Tools key", "Open or close the tools menu while the full map is open, like clicking Tools. H isn't bound in the game's default controls.");
-        MapToolUndoKey = Bind(SettingSections.MapToolsKeysAndLimits, "UndoKey", new KeyboardShortcut(KeyCode.Z), "Undo key", "Undo the last drawing change while the full map is open. Z isn't bound in the game's default controls.");
-        MapToolRedoKey = Bind(SettingSections.MapToolsKeysAndLimits, "RedoKey", new KeyboardShortcut(KeyCode.Y), "Redo key", "Redo while the full map is open. Y isn't bound in the game's default controls.");
-        MapToolBearingRangeKey = BindToolKey("BearingRangeKey", "Bearing/range", KeyCode.Alpha1);
-        MapToolCircleKey = BindToolKey("CircleKey", "Circle", KeyCode.Alpha2);
-        MapToolTextKey = BindToolKey("TextKey", "Text", KeyCode.Alpha3);
-        MapToolPenKey = BindToolKey("PenKey", "Pen", KeyCode.Alpha4);
-        MapToolWaypointKey = BindToolKey("WaypointKey", "Waypoint", KeyCode.Alpha5);
-        MapToolEraserKey = BindToolKey("EraserKey", "Eraser", KeyCode.Alpha6);
-        MapToolRecolorKey = BindToolKey("RecolorKey", "Recolour", KeyCode.Alpha7);
-        MapToolTrackKey = BindToolKey("TrackKey", "Track", KeyCode.Alpha8);
-        MapToolRunwayKey = BindToolKey("RunwayKey", "Runway", KeyCode.Alpha9);
-        MapChannelKeys = new ConfigEntry<KeyboardShortcut>[DrawingChannels.MaxChannels];
-        for (var index = 0; index < MapChannelKeys.Length; index++)
-        {
-            var slot = index + 1;
-            var key = index == 9 ? KeyCode.Alpha0 : (KeyCode)((int)KeyCode.Alpha1 + index);
-            MapChannelKeys[index] = Bind(SettingSections.MapToolsKeysAndLimits, "ChannelKey" + slot,
-                new KeyboardShortcut(key, KeyCode.LeftShift), "Channel " + slot + " key",
-                $"Pick Broadcast slot {slot} for new drawings while the full map is open, or with it closed when Channel keys in flight is on. Either Shift key works for a Shift modifier. Clear the binding to disable this shortcut.", advanced: true);
-        }
-
         MapChannelKeysInFlight = Bind(SettingSections.MapToolsKeysAndLimits, "ChannelKeysInFlight", false, "Channel keys in flight",
-            "Let the channel keys pick the channel for new drawings with the full map closed too. Left Shift is also the game's default Increase Throttle key, so with a keyboard throttle each Shift press nudges the throttle up while held. Tool, undo and redo keys stay on the full map.");
+            "Let the channel keys pick the channel for new drawings with the full map closed too. Set the keys in the game's controls menu, under Map Overhaul. Left Shift is also the game's default Increase Throttle key, so with a keyboard throttle each Shift press nudges the throttle up while held. Tool, undo and redo keys stay on the full map.");
 
         MapToolMaxShapes = Bind(SettingSections.MapToolsKeysAndLimits, "MaxShapes", 100, "Most drawings", "Most drawings kept at once. Tools can't add more until something is erased or undone.", new AcceptableValueRange<int>(10, 100), advanced: true);
         MapToolMaxPenPoints = Bind(SettingSections.MapToolsKeysAndLimits, "MaxPenPoints", 2500, "Most pen points", "Most freehand points kept across all pen strokes, so the map stays fast.", new AcceptableValueRange<int>(500, 2500), advanced: true);
@@ -320,19 +298,6 @@ internal sealed class ModSettings
     public ConfigEntry<float> MapToolMenuScale { get; }
     public ConfigEntry<int> MapToolMaxShapes { get; }
     public ConfigEntry<int> MapToolMaxPenPoints { get; }
-    public ConfigEntry<KeyboardShortcut> MapToolsKey { get; }
-    public ConfigEntry<KeyboardShortcut> MapToolUndoKey { get; }
-    public ConfigEntry<KeyboardShortcut> MapToolRedoKey { get; }
-    public ConfigEntry<KeyboardShortcut> MapToolWaypointKey { get; }
-    public ConfigEntry<KeyboardShortcut> MapToolPenKey { get; }
-    public ConfigEntry<KeyboardShortcut> MapToolTextKey { get; }
-    public ConfigEntry<KeyboardShortcut> MapToolBearingRangeKey { get; }
-    public ConfigEntry<KeyboardShortcut> MapToolCircleKey { get; }
-    public ConfigEntry<KeyboardShortcut> MapToolEraserKey { get; }
-    public ConfigEntry<KeyboardShortcut> MapToolRecolorKey { get; }
-    public ConfigEntry<KeyboardShortcut> MapToolTrackKey { get; }
-    public ConfigEntry<KeyboardShortcut> MapToolRunwayKey { get; }
-    public ConfigEntry<KeyboardShortcut>[] MapChannelKeys { get; }
     public ConfigEntry<bool> MapChannelKeysInFlight { get; }
 
     public ConfigEntry<bool> MapToolBearingRangeShown { get; }
@@ -399,11 +364,6 @@ internal sealed class ModSettings
         display.IsAdvanced = advanced;
         return _config.Bind(section, key, defaultValue, new ConfigDescription(description, values, display));
     }
-
-    /// <summary>A key that picks one map tool. The number row, where they start, isn't bound in the game's default controls.</summary>
-    private ConfigEntry<KeyboardShortcut> BindToolKey(string key, string tool, KeyCode defaultKey) =>
-        Bind(SettingSections.MapToolsKeysAndLimits, key, new KeyboardShortcut(defaultKey), tool + " key",
-            $"Pick the {tool} tool while the full map is open, opening the tools menu if it's closed.", advanced: true);
 
     /// <summary>Whether one map tool has a cell in the Tools menu; see <see cref="MenuPlan.ShownTools"/>.</summary>
     private ConfigEntry<bool> BindToolShown(string key, string tool) =>

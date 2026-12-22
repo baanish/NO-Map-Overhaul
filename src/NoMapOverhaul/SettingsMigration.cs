@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using NoMapOverhaul.MapTools;
 
 namespace NoMapOverhaul;
 
@@ -153,5 +154,39 @@ internal static class SettingsMigration
         }
 
         return moved;
+    }
+
+    /// <summary>
+    /// The saved keys the player had changed from their defaults, while keys were settings under Map Tools / Keys and Limits.
+    /// The game's controls hold them now, where <see cref="MapKeyBindings"/> puts these. A cleared key is "None".
+    /// </summary>
+    internal static List<(MapKey Key, string Value)> ChangedKeys<TKey>(IDictionary<TKey, string> saved, Func<string, string, TKey> keyOf)
+    {
+        var changed = new List<(MapKey, string)>();
+        foreach (var key in MapKey.All)
+        {
+            if (key.OldSetting != null && saved.TryGetValue(keyOf(SettingSections.MapToolsKeysAndLimits, key.OldSetting), out var value) &&
+                value != key.OldDefault)
+            {
+                changed.Add((key, value));
+            }
+        }
+
+        return changed;
+    }
+
+    /// <summary>Drops every saved key, once the game's controls hold them. Returns how many there were.</summary>
+    internal static int DropKeys<TKey>(IDictionary<TKey, string> saved, Func<string, string, TKey> keyOf)
+    {
+        var dropped = 0;
+        foreach (var key in MapKey.All)
+        {
+            if (key.OldSetting != null && saved.Remove(keyOf(SettingSections.MapToolsKeysAndLimits, key.OldSetting)))
+            {
+                dropped++;
+            }
+        }
+
+        return dropped;
     }
 }
