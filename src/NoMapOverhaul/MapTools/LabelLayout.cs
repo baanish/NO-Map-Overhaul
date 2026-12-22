@@ -71,13 +71,16 @@ public sealed class PlacedLabel
     /// <summary>Higher is newer: the shape's id. For an overlay label, the id of the stored shape the overlay draws again, or 0.</summary>
     public int Order { get; set; }
 
+    /// <summary>The part of the map on show, which a <see cref="LabelKind.Cursor"/> label keeps inside. Other labels ignore it.</summary>
+    public LabelBox MapArea { get; set; } = new(new Vector2(float.NegativeInfinity), new Vector2(float.PositiveInfinity));
+
     /// <summary>
     /// The candidate slot it took, kept from pass to pass so a label stays put while its slot stays clear. -1 for a new
     /// label. <see cref="LabelLayout.Place"/> sets it; reset it to start over.
     /// </summary>
     public int Slot { get; set; } = -1;
 
-    /// <summary>The point the label hangs from: the note's point, the marker, the arrow's head, or the point on the ring.</summary>
+    /// <summary>The point the label hangs from: the note's point, the marker, the arrow's head, the point on the ring, or the cursor.</summary>
     public Vector2 Origin { get; private set; }
 
     public Vector2 Center { get; private set; }
@@ -98,7 +101,7 @@ public sealed class PlacedLabel
         Slot = slot;
         LabelLayout.Candidate(Anchor, HalfSize, slot, out var origin, out var center);
         Origin = origin;
-        Center = center;
+        Center = Anchor.Kind == LabelKind.Cursor ? Vector2.Clamp(center, MapArea.Min + HalfSize, MapArea.Max - HalfSize) : center;
         Leader = LabelLayout.IsLeaderSlot(Anchor.Kind, slot);
         if (Leader)
         {
@@ -108,6 +111,16 @@ public sealed class PlacedLabel
             var start = Anchor.Kind == LabelKind.Track ? MapCanvasMetrics.TrackRingRadius : LabelLayout.LeaderStart;
             LeaderFrom = length > start ? Anchor.Point + toward * (start / length) : Anchor.Point;
         }
+    }
+
+    /// <summary>
+    /// Above the cursor (0), or below it (1) where the map's top edge leaves no room above. Once below, it goes back up
+    /// only with a gap to spare, so a cursor resting where the room runs out doesn't flip it back and forth.
+    /// </summary>
+    internal int CursorSlot()
+    {
+        var top = Anchor.Point.Y + LabelLayout.Gap + 2f * HalfSize.Y;
+        return top + (Slot == 1 ? LabelLayout.Gap : 0f) > MapArea.Max.Y ? 1 : 0;
     }
 
     internal void CopyFrom(PlacedLabel other)
@@ -132,7 +145,7 @@ public sealed class PlacedLabel
 /// 4, and 8 o'clock; a waypoint number tries upper right, upper left, lower right, lower left. A note on a unit tries
 /// right, left, above, and below the unit's icon, then the same further out for a bigger icon. A track's data block
 /// tries upper right, upper left, lower right, then lower left of its ring, on a leader, then the same further out.
-/// Other notes never move.
+/// Other notes never move. A label at the cursor goes above it, or below near the map's top edge, whatever is there.
 /// Unity-free and allocation-free once its lists have grown. Sizes are icon units: about a screen pixel at 1080p, three
 /// quarters of one at 1440p, where the design's sizes are measured.
 /// </summary>
@@ -146,6 +159,9 @@ public sealed class LabelLayout
 
     /// <summary>A leader starts this far from the head, clear of the arrowhead's point.</summary>
     public const float LeaderStart = 3f;
+
+    /// <summary>From the cursor's tip down to a label below it, clear of the pointer's arrow, which hangs down from the tip.</summary>
+    public const float CursorDrop = 24f;
 
     /// <summary>How far back along the shaft a bearing may slide, as a fraction of its length.</summary>
     public const float SlideLimit = 0.4f;
@@ -184,6 +200,7 @@ public sealed class LabelLayout
         LabelKind.Radius => RingDegrees.Length,
         LabelKind.UnitNote => 2 * UnitNoteSides.Length,
         LabelKind.Track => 2 * TrackSides.Length,
+        LabelKind.Cursor => 2,
         _ => 1,
     };
 
@@ -235,6 +252,9 @@ public sealed class LabelLayout
                 var reach = (slot < TrackSides.Length ? 1f : 2f) * TrackReach * MathF.Sqrt(0.5f);
                 center = origin + diagonal * reach + diagonal * halfSize;
                 break;
+            case LabelKind.Cursor:
+                center = slot == 0 ? Beside(origin, Vector2.UnitY, halfSize, Gap) : Beside(origin, -Vector2.UnitY, halfSize, CursorDrop);
+                break;
             default:
                 center = origin;
                 break;
@@ -272,7 +292,7 @@ public sealed class LabelLayout
         {
             var count = SlotCount(label.Anchor.Kind);
             var kept = label.Slot >= 0 && label.Slot < count ? label.Slot : 0;
-            label.Take(obstacles == null ? kept : Choose(label, kept, count));
+            label.Take(label.Anchor.Kind == LabelKind.Cursor ? label.CursorSlot() : obstacles == null ? kept : Choose(label, kept, count));
             if (obstacles != null)
             {
                 _grid.Add(label.Box);

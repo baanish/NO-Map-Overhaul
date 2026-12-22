@@ -33,8 +33,8 @@ public sealed class CircleShape : MapShape
 
     public override MapShape WithColor(ShapeColor color) => new CircleShape(Center, Radius, CenterElevation, color);
 
-    /// <summary>The ring and its label, shared with the tool's preview while the radius is still being picked.</summary>
-    internal static void DrawRing(IMapCanvas canvas, Vector2 center, float radius, bool onUnit, string label, ShapeColor color)
+    /// <summary>The ring and its centre cross, shared with the tool's preview while the radius is still being picked.</summary>
+    internal static void DrawRing(IMapCanvas canvas, Vector2 center, float radius, bool onUnit, ShapeColor color)
     {
         canvas.Circle(center, radius, color);
         if (!onUnit)
@@ -43,15 +43,14 @@ public sealed class CircleShape : MapShape
             canvas.Line(center - new Vector2(arm, 0f), center + new Vector2(arm, 0f), color);
             canvas.Line(center - new Vector2(0f, arm), center + new Vector2(0f, arm), color);
         }
-
-        canvas.Label(LabelAnchor.Ring(center, radius), label, color);
     }
 
     public override void Draw(IMapCanvas canvas)
     {
         var found = canvas.TryResolve(Center, out var center);
         var name = NameOn(canvas);
-        DrawRing(canvas, center, Radius, Center.IsAnchored, _label.Radius(Radius, canvas.Units, !found, name), Color);
+        DrawRing(canvas, center, Radius, Center.IsAnchored, Color);
+        canvas.Label(LabelAnchor.Ring(center, Radius), _label.Radius(Radius, canvas.Units, !found, name), Color);
     }
 
     internal string? NameOn(IMapView view, bool cockpit = false) =>

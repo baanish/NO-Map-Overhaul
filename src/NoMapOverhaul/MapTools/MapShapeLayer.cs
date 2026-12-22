@@ -377,6 +377,11 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, ICircleNames
             }
 
             label.TurnUpright(across.x, across.y);
+            if (label.Placement.Anchor.Kind == LabelKind.Cursor)
+            {
+                label.Placement.MapArea = MapArea(map, toUpright);
+            }
+
             _placements.Add(label.Placement);
         }
 
@@ -416,6 +421,25 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, ICircleNames
         plates.Apply();
         text.Apply(toMap);
         notes.Apply(toMap, _inverseScale);
+    }
+
+    /// <summary>
+    /// The part of the map on show, in icon units in the frame the labels stand upright in, less a gap all round: the
+    /// map fades out over its last few units.
+    /// </summary>
+    private LabelBox MapArea(DynamicMap map, Quaternion toUpright)
+    {
+        ((RectTransform)map.transform).GetWorldCorners(_corners);
+        var min = new Vector2(float.MaxValue, float.MaxValue);
+        var max = new Vector2(float.MinValue, float.MinValue);
+        foreach (var corner in _corners)
+        {
+            var at = (Vector2)(toUpright * _layer!.InverseTransformPoint(corner)) / _inverseScale;
+            min = Vector2.Min(min, at);
+            max = Vector2.Max(max, at);
+        }
+
+        return new LabelBox(new FlatVector(min.x, min.y), new FlatVector(max.x, max.y)).Grown(-LabelLayout.Gap);
     }
 
     /// <summary>

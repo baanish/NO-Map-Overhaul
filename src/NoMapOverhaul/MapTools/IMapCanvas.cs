@@ -58,6 +58,9 @@ public enum LabelKind
 
     /// <summary>A tracked aircraft's data block, beside the ring round its icon on a leader.</summary>
     Track,
+
+    /// <summary>The radius of a circle still being placed, above the cursor. It keeps inside the map and never steps clear of anything.</summary>
+    Cursor,
 }
 
 /// <summary>What a label is attached to. Positions are meters for a shape; the layout works in icon units.</summary>
@@ -73,7 +76,7 @@ public readonly struct LabelAnchor : IEquatable<LabelAnchor>
 
     public LabelKind Kind { get; }
 
-    /// <summary>The note's point, the note's unit, the marker, the arrow's head, the circle's centre, or the tracked aircraft.</summary>
+    /// <summary>The note's point, the note's unit, the marker, the arrow's head, the circle's centre, the tracked aircraft, or the cursor.</summary>
     public Vector2 Point { get; }
 
     /// <summary>The arrow's tail, for a bearing.</summary>
@@ -93,6 +96,8 @@ public readonly struct LabelAnchor : IEquatable<LabelAnchor>
     public static LabelAnchor Ring(Vector2 center, float radius) => new(LabelKind.Radius, center, center, radius);
 
     public static LabelAnchor Track(Vector2 unit) => new(LabelKind.Track, unit, unit, 0f);
+
+    public static LabelAnchor Cursor(Vector2 cursor) => new(LabelKind.Cursor, cursor, cursor, 0f);
 
     /// <summary>The same anchor with every position and length times <paramref name="factor"/>, such as meters to icon units.</summary>
     public LabelAnchor Scaled(float factor) => new(Kind, Point * factor, From * factor, Radius * factor);
