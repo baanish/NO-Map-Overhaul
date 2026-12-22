@@ -216,6 +216,16 @@ internal sealed class MapToolMenu
     }
 
     /// <summary>
+    /// Builds the menu, hidden, on a map whose mission is loading, so the first full map opens without the stall of
+    /// making it. A menu reset later is built by the next <see cref="Render"/>.
+    /// </summary>
+    public void Prepare(DynamicMap map, IReadOnlyList<MapTool> tools, IReadOnlyList<RailIcon> icons, IReadOnlyList<int> shown)
+    {
+        EnsureBuilt(map, tools, icons, shown);
+        Hide();
+    }
+
+    /// <summary>
     /// Shows the menu on the full map: open with the tool at <paramref name="activeTool"/>, or closed for -1, when
     /// <paramref name="band"/> shows the band alone. The grid holds the <paramref name="shown"/> tools, which the menu is
     /// built for: reset it when they change. A null key is a click-only tool's.
@@ -837,7 +847,9 @@ internal sealed class MapToolMenu
         }
 
         Reset();
-        _root = Stretch(NewRect("BaanishMapTools", map.transform));
+        // Built outside the map and moved onto it below: TextMeshPro sets a text up only once its parents are active, and
+        // while a mission loads the map isn't, which would leave that work to the first time each part shows.
+        _root = Stretch(NewRect("BaanishMapTools", null));
         _outside = NewRect("BaanishMapToolsOutside", map.transform.parent);
 
         var catcher = Stretch(NewRect("PointerCatcher", _root));
@@ -882,6 +894,7 @@ internal sealed class MapToolMenu
         Box(page, X0, BandHeight, 0f, 0f);
         Channels = new MapChannelsPage(page);
         ColorPanel = new MapColorPanel(_root);
+        _root.SetParent(map.transform, false);
         _authorLabel = new OutlinedText("AuthorLabel", _root, new Vector2(0f, 1f), TextAlignmentOptions.TopLeft);
         Box(_authorLabel.Rect, 0f, 0f, 0f, 0f);
         _authorAt = Vector2.zero;
@@ -1218,7 +1231,7 @@ internal sealed class MapToolMenu
         return graphic;
     }
 
-    private static RectTransform NewRect(string name, Transform parent)
+    private static RectTransform NewRect(string name, Transform? parent)
     {
         var rect = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
         rect.SetParent(parent, false);

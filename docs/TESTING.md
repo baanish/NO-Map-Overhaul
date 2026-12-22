@@ -113,6 +113,24 @@ The suite doesn't start Unity or the game. It doesn't cover drawing, map scale, 
 | Glide guidance on the map | PASS | Pilot and controller saw radar height against the path on downwind, base and final at Sandrift 36. |
 | Cockpit pattern | PASS | The line curved through the turns with target heights and handed final to the game's glide slope. With gear up it appeared inside the original range and disappeared outside. The new 1 to 10 NM slider, legacy canvas and carriers were not checked in game. |
 
+## First full map of a mission
+
+On Nuclear Option 0.35.3 (build 27560655) at 1920x1080, in single player near Sandrift Airbase, three runs of 0.7.6 alternated with three of the build that makes the tools menu during mission load. **Log performance** gave the worst frame around each action, averaged here over the three runs.
+
+| Worst frame | 0.7.6 | Menu built during load |
+| --- | ---: | ---: |
+| First full map, mod | 43.7 ms | 12.9 ms |
+| First full map, whole frame | 63.8 ms | 32.6 ms |
+| First full map after restarting the mission, mod | 10.5 ms | 2.2 ms |
+| First time the menu opens, mod | 9.8 ms | 12.5 ms |
+| Mission load, mod | 18.9 ms | 48.0 ms |
+
+In screenshots the closed menu, open menu, Channels page, colour picker, the menu after hiding Racetrack and the menu after restarting the mission matched 0.7.6. With two game instances on one PC on the loopback build, both broadcasting `alpha`, the roster listed the teammate with a **Block** button on both sides, and a Bearing/range arrow drawn on one showed on the other, as in 0.7.6.
+
+On two PCs over Steam, in two sessions, both broadcast `alpha` on the same side. Each roster listed the other player, and a Bearing/range arrow drawn on each showed on the other. The first full map's worst frames were 13.0 and 14.2 ms for the mod and 27.9 and 31.4 ms for the whole frame on the host. On the slower joined PC they were 27.3 and 20.7 ms, and 61.1 and 63.8 ms, no longer than its worst frames with the map closed. 0.7.6 was not timed over Steam.
+
+In single player, with **Show map tools** off at the start and turned on in flight, the menu is still built on the next full map, so the stall stays. In one run of each build, the worst frame was 38.5 ms for the mod and 52.7 ms in all on 0.7.6, and 36.3 and 50.4 ms with the menu built during load. The menu, a Bearing/range arrow and the Channels page worked and looked the same on both.
+
 ## Shared waypoint routes
 
 NO-Agentic-Framework ran this on 2026-12-17 on Nuclear Option 0.35 (game build 27462665), in single player at 1920x1080. Sharing was on, broadcasting `alpha`, with no teammate. Waypoints went on two friendly trucks ahead. A plain click on the first made a personal route, and the status offered Shift+click. A Shift+click on the second shared the whole route: `Next: WP1 of 2. Shared with your channel.` With the map closed, the 3D labels read `WP1 4.9nm 350° 0:25` and `WP2 10nm 008° 0:55` at 689 kt. 4.9 nm at 689 kt is 25.6 s.

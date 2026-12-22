@@ -336,6 +336,15 @@ internal sealed class MapToolHost
     /// </summary>
     public bool TakesRightClick(DynamicMap map) => RightClickRule.ToolsTake(_active >= 0, GameOrdersRightClick(map));
 
+    /// <summary>Builds the menu on a map that just loaded; see <see cref="MapToolMenu.Prepare"/>.</summary>
+    public void PrepareMenu()
+    {
+        if (_settings.ShowMapTools.Value)
+        {
+            _menu.Prepare(SceneSingleton<DynamicMap>.i, _tools, _icons, _shown);
+        }
+    }
+
     /// <summary>Per frame, after the HUD callout has found its label.</summary>
     public void Update(TextMeshProUGUI? hudStyle)
     {

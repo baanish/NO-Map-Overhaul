@@ -338,7 +338,10 @@ public sealed class Plugin : BaseUnityPlugin
     /// <summary>General.Enabled, unless the perf test is switching the mod on and off.</summary>
     private bool ModOn => _perfTest.ModOn ?? _settings.Enabled.Value;
 
-    /// <summary>The game raises <c>onMapChanged</c> on each scene's own map, so the handler moves to the map in the current scene.</summary>
+    /// <summary>
+    /// The game raises <c>onMapChanged</c> on each scene's own map, so the handler moves to the map in the current scene. A
+    /// new map is there while the loading screen is still up, so the tools menu is built on it then.
+    /// </summary>
     private void ListenToMap(DynamicMap? map)
     {
         if (ReferenceEquals(map, _listenedMap))
@@ -348,7 +351,11 @@ public sealed class Plugin : BaseUnityPlugin
 
         if (_listenedMap != null) _listenedMap.onMapChanged -= OnMapChanged;
         _listenedMap = map;
-        if (map != null) map.onMapChanged += OnMapChanged;
+        if (map != null)
+        {
+            map.onMapChanged += OnMapChanged;
+            if (ModOn) Draw(_mapTools.PrepareMenu);
+        }
     }
 
     /// <summary>Raised from inside the game's DynamicMap.Update, so it must never throw back into the game.</summary>
