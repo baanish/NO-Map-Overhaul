@@ -50,6 +50,15 @@ public abstract class MapShape
     public virtual int Revision => 0;
 
     /// <summary>
+    /// Whether the map draws this by the Other channels settings while new drawings go to <paramref name="drawingChannel"/>.
+    /// A track in the off-norm colour never dims.
+    /// </summary>
+    public bool DimsOn(string drawingChannel) => Channel != drawingChannel && this is not Track.TrackMark { OffNorm: true };
+
+    /// <summary>Whether any of it shows on the map with other channels at <paramref name="otherOpacity"/>, rounded to a colour byte as the map draws it.</summary>
+    public bool ShowsOn(string drawingChannel, float otherOpacity) => !DimsOn(drawingChannel) || (byte)(Color.A * otherOpacity) != 0;
+
+    /// <summary>
     /// Draws the shape. The same call renders it on the map and hit-tests it for the eraser, so draw everything that
     /// should be clickable. Read anchored points through <see cref="IMapView.TryResolve"/> or
     /// <see cref="IMapView.TryResolveWorld"/> and ownship through
