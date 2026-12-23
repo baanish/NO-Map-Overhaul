@@ -681,12 +681,18 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, ICircleNames
 
     /// <summary>
     /// Sets the text now; the label is placed once every shape has drawn (<see cref="PlaceLabels"/>), if it changed. A live
-    /// shape draws ten times a second, and its labels mostly haven't moved.
+    /// shape draws ten times a second, and its labels mostly haven't moved. An invisible label is left out, since its
+    /// plate would show without it.
     /// </summary>
     public void Label(LabelAnchor anchor, string text, ShapeColor color, Runways.GlideScale? glide = null, LineAccent? accent = null, float textScale = 1f)
     {
         Local(anchor.Point);
         var shade = Shade(color);
+        if (shade.a == 0)
+        {
+            return;
+        }
+
         var change = _target!.NextLabel().Set(anchor.Scaled(_anchorFactor), text, _labelSize * textScale,
             shade, accent?.Line ?? -1,
             accent is { } a ? Shade(new ShapeColor(a.Color.R, a.Color.G, a.Color.B, color.A)) : shade,
