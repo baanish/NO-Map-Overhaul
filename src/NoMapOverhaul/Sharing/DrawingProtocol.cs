@@ -515,7 +515,7 @@ public static class DrawingProtocol
                 var runway = reader.ReadByte(); var slot = reader.ReadByte(); Require(slot >= 1);
                 var flags = reader.ReadByte(); Require(flags <= 15);
                 shape = new RunwayPick(pilot, airbase, runway, (flags & 1) != 0, slot, (flags & 2) != 0, (flags & 4) != 0, (flags & 8) != 0,
-                    color);
+                    color, RunwayPick.TicketOf(id));
                 break;
             case 8:
                 Require(++points <= MaxGeometryPoints);

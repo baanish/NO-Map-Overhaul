@@ -45,7 +45,7 @@ You have two lists of channel names:
 
 A teammate's drawing reaches you when its channel is in their Broadcast list and in either of your lists. With an empty Broadcast list, new drawings stay on your own map.
 
-With sharing on and both lists empty, the band reads `DRAW TO Local` and shows `WAITING` or `SHARING ON`. Your emergencies still go to every paired teammate, and your runway picks to teammates in ATC mode. To stop both, turn **Sharing** off and stop any multiplayer perf test.
+With sharing on and both lists empty, the band reads `DRAW TO Local` and shows `WAITING` or `SHARING ON`. Your emergencies still go to every paired teammate, and your runway picks to teammates in ATC mode or with **Landing queue** on. To stop both, turn **Sharing** off and stop any multiplayer perf test.
 
 ### Example: a squadron with a lead and two flights
 
@@ -112,7 +112,7 @@ Your game asks theirs to erase it, so the drawing stays on your map until their 
 
 With sharing on, **Players** in the tools menu lists every teammate whose game has paired with yours, six to a page, or four while anyone listed shows a [chosen name](#names-teammates-choose). Under each name it says what they do on your channels, such as `broadcasts alpha, command` or `receive only: alpha`. Teammates broadcasting on the channel you draw to come first.
 
-**Block** hides everything that player shares with you: drawings, tracks, routes, notes, Bearing/range arrows, circles, their runway pick, the runways they've set in use as a controller, and their emergency. It all goes at once, and **Unblock** brings it back at once. Their row stays at the bottom of the list, reading `blocked, hidden from you`.
+**Block** hides everything that player shares with you: drawings, tracks, routes, notes, Bearing/range arrows, circles, their runway pick, the runways they've set in use as a controller, and their emergency. If you both use **Landing queue**, they keep their slot, since they still land there, and show as `Blocked player`. It all goes at once, and **Unblock** brings it back at once. Their row stays at the bottom of the list, reading `blocked, hidden from you`.
 
 A block works only on your game, and the blocked player isn't told. They still see what you share, and your game ignores their requests to erase your drawings. The block is kept by Steam ID, so it holds when they change their name and through later games. A blocked player who isn't in your game doesn't show in the list.
 
