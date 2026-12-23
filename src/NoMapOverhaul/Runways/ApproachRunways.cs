@@ -78,6 +78,12 @@ internal sealed class ApproachRunways : IRunwayTarget
     /// <summary>In ATC mode with Estimate landing order on, the end each of the side's aircraft is landing on and its place in line there.</summary>
     public LandingEstimates<Airbase.Runway> Landings { get; } = new();
 
+    /// <summary>The landing order the player keeps in ATC mode while the Arrivals panel setting is on.</summary>
+    public ArrivalBoard<Airbase.Runway> Arrivals { get; } = new();
+
+    /// <summary>Whether a player is a teammate this game is sharing with now.</summary>
+    public System.Func<NuclearOption.Networking.Player, bool>? IsPaired { get; set; }
+
     /// <summary>
     /// Meters from the selected threshold up to the aircraft, less its spawn offset as the game's own glide slope does.
     /// Read each time, since a carrier's deck moves.

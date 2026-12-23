@@ -223,7 +223,30 @@ internal sealed class GameTrackSource : ITrackSource
         return ApproachRunways.GlideDeviation(aircraft, usage, _corners);
     }
 
-    private static string RunwayName(Airbase.Runway runway, bool reverse, bool painted)
+    /// <summary>
+    /// An arrivals panel row's name, detail and connection: a player's callsign or name over the aircraft's type, and
+    /// whether this game shares with them; an AI aircraft, which the map names by type alone, over its grid square.
+    /// </summary>
+    public (string Name, string Detail, string Link) ArrivalIdentity(uint unitId)
+    {
+        if (Trackable(unitId) is not { } aircraft)
+        {
+            return (string.Empty, string.Empty, string.Empty);
+        }
+
+        var type = aircraft.definition.unitName ?? string.Empty;
+        if (aircraft.Player is not { } player || player == null)
+        {
+            var global = aircraft.GlobalPosition();
+            return (type, GridSquare(new WorldVector(global.x, global.y, global.z)) ?? string.Empty, "AI");
+        }
+
+        var chosen = _chosenNameOf(player);
+        var (_, name, callsign) = Pilot(player.SteamID, chosen ?? player.GetPlayerName().SanitizedName, chosen != null);
+        return (callsign ?? name, type, _runways.IsPaired?.Invoke(player) == true ? "LINK" : "NO LINK");
+    }
+
+    public static string RunwayName(Airbase.Runway runway, bool reverse, bool painted)
     {
         var airbase = runway.airbase;
         if (airbase != null && airbase.AttachedAirbase)

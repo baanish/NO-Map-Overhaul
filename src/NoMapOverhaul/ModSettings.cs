@@ -143,6 +143,7 @@ internal sealed class ModSettings
 
         MapToolTracksInHud = Bind(SettingSections.MapToolsTracks, "ShowInHud", true, "Tracks in HUD", "Show each track's data block in the 3D view too, under the aircraft. Off keeps tracks to the maps.");
         InferLandings = Bind(SettingSections.MapToolsTracks, "InferLandings", false, "Estimate landing order", "In ATC mode, work out which runway end each friendly aircraft is landing on, AI and players without the mod included, and who gets there first, from how they fly. It shows on their data blocks, such as EST #2, and is never shared.");
+        ArrivalPanel = Bind(SettingSections.MapToolsTracks, "ArrivalPanel", false, "Arrivals panel", "In ATC mode, sort the aircraft landing at each runway end in a list beside the full map: add aircraft, drag to reorder, right-click to remove. Only you see it. Pilots aren't told their place, and no pilot's landing slot changes.");
         MapToolAtcMode = Bind(SettingSections.MapToolsTracks, "AtcMode", false, "ATC mode", "Work as air traffic control on the maps, in the cockpit or out of it: each friendly airbase gets its own colour, the Runway tool sets each one's runway in use, and aircraft near your airbases are tracked. The ATC switch in the full map's Tools menu sets it too.");
         MapToolGlideScale = Bind(SettingSections.MapToolsTracks, "GlideScale", true, "Glide path scale", "On your full map, show the target height above the runway and how far off it you are while you fly a selected circuit. In ATC mode, show a high or low reading beside each tracked pilot's block on the circuit and final.");
         MapToolMaxTracks = Bind(SettingSections.MapToolsTracks, "MaxTracks", 32, "Most tracks", "Most aircraft you track at once. Click a tracked aircraft to drop its track and make room. Teammates' tracks don't count.", new AcceptableValueRange<int>(1, 64), advanced: true);
@@ -325,6 +326,8 @@ internal sealed class ModSettings
 
     public ConfigEntry<bool> MapToolTracksInHud { get; }
     public ConfigEntry<bool> InferLandings { get; }
+
+    public ConfigEntry<bool> ArrivalPanel { get; }
 
     public ConfigEntry<bool> MapToolAtcMode { get; }
     public ConfigEntry<bool> MapToolGlideScale { get; }

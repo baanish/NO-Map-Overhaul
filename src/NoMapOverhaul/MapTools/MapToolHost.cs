@@ -156,6 +156,7 @@ internal sealed class MapToolHost
     private IReadOnlyList<RunwayInUse> _inUse = System.Array.Empty<RunwayInUse>();
     private readonly List<RunwayInUse> _receivedInUse = new();
     private readonly Dictionary<uint, Emergency> _receivedEmergencies = new();
+    private readonly ArrivalBoard<Airbase.Runway> _arrivals;
     private readonly List<MapShape> _receivedDynamic = new();
     private readonly List<CircleShape> _receivedCircles = new();
     private int _indexedReceivedVersion = -1;
@@ -304,6 +305,7 @@ internal sealed class MapToolHost
             shape => RequestSharedErase?.Invoke(shape) ?? false);
         _trackSource = new GameTrackSource(settings, runways, _receivedEmergencies, player => ChosenNameOf?.Invoke(player));
         _track = new TrackTool(_context, _trackSource);
+        _arrivals = runways.Arrivals;
         _waypoints = new WaypointTool(_context, settings);
         _circle = new CircleTool(_context, id => _map != null ? _iconHover.ReadCircleRanges(_map, id) : default,
             () => settings.MapToolCircleRanges.Value, () => Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt));
@@ -335,7 +337,12 @@ internal sealed class MapToolHost
         {
             entry.SettingChanged += (_, _) => _shownChanged = true;
         }
-        _menu = new MapToolMenu(settings);
+        settings.ArrivalPanel.SettingChanged += (_, _) =>
+        {
+            _arrivals.Clear();
+            _shownChanged = true;
+        };
+        _menu = new MapToolMenu(settings, _arrivals, _trackSource);
         _worldLabels = new WorldLabelPool(settings);
     }
 
@@ -346,11 +353,11 @@ internal sealed class MapToolHost
     public RouteProgress RouteProgress => _waypoints.Progress;
 
     /// <summary>
-    /// The menu is open and no selected unit would take a move order, so a right-click on the map is the tools' and
+    /// The menu is open, or the pointer is on the arrivals panel, and no selected unit would take a move order, so a right-click is the tools' and
     /// NOAutopilot must not act on it too. Read by <see cref="AutopilotRightClickPatch"/> inside the game's map update,
     /// before this frame's <see cref="Update"/>, so the menu is as the last frame left it. False after <see cref="Reset"/>.
     /// </summary>
-    public bool TakesRightClick(DynamicMap map) => RightClickRule.ToolsTake(_active >= 0, GameOrdersRightClick(map));
+    public bool TakesRightClick(DynamicMap map) => RightClickRule.ToolsTake(_active >= 0 || _menu.ArrivalsHovered, GameOrdersRightClick(map));
 
     /// <summary>Builds the menu on a map that just loaded; see <see cref="MapToolMenu.Prepare"/>.</summary>
     public void PrepareMenu()
@@ -439,6 +446,10 @@ internal sealed class MapToolHost
                 ReceiveChannels, MenuPlan.Share(_settings.MapSharingEnabled.Value && ChannelsValid, _store.DrawingChannel.Length > 0,
                     ReceiveChannels.Names.Count > 0, SharingConnected), AtcMode, _settings.MapToolAtcMode.Value, UnityEngine.Time.unscaledTime < _bandFlashUntil || DrawToIndicator().Length > 0,
                 Roster(), _rosterPage);
+            if (_menu.ArrivalsHovered && Input.GetMouseButtonDown(0))
+            {
+                _input.HoldMouseUntilRelease();
+            }
         }
         else
         {
@@ -486,9 +497,9 @@ internal sealed class MapToolHost
         MapShape? hoveredAuthorShape = null;
         if (_erasableReceived.Count > 0)
         {
-            // With the rail closed no catcher covers the map, so the cursor is on it where the game's own map takes it to be, off the Tools button.
+            // With the rail closed no catcher covers the map, so the cursor is on it where the game's own map takes it to be, off the Tools button and the arrivals panel.
             var cursor = _active >= 0 ? _input.Hover
-                : open && !_menu.HeadHovered && map.IsCursorInMapRectangle() ? MapToolInput.CursorMeters(map) : null;
+                : open && !_menu.HeadHovered && !_menu.ArrivalsHovered && map.IsCursorInMapRectangle() ? MapToolInput.CursorMeters(map) : null;
             if (cursor is { } at)
             {
                 hoveredAuthorShape = _eraser.FindAt(at);
@@ -904,6 +915,7 @@ internal sealed class MapToolHost
         _mission = mission;
         _missionStart = start;
         MissionVersion++;
+        _arrivals.Clear();
         Select(-1);
         FinishDeactivation();
         if (newMission) _store.Reset();
@@ -1151,7 +1163,7 @@ internal sealed class MapToolHost
     /// The test <c>DynamicMap.MapControls</c> makes before a right-click move order: the first selected icon is a
     /// friendly unit that takes commands, outside the mission editor.
     /// </summary>
-    private static bool GameOrdersRightClick(DynamicMap map) =>
+    internal static bool GameOrdersRightClick(DynamicMap map) =>
         GameManager.gameState != GameState.Editor && map.selectedIcons.Count > 0 &&
         map.selectedIcons[0] is UnitMapIcon icon && icon.unit != null && icon.unit is ICommandable &&
         DynamicMap.GetFactionMode(icon.unit.NetworkHQ) == FactionMode.Friendly;

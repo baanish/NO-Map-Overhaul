@@ -504,6 +504,13 @@ internal sealed class SteamDrawingSharing : IDisposable
         return owner;
     }
 
+    /// <summary>Whether this game and a teammate's are sharing with each other now.</summary>
+    public bool IsPaired(Player player)
+    {
+        var id = _transport.IdOf(player);
+        return _active && _peers.TryGetValue(id, out var peer) && peer.Protocol.IsReady && _quarantine.Allows(id);
+    }
+
     /// <summary>The paired teammates for the menu's PLAYERS roster (<see cref="PlayerRoster"/>); none while sharing is off.</summary>
     public List<RosterRow> Roster(string drawingChannel)
     {
