@@ -110,11 +110,26 @@ Your game asks theirs to erase it, so the drawing stays on your map until their 
 
 ## Blocking a player
 
-With sharing on, **Players** in the tools menu lists every teammate whose game has paired with yours, six to a page. Under each name it says what they do on your channels, such as `broadcasts alpha, command` or `receive only: alpha`. Teammates broadcasting on the channel you draw to come first.
+With sharing on, **Players** in the tools menu lists every teammate whose game has paired with yours, six to a page, or four while anyone listed shows a [chosen name](#names-teammates-choose). Under each name it says what they do on your channels, such as `broadcasts alpha, command` or `receive only: alpha`. Teammates broadcasting on the channel you draw to come first.
 
 **Block** hides everything that player shares with you: drawings, tracks, routes, notes, Bearing/range arrows, circles, their runway pick, the runways they've set in use as a controller, and their emergency. It all goes at once, and **Unblock** brings it back at once. Their row stays at the bottom of the list, reading `blocked, hidden from you`.
 
 A block works only on your game, and the blocked player isn't told. They still see what you share, and your game ignores their requests to erase your drawings. The block is kept by Steam ID, so it holds when they change their name and through later games. A blocked player who isn't in your game doesn't show in the list.
+
+## Names teammates choose
+
+If you fly under a name that isn't your Steam name, your teammates can see that name instead. The settings are under **F1 → Map Tools / Sharing**, and they work only while sharing is on.
+
+- **My display name** is what you go by, such as `Baanish | Reaper 5-1`. It starts empty. **A name you type there is sent to your teammates who have this mod whenever sharing is on**, whatever channels you share. It goes out two seconds after you stop typing. Clear it to take it back at once. A name can be up to 40 characters: letters A to Z, digits, spaces and `| - _ . ' / # ( ) [ ]`. A name with anything else isn't sent.
+- **Show teammate display names** shows the names your teammates send. It's on by default. You don't have to send one yourself.
+
+A teammate's name shows beside their drawings, and in the block of a track on their aircraft, where `Baanish | Reaper 5-1` reads as the callsign `Reaper 5-1` and the name `Baanish`. The block holds each to 16 characters and keeps a flight's number, so `Nightingale 12-34` reads `Nighting.. 12-34`. **Players** in the tools menu lists them by it with their Steam name underneath, so you can check who is who. While anyone listed there has a chosen name, the list shows four players to a page.
+
+Anyone can type any name. If a teammate's matches another player's Steam name, you see their own Steam name instead. If two teammates choose the same name, you see both Steam names. Look-alike spellings aren't caught. Names go through the game's chat filter if you have it on, and blocking a player hides the name they chose. If another mod gives a player the alias you picked for them, you keep seeing your alias. Your game never saves the names it receives.
+
+The other side never gets your display name. Teammates on 0.7.7 or earlier don't get it either, and still share drawings with you as before.
+
+With a version of the Client-Side Renamer that supports them, chosen names show on the game's own labels too.
 
 ## Limits worth knowing
 

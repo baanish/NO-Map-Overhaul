@@ -41,6 +41,12 @@ internal interface IDrawingTransport
     /// <summary>The player's ID, or 0 when it can't take part (no individual account).</summary>
     ulong IdOf(Player player);
 
+    /// <summary>The name the game holds for the player, with any alias this player gave them, or null until it has one.</summary>
+    PlayerName? GameNameOf(Player player);
+
+    /// <summary>The name the player's account goes by, asked past the game and any mod that changes names in it, or null while it's unknown.</summary>
+    string? AccountNameOf(Player player);
+
     /// <summary>Set-up worth doing before the first teammate, once; false when it couldn't run yet and should be tried again.</summary>
     bool Prepare();
 

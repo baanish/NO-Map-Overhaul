@@ -111,6 +111,7 @@ public sealed class Plugin : BaseUnityPlugin
         _mapTools.RequestSharedErase = _sharing.RequestErase;
         _mapTools.CanRequestSharedErase = _sharing.CanRequestErase;
         _mapTools.OwnerName = _sharing.OwnerName;
+        _mapTools.ChosenNameOf = _sharing.ChosenNameOf;
         _mapTools.RosterOf = _sharing.Roster;
         _performance.Counts = PerformanceCounts;
         _performance.Context = PerformanceContext;

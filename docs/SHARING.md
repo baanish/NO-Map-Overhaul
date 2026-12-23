@@ -16,7 +16,7 @@ New drawings start on the first Broadcast channel. With the full map open, the d
 
 With an empty Broadcast list, new drawings stay local. Runway picks, runways in use and emergency status reach teammates even with both lists empty. A receive-only player sees subscribed drawings without sending any. Drawings on channels you no longer broadcast stay yours but stop being shared. Changing teams makes all earlier drawings local-only, including anything undo or redo can restore. Leaving the mission discards drawings and history.
 
-Received drawings never enter the local drawing store. On the full map, pointing at one names its owner beside the cursor, from the game's player roster (see [where drawings show](MAP_TOOLS.md#where-drawings-show)).
+Received drawings never enter the local drawing store. On the full map, pointing at one names its owner beside the cursor, from the game's player roster (see [where drawings show](MAP_TOOLS.md#where-drawings-show)). A [display name](#display-names) the owner chose shows instead of their Steam name.
 
 The Eraser and right click can ask the original owner to erase a received drawing when both players broadcast its channel. The highlight also checks the owner's advertised lists and current request cooldown. The drawing stays visible until its owner publishes the deletion. A successful send isn't the owner's confirmation. After the erase, redraw a replacement on that Broadcast channel. Receive-only channels stay read-only, and a visible read-only drawing under the cursor blocks erasing a local drawing directly beneath it. Drawings with zero alpha don't take eraser hits.
 
@@ -72,6 +72,7 @@ The mod releases native pointers even when it rejects a packet. Parsing uses exp
 | Shapes per owner snapshot | 100, of which at most 5 waypoint routes of up to 50 waypoints |
 | Geometry points per owner snapshot | 3,000, including route points and anchors |
 | Airbase name in a runway pick | 128 characters |
+| Display name | 40 ASCII characters; sent on a change and every 5 seconds, dropped 15 seconds after the last |
 | Eligible peer slots | 32 other Steam IDs, selected lowest first regardless of mod presence |
 | Received shapes across all peers | 400, split evenly between the teammates who aren't blocked: each shows its oldest drawings up to an equal share, so up to four teammates show everything |
 | Received geometry points across all peers | 10,000, split the same way; a stroke past a teammate's share is hidden whole |
@@ -93,6 +94,8 @@ Roster refresh, peer expiry, receive polling, and scheduled sends run on the 5 H
 
 The mod releases every message the native receive call returns. The call pulls at most 32 messages or the remaining global one-second budget, whichever is smaller. It pulls nothing once the global budget is exhausted, which leaves queued messages, one-shot erase requests included, for the next window. Returned messages that fail authorization are released without decoding. The 32-message batch cap doesn't drain or discard the rest of Steam's queue. Each snapshot replaces the previous one, so when a batch holds several from one peer, after a stall or a burst of edits, only the newest is decoded. Hello, acknowledgement, and erase messages are always decoded.
 
+The session nonce also says whether a build reads display names, so they don't need a new protocol version. A nonce from this build is a UUID with version digit 8, and the lowest bit of its last byte asks for names. Releases 0.7.0 to 0.7.7 send version 4 UUIDs, which ask for nothing, and accept any nonzero nonce, so they pair and share drawings as before. They would quarantine a sender for a packet kind they don't know, so a name is never sent to them.
+
 Malformed or oversized packets close that peer's drawing channel and quarantine its Steam ID. A frame from another protocol version isn't malformed. That teammate's frames are ignored, and the status line counts them as on another NO Map Overhaul version. Sharing resumes when they send a frame this version decodes, after updating and rejoining. More than 40 messages or 256 KiB from one peer in a one-second window, far above normal traffic, resets that peer's drawing channel instead. Steam discards the backlog, and the two pair again after five seconds. A long stall or quick channel changes don't count as an attack. A peer starting more than two new sessions in 30 seconds has the extra Hellos ignored. Quarantine survives remote timeout, disconnect, and roster rejoin. A local sharing reset clears it, including toggling sharing or changing the mission, team, connection, or channel configuration. The rejection record holds at most 64 distinct IDs. Reaching that cap stops all sharing until you toggle sharing locally.
 
 A teammate's snapshots apply at most once every 0.5 seconds, the rate an honest sender uses. Each drawing a snapshot adds or changes, including one under a new ID, costs one point from that teammate's budget (200, refilled at 100 a second) and one from a budget shared by all teammates (400, refilled at 200 a second). Removals and unchanged drawings cost nothing. A snapshot that doesn't fit waits as that teammate's newest pending state and applies once the budget refills, so the latest drawings always arrive. Handshakes, heartbeats, and erase requests skip this queue. Each frame's version is read from its header before the payload is copied.
@@ -106,6 +109,20 @@ A snapshot is encoded once for all teammates whose channels let through the same
 Owner snapshots replace the previous owner snapshot atomically, including deletes. Identical heartbeat snapshots keep the existing drawings and label placements. Changed content or order invalidates rendering. When an outgoing snapshot would exceed a packet limit, the mod sends the oldest drawings that fit, and until some are erased the status line names how many of the newest aren't shared. The Text tool refuses notes with nothing visible in them, which the wire format would reject. Incoming snapshots are kept whole. When teammates together exceed the received budget, each shows only its oldest drawings up to an equal share, and a departure gives the others their drawings back. Malformed snapshots close only that peer's drawing channel. An erase request must name a shape ID in the last snapshot successfully sent to that peer and pass current channel checks. The sender's local drawings stay intact.
 
 Sharing stops when disabled, while the mod or map tools are disabled, during loading, or without a valid Steam team session. Transport exceptions during updates or erase requests stop sharing without disabling the rest of the mod. Teammates remove a silent peer's drawings after the timeout. Teardown closes only the mod's Steam Messages channel. The game's socket and callback pump stay owned by the game.
+
+## Display names
+
+A player can send teammates a name they chose, and see the ones teammates chose. The name starts empty, and one that's typed is sent. Showing is on by default. Both work only while sharing is on, which is off by default. The [sharing guide](SHARING_GUIDE.md#names-teammates-choose) covers them for players.
+
+A name travels in its own packet, kind 5: the usual header, then the name's length in two bytes and up to 40 bytes of ASCII. It may hold letters, digits, spaces and `| - _ . ' / # ( ) [ ]`, with no space at either end. Anything else is a malformed packet, so a name can't carry a formatting tag, a quote mark or a line break. The packet holds no player ID: the authenticated sender is whose name it is. The mission epoch, both session nonces and a sequence number of its own are checked as for a snapshot. An empty name withdraws the one before it.
+
+A name goes to every paired teammate that reads names, whatever channels either side lists. It goes out when it changes and every 5 seconds after that, so a teammate costs one more message of at most 100 bytes every 5 seconds. A teammate who stops hearing it drops it after 15 seconds. The settings window saves a text setting on every keystroke, so a new name counts once it has stood unchanged for two seconds. Clearing it withdraws it on the next tick.
+
+Received names stay in memory and are never written to a file or a log. The network log records that a name arrived, not what it says. A name shows instead of the Steam name on the label beside a drawing and in track blocks. **Players** in the tools menu keeps the Steam name on the player's row. The name goes through the game's own chat filter, so the viewer's filter setting applies.
+
+The Steam name shows instead for a blocked player, and while the chosen name matches the Steam name of anyone else in the match, an alias the user gave someone else in another mod, or another teammate's chosen name. Two players who choose the same name both show their Steam names. Letter case doesn't count, and look-alike spellings aren't caught. A player the user has given an alias keeps the alias. All of this is worked out again on every sharing tick.
+
+Other mods read names from `NoMapOverhaul.SharedDisplayNames`. `Get(ulong steamId)` returns the name to show now, or null to show the Steam name, and `Changed` fires on the main thread after one changes. Both keep their signatures.
 
 ## Validation before release
 

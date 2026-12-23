@@ -29,9 +29,12 @@ public sealed class DrawingPeer
         _localBroadcastChannels = CopyChannels(localBroadcastChannels);
     }
 
-    public Guid LocalSession { get; private set; } = Guid.NewGuid();
+    public Guid LocalSession { get; private set; } = SessionNonce.Create();
     public Guid RemoteSession { get; private set; }
     public bool IsReady { get; private set; }
+    /// <summary>This session's display names, ours sent and the teammate's received. They start over with the session.</summary>
+    internal PeerDisplayName Names { get; private set; } = new();
+
     /// <summary>Additional read-only subscriptions; broadcast channels also receive drawings.</summary>
     public IReadOnlyList<string> RemoteChannels { get; private set; } = Array.Empty<string>();
     public IReadOnlyList<string> RemoteBroadcastChannels { get; private set; } = Array.Empty<string>();
@@ -107,7 +110,7 @@ public sealed class DrawingPeer
             // Ack already in flight, and a peer whose stale heartbeat crossed a restart would never pair.
             if (IsReady && packet.SenderSession != RemoteSession)
             {
-                LocalSession = Guid.NewGuid();
+                LocalSession = SessionNonce.Create();
                 RemoteSession = Guid.Empty;
                 RemoteChannels = Array.Empty<string>();
                 RemoteBroadcastChannels = Array.Empty<string>();
@@ -115,6 +118,7 @@ public sealed class DrawingPeer
                 _lastSequence = 0;
                 _lastDeleteSequence = 0;
                 _sentShapeIds.Clear();
+                Names = new PeerDisplayName();
             }
 
             if (_candidate != packet.SenderSession) Revision++;
@@ -145,6 +149,7 @@ public sealed class DrawingPeer
         _lastDeleteSequence = 0;
         AcknowledgedSnapshot = 0;
         _sentShapeIds.Clear();
+        Names = new PeerDisplayName();
         Revision++;
         response = Handshake(DrawingPacketKind.Acknowledgement, RemoteSession);
         return true;
@@ -173,6 +178,21 @@ public sealed class DrawingPeer
         _lastDeleteSequence = packet.Sequence;
         return true;
     }
+
+    /// <summary>
+    /// Our display name for this teammate when it's due, an empty one to withdraw it. Never for a build that doesn't ask
+    /// for names in its nonce, which would quarantine us for the packet. The caller reports a sent one to
+    /// <see cref="PeerDisplayName.Published"/>.
+    /// </summary>
+    internal DrawingPacket? NameUpdate(string name, double now) =>
+        IsReady && Names.Due(name, now) && SessionNonce.AsksForNames(RemoteSession)
+            ? new DrawingPacket(DrawingPacketKind.DisplayName, _epoch, LocalSession, RemoteSession, Names.NextSequence(),
+                Array.Empty<string>(), Array.Empty<MapShape>(), displayName: name)
+            : null;
+
+    internal bool ReceiveName(DrawingPacket packet, double now) => IsReady && packet.Kind == DrawingPacketKind.DisplayName &&
+        packet.Epoch.Equals(_epoch) && packet.SenderSession == RemoteSession && packet.RecipientSession == LocalSession &&
+        Names.Accept(packet.Sequence, packet.DisplayName, now);
 
     private DrawingPacket Handshake(DrawingPacketKind kind, Guid recipient, uint sequence = 0) =>
         new(kind, _epoch, LocalSession, recipient, sequence, (string[])_localReceiveOnlyChannels.Clone(), Array.Empty<MapShape>(),

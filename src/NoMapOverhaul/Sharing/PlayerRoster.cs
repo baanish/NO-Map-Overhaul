@@ -7,8 +7,9 @@ namespace NoMapOverhaul.Sharing;
 /// <summary>One player on the Tools menu's PLAYERS roster: who, what they do on this side's channels, and whether they're blocked.</summary>
 internal readonly struct RosterRow
 {
-    public RosterRow(ulong id, string name, string detail, bool blocked)
+    public RosterRow(ulong id, string name, string detail, bool blocked, string? steamName = null)
     {
+        SteamName = steamName;
         Id = id;
         Name = name;
         Detail = detail;
@@ -20,6 +21,9 @@ internal readonly struct RosterRow
 
     public string Name { get; }
 
+    /// <summary>Their Steam name while <see cref="Name"/> is one they chose, shown on a line of its own, else null.</summary>
+    public string? SteamName { get; }
+
     /// <summary>The line under the name: the channels they broadcast or only receive among this side's, or that they're blocked.</summary>
     public string Detail { get; }
 
@@ -28,12 +32,16 @@ internal readonly struct RosterRow
 
 /// <summary>
 /// The Tools menu's PLAYERS roster: every teammate whose sharing session is paired, so one still pairing doesn't show.
-/// It reads what sharing already knows, the channel lists each advertised in the handshake, so nothing new goes over the
-/// wire. A blocked player stays on it, with Unblock, for as long as they stay paired.
+/// It reads what sharing already knows: the channel lists each advertised in the handshake, and the display names
+/// received. A blocked player stays on it, with Unblock, for as long as they stay paired.
 /// </summary>
 internal static class PlayerRoster
 {
     public const int PageSize = 6;
+
+    /// <summary>A page while anyone listed shows a chosen name: four rows with the Steam name's line are no taller than six without.</summary>
+    public const int NamedPageSize = 4;
+
     public const string BlockedDetail = "blocked, hidden from you";
 
     /// <summary>
@@ -42,10 +50,11 @@ internal static class PlayerRoster
     /// </summary>
     /// <param name="broadcast">This side's Broadcast channels.</param>
     /// <param name="receive">This side's Receive only channels.</param>
-    /// <param name="nameOf">A teammate's name on the game's roster, or null when the roster doesn't have one.</param>
+    /// <param name="nameOf">The name to show for a teammate, or null when the game's roster doesn't have them.</param>
+    /// <param name="steamNameOf">A teammate's Steam name while a chosen one stands in for it, else null.</param>
     public static List<RosterRow> Rows(string drawingChannel, IReadOnlyList<string> broadcast, IReadOnlyList<string> receive,
         IEnumerable<(ulong Id, bool Live, IReadOnlyList<string> Broadcast, IReadOnlyList<string> Receive)> peers,
-        Func<ulong, string?> nameOf, Func<ulong, bool> blocked)
+        Func<ulong, string?> nameOf, Func<ulong, bool> blocked, Func<ulong, string?>? steamNameOf = null)
     {
         var rows = new List<(RosterRow Row, bool OnChannel)>();
         foreach (var peer in peers)
@@ -58,7 +67,7 @@ internal static class PlayerRoster
             var name = nameOf(peer.Id) is { Length: > 0 } known ? known : DrawingAuthor.UnknownName;
             var isBlocked = blocked(peer.Id);
             var detail = isBlocked ? BlockedDetail : Detail(broadcast, receive, peer.Broadcast, peer.Receive);
-            rows.Add((new RosterRow(peer.Id, name, detail, isBlocked),
+            rows.Add((new RosterRow(peer.Id, name, detail, isBlocked, isBlocked ? null : steamNameOf?.Invoke(peer.Id)),
                 !isBlocked && drawingChannel.Length > 0 && Contains(peer.Broadcast, drawingChannel)));
         }
 
@@ -78,8 +87,21 @@ internal static class PlayerRoster
         return sorted;
     }
 
+    public static int RowsPerPage(IReadOnlyList<RosterRow> rows)
+    {
+        for (var i = 0; i < rows.Count; i++)
+        {
+            if (rows[i].SteamName != null)
+            {
+                return NamedPageSize;
+            }
+        }
+
+        return PageSize;
+    }
+
     /// <summary>How many pages <paramref name="count"/> rows take, one for none.</summary>
-    public static int Pages(int count) => Math.Max(1, (count + PageSize - 1) / PageSize);
+    public static int Pages(int count, int perPage = PageSize) => Math.Max(1, (count + perPage - 1) / perPage);
 
     /// <summary>
     /// What a teammate does on this side's channels: the ones they broadcast that this side broadcasts or receives,
