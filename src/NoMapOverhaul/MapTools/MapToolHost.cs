@@ -907,7 +907,7 @@ internal sealed class MapToolHost
         else _store.KeepLocal();
         if (newMission) _killedUnits.Clear();
         if (newMission) _worldDrawingsHidden = false;
-        Received.Clear();
+        Received.Forget();
         _context.ForgetUnits();
         if (newMission) foreach (var tool in _tools)
         {

@@ -37,6 +37,13 @@ public sealed class ReceivedDrawings
     private readonly List<MapShape> _shown = new();
     private readonly HashSet<ulong> _blocked = new();
 
+    /// <summary>
+    /// The last copy of each route a teammate sent under each of their IDs, kept when their drawings clear, so a route that comes back
+    /// after sharing restarts keeps its progress.
+    /// </summary>
+    private readonly Dictionary<(ulong Sender, int SourceId), WaypointRoute> _knownRoutes = new();
+    private int _lastProgressId;
+
     public IReadOnlyList<MapShape> Shapes => _shapes;
     public int Version { get; private set; }
 
@@ -141,7 +148,13 @@ public sealed class ReceivedDrawings
             MapShape? old = null;
             previous?.TryGetValue(entry.Key, out old);
             if (entry.Value is WaypointRoute route)
-                route.ReceivedIdentity = (old as WaypointRoute)?.ReceivedIdentity ?? new object();
+            {
+                var key = (sender, entry.Key);
+                route.ProgressId = old is WaypointRoute held ? held.ProgressId
+                    : _knownRoutes.TryGetValue(key, out var known) && known.SameStart(route) ? known.ProgressId
+                    : --_lastProgressId;
+                _knownRoutes[key] = route;
+            }
             if (old != null)
             {
                 entry.Value.Id = old.Id;
@@ -245,6 +258,13 @@ public sealed class ReceivedDrawings
         _owners.Clear();
         _order.Clear();
         Rebuild();
+    }
+
+    /// <summary>A new mission or side: clears the drawings, and a route sent again starts from its first waypoint.</summary>
+    public void Forget()
+    {
+        _knownRoutes.Clear();
+        Clear();
     }
 
     private void Rebuild()
