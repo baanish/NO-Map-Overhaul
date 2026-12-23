@@ -12,8 +12,16 @@ internal static class RunwayServicePatch
     {
         _runways = runways;
         CombatHUD.onSetAircraft.AddListener(runways, OnSpawn);
-        Harmony.Patch(AccessTools.Method(typeof(CountermeasureManager), nameof(CountermeasureManager.Rearm)),
-            postfix: new HarmonyMethod(typeof(RunwayServicePatch), nameof(AfterRearm)));
+        var rearm = AccessTools.Method(typeof(CountermeasureManager), nameof(CountermeasureManager.Rearm));
+        if (rearm == null)
+        {
+            logger.LogWarning("CountermeasureManager.Rearm is missing in this game version: rearming won't clear the selected runway.");
+        }
+        else
+        {
+            Harmony.Patch(rearm, postfix: new HarmonyMethod(typeof(RunwayServicePatch), nameof(AfterRearm)));
+        }
+
         var refuel = AccessTools.Method(typeof(Aircraft), "SetFuelLevel");
         if (refuel == null)
         {

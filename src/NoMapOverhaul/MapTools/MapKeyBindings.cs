@@ -57,10 +57,17 @@ internal static class MapKeyBindings
     /// <param name="oldKeysCarried">Called once the game's controls hold those.</param>
     public static void Apply(ManualLogSource log, IReadOnlyList<(MapKey Key, string Value)> oldKeys, Action oldKeysCarried)
     {
+        var awake = AccessTools.DeclaredMethod(typeof(InputManager_Base), "Awake");
+        if (awake == null)
+        {
+            log.LogWarning("InputManager_Base.Awake is missing in this game version: the map keys don't work.");
+            return;
+        }
+
         _log = log;
         _oldKeys = oldKeys;
         _oldKeysCarried = oldKeysCarried;
-        Harmony.Patch(AccessTools.DeclaredMethod(typeof(InputManager_Base), "Awake"),
+        Harmony.Patch(awake,
             prefix: new HarmonyMethod(typeof(MapKeyBindings), nameof(BeforeInputStarts)),
             postfix: new HarmonyMethod(typeof(MapKeyBindings), nameof(AfterInputStarts)));
     }
