@@ -26,6 +26,7 @@ internal static class LandingQueueTests
         ("landing queue: each later slot breaks 900 m later on the same final, 10 s more to fly, and outside the queue final lengthens instead", LaterBreaks),
         ("landing queue: a waiting pilot gets a hold clear of the circuits and finals, and a way onto it", HoldClearOfTraffic),
         ("landing queue: slots 2 to 4 are led to the start of upwind from every side, and a waiting pilot to the hold, never across a leg", LedRoundCircuit),
+        ("landing queue: the dashes never go back or lead through the hold for a pilot who turns wide or steers a little off", FlownWithTurns),
         ("landing queue: no way in on upwind or round the break, and slot 1 and pilots outside the queue keep theirs", NoWayInOnUpwind),
     };
 
@@ -437,8 +438,8 @@ internal static class LandingQueueTests
     private static void HoldClearOfTraffic()
     {
         var hold = CarrierOrbit.Hold(Vector2.Zero, Land.FarEnd, true, Land.Offset);
-        Expect(Vector2.Distance(hold.Ship, new Vector2(-9723f, 0f)) < 1f && hold.Radius == 2778f, $"expected the hold 1.5 nm across the threshold's side, got {hold.Ship}");
-        Expect(Vector2.Distance(hold.Heading(new Vector2(-6945f, 0f)), -Vector2.UnitY) < 0.01f, "expected the side nearest downwind to run its way");
+        Expect(Vector2.Distance(hold.Ship, new Vector2(-10649f, 0f)) < 1f && hold.Radius == 2778f, $"expected the hold 0.5 nm outside the lane past it, got {hold.Ship}");
+        Expect(Vector2.Distance(hold.Heading(new Vector2(-7871f, 0f)), -Vector2.UnitY) < 0.01f, "expected the side nearest downwind to run its way");
         foreach (var circuit in Circuits)
         {
             hold = CarrierOrbit.Hold(Vector2.Zero, circuit.FarEnd, circuit.Left, Math.Max(circuit.Offset, Land.Offset));
@@ -504,13 +505,79 @@ internal static class LandingQueueTests
         }
 
         foreach (var (at, waypoint, join) in new[]
-            { (new Vector2(2000f, -20000f), new Vector2(463f, -5787.5f), new Vector2(463f, 0f)), (new(-9000f, 15000f), new(-6366.25f, 3652.4f), new(-6945f, -5787.5f)), (new(-15000f, 1000f), new(-13375.4f, -3652.4f), new(-6945f, -5787.5f)),
-              (new(-15000f, -4000f), new(-6945f, -5787.5f), new(463f, -5787.5f)),
-              (new(-9723f, 0f), new(-6945f, -5787.5f), new(463f, -5787.5f)),
-              (new(15000f, 1000f), new(2778f, -5787.5f), new(463f, -5787.5f)), (new(-1000f, 15000f), new(-6945f, 15000f), new(-6945f, 15000f)) })
+            { (new Vector2(2000f, -20000f), new Vector2(463f, -5787.5f), new Vector2(463f, 0f)), (new(-9000f, 7000f), new(-6945f, 3652.3f), new(-6945f, -5787.5f)), (new(-15000f, 1000f), new(-14301.3f, -5787.5f), new(463f, -5787.5f)),
+              (new(-7000f, 1000f), new(-6945f, -5787.5f), new(463f, -5787.5f)),
+              (new(-10649f, 0f), new(-10123.2f, -5787.5f), new(463f, -5787.5f)),
+              (new(15000f, 1000f), new(2778f, -5787.5f), new(463f, -5787.5f)), (new(-1000f, 15000f), new(-6945f, 7541f), new(-6945f, -5787.5f)) })
         {
             var route = Land.WayIn(at, 3);
             Expect(Vector2.Distance(route.Waypoint, waypoint) < 1f && Vector2.Distance(route.Join, join) < 1f, $"expected {waypoint} then {join} from {at}, got {route.Waypoint} then {route.Join}");
+        }
+    }
+
+    /// <summary>
+    /// A pilot at 350 kt who turns at a fixed radius toward the first point of the way in, <paramref name="error"/> radians
+    /// off it, checked ten times a second. Fails when the dashes jump back to an earlier point or the path enters the hold.
+    /// </summary>
+    private static void FlyWayIn(Circuit circuit, int slot, Vector2 at, float heading, float radius, float error)
+    {
+        const float step = 18f;
+        var from = $"slot {slot} from {at} turning at {radius:0} m, {error:0.00} rad off";
+        var points = new List<Vector2>();
+        var last = new Vector2(float.MaxValue);
+        for (var steps = 0; circuit.WayIn(at, slot) is { Kind: not JoinKind.None } route; steps++)
+        {
+            Expect(steps < 4000, $"expected {from} to arrive, lost at {at}");
+            if (Vector2.Distance(last, route.Waypoint) > 300f)
+            {
+                Expect(points.All(point => Vector2.Distance(point, route.Waypoint) > 300f), $"expected no way back to {route.Waypoint} for {from}, at {at}");
+                points.Add(route.Waypoint);
+            }
+
+            last = route.Waypoint;
+            var toward = route.Waypoint - at;
+            if (toward.Length() > 300f)
+            {
+                heading += Math.Clamp(MathF.IEEERemainder(MathF.Atan2(toward.Y, toward.X) + error - heading, 2f * MathF.PI), -step / radius, step / radius);
+            }
+
+            at += new Vector2(MathF.Cos(heading), MathF.Sin(heading)) * step;
+            Expect(Vector2.Distance(at, circuit.Hold.Ship) >= circuit.Hold.Radius, $"expected {from} to stay out of the hold, got {at}");
+        }
+    }
+
+    private static void FlownWithTurns()
+    {
+        const float error = 3f * MathF.PI / 180f;
+        foreach (var circuit in Circuits)
+        {
+            foreach (var radius in circuit.Offset < 4000f ? new[] { 900f } : new[] { 900f, 1300f, 2000f })
+            {
+                for (var slot = 2; slot <= ApproachPattern.SlotCount; slot++)
+                {
+                    var lane = circuit.Offset * 1.5f;
+                    foreach (var wide in new[] { -100f, -2f, 0f, 2f, 100f })
+                    {
+                        foreach (var off in new[] { -error, 0f, error })
+                        {
+                            FlyWayIn(circuit, slot, new Vector2(circuit.Side * (lane + wide), 15000f), -MathF.PI / 2f, radius, off);
+                        }
+                    }
+
+                    for (var along = -4000f; along <= 20000f; along += 2000f)
+                    {
+                        for (var beside = 1000f; beside <= 22000f; beside += 1500f)
+                        {
+                            var at = new Vector2(circuit.Side * beside, along);
+                            var toward = circuit.WayIn(at, slot).Waypoint - at;
+                            if (circuit.WayIn(at, slot).Kind != JoinKind.None && toward.Length() > radius * 2f && Vector2.Distance(at, circuit.Hold.Ship) > circuit.Hold.Radius + circuit.Hold.TurnRadius)
+                            {
+                                FlyWayIn(circuit, slot, at, MathF.Atan2(toward.Y, toward.X), radius, 0f);
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 

@@ -26,6 +26,12 @@ public readonly struct CarrierOrbit
     /// <summary>The holding circle's radius: 1.5 nm.</summary>
     public const float HoldRadiusMeters = 1.5f * 1852f;
 
+    /// <summary>
+    /// The room between the hold and the lane arrivals fly past it, 0.5 nm. A jet turning onto the lane at 350 kt can swing
+    /// about 840 m wide of it.
+    /// </summary>
+    public const float HoldRoomMeters = 0.5f * 1852f;
+
     private CarrierOrbit(Vector2 ship, Vector2 landing, bool left, float radius, float turn)
     {
         Ship = ship;
@@ -74,37 +80,14 @@ public readonly struct CarrierOrbit
 
     /// <summary>
     /// The holding circle for a pilot waiting to land, on the pattern side abeam the threshold. Its near edge is half an
-    /// offset outside downwind, past the room <see cref="ApproachGuidance"/> and <see cref="GlidePath"/> give the
+    /// offset and <see cref="HoldRoomMeters"/> outside downwind, past the room <see cref="ApproachGuidance"/> and <see cref="GlidePath"/> give the
     /// circuit, so it's clear of every slot's legs, both finals of a parallel pair and the 45 degree entry to midfield
     /// downwind. It's flown against the circuit's turn, so its near side runs the way downwind does.
     /// </summary>
     /// <param name="offset">The Downwind offset setting, for an aircraft that can hover too, so its hold is clear of a jet's circuit to the same deck.</param>
     public static CarrierOrbit Hold(Vector2 threshold, Vector2 farEnd, bool left, float offset) =>
-        new(threshold + ApproachPattern.Side(threshold, farEnd, left) * (offset * 1.5f + HoldRadiusMeters), Vector2.Normalize(farEnd - threshold), !left,
+        new(threshold + ApproachPattern.Side(threshold, farEnd, left) * (offset * 1.5f + HoldRoomMeters + HoldRadiusMeters), Vector2.Normalize(farEnd - threshold), !left,
             HoldRadiusMeters, TurnPath.RadiusMeters);
-
-    /// <summary>
-    /// The first point to fly to from <paramref name="from"/> so the way to <paramref name="to"/> goes round the hold:
-    /// past its side nearest downwind, which runs the same way, or a turn's radius clear of its outside, which runs the
-    /// other way, when that's shorter. It's <paramref name="to"/> itself when
-    /// the straight line is clear, and for a pilot in the hold or within a turn of it.
-    /// </summary>
-    /// <param name="side">The side of the runway the hold is on.</param>
-    /// <param name="room">How far off the hold's edge the near point is.</param>
-    public Vector2 Round(Vector2 from, Vector2 to, Vector2 landing, Vector2 side, float room)
-    {
-        var (reach, offset, path) = (Radius + TurnRadius, from - Ship, Vector2.Normalize(to - from));
-        var (past, outside) = (Vector2.Dot(offset, landing), Vector2.Dot(offset, side));
-        if (offset.Length() <= reach || Vector2.Dot(offset, path) >= 0f || System.Math.Abs(offset.X * path.Y - offset.Y * path.X) >= (outside < reach ? Radius : reach))
-        {
-            return to;
-        }
-
-        var near = Ship + landing * reach - side * (Radius + room);
-        var outer = Ship + (side - landing) * reach;
-        return outside >= reach && (past < reach || Vector2.Distance(from, outer) + Vector2.Distance(outer, to) < Vector2.Distance(from, near) + Vector2.Distance(near, to))
-            ? outer : near;
-    }
 
     /// <summary>The heading flown at <paramref name="point"/> on the orbit.</summary>
     public Vector2 Heading(Vector2 point)

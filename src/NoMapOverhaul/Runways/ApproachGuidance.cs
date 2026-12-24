@@ -132,9 +132,12 @@ public static class ApproachGuidance
     /// start of upwind from anywhere, since a pilot who joins past the break gets nothing from it. In front, it's a
     /// line-up point before the threshold, in line with upwind, and on along it. From anywhere else it goes round the
     /// circuit to that point, half an offset outside the legs, the way downwind is flown: down whichever side the
-    /// aircraft is on, and from past the far end straight across to that side first. There's none in the circuit, on
+    /// aircraft is on, and from past the far end out to that side first. There's none in the circuit, on
     /// final, on upwind or lined up with it, nor for a wide turn off upwind. A pilot waiting for a slot goes round the
-    /// same way to the <paramref name="hold"/>, or straight to it from outside downwind. Everyone else goes round the hold.
+    /// same way to the <paramref name="hold"/>, or straight to it from outside downwind. Everyone else goes round
+    /// the hold: from past the far end by the circuit's outside corner, then down past the near side of the circle, or
+    /// its far side from beyond it. The first point goes by which side of a few lines the aircraft is on, and not by
+    /// whether the straight way is clear, which changes back and forth as a pilot turns.
     /// </summary>
     /// <param name="upwind">How far upwind runs past the far end, the slot's later break included.</param>
     /// <param name="beside">How far beside the runway upwind runs.</param>
@@ -170,16 +173,36 @@ public static class ApproachGuidance
         }
 
         var lane = lateral >= 0f ? offset + margin : -beside - margin;
+        var pastEnd = Vector2.Distance(threshold, farEnd) + upwind + margin;
+        var reach = hold.Radius + hold.TurnRadius;
+        var outside = System.Math.Max(pastEnd, reach);
+        if (!waiting && lateral >= 0f && along > (lateral > offset + margin * 0.5f ? outside + hold.TurnRadius : pastEnd))
+        {
+            return new JoinRoute(JoinKind.Upwind, threshold + landing * outside + side * lane, corner, -side);
+        }
+
         if (lateral <= offset + margin * 0.5f && lateral >= -beside - margin * 0.5f)
         {
             var across = aircraft + side * (lane - lateral);
-            return along <= Vector2.Distance(threshold, farEnd) + upwind + margin ? default : new JoinRoute(JoinKind.Upwind, across, across, -landing);
+            return along <= pastEnd ? default : new JoinRoute(JoinKind.Upwind, across, across, -landing);
         }
 
-        var first = lateral >= 0f ? hold.Round(aircraft, corner, landing, side, offset * 0.125f) : corner;
-        return first != corner
-            ? new JoinRoute(JoinKind.Upwind, first, corner, -side)
-            : new JoinRoute(JoinKind.Upwind, threshold - landing * lineUpOut + side * lane, waiting ? corner : lineUp, landing);
+        if (waiting || lateral < 0f)
+        {
+            return new JoinRoute(JoinKind.Upwind, threshold - landing * lineUpOut + side * lane, waiting ? corner : lineUp, landing);
+        }
+
+        var holdOut = Vector2.Distance(hold.Ship, threshold);
+        var pastHold = lateral - holdOut + hold.Radius;
+        if (along > 0f && pastHold > 0f && lateral - holdOut < along * 1.2f)
+        {
+            return new JoinRoute(JoinKind.Upwind, threshold + landing * reach + side * lane, corner, -side);
+        }
+
+        // Slides out from the lane to clear of the hold's far side, so a pilot drifting along the lane is steered back to it.
+        var outer = holdOut + reach;
+        var down = lane + (outer - lane) * System.Math.Clamp(pastHold / (hold.Radius + reach), 0f, 1f);
+        return new JoinRoute(JoinKind.Upwind, threshold - landing * lineUpOut + side * down, lineUp, landing);
     }
 
     /// <summary>The way onto a circle, or none on it, inside it or within a turn of it.</summary>
