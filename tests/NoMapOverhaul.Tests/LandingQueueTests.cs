@@ -18,7 +18,7 @@ internal static class LandingQueueTests
         ("landing queue: a pilot who joined without hearing the others gives way to them", BlindJoin),
         ("landing queue: a pilot joins when sharing starts, behind those already in line, and a lost connection keeps the slot", SharingStarts),
         ("landing queue: pilots past the fourth wait on slots of their own and move up in order", Waiting),
-        ("landing queue: a waiting pilot takes a slot only once it has looked free for 10 seconds", WaitingThroughRestart),
+        ("landing queue: a waiting pilot takes a slot only once it has looked free for 20 seconds", WaitingThroughRestart),
         ("landing queue: a new runway end or aircraft joins afresh", NewLine),
         ("landing queue: a pilot outside the queue is avoided but never moves anyone", OutsideQueue),
         ("landing queue: the order names each pilot by slot and cuts long names", OrderText),
@@ -69,7 +69,7 @@ internal static class LandingQueueTests
 
     private static void Settle(ref int now, params Pilot[] pilots)
     {
-        for (var i = 0; i < 36; i++)
+        for (var i = 0; i < 56; i++)
         {
             Exchange(pilots);
             now += 5;
@@ -270,7 +270,7 @@ internal static class LandingQueueTests
         for (var restart = 0; restart < 3; restart++)
         {
             waiting.Heard.Clear();
-            Pass(90);
+            Pass(170);
             Expect(waiting.Slot == 5, $"expected the place in line kept while sharing restarts, got {waiting.Slot}");
             foreach (var pick in heard) waiting.Heard.Add(pick.Key, pick.Value);
             Pass(20);
