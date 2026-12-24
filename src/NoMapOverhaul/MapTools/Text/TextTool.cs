@@ -28,6 +28,7 @@ public sealed class TextTool : MapTool
 
     private readonly Func<NoteSize> _size;
     private readonly Action<NoteSize> _setSize;
+    private readonly Func<uint, bool> _isKilledUnit;
 
     private MapPoint _at;
     private string _text = string.Empty;
@@ -37,11 +38,13 @@ public sealed class TextTool : MapTool
     private char _pendingHighSurrogate;
 
     /// <param name="size">The NoteSize setting, which <paramref name="setSize"/> saves.</param>
-    public TextTool(IMapToolContext context, Func<NoteSize> size, Action<NoteSize> setSize)
+    /// <param name="isKilledUnit">Whether a unit was destroyed, so a note still being typed on it saves nothing.</param>
+    public TextTool(IMapToolContext context, Func<NoteSize> size, Action<NoteSize> setSize, Func<uint, bool> isKilledUnit)
         : base(context)
     {
         _size = size;
         _setSize = setSize;
+        _isKilledUnit = isKilledUnit;
     }
 
     public override string Name => "Text";
@@ -230,11 +233,11 @@ public sealed class TextTool : MapTool
         return filtered?.ToString() ?? text;
     }
 
-    /// <summary>Stores the note being typed, if it has any visible text, and stops typing.</summary>
+    /// <summary>Stores the note being typed, if it has any visible text and its unit wasn't destroyed meanwhile, and stops typing.</summary>
     private void Place()
     {
         var text = _text.Trim();
-        if (_typing && IsPlaceable(text))
+        if (_typing && IsPlaceable(text) && !(_at.IsAnchored && _isKilledUnit(_at.UnitId)))
         {
             Context.Shapes.Add(new TextNote(_at, _at.IsAnchored ? 0f : Context.GroundElevation(_at.Position), text, Context.Color, _size()));
         }

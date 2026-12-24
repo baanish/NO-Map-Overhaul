@@ -56,6 +56,7 @@ internal static class PenTextTests
         ("a note on a unit follows it, says lost while stale, and resumes when spotted", NoteOnUnitFollowsIt),
         ("a note on a destroyed unit goes, and undo and redo can't bring it back", NoteGoesWithDestroyedUnit),
         ("clear then undo doesn't bring back a note on a destroyed unit", ClearAndUndoSkipDestroyedUnitNote),
+        ("a note typed on a unit destroyed meanwhile saves nothing, and one on a unit gone stale is kept", NoteTypedOnDestroyedUnitSavesNothing),
         ("the eraser takes a note on a unit", EraserTakesUnitNote),
         ("the size buttons save the size, and notes draw and recolour at it", NoteSizes),
         ("note sizes scale the text size", NoteSizeScales),
@@ -654,6 +655,29 @@ internal static class PenTextTests
         Expect(context.Shapes.Redo() && context.Shapes.Shapes.Count == 0, "expected redo to clear again");
     }
 
+    /// <summary>The kill leaves the keyboard with the note, so the rest of the text doesn't fly the plane.</summary>
+    private static void NoteTypedOnDestroyedUnitSavesNothing()
+    {
+        var context = new FakeContext();
+        context.Positions[7] = Bomber;
+        var killed = new HashSet<uint>();
+        var text = NewTextTool(context, killed.Contains);
+        text.OnClick(OnUnit(context, 7));
+        Type(text, "BOM");
+        context.States[7] = TrackState.Stale;
+        Type(text, "BERS\n");
+        ExpectText(OnlyNote(context).Text, "BOMBERS");
+        context.Shapes.Reset();
+
+        text.OnClick(OnUnit(context, 7));
+        Type(text, "BOM");
+        killed.Add(7);
+        Type(text, "BERS");
+        Expect(text.CapturesKeyboard, "expected the kill to leave the note open");
+        Type(text, "\n");
+        Expect(!text.CapturesKeyboard && context.Shapes.Shapes.Count == 0 && !context.Shapes.CanUndo, "expected Enter to save nothing");
+    }
+
     private static void EraserTakesUnitNote()
     {
         var context = new FakeContext();
@@ -724,13 +748,14 @@ internal static class PenTextTests
         return (PenStroke)context.Shapes.Shapes[0];
     }
 
-    private static TextTool NewTextTool(IMapToolContext context) => new(context, () => NoteSize.M, _ => { });
+    private static TextTool NewTextTool(IMapToolContext context, Func<uint, bool>? isKilledUnit = null) =>
+        new(context, () => NoteSize.M, _ => { }, isKilledUnit ?? (_ => false));
 
     private static void NoteSizes()
     {
         var context = new FakeContext();
         var saved = NoteSize.M;
-        var text = new TextTool(context, () => saved, size => saved = size);
+        var text = new TextTool(context, () => saved, size => saved = size, _ => false);
         Expect(text.Options.SequenceEqual(new[] { "S", "M", "L", "XL" }) && text.PickedOption == 1, "expected S to XL with M picked");
 
         text.OnClick(At(100, 100));
