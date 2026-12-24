@@ -204,7 +204,8 @@ internal sealed class GameTrackSource : ITrackSource
         var start = threshold.GlobalPosition();
         var end = farEnd.GlobalPosition();
         ApproachPattern.Corners(new FlatVector(start.x, start.z), new FlatVector(end.x, end.z), pick.PatternLeft, offset,
-            _settings.ApproachPatternUpwindNm.Value * NavFormat.MetersPerNauticalMile, beside, stagger, _corners);
+            _settings.ApproachPatternUpwindNm.Value * NavFormat.MetersPerNauticalMile + ApproachPattern.LaterBreak(pick.Slot, slotStep, pick.Ticket != 0),
+            beside, stagger, _corners);
         return ApproachRunways.GlideDeviation(aircraft, usage, _corners);
     }
 

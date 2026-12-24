@@ -58,6 +58,8 @@ internal sealed class ModSettings
         ApproachPatternUpwindNm = Bind(SettingSections.MapApproachPattern, "UpwindNm", 0.5f, "Upwind (nm)", "How far the upwind leg runs past the far end of the runway before the crosswind turn.", new AcceptableValueRange<float>(0f, 5f));
         ApproachJoinGuidance = Bind(SettingSections.MapApproachPattern, "ShowJoinGuidance", true, "Show the way in", "For the runway end you target, draw dashes from your aircraft to the way into its pattern, chosen by where you are: a straight-in lined up 3 nm out, or further for a later Slot, when you're in front of the runway, a 45 degree entry onto midfield downwind from the pattern side, across the runway's middle onto downwind from the other side, or onto a carrier's orbit. None inside the pattern.");
 
+        LandingQueue = Bind(SettingSections.MapApproachPattern, "LandingQueue", false, "Landing queue", "When you and teammates who share target the same runway end, take the first free Slot instead of all starting on Slot 1, and list who has which slot beside that end. Each later slot also breaks later: its turn off upwind is 900 m (about 5 s at 350 kt) further along the upwind leg the map draws, beside the runway and not an overhead run-in. With all four taken you wait, on a longer pattern of your own, for the next slot to free up. Works with sharing on, whatever channels you use. Off leaves Slot to you alone.");
+
         ShowAirbaseNames = Bind(SettingSections.MapAirbaseNames, "ShowNames", true, "Show airbase names", "Name your faction's airbases just under them on the full map.");
         AirbaseNameColor = Bind(SettingSections.MapAirbaseNames, "Color", new Color(0.75f, 1f, 0.75f, 1f), "Name colour", "Colour of the airbase names, a fainter version of the runway numbers' green by default. Much lower alpha loses the green text over the map's green linework.");
         AirbaseNameSize = Bind(SettingSections.MapAirbaseNames, "Size", 14f, "Name size", "Airbase name size on the map.", new AcceptableValueRange<float>(4f, 64f), advanced: true);
@@ -251,6 +253,7 @@ internal sealed class ModSettings
     public ConfigEntry<float> ApproachPatternOffsetNm { get; }
     public ConfigEntry<float> ApproachPatternUpwindNm { get; }
     public ConfigEntry<bool> ApproachJoinGuidance { get; }
+    public ConfigEntry<bool> LandingQueue { get; }
     public ConfigEntry<bool> ApproachCarriers { get; }
 
     public ConfigEntry<bool> HudCallout { get; }
