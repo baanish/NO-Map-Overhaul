@@ -78,11 +78,11 @@ internal static class ToolboxLayout
     public static List<RosterLine> Players(IReadOnlyList<RosterRow> roster, int page, float y, MeasureText measure)
     {
         var rows = new List<RosterLine>();
-        var first = page * PlayerRoster.PageSize;
-        for (var i = first; i < Math.Min(roster.Count, first + PlayerRoster.PageSize); i++)
+        var perPage = PlayerRoster.RowsPerPage(roster);
+        for (var i = page * perPage; i < Math.Min(roster.Count, (page + 1) * perPage); i++)
         {
             rows.Add(PlayerLine(roster[i], 9f, y, Inner, measure));
-            y += RosterRowHeight;
+            y += PlayerRowHeight(roster[i].SteamName != null);
         }
 
         return rows;

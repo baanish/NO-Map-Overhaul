@@ -69,7 +69,8 @@ internal sealed class ChannelDirectory
         var channels = new SortedDictionary<string, List<string>>(StringComparer.Ordinal);
         foreach (var player in _players)
         {
-            var name = PlayerName(player.Name);
+            // a chosen name is clean already, and can pass the 32 characters a Steam name has
+            var name = player.Name is { Length: > 0 } known && PeerDisplayName.IsValid(known) ? known : PlayerName(player.Name);
             foreach (var channel in player.Broadcast)
             {
                 if (!channels.TryGetValue(channel, out var names)) channels.Add(channel, names = new List<string>());

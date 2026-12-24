@@ -129,6 +129,7 @@ internal sealed class MapToolMenu
     private TextMeshProUGUI[] _statusLines = null!;
     private TextMeshProUGUI[] _rosterNames = null!;
     private TextMeshProUGUI[] _rosterDetails = null!;
+    private TextMeshProUGUI[] _rosterSteamNames = null!;
     private OptionButton[] _rosterButtons = null!;
     private TextMeshProUGUI _rosterPageText = null!;
     private StepButton _rosterPrevious = null!;
@@ -712,7 +713,7 @@ internal sealed class MapToolMenu
         SetActive(_players.Rect.gameObject, count > 0);
         if (count == 0) _playersOpen = false;
         var right = ToolboxLayout.Width - 9f;
-        var pages = PlayerRoster.Pages(count);
+        var pages = count == 0 ? 1 : PlayerRoster.Pages(count, PlayerRoster.RowsPerPage(_roster!));
         _rosterPaged = _playersOpen && pages > 1;
         if (count > 0)
         {
@@ -737,6 +738,7 @@ internal sealed class MapToolMenu
             var row = rows != null && i < rows.Count;
             SetActive(_rosterNames[i].gameObject, row);
             SetActive(_rosterDetails[i].gameObject, row);
+            SetActive(_rosterSteamNames[i].gameObject, row && rows![i].SteamName != null);
             SetActive(_rosterButtons[i].Rect.gameObject, row);
             if (!row)
             {
@@ -746,16 +748,24 @@ internal sealed class MapToolMenu
             var line = rows![i];
             _rosterNames[i].text = line.Name.Text;
             _rosterNames[i].color = line.Blocked ? Fade(HintColor, 0.45f) : HintColor;
-            PlaceLine(_rosterNames[i], line.Name.X, line.Name.Y, textWidth, line.Name.Size);
+            PlaceLine(_rosterNames[i], line.Name.X, line.Name.Y, line.SteamName == null ? textWidth : ToolboxLayout.Inner, line.Name.Size);
             _rosterDetails[i].text = line.Detail.Text;
             _rosterDetails[i].color = line.Blocked ? WarnColor : Dim;
             PlaceLine(_rosterDetails[i], line.Detail.X, line.Detail.Y, textWidth, line.Detail.Size);
+            if (line.SteamName is { } steam)
+            {
+                _rosterSteamNames[i].text = steam.Text;
+                _rosterSteamNames[i].color = HintColor;
+                PlaceLine(_rosterSteamNames[i], steam.X, steam.Y, textWidth, steam.Size);
+            }
+
             var box = line.Button;
             _rosterButtons[i].Label.text = line.Blocked ? "Unblock" : "Block";
             Box(_rosterButtons[i].Rect, box.X, box.Y, box.Width, box.Height);
             _rosterButtons[i].Show(false, box.Width, box.Height, line.Blocked ? WarnColor : Green);
+            y += PlayerRowHeight(line.SteamName != null);
         }
-        return y + (rows?.Count ?? 0) * RosterRowHeight;
+        return y;
     }
 
     /// <summary>Shows the planned lines in a pool of texts and hides the pool's rest.</summary>
@@ -1069,13 +1079,15 @@ internal sealed class MapToolMenu
         _rosterNext = NewStep(main, "PlayersNext", MenuCommand.StepPlayers, 1);
         _rosterNames = new TextMeshProUGUI[PlayerRoster.PageSize];
         _rosterDetails = new TextMeshProUGUI[PlayerRoster.PageSize];
+        _rosterSteamNames = new TextMeshProUGUI[PlayerRoster.PageSize];
         _rosterButtons = new OptionButton[PlayerRoster.PageSize];
         for (var i = 0; i < PlayerRoster.PageSize; i++)
         {
             var index = i;
             _rosterNames[i] = NewText(main, string.Empty, NameSize, FontStyles.Normal, TextAlignmentOptions.Left);
             _rosterDetails[i] = NewText(main, string.Empty, LabelSize, FontStyles.Normal, TextAlignmentOptions.Left);
-            foreach (var text in new[] { _rosterNames[i], _rosterDetails[i] })
+            _rosterSteamNames[i] = NewText(main, string.Empty, LabelSize, FontStyles.Normal, TextAlignmentOptions.Left);
+            foreach (var text in new[] { _rosterNames[i], _rosterDetails[i], _rosterSteamNames[i] })
             {
                 text.richText = false; // a player's name shows as written
                 text.overflowMode = TextOverflowModes.Ellipsis;

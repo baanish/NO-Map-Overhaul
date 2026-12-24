@@ -11,6 +11,7 @@ using NoMapOverhaul.MapTools.Track;
 using NoMapOverhaul.MapTools.Waypoint;
 using NoMapOverhaul.Runways;
 using BepInEx.Configuration;
+using NuclearOption.Networking;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -119,6 +120,13 @@ internal sealed class MapToolHost
     public ChannelSubscriptions Subscriptions { get; } = new();
     public bool ChannelsValid { get; private set; }
     public string ChannelError { get; private set; } = string.Empty;
+
+    /// <summary>Teammates' display names may show. Not for a perf test, which shares with the player's own sharing off.</summary>
+    public bool ShowsDisplayNames => _settings.MapSharingEnabled.Value && _settings.ShowDisplayNames.Value;
+
+    /// <summary>The player's display name as typed, or empty while sharing is off.</summary>
+    public string SentDisplayName => _settings.MapSharingEnabled.Value ? _settings.MyDisplayName.Value : string.Empty;
+
     /// <summary>Holds with no channels too, so a pilot sharing on none still sends ATC their runway pick.</summary>
     public bool SharingEligible => (PerfOnlyLists || ChannelsValid) &&
         (_settings.MapSharingEnabled.Value || PerfSharing != null) &&
@@ -278,8 +286,11 @@ internal sealed class MapToolHost
     public System.Func<MapShape, bool>? RequestSharedErase { private get; set; }
     public System.Func<MapShape, bool>? CanRequestSharedErase { private get; set; }
 
-    /// <summary>A received drawing's owner's name on the game's roster, or null; see <see cref="DrawingAuthor"/>.</summary>
+    /// <summary>The name to show for a received drawing's owner, or null; see <see cref="DrawingAuthor"/>.</summary>
     public System.Func<ulong, string?>? OwnerName { private get; set; }
+
+    /// <summary>The name a player chose while it may show, or null, for the track blocks.</summary>
+    public System.Func<Player, string?>? ChosenNameOf { private get; set; }
 
     /// <summary>The paired teammates for the PLAYERS roster, given the drawing channel; see <see cref="PlayerRoster"/>.</summary>
     public System.Func<string, List<RosterRow>>? RosterOf { private get; set; }
@@ -296,7 +307,7 @@ internal sealed class MapToolHost
         _layer = new MapShapeLayer(settings, _context, _waypoints.Progress);
         _eraser = new EraserTool(_context, _layer, () => _erasableReceived, CanEraseReceived,
             shape => RequestSharedErase?.Invoke(shape) ?? false);
-        _track = new TrackTool(_context, new GameTrackSource(settings, runways, _receivedEmergencies));
+        _track = new TrackTool(_context, new GameTrackSource(settings, runways, _receivedEmergencies, player => ChosenNameOf?.Invoke(player)));
         _circle = new CircleTool(_context, id => _map != null ? _iconHover.ReadCircleRanges(_map, id) : default,
             () => settings.MapToolCircleRanges.Value, () => Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt));
         var runway = new RunwayTool(_context, runways, settings.ForwardRunways.Value, NearbyRoads);
@@ -500,7 +511,7 @@ internal sealed class MapToolHost
             }
         }
 
-        _author.Hover(hoveredAuthorShape, Received, OwnerName);
+        _author.Hover(hoveredAuthorShape, Received, OwnerName, SharedDisplayNames.Version);
         if (open)
         {
             _menu.ShowAuthor(_author.Name, hudStyle);
@@ -871,7 +882,7 @@ internal sealed class MapToolHost
             _roster = rows;
         }
 
-        _rosterPage = Mathf.Min(_rosterPage, PlayerRoster.Pages(_roster.Count) - 1);
+        _rosterPage = Mathf.Min(_rosterPage, PlayerRoster.Pages(_roster.Count, PlayerRoster.RowsPerPage(_roster)) - 1);
         return _roster;
     }
 
@@ -1135,11 +1146,11 @@ internal sealed class MapToolHost
                 _menu.Channels?.OpenDraft(this, _context.SharedColor);
                 break;
             case MenuCommand.StepPlayers when _roster != null:
-                _rosterPage = Mathf.Clamp(_rosterPage + command.Index, 0, PlayerRoster.Pages(_roster.Count) - 1);
+                _rosterPage = Mathf.Clamp(_rosterPage + command.Index, 0, PlayerRoster.Pages(_roster.Count, PlayerRoster.RowsPerPage(_roster)) - 1);
                 break;
-            case MenuCommand.BlockPlayer when _roster != null && _rosterPage * PlayerRoster.PageSize + command.Index < _roster.Count:
+            case MenuCommand.BlockPlayer when _roster != null && _rosterPage * PlayerRoster.RowsPerPage(_roster) + command.Index < _roster.Count:
                 _settings.MapBlockedPlayers.Value = PlayerBlocks.Toggle(_settings.MapBlockedPlayers.Value,
-                    _roster[_rosterPage * PlayerRoster.PageSize + command.Index].Id);
+                    _roster[_rosterPage * PlayerRoster.RowsPerPage(_roster) + command.Index].Id);
                 RefreshBlockedPlayers();
                 _nextRoster = 0f;
                 break;

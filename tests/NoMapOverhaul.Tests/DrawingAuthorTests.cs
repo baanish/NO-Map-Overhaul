@@ -81,5 +81,8 @@ internal static class DrawingAuthorTests
         author.Hover(second, received, nameOf);
         author.Hover(second, received, nameOf);
         Expect(lookups == 2, $"expected a lookup for the new drawing, got {lookups}");
+        author.Hover(second, received, nameOf, 1);
+        author.Hover(second, received, nameOf, 1);
+        Expect(lookups == 3, $"expected a lookup when a display name changes, got {lookups}");
     }
 }
