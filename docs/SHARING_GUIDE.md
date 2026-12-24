@@ -127,7 +127,7 @@ A teammate's name shows beside their drawings, and in the block of a track on th
 
 Anyone can type any name. If a teammate's matches another player's Steam name, you see their own Steam name instead. If two teammates choose the same name, you see both Steam names. Look-alike spellings aren't caught. Names go through the game's chat filter if you have it on, and blocking a player hides the name they chose. If another mod gives a player the alias you picked for them, you keep seeing your alias. Your game never saves the names it receives.
 
-The other side never gets your display name. Teammates on 0.7.7 or earlier don't get it either, and still share drawings with you as before.
+The other side never gets your display name. Teammates on 0.7.x don't get it either, and still share drawings with you as before.
 
 With a version of the Client-Side Renamer that supports them, chosen names show on the game's own labels too.
 
