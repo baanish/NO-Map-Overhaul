@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Numerics;
 using NoMapOverhaul.MapTools.Circle;
 using static NoMapOverhaul.Tests.Program;
@@ -267,10 +266,6 @@ internal static class RingProjectionTests
 
         Expect(closed && clipped && invisible && chordCounts.SetEquals(new[] { 16, 32, 64, 128 }), "expected all visibility states and chord counts covered");
         Console.WriteLine($"Compared {checkedRings} rings with bit-identical points, runs, chords and samples.");
-        if (Environment.GetEnvironmentVariable("RING_PROJECTION_TIMING") == "1")
-        {
-            TimeProjection(projection, reference);
-        }
     }
 
     private static bool SamePoint(Vector2 a, Vector2 b) => SameFloat(a.X, b.X) && SameFloat(a.Y, b.Y);
@@ -299,42 +294,6 @@ internal static class RingProjectionTests
 
         var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
         Expect(allocated == 0, $"expected no projection allocations, got {allocated} bytes");
-    }
-
-    private static void TimeProjection(RingProjection projection, ReferenceProjection reference)
-    {
-        var camera = Camera(new Vector3(0, 100, 0), Quaternion.Identity);
-        projection.Project(Vector3.Zero, 1000f, camera);
-        Expect(projection.Chords == 128 && !projection.Closed && projection.Runs.Count > 0, "expected a clipped 128-chord benchmark ring");
-        const int iterations = 100000;
-        void Run(bool old)
-        {
-            for (var i = 0; i < iterations; i++)
-            {
-                if (old) reference.Project(Vector3.Zero, 1000f, camera);
-                else projection.Project(Vector3.Zero, 1000f, camera);
-            }
-        }
-
-        Run(true);
-        Run(false);
-        var oldTimes = new double[7];
-        var newTimes = new double[7];
-        for (var round = 0; round < oldTimes.Length; round++)
-        {
-            for (var part = 0; part < 2; part++)
-            {
-                var old = (round + part) % 2 == 0;
-                var start = Stopwatch.GetTimestamp();
-                Run(old);
-                var nanoseconds = (Stopwatch.GetTimestamp() - start) * (1e9 / Stopwatch.Frequency) / iterations;
-                (old ? oldTimes : newTimes)[round] = nanoseconds;
-            }
-        }
-
-        Array.Sort(oldTimes);
-        Array.Sort(newTimes);
-        Console.WriteLine($"Ring projection timing on .NET 8: old {oldTimes[3]:F0} ns, new {newTimes[3]:F0} ns, old/new {oldTimes[3] / newTimes[3]:F2}x (median of 7 x {iterations} projections).");
     }
 
     private sealed class ReferenceProjection

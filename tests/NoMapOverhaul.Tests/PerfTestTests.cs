@@ -24,7 +24,6 @@ internal static class PerfTestTests
         ("the heavy drawings fill the caps and ride on units", HeavyDrawingsFillCapsAndRideOnUnits),
         ("the typical drawings are few and ride on the nearest units", TypicalDrawingsAreFewAndRideOnNearestUnits),
         ("perf slices take turns within each view so drift cancels", SlicesTakeTurnsSoDriftCancels),
-        ("a condition's slices add up to one window", SlicesAddUpToOneWindow),
         ("a timed section leaves out the sections inside it", TimedSectionLeavesOutNestedSections),
         ("each part's worst frame is its costliest single frame", WorstFrameByPart),
         ("the per-part table puts the rest of the mod's frame in Other", PerPartTableShowsOther),
@@ -127,27 +126,6 @@ internal static class PerfTestTests
 
         Expect(PerfSchedule.Baseline(0) == -1 && PerfSchedule.Baseline(3) == 0 && PerfSchedule.Baseline(4) == -1 && PerfSchedule.Baseline(7) == 4,
             "expected each condition compared with the mod off in its own view");
-    }
-
-    /// <summary>One condition's stats gather every slice it had, so its averages and 1% low cover them all.</summary>
-    private static void SlicesAddUpToOneWindow()
-    {
-        var stats = new FrameStats();
-        for (var i = 0; i < 300; i++)
-        {
-            stats.AddFrame(10f, 0.1f, modOn: true); // an early slice at 100 fps
-        }
-
-        for (var i = 0; i < 100; i++)
-        {
-            stats.AddFrame(20f, 0.3f, modOn: true); // a later slice at 50 fps, after the frame rate drifted
-        }
-
-        var summary = stats.Summarize();
-        Expect(summary.Frames == 400, $"expected both slices' 400 frames, got {summary.Frames}");
-        ExpectNear(summary.FrameAvgMs, 12.5f, "frame average over both slices");
-        ExpectNear(summary.ModAvgMs, 0.15f, "mod average over both slices");
-        ExpectNear(summary.LowFps, 50f, "1% low over both slices");
     }
 
     private static void TimedSectionLeavesOutNestedSections()

@@ -113,7 +113,7 @@ For multiplayer diagnosis, have **F1 → Diagnostics → Log network** on for bo
 
 `pwsh ./build/Release.ps1 -AllowDirty` runs the game-free tests, compiles against the installed game assemblies, and verifies both local packages. It doesn't launch or install the game. The protocol and peer tests exercise malformed frames, all shape types, session restart and replay, directional channels, edit requests, limits, and ownership isolation.
 
-To run only the protocol, peer, retry, quarantine, receive-budget, and collaborative erase tests, restore the test project and run `pwsh ./tools/Test-Sharing.ps1`. A receive test double verifies that global exhaustion doesn't dequeue or release a queued erase request. These tests don't call native Steam APIs or verify live queue behavior.
+A receive test double verifies that global exhaustion doesn't dequeue or release a queued erase request. These tests don't call native Steam APIs or verify live queue behavior.
 
 Two-PC sessions so far have checked host and client joining in both orders, a teammate without the mod as client and as host, opposite teams sharing a channel name, a client reconnecting, channel changes, late enablement, switching sharing off and on, and owner and collaborative erase (see [testing](TESTING.md)). The game offers no team change within a mission, and a rejoining player keeps their faction. Still open:
 

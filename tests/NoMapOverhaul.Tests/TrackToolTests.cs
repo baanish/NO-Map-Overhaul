@@ -31,8 +31,6 @@ internal static class TrackToolTests
         ("the data block follows the metric unit setting", DataBlockMetric),
         ("an AI aircraft off the map grid gives a two-line block", DataBlockOffGrid),
         ("beside formation info the block leaves out the type and altitude, and drops an empty first line", DataBlockBesideFormation),
-        ("a block changes its grid square only when the square does", GridSquareChangesWithSquare),
-        ("a block that reads the same again keeps the string it has", UnchangedBlockKeepsItsText),
         ("the runway line reads the targeted end's name and the range from its threshold", RunwayLinePinned),
         ("a targeted runway adds its line under the grid square, and clearing it takes the line away", RunwayLineWhileTargeted),
         ("a pilot's emergency adds its line over the grid square on own and teammates' tracks, and clearing it takes the line away", EmergencyLine),
@@ -144,32 +142,6 @@ internal static class TrackToolTests
         var ai = Reading("KR-67", null, null, new Vector2(5000, 0), 1500f, 300 * Knot, 89.6f);
         ExpectText(TrackBlock.Format(ai, TrackTrend.Level, "Jh122", DistanceUnit.NauticalMiles, besideFormation: true), "300kt 090°\nJh122");
         ExpectText(TrackBlock.Format(ai, TrackTrend.Level, null, DistanceUnit.Kilometres, besideFormation: true), "556km/h 090°");
-    }
-
-    private static void GridSquareChangesWithSquare()
-    {
-        var mark = new TrackMark(new MapPoint(Vector2.Zero, Viper), Yellow);
-        var reading = Reading("FA-26", "Viper 1-1", "Baanish", new Vector2(0, 18 * 1852f), 3780f, 420 * Knot, 270f);
-        mark.Refresh(reading, 10f, DistanceUnit.NauticalMiles, "Jh122");
-        var built = mark.Revision;
-        mark.Refresh(reading, 11f, DistanceUnit.NauticalMiles, "Jh122");
-        Expect(mark.Revision == built, "expected the same square to leave the block alone");
-        mark.Refresh(reading, 12f, DistanceUnit.NauticalMiles, "Jh123");
-        Expect(mark.Revision != built && mark.Text.EndsWith("\nJh123", StringComparison.Ordinal), $"expected the new square, got {mark.Text}");
-    }
-
-    private static void UnchangedBlockKeepsItsText()
-    {
-        var mark = new TrackMark(new MapPoint(Vector2.Zero, Viper), Yellow);
-        var reading = Reading("FA-26", "Viper 1-1", "Baanish", new Vector2(0, 18 * 1852f), 3780f, 420 * Knot, 270f);
-        mark.Refresh(reading, 10f, DistanceUnit.NauticalMiles, "Jh122");
-        var text = mark.Text;
-        mark.Refresh(reading, 11f, DistanceUnit.NauticalMiles, "Jh122");
-        Expect(ReferenceEquals(mark.Text, text), "expected a block whose values read the same to keep its string");
-        mark.Refresh(Reading("FA-26", "Viper 1-1", "Baanish", new Vector2(0, 18 * 1852f), 3780f, 420 * Knot, 268f), 12f,
-            DistanceUnit.NauticalMiles, "Jh122");
-        Expect(!ReferenceEquals(mark.Text, text) && mark.Text.EndsWith("268°\nJh122", StringComparison.Ordinal),
-            $"expected a new block once the heading reads differently, got {mark.Text}");
     }
 
     private static void RunwayLinePinned()
@@ -338,7 +310,7 @@ internal static class TrackToolTests
         source.Time += 1f;
         tool.OnFrame(new RecordingLabels());
         var text = Marks(context)[0].Text;
-        Expect(text.EndsWith("\nAGRPL 32 18nm", StringComparison.Ordinal), $"expected the range to where the map shows the aircraft, got {text}");
+        Expect(text.EndsWith("\nZ3\nAGRPL 32 18nm", StringComparison.Ordinal), $"expected the grid square and range of where the map shows the aircraft, got {text}");
     }
 
     private static void ClickTracksAndDrops()

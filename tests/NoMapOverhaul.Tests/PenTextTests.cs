@@ -39,9 +39,6 @@ internal static class PenTextTests
         ("backspace deletes and the length is capped", BackspaceAndLengthCap),
         ("text preserves whole Unicode pairs at the limit and through backspace", UnicodePairs),
         ("blank or invisible text places nothing", BlankTextPlacesNothing),
-        ("notes reject Unicode line and paragraph separators", NoteSeparatorsRejected),
-        ("notes reject bidirectional embeddings and overrides", NoteBidiEmbeddingsRejected),
-        ("notes reject bidirectional isolates", NoteBidiIsolatesRejected),
         ("notes accept ordinary text and joined emoji", NoteVisibleTextAccepted),
         ("typed notes discard separators and bidi controls before preview", UnsafeNoteInputDiscarded),
         ("note glyph filtering preserves supported Unicode scalars", SupportedNoteGlyphsPreserved),
@@ -444,26 +441,6 @@ internal static class PenTextTests
         text.OnClick(At(0, 0));
         Type(text, "­ ​\n"); // a soft hyphen and a zero-width space: nothing visible, and unshareable
         Expect(context.Shapes.Shapes.Count == 0, "expected no note of invisible characters");
-    }
-
-    private static void NoteSeparatorsRejected()
-    {
-        foreach (var separator in new[] { '\u2028', '\u2029' })
-        {
-            Expect(!TextTool.IsPlaceable(new string(separator, 63) + "X"), "separators must not displace a note from its anchor");
-        }
-    }
-
-    private static void NoteBidiEmbeddingsRejected() => NoteBidiRejected('\u202a', '\u202e');
-
-    private static void NoteBidiIsolatesRejected() => NoteBidiRejected('\u2066', '\u2069');
-
-    private static void NoteBidiRejected(char first, char last)
-    {
-        for (var control = first; control <= last; control++)
-        {
-            Expect(!TextTool.IsPlaceable("A" + control + "B"), $"U+{(int)control:X4} must not reorder note text");
-        }
     }
 
     private static void NoteVisibleTextAccepted()

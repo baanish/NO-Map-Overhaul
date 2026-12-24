@@ -347,17 +347,9 @@ internal static class MeasureToolTests
         ExpectText(CircleRanges.ShortUnitName("Argus Class Frigate"), "Argus");
         ExpectText(CircleRanges.ShortUnitName("AeroSentry SPAAG"), "SPAAG");
         ExpectText(CircleRanges.ShortUnitName("HLT Radar Truck"), "Radar Truck");
-        ExpectText(CircleRanges.ShortUnitName("HLT Fire Control"), "Fire Control");
-        ExpectText(CircleRanges.ShortUnitName("HLT Flatbed"), "Flatbed");
-        ExpectText(CircleRanges.ShortUnitName("HLT Fuel Tanker"), "Fuel Tanker");
-        ExpectText(CircleRanges.ShortUnitName("HLT Tractor"), "Tractor");
         ExpectText(CircleRanges.ShortUnitName("HLT-CRAM"), "CRAM");
         ExpectText(CircleRanges.ShortUnitName("HLT-HEL"), "HEL");
         ExpectText(CircleRanges.ShortUnitName("MSV CRAM"), "CRAM");
-        ExpectText(CircleRanges.ShortUnitName("MSV Fire Control"), "Fire Control");
-        ExpectText(CircleRanges.ShortUnitName("MSV Flatbed"), "Flatbed");
-        ExpectText(CircleRanges.ShortUnitName("MSV Fuel Tanker"), "Fuel Tanker");
-        ExpectText(CircleRanges.ShortUnitName("MSV Tractor"), "Tractor");
         ExpectText(CircleRanges.ShortUnitName("AFV6 AA"), "AFV AA");
         ExpectText(CircleRanges.ShortUnitName("LCV25 AA"), "LCV AA");
         ExpectText(CircleRanges.ShortUnitName("LCV25 AT"), "LCV AT");

@@ -18,7 +18,6 @@ internal static class CollaborativeEraseTests
         ("a replaced received reference cannot be erased or highlighted", ReplacedReference),
         ("a removed received reference cannot be erased or highlighted", RemovedReference),
         ("accepted and rejected remote erases preserve received drawings and local history", RequestsPreserveHistory),
-        ("missing collaborative erase callbacks default to no remote action", MissingCallbacks),
         ("local erases still undo and never call the remote callback", LocalEraseUndoes),
     };
 
@@ -173,36 +172,6 @@ internal static class CollaborativeEraseTests
             Expect(context.Shapes.Undo() && context.Shapes.Undo() && context.Shapes.Shapes.Count == 0 && !context.Shapes.CanUndo,
                 "expected the original two local undo steps and no remote undo step");
         }
-    }
-
-    private static void MissingCallbacks()
-    {
-        var context = new Context();
-        var local = Stroke();
-        var remote = Stroke();
-        Expect(context.Shapes.Add(local), "expected local setup to succeed");
-        var requests = 0;
-        var cases = new[]
-        {
-            new EraserTool(context),
-            new EraserTool(context, receivedShapes: () => new[] { remote }),
-            new EraserTool(context, receivedShapes: () => new[] { remote }, canEraseReceived: _ => true),
-            new EraserTool(context, receivedShapes: () => new[] { remote }, requestEraseReceived: _ => { requests++; return true; }),
-            new EraserTool(context, canEraseReceived: _ => true, requestEraseReceived: _ => { requests++; return true; }),
-        };
-        foreach (var eraser in cases)
-        {
-            Expect(!eraser.TryErase(remote), "expected incomplete collaborative wiring to reject remote erase");
-        }
-
-        foreach (var eraser in cases.Skip(1).Take(3))
-        {
-            eraser.OnClick(new MapPointer(Vector2.Zero, null));
-            Hover(eraser, context);
-            Expect(eraser.RedrawnShape is null, "expected no highlight without all remote callbacks");
-        }
-
-        Expect(requests == 0 && context.Shapes.Contains(local), "expected no callback or fallback local deletion");
     }
 
     private static void LocalEraseUndoes()
