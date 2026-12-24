@@ -63,6 +63,7 @@ public sealed class Plugin : BaseUnityPlugin
     private PerformanceLog _performance = null!;
     private PerfTest _perfTest = null!;
     private SteamDrawingSharing _sharing = null!;
+    private LandingOrder _landingOrder = null!;
     private readonly List<Airbase> _namedAirbases = new();
     private readonly HashSet<string> _airbaseNames = new();
     private readonly DrawingRecovery _recovery = new();
@@ -111,6 +112,7 @@ public sealed class Plugin : BaseUnityPlugin
 #else
         _sharing = new SteamDrawingSharing(_mapTools, _mapTools.Received, Logger, new SteamDrawingTransport());
 #endif
+        _landingOrder = new LandingOrder(_settings, _mapTools, _sharing.OwnerName);
         _mapTools.RequestSharedErase = _sharing.RequestErase;
         _mapTools.CanRequestSharedErase = _sharing.CanRequestErase;
         _mapTools.OwnerName = _sharing.OwnerName;
@@ -269,6 +271,11 @@ public sealed class Plugin : BaseUnityPlugin
             if (SceneSingleton<DynamicMap>.i == null)
             {
                 _approach = null; // the runways it points at went with the scene
+            }
+
+            if (_approaches.Queued && LeftAircraft(SceneSingleton<CombatHUD>.i))
+            {
+                ShareRunwayPick(null, null);
             }
 
             Draw(_drawStep ??= () =>
@@ -546,13 +553,13 @@ public sealed class Plugin : BaseUnityPlugin
         _approaches.ToolsShown = _settings.ShowMapTools.Value || _settings.PerfTestShowsDrawings;
         _approaches.Vtol = aircraft != null && aircraft.GetControlsFilter() is { } controls && controls.HasAutoHover();
         _approach = SelectApproach(rotary ? null : flying);
-        ShareRunwayPick(aircraft, flying);
+        var landingOrder = ShareRunwayPick(aircraft, flying);
         ShareEmergency(aircraft);
         CollectAtcPatterns(map.HQ, aircraft);
         var captions = _mapTools.BeginCaptions();
         if (captions != null && DynamicMap.mapMaximized) captions.Wind = _wind.Bounds;
         _mapOverlay.Render(map, _runways, _approach, _approaches.Targeted is null ? null : _approaches.PatternLeft, _approaches.TargetedOnShip,
-            _approaches.TargetedOnShip && _approaches.Orbit, _approaches.Slot, _approaches.Vtol, flying, _hudCallout.HudStyle, _atcPatterns, captions);
+            _approaches.TargetedOnShip && _approaches.Orbit, _approaches.Slot, _approaches.Queued, _approaches.Vtol, flying, _hudCallout.HudStyle, _atcPatterns, captions, landingOrder);
 
         // The boundary keeps the icon layer's first slot and the names the one after it, so both draw under the runways.
         CollectNamedAirbases();
@@ -561,33 +568,42 @@ public sealed class Plugin : BaseUnityPlugin
     }
 
     /// <summary>
-    /// Shares the targeted runway end while flying, independently of drawing channels. The last pick is kept until something in it changes,
-    /// since sharing sends again whenever the pick is a new object.
+    /// The pilot has ejected or lost the aircraft. The map stops refreshing then while the HUD keeps the aircraft, so a
+    /// pilot in the landing queue is looked at each frame, or the place would be held until the next sortie.
     /// </summary>
-    private void ShareRunwayPick(Aircraft? aircraft, FlatVector? flying)
+    private static bool LeftAircraft(CombatHUD? hud) => hud == null || hud.aircraft is not { } aircraft || aircraft == null || aircraft.disabled || aircraft.HasEjected();
+
+    /// <summary>
+    /// Shares the targeted runway end while flying, independently of drawing channels. The last pick is kept until something in it changes,
+    /// since sharing sends again whenever the pick is a new object. With Landing queue on, the pick's slot is the queue's,
+    /// and the order at that end is returned for the map.
+    /// </summary>
+    private string? ShareRunwayPick(Aircraft? aircraft, FlatVector? flying)
     {
-        if (aircraft == null || flying is not { } at || _approaches.Targeted is not { } targeted ||
+        if (aircraft == null || (_settings.LandingQueue.Value && aircraft.HasEjected()) || _landingOrder.InPattern(aircraft, flying) is not { } at || _approaches.Targeted is not { } targeted ||
             _approaches.Runways[targeted.RunwayIndex] is not { } runway ||
             (runway is ForwardStrip strip ? strip.Drawing.Channel.Length == 0 ? null : strip.Drawing.Key
                 : runway.airbase?.NetworknetworkUniqueName) is not { Length: > 0 and <= RunwayPick.MaxAirbaseLength } name)
         {
             _mapTools.SetRunwayPick(null);
-            return;
+            _landingOrder.Leave(_approaches);
+            return null;
         }
 
         var id = aircraft.persistentID.Id;
         var orbit = _approaches.TargetedOnShip && _approaches.Orbit;
-        if (_mapTools.RunwayPick is { } kept && kept.Color == _mapTools.Context.SharedColor &&
-            kept.Matches(id, name, runway.index, targeted.Reverse, _approaches.Slot, _approaches.PatternLeft, orbit, _approaches.Vtol))
+        var ticket = _landingOrder.Update(_approaches, id, name, runway.index, targeted.Reverse, orbit);
+        if (_mapTools.RunwayPick is not { } kept || kept.Color != _mapTools.Context.SharedColor || kept.Ticket != ticket ||
+            !kept.Matches(id, name, runway.index, targeted.Reverse, _approaches.Slot, _approaches.PatternLeft, orbit, _approaches.Vtol))
         {
-            return;
+            _mapTools.SetRunwayPick(new RunwayPick(new MapPoint(at, id), name, runway.index, targeted.Reverse, _approaches.Slot,
+                _approaches.PatternLeft, orbit, _approaches.Vtol, _mapTools.Context.SharedColor, ticket)
+            {
+                Channel = MapToolHost.AtcChannelName,
+            });
         }
 
-        _mapTools.SetRunwayPick(new RunwayPick(new MapPoint(at, id), name, runway.index, targeted.Reverse, _approaches.Slot,
-            _approaches.PatternLeft, orbit, _approaches.Vtol, _mapTools.Context.SharedColor)
-        {
-            Id = RunwayPick.ShapeId, Channel = MapToolHost.AtcChannelName,
-        });
+        return ticket == 0 ? null : _landingOrder.At(name, runway.index, targeted.Reverse, _mapTools.RunwayPick);
     }
 
     /// <summary>
@@ -706,7 +722,8 @@ public sealed class Plugin : BaseUnityPlugin
                 var offNorm = (strip.InUse ?? strip.ReceivedEnd) is { } reverse && reverse != pick.Reverse;
                 _approaches.PilotPicks[pick.Aircraft.UnitId] = (usage, offNorm, pick);
                 _atcPatterns.Add(new AtcPattern(usage, pick.PatternLeft, false, false, pick.Vtol, pick.Slot,
-                    (offNorm ? AtcView.OffNormColor : pick.Color).ToColor32()));
+                    (offNorm ? AtcView.OffNormColor : pick.Color).ToColor32(), pick.Ticket != 0,
+                    _landingOrder.At(pick.Airbase, pick.Runway, pick.Reverse, null)));
                 continue;
             }
 
@@ -728,7 +745,8 @@ public sealed class Plugin : BaseUnityPlugin
                         if (!airbase.AttachedAirbase || _settings.ApproachCarriers.Value)
                         {
                             _atcPatterns.Add(new AtcPattern(usage, pick.PatternLeft, airbase.AttachedAirbase, pick.Orbit, pick.Vtol, pick.Slot,
-                                (offNorm ? AtcView.OffNormColor : pick.Color).ToColor32()));
+                                (offNorm ? AtcView.OffNormColor : pick.Color).ToColor32(), pick.Ticket != 0,
+                                pick.Orbit ? null : _landingOrder.At(pick.Airbase, pick.Runway, pick.Reverse, null)));
                         }
                     }
                 }

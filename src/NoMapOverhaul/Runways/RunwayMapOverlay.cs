@@ -56,12 +56,14 @@ internal sealed class RunwayMapOverlay
 
     /// <param name="patternLeft">For an end the player targeted, the side of its traffic pattern; null for the nearest runway's line.</param>
     /// <param name="carrier">True when the targeted end is a carrier's deck, which adds its orbit.</param>
+    /// <param name="queued">True while that slot is from the landing queue.</param>
     /// <param name="vtol">True when the player's aircraft can hover, which flies a carrier's smaller circuit and orbit.</param>
     /// <param name="aircraft">The flying aircraft, in meters, for a targeted end's way in; null while not flying.</param>
     /// <param name="atcPatterns">In ATC mode, the runway ends drawn with their patterns in their own colours; empty otherwise.</param>
+    /// <param name="landingOrder">The landing queue at the targeted end, or null.</param>
     public void Render(DynamicMap map, IReadOnlyList<Airbase.Runway> runways, Airbase.Runway.RunwayUsage? approach, bool? patternLeft, bool carrier,
-        bool orbit, int slot, bool vtol, System.Numerics.Vector2? aircraft, TextMeshProUGUI? hudStyle, IReadOnlyList<AtcPattern> atcPatterns,
-        PilotCaptions? captions)
+        bool orbit, int slot, bool queued, bool vtol, System.Numerics.Vector2? aircraft, TextMeshProUGUI? hudStyle, IReadOnlyList<AtcPattern> atcPatterns,
+        PilotCaptions? captions, string? landingOrder)
     {
         var layer = EnsureLayer(map);
         var factor = map.mapDisplayFactor;
@@ -120,7 +122,7 @@ internal sealed class RunwayMapOverlay
 
         KeepLineLayerUnderNames();
         _approachLine ??= new ApproachLineGraphic(_lineLayer!);
-        _approachLine.Update(approach, patternLeft, carrier, orbit, slot, vtol, aircraft, _settings, factor, inverseScale, hudStyle, captions: captions);
+        _approachLine.Update(approach, patternLeft, carrier, orbit, slot, queued, vtol, aircraft, _settings, factor, inverseScale, hudStyle, captions: captions, landingOrder: landingOrder);
 
         while (_atcLines.Count < atcPatterns.Count)
         {
@@ -132,14 +134,29 @@ internal sealed class RunwayMapOverlay
             if (i < atcPatterns.Count)
             {
                 var pattern = atcPatterns[i];
-                _atcLines[i].Update(pattern.Usage, pattern.PatternLeft, pattern.Carrier, pattern.Orbit, pattern.Slot, pattern.Vtol, aircraft: null, _settings, factor,
-                    inverseScale, hudStyle, pattern.Color, captions);
+                _atcLines[i].Update(pattern.Usage, pattern.PatternLeft, pattern.Carrier, pattern.Orbit, pattern.Slot, pattern.Queued, pattern.Vtol, aircraft: null, _settings, factor,
+                    inverseScale, hudStyle, pattern.Color, captions, FirstAt(atcPatterns, i) ? pattern.LandingOrder : null);
             }
             else
             {
-                _atcLines[i].Update(null, null, false, false, 1, false, null, _settings, factor, inverseScale, hudStyle);
+                _atcLines[i].Update(null, null, false, false, 1, false, false, null, _settings, factor, inverseScale, hudStyle);
             }
         }
+    }
+
+    /// <summary>Several pilots' patterns to one end carry the same landing order, so the first one alone shows it.</summary>
+    private static bool FirstAt(IReadOnlyList<AtcPattern> patterns, int index)
+    {
+        for (var i = 0; i < index; i++)
+        {
+            if (patterns[i].LandingOrder != null && patterns[i].Usage.Runway == patterns[index].Usage.Runway &&
+                patterns[i].Usage.Reverse == patterns[index].Usage.Reverse)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>Per frame, so the mark keeps up with the cursor: marks the end the Runway tool would target, or none.</summary>

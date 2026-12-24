@@ -10,6 +10,7 @@ internal enum PilotRole
     Tool,
     Painted,
     ActiveRunway,
+    LandingOrder,
     Runway,
     Distance,
     Deviation,
@@ -66,7 +67,7 @@ public sealed partial class LabelLayout
             { Role: PilotRole.Deviation } => -1,
             { Role: PilotRole.Painted or PilotRole.ActiveRunway } => 0,
             { Anchor.Kind: LabelKind.Track or LabelKind.Cursor } => 1,
-            { Role: PilotRole.NextWaypoint } => 2,
+            { Role: PilotRole.NextWaypoint or PilotRole.LandingOrder } => 2,
             { Role: PilotRole.Tool, Anchor.Kind: LabelKind.Note or LabelKind.UnitNote } => 3,
             { Role: PilotRole.Distance } => 4,
             { Role: PilotRole.Runway } => 5,
@@ -92,6 +93,7 @@ public sealed partial class LabelLayout
             {
                 PilotRole.Airbase => MathF.Max(22, label.Offset.Length()),
                 PilotRole.Runway or PilotRole.ActiveRunway => 1.5f * label.Offset.Length(),
+                PilotRole.LandingOrder => 1.7f * label.Offset.Length(),
                 PilotRole.Distance => label.Offset.Length() + 16,
                 PilotRole.Deviation => 30,
                 PilotRole.Painted => 0,
@@ -150,7 +152,7 @@ public sealed partial class LabelLayout
     {
         PilotRole.Painted => 1,
         PilotRole.ActiveRunway or PilotRole.Runway => label.OtherStripEnd == null ? 6 : 2,
-        PilotRole.Distance => 6,
+        PilotRole.Distance or PilotRole.LandingOrder => 6,
         PilotRole.Deviation => 2,
         PilotRole.Airbase => 9,
         _ => label.Anchor.Kind switch
@@ -193,6 +195,17 @@ public sealed partial class LabelLayout
                     3 => offset * 1.45f,
                     4 => beside,
                     _ => -beside,
+                });
+            case PilotRole.LandingOrder:
+                var across = new Vector2(-offset.Y, offset.X);
+                return point + (slot switch
+                {
+                    0 => offset,
+                    1 => offset * 1.3f,
+                    2 => offset * 1.7f,
+                    3 => across,
+                    4 => -across,
+                    _ => -offset,
                 });
             case PilotRole.Distance:
                 var step = offset.Length() > 0 ? 8f / offset.Length() : 0f;

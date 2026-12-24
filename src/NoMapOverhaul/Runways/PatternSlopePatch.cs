@@ -171,12 +171,13 @@ internal static class PatternSlopePatch
         }
 
         var offset = _settings.ApproachPatternOffsetNm.Value * NavFormat.MetersPerNauticalMile;
-        var upwind = _settings.ApproachPatternUpwindNm.Value * NavFormat.MetersPerNauticalMile;
+        var size = ApproachPattern.Size(_runways.TargetedOnShip, _runways.Vtol, offset);
+        var upwind = _settings.ApproachPatternUpwindNm.Value * NavFormat.MetersPerNauticalMile +
+            ApproachPattern.LaterBreak(_runways.Slot, size.SlotStep, _runways.Queued);
         var metric = PlayerSettings.unitSystem == PlayerSettings.UnitSystem.Metric;
         var key = (usage.Runway, usage.Reverse, _runways.PatternLeft, _runways.Slot, offset, upwind, _runways.Vtol, metric);
         if (_slope == null || _builtFor != key)
         {
-            var size = ApproachPattern.Size(_runways.TargetedOnShip, _runways.Vtol, offset);
             ApproachPattern.Corners(Flat.Zero, Flat.UnitY * usage.Runway.Length, _runways.PatternLeft,
                 size.Offset, upwind, size.Beside, ApproachPattern.Stagger(_runways.Slot, size.SlotStep), Corners);
             var touchdown = Vector3.Distance(origin, usage.GetTouchdownPoint().ToLocalPosition());

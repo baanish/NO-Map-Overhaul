@@ -33,6 +33,7 @@ internal static class Program
         tests.AddRange(ApproachLineTests.All);
         tests.AddRange(ReliefTests.All);
         tests.AddRange(AtcTrackLimitTests.All);
+        tests.AddRange(LandingQueueTests.All);
         tests.AddRange(MapToolTests.All);
         tests.AddRange(ChannelTests.All);
         tests.AddRange(ChannelDirectoryTests.All);

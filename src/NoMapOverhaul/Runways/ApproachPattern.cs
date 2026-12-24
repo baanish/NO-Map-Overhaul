@@ -24,8 +24,8 @@ public enum PatternPicture
 /// side away from the pattern, so no leg but final is drawn over the runway, and <c>upwind</c> past the far end.
 /// Downwind runs <c>offset</c> off the centre line on the pattern side. Base is
 /// turned once the threshold is 45 degrees behind, which is <c>offset</c> past it, so final is as long as downwind is
-/// wide. A later place in the landing queue (<see cref="Stagger"/>) turns base <c>stagger</c> further out, and
-/// final is that much longer. The corners are where the legs would meet; the map turns through them as they're flown, with
+/// wide. A later slot (<see cref="Stagger"/>) turns base <c>stagger</c> further out, and final is that much longer.
+/// In the landing queue its upwind is longer too (<see cref="LaterBreak"/>). The corners are where the legs would meet; the map turns through them as they're flown, with
 /// <see cref="TurnPath"/>.
 /// </summary>
 public static class ApproachPattern
@@ -63,6 +63,14 @@ public static class ApproachPattern
 
     /// <summary>How much further out than slot 1 the base turn of <paramref name="slot"/> is, a step per place.</summary>
     public static float Stagger(int slot, float step) => (slot - 1) * step;
+
+    /// <summary>
+    /// How much further along upwind a pilot in the landing queue turns onto crosswind than slot 1 does, added to the
+    /// Upwind setting: half a slot step per place, so 900 m or about 5 s at 350 kt, and about 309 m on a carrier's
+    /// circuit for an aircraft that can hover. Outside the queue every slot breaks at the same point. The pilot's own
+    /// drawing goes by <see cref="ApproachRunways.Queued"/> and a controller's by the pick's ticket, which only a queued pick has.
+    /// </summary>
+    public static float LaterBreak(int slot, float step, bool queued) => queued ? Stagger(slot, step) * 0.5f : 0f;
 
     /// <summary>
     /// What a targeted end draws, and how far its slot moves base. A carrier deck with Orbit on draws the ship's orbit

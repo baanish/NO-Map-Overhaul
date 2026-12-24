@@ -36,6 +36,13 @@ internal sealed class ApproachLineGraphic
     /// <summary>The gap between a mark's end and its number, in map icon units.</summary>
     private const float NumberGap = 2f;
 
+    /// <summary>
+    /// How far short of the threshold and how far beside final the landing order starts, in map icon units: past the
+    /// airbase's name, buildings and the marks' numbers, on the side away from the pattern so no leg crosses it.
+    /// </summary>
+    private const float OrderOut = 30f;
+    private const float OrderBeside = 34f;
+
     /// <summary>A leg's chevron, in map icon units: how far its arms reach back from its tip, and out to each side.</summary>
     private const float ChevronBack = 5f;
     private const float ChevronSide = 4f;
@@ -62,6 +69,7 @@ internal sealed class ApproachLineGraphic
     private readonly FeatheredRectBatch _guidance;
     private readonly FeatheredRectBatch _hover;
     private readonly List<MapCaption> _numbers = new();
+    private MapCaption? _landingOrder;
     private MapCaption? _pilotGlide;
     private float _nextGlide;
     private (string Text, float Size, Color Color, TextMeshProUGUI? Style) _glideStyle;
@@ -90,13 +98,16 @@ internal sealed class ApproachLineGraphic
     /// <param name="carrier">True when the targeted end is a carrier's deck, which sizes its circuit for the aircraft.</param>
     /// <param name="orbit">True on a targeted carrier deck with Orbit on in the Runway tool: its orbit shows instead of the circuit and the way in leads onto it.</param>
     /// <param name="slot">The pilot's place in the landing queue, 1 to <see cref="ApproachPattern.SlotCount"/>, which turns base later.</param>
+    /// <param name="queued">True for a slot from the landing queue, whose place also moves the turn off upwind.</param>
     /// <param name="vtol">True when the player's aircraft can hover, which flies a carrier's smaller circuit and orbit.</param>
     /// <param name="aircraft">The flying aircraft, in meters, which a targeted end draws the way in from; null while not flying.</param>
     /// <param name="colorOverride">A colour in place of the approach line's setting, as ATC mode gives each pattern its own.</param>
-    public void Update(Airbase.Runway.RunwayUsage? approach, bool? patternLeft, bool carrier, bool orbit, int slot, bool vtol, FlatVector? aircraft, ModSettings settings,
+    /// <param name="landingOrder">The landing queue at this end, shown beside the start of final, outside the pattern, or null.</param>
+    public void Update(Airbase.Runway.RunwayUsage? approach, bool? patternLeft, bool carrier, bool orbit, int slot, bool queued, bool vtol, FlatVector? aircraft, ModSettings settings,
         float factor,
-        float inverseScale, TextMeshProUGUI? hudStyle, Color? colorOverride = null, PilotCaptions? captions = null)
+        float inverseScale, TextMeshProUGUI? hudStyle, Color? colorOverride = null, PilotCaptions? captions = null, string? landingOrder = null)
     {
+        if (_landingOrder != null) _landingOrder.Visible = approach != null && landingOrder != null;
         if (approach is not { } usage)
         {
             if (_pilotGlide != null) _pilotGlide.Visible = false;
@@ -117,7 +128,7 @@ internal sealed class ApproachLineGraphic
         var width = settings.ApproachLineWidth.Value * inverseScale;
         var (patternOffset, turnRadius, beside, slotStep) = ApproachPattern.Size(carrier, vtol, settings.ApproachPatternOffsetNm.Value * NavFormat.MetersPerNauticalMile);
         var (picture, stagger) = ApproachPattern.Drawn(patternLeft is not null && settings.ApproachPattern.Value, orbit, slot, slotStep);
-        var upwind = settings.ApproachPatternUpwindNm.Value * NavFormat.MetersPerNauticalMile;
+        var upwind = settings.ApproachPatternUpwindNm.Value * NavFormat.MetersPerNauticalMile + ApproachPattern.LaterBreak(slot, slotStep, queued && !orbit);
         var lineColor = colorOverride ?? settings.ApproachLineColor.Value;
         var rim = settings.ApproachBorderWidth.Value * inverseScale;
         var rimColor = settings.OutlineColor.Value;
@@ -154,16 +165,27 @@ internal sealed class ApproachLineGraphic
             TransformWrites.SetLocalScale(label.Rect, Vector3.one * inverseScale);
             label.Set(ApproachLineLayout.MarkNumber(mark, unit), labelSize, color, hudStyle);
 
-            // The upright text's box measured across the line, in the layer's frame, so its near edge clears the mark.
-            var size = label.PlacementSize;
-            var upright = Quaternion.Inverse(_layer.rotation);
-            var across = Mathf.Abs(Vector2.Dot(upright * Vector3.right, right)) * size.x + Mathf.Abs(Vector2.Dot(upright * Vector3.up, right)) * size.y;
-            var offset = width * 0.5f + (MarkReach + NumberGap + across * 0.5f) * inverseScale;
+            var offset = width * 0.5f + (MarkReach + NumberGap + Across(label, right) * 0.5f) * inverseScale;
             label.Position(captions, PilotRole.Distance, threshold + outward * (ApproachLineLayout.MarkMeters(mark, unit) * factor),
                 right * (offset / inverseScale), inverseScale);
         }
 
         HideNumbersFrom(numbered);
+        if (landingOrder != null)
+        {
+            if (_landingOrder == null)
+            {
+                _landingOrder = new MapCaption("LandingOrder", _layer, new Vector2(0.5f, 0.5f), TextAlignmentOptions.Left);
+                _landingOrder.Rect.rotation = Quaternion.identity;
+            }
+
+            TransformWrites.SetLocalScale(_landingOrder.Rect, Vector3.one * inverseScale);
+            _landingOrder.Set(landingOrder, DynamicMap.mapMaximized ? settings.AirbaseNameSize.Value : settings.RunwayLabelSize.Value, color, hudStyle);
+            var away = patternLeft == false ? -right : right;
+            _landingOrder.Position(captions, PilotRole.LandingOrder, threshold,
+                outward * (OrderOut + Across(_landingOrder, outward) * 0.5f) + away * (OrderBeside + Across(_landingOrder, away) * 0.5f), inverseScale);
+        }
+
         if (aircraft is { } position && picture == PatternPicture.Circuit && settings.MapToolGlideScale.Value)
         {
             if (Time.unscaledTime >= _nextGlide)
@@ -206,9 +228,18 @@ internal sealed class ApproachLineGraphic
         else if (_pilotGlide != null) _pilotGlide.Visible = false;
     }
 
+    /// <summary>The upright text's box measured along <paramref name="direction"/>, in the layer's frame, so its near edge clears the line.</summary>
+    private float Across(MapCaption label, Vector2 direction)
+    {
+        var size = label.PlacementSize;
+        var upright = Quaternion.Inverse(_layer.rotation);
+        return Mathf.Abs(Vector2.Dot(upright * Vector3.right, direction)) * size.x + Mathf.Abs(Vector2.Dot(upright * Vector3.up, direction)) * size.y;
+    }
+
     /// <summary>Called as the heading-up minimap turns, like the runway numbers.</summary>
     public void KeepLabelsUpright()
     {
+        if (_landingOrder != null) _landingOrder.Rect.rotation = Quaternion.identity;
         if (_pilotGlide != null) _pilotGlide.Rect.rotation = Quaternion.identity;
         foreach (var label in _numbers)
         {

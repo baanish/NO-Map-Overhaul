@@ -23,6 +23,7 @@ internal static class PilotLayoutTests
         ("a crowded waypoint clears the jets and approach tick before it covers either", CrowdedWaypoint),
         ("the pilot layout spreads blocked captions across frames in priority order", SearchBudget),
         ("a moving distance keeps its side until blocked and never moves its tick", MovingMark),
+        ("the landing order steps clear of traffic and never hides", LandingOrder),
         ("the glide reading stays beside the aircraft and keeps its clear side as it moves", MovingGlide),
         ("a label entering the minimap clears an icon whose centre is still outside", MinimapEdge),
         ("the pilot layout avoids route legs and circle rims without moving their points", Drawings),
@@ -246,6 +247,20 @@ internal static class PilotLayoutTests
         Expect(mark.Center == new Vector2(6, 0), "keep the clear side");
         layout.Place(labels, new[] { mark.Box }, Area);
         Expect(mark.Center == new Vector2(34, 0) && mark.Anchor.Point.X == 20, "move the caption, not its tick");
+    }
+
+    private static void LandingOrder()
+    {
+        var layout = new LabelLayout();
+        var order = new PlacedLabel { Role = PilotRole.LandingOrder, Anchor = LabelAnchor.Note(Vector2.Zero), Offset = new(60, 40), HalfSize = new(30, 14) };
+        var name = new PlacedLabel { Role = PilotRole.Airbase, Anchor = LabelAnchor.Note(new(60, 62)), Offset = new(0, -22), HalfSize = new(40, 8) };
+        var labels = new List<PlacedLabel> { name, order };
+        layout.Place(labels, Clear, Area);
+        Expect(order.Center == new Vector2(60, 40) && !name.Box.Overlaps(order.Box), "the airbase name gives way");
+        layout.Place(labels, new[] { LabelBox.Around(new(60, 40), new(10)) }, Area);
+        Expect(order.Slot > 0 && !order.Box.Overlaps(LabelBox.Around(new(60, 40), new(10))), "clear of the icon");
+        layout.Place(labels, new[] { Area }, Area);
+        Expect(order.Slot >= 0 && !order.Small, "shown whole with no room");
     }
 
     private static void MovingGlide()

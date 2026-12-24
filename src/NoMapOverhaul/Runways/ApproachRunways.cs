@@ -60,6 +60,9 @@ internal sealed class ApproachRunways : IRunwayTarget
 
     public int Slot { get; set; } = 1;
 
+    /// <summary>True while <see cref="Slot"/> is from the landing queue, which moves the break too (<see cref="ApproachPattern.LaterBreak"/>). Set on each map refresh.</summary>
+    public bool Queued { get; set; }
+
     /// <summary>True in ATC mode, set on each map refresh. The player's own target is held back meanwhile, as with Show map tools off.</summary>
     public bool Atc { get; set; }
 
