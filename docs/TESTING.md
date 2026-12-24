@@ -114,6 +114,10 @@ The released 0.7.7 and the same code with the 0.7.8 fix ran the same mouse drags
 
 A click with no tool still selected a unit, and a click with the Waypoint tool still placed a waypoint, in both.
 
+With no unit selected, a right-click during a Pen drag dropped the stroke, and the map stayed still for the next 100 px with the button held.
+
+On Nuclear Option 0.35.3 (game build 27560655) the fix drew the same full 17.82 km stroke and 13.24 km radius with the map still. Dragging with no tool or with the Waypoint tool still panned, and clicks still selected a unit and placed a waypoint. The log had one warning, that `DynamicMap.isPointerDown` is missing in that game version, which is expected there.
+
 Not checked in game: a drag that starts on a tool button where the menu lies over the map.
 
 ## In-game checks for 0.7.7

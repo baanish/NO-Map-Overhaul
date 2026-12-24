@@ -2,7 +2,7 @@
 
 ## 0.7.8 - 2026-12-24
 
-Fix for Nuclear Option 0.35.4.
+Fix for Nuclear Option 0.35.4. It also works on 0.35.3.
 
 ### Fixed
 
