@@ -38,6 +38,7 @@ internal static class WaypointTests
         ("a route of plain clicks goes to its channel in the bytes 0.7.6 sends, and a teammate flies it", PlainClickRouteReachesChannel),
         ("a teammate's route flies while the player has none, keeping its place as it grows", TeammateRouteFliesWithoutOwn),
         ("erasing a personal route resumes the teammate's next waypoint", ResumeTeammateRoute),
+        ("a teammate's route that loses waypoints keeps the player heading for the same one", ShorterTeammateRouteKeepsDestination),
         ("reusing a received drawing ID never transfers progress to a new route", ReusedRouteId),
         ("the teammate route flown is the one sent or changed last, never a blocked teammate's", TeammateRoutePicksLastChanged),
     };
@@ -320,6 +321,45 @@ internal static class WaypointTests
         Expect(progress.Next == 0, "the second teammate starts at WP1");
         progress.Refresh(context.Shapes, teammate);
         Expect(progress.Next == 1, "switching teammates and back also resumes at WP2");
+    }
+
+    /// <summary>
+    /// WP1 and WP3 of a teammate's route on unit 7, flown up to each place in turn. The owner's game drops both when the
+    /// unit is destroyed, and the shorter route arrives while the player flies it or while a route of their own is up.
+    /// </summary>
+    private static void ShorterTeammateRouteKeepsDestination()
+    {
+        foreach (var ownRoute in new[] { false, true })
+        {
+            foreach (var (flown, next) in new[] { (0, 0), (1, 0), (2, 1), (3, 1), (4, 2) })
+            {
+                var store = new ShapeStore();
+                var progress = new RouteProgress();
+                var received = new ReceivedDrawings();
+                Expect(received.TryReplace(5, new[] { Sent(1, OnUnit(7, 0, 0), Fixed(0, 2000), OnUnit(7, 0, 0), Fixed(0, 4000)) }), "receive the route");
+                progress.Refresh(store, (WaypointRoute)received.Shapes[0]);
+                for (var i = 0; i < flown; i++)
+                {
+                    progress.Skip();
+                }
+
+                var own = ownRoute ? AddRoute(store, new Vector2(5000, 0)) : null;
+                progress.Refresh(store, (WaypointRoute)received.Shapes[0]);
+                UnitDeath.ForgetDrawings(store, progress, 7);
+                Expect(received.TryReplace(5, new[] { Sent(1, Fixed(0, 2000), Fixed(0, 4000)) }), "receive the shorter route");
+                progress.Refresh(store, (WaypointRoute)received.Shapes[0]);
+                if (own != null)
+                {
+                    store.Remove(own);
+                    progress.Refresh(store, (WaypointRoute)received.Shapes[0]);
+                }
+
+                UnitDeath.ForgetDrawings(store, progress, 7);
+                progress.Refresh(store, (WaypointRoute)received.Shapes[0]);
+                Expect(progress.Route is { Count: 2 } && progress.Next == next,
+                    $"expected WP{next + 1} next after flying {flown} (own route {ownRoute}), got WP{progress.Next + 1}");
+            }
+        }
     }
 
     private static void ReusedRouteId()

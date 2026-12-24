@@ -126,7 +126,7 @@ public sealed class ReceivedDrawings
         return cost;
     }
 
-    public bool TryReplace(ulong sender, MapShape[] wireShapes, out bool capacityExceeded, RouteProgress? progress = null)
+    public bool TryReplace(ulong sender, MapShape[] wireShapes, out bool capacityExceeded)
     {
         capacityExceeded = false;
         if (sender == 0 || wireShapes == null || wireShapes.Length > DrawingProtocol.MaxShapes) return false;
@@ -170,11 +170,7 @@ public sealed class ReceivedDrawings
             MapShape? old = null;
             previous?.TryGetValue(entry.Key, out old);
             if (entry.Value is WaypointRoute route)
-            {
                 route.ReceivedIdentity = (old as WaypointRoute)?.ReceivedIdentity ?? new object();
-                if (old is WaypointRoute before && !ReferenceEquals(before, route))
-                    progress?.DropWaypoints(before, route.MissingAnchor);
-            }
             if (old != null)
             {
                 entry.Value.Id = old.Id;

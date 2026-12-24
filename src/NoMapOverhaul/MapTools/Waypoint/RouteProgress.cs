@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using Flight = (object? ReceivedIdentity, int Next, bool SeenAhead);
+using Flight = (NoMapOverhaul.MapTools.Waypoint.WaypointRoute? Received, int Next, bool SeenAhead);
 
 namespace NoMapOverhaul.MapTools.Waypoint;
 
@@ -19,7 +19,9 @@ public sealed class RouteProgress
     private int _storeVersion = -1;
     private WaypointRoute? _teammate;
     private int _routeId;
-    private object? _receivedIdentity;
+
+    /// <summary>The copy of a teammate's route that <see cref="Next"/> counts in, null for the player's own.</summary>
+    private WaypointRoute? _received;
 
     /// <summary>
     /// Whether the next waypoint has been ahead of the aircraft since it became next. Only then can it count as passed:
@@ -72,19 +74,26 @@ public sealed class RouteProgress
             return; // keep the progress for an undo that brings the route back
         }
 
-        if (Route.Id != _routeId || Route.ReceivedIdentity != _receivedIdentity)
+        if (Route.Id != _routeId || Route.ReceivedIdentity != _received?.ReceivedIdentity)
         {
             if (_routeId != 0)
             {
-                _others[_routeId] = (_receivedIdentity, Next, _seenAhead);
+                _others[_routeId] = (_received, Next, _seenAhead);
             }
 
             _routeId = Route.Id;
-            _receivedIdentity = Route.ReceivedIdentity;
-            (Next, _seenAhead) = _others.Remove(_routeId, out var kept) && kept.ReceivedIdentity == _receivedIdentity
-                ? (kept.Next, kept.SeenAhead) : (0, false);
+            (_received, Next, _seenAhead) = _others.Remove(_routeId, out var kept) && kept.Received?.ReceivedIdentity == Route.ReceivedIdentity
+                ? kept : (null, 0, false);
             ForgetGone(store);
         }
+
+        // A teammate's route arrives whole, so what its owner's game dropped shows only against the copy before it.
+        if (_received != null && _received != Route)
+        {
+            (Next, _seenAhead) = Remap(_received, Next, _seenAhead, point => !Route.Has(point));
+        }
+
+        _received = Route.ReceivedIdentity == null ? null : Route;
 
         if (Next >= Route.Count)
         {
@@ -130,7 +139,7 @@ public sealed class RouteProgress
         else if (_others.TryGetValue(before.Id, out var kept))
         {
             var (next, seenAhead) = Remap(before, kept.Next, kept.SeenAhead, dropped);
-            _others[before.Id] = (kept.ReceivedIdentity, next, seenAhead);
+            _others[before.Id] = (kept.Received, next, seenAhead);
         }
     }
 
@@ -164,13 +173,13 @@ public sealed class RouteProgress
     }
 
     /// <summary>Everything flown so far, for <see cref="Restore"/> after the perf test has swapped its own route in.</summary>
-    public Saved Save() => new(_routeId, (_receivedIdentity, Next, _seenAhead), new Dictionary<int, Flight>(_others));
+    public Saved Save() => new(_routeId, (_received, Next, _seenAhead), new Dictionary<int, Flight>(_others));
 
     /// <summary>Puts back a <see cref="Save"/>. The route is found again on the next <see cref="Refresh"/>.</summary>
     public void Restore(Saved saved)
     {
         _routeId = saved.RouteId;
-        (_receivedIdentity, Next, _seenAhead) = saved.Current;
+        (_received, Next, _seenAhead) = saved.Current;
         _others.Clear();
         foreach (var pair in saved.Others)
         {
@@ -200,7 +209,7 @@ public sealed class RouteProgress
     {
         _storeVersion = -1;
         _routeId = 0;
-        _receivedIdentity = null;
+        _received = null;
         _others.Clear();
         Route = null;
         Next = 0;

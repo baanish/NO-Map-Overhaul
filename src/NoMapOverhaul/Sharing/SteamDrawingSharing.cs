@@ -738,7 +738,7 @@ internal sealed class SteamDrawingSharing : IDisposable
                 if (peer.ReceivedSnapshots.Pending == null || !Authorized(id) || !peer.Protocol.IsReady) continue;
                 var snapshot = _snapshotBudget.TryTake(peer.ReceivedSnapshots, id, _received, now);
                 if (snapshot == null) continue;
-                if (!_received.TryReplace(id, snapshot.Shapes, out var capacityExceeded, _host.RouteProgress))
+                if (!_received.TryReplace(id, snapshot.Shapes, out var capacityExceeded))
                 {
                     if (capacityExceeded)
                     {

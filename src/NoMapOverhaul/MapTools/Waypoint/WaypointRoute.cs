@@ -72,14 +72,6 @@ public sealed class WaypointRoute : MapShape
 
     public RouteWaypoint this[int index] => _waypoints[index];
 
-    internal bool MissingAnchor(MapPoint point)
-    {
-        if (!point.IsAnchored) return false;
-        foreach (var waypoint in _waypoints)
-            if (waypoint.Point.UnitId == point.UnitId) return false;
-        return true;
-    }
-
     /// <summary>A copy with one more waypoint at the end, in the same colour.</summary>
     public WaypointRoute With(RouteWaypoint waypoint)
     {
@@ -98,6 +90,8 @@ public sealed class WaypointRoute : MapShape
         var kept = System.Array.FindAll(_waypoints, waypoint => !drop(waypoint.Point));
         return kept.Length == _waypoints.Length ? this : kept.Length == 0 ? null : new WaypointRoute(Color, kept);
     }
+
+    public bool Has(MapPoint point) => System.Array.Exists(_waypoints, waypoint => waypoint.Point.Equals(point));
 
     /// <summary>The same colour and the same waypoints in the same order.</summary>
     public bool SameWaypoints(WaypointRoute other)
