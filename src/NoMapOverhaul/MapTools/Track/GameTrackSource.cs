@@ -63,6 +63,8 @@ internal sealed class GameTrackSource : ITrackSource
 
     public bool ShowInHud => _settings.MapToolTracksInHud.Value;
 
+    public float OtherChannelsOpacity => _settings.OtherChannelsOpacity.Value;
+
     public uint FormationUnitId => Hud.FormationHover.ShownUnitId;
 
     public void Log(string message) => _log.LogInfo(message);

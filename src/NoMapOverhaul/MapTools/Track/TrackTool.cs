@@ -17,6 +17,9 @@ public interface ITrackSource
     /// <summary>Whether data blocks also show in the 3D view: the ShowInHud setting.</summary>
     bool ShowInHud { get; }
 
+    /// <summary>The opacity of drawings off the drawing channel on the map: the OtherChannelsOpacity setting.</summary>
+    float OtherChannelsOpacity { get; }
+
     /// <summary>The aircraft formation info is showing on, or 0. Its block in the 3D view leaves out what formation info already shows.</summary>
     uint FormationUnitId { get; }
 
@@ -59,8 +62,9 @@ public interface ITrackSource
 /// refreshes once a second, like a radar sweep (see <see cref="TrackBlock"/>). A track is a drawing, so it shares,
 /// erases, and undoes like one; a teammate's track gets its block from this player's own game through
 /// <see cref="FollowReceived"/>. Each aircraft shows one block: the player's own track first, then the first
-/// teammate's. A track goes when its aircraft dies, lands and despawns, leaves the player's side, or, for an enemy,
-/// when the side's accurate fix on it is lost.
+/// teammate's. One the Other channels opacity setting hides leaves the map to the next track. A track goes when its
+/// aircraft dies, lands and despawns, leaves the player's side, or, for an enemy, when the side's accurate fix on it is
+/// lost.
 /// </summary>
 public sealed class TrackTool : MapTool
 {
@@ -75,6 +79,9 @@ public sealed class TrackTool : MapTool
 
     /// <summary>The aircraft given a block this frame, so a second track on one aircraft stays hidden.</summary>
     private readonly HashSet<uint> _shown = new();
+
+    /// <summary>The aircraft whose block this frame can't be seen on the map, so it shows in the 3D view alone and a later track may take the map.</summary>
+    private readonly HashSet<uint> _shownOffMap = new();
 
     private string _status = IdleStatus;
     private bool _warning;
@@ -157,6 +164,7 @@ public sealed class TrackTool : MapTool
     public override void OnFrame(IWorldLabels? labels)
     {
         _shown.Clear();
+        _shownOffMap.Clear();
         var now = _source.Time;
         var shapes = Context.Shapes.Shapes; // Forget replaces the store's lists and leaves this one as it was
         for (var i = 0; i < shapes.Count; i++)
@@ -182,7 +190,7 @@ public sealed class TrackTool : MapTool
     public void FollowReceived(TrackMark mark, IWorldLabels? labels)
     {
         var shown = mark.Text.Length > 0;
-        if (_shown.Contains(mark.At.UnitId) || !Follow(mark, labels, _source.Time))
+        if (IsTaken(mark) || !Follow(mark, labels, _source.Time))
         {
             mark.Lose();
             if (shown)
@@ -218,7 +226,7 @@ public sealed class TrackTool : MapTool
             return false;
         }
 
-        if (!_shown.Add(unitId))
+        if (IsTaken(mark))
         {
             mark.Lose();
             return true;
@@ -229,13 +237,20 @@ public sealed class TrackTool : MapTool
             Refresh(mark, reading, now);
         }
 
-        if (labels != null && _source.ShowInHud)
+        if (labels != null && _source.ShowInHud && !_shownOffMap.Contains(unitId))
         {
             mark.AddWorldLabel(Context, labels, _source.FormationUnitId == unitId);
         }
 
+        (IsHiddenOnMap(mark) ? _shownOffMap : _shown).Add(unitId);
         return true;
     }
+
+    /// <summary>An earlier track already shows the aircraft's block everywhere this one would.</summary>
+    private bool IsTaken(TrackMark mark) =>
+        _shown.Contains(mark.At.UnitId) || (_shownOffMap.Contains(mark.At.UnitId) && IsHiddenOnMap(mark));
+
+    private bool IsHiddenOnMap(TrackMark mark) => !mark.ShowsOn(Context.Shapes.DrawingChannel, _source.OtherChannelsOpacity);
 
     /// <summary>
     /// Rebuilds the block. Its grid square and runway line are where the map shows the aircraft, so an enemy whose fix
