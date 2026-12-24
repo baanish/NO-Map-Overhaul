@@ -2,6 +2,7 @@ using System.Numerics;
 using NoMapOverhaul.MapTools;
 using NoMapOverhaul.MapTools.Eraser;
 using NoMapOverhaul.MapTools.Pen;
+using NoMapOverhaul.MapTools.Recolor;
 using static NoMapOverhaul.Tests.Program;
 
 namespace NoMapOverhaul.Tests;
@@ -13,6 +14,7 @@ internal static class CollaborativeEraseTests
         ("collaborative hit testing picks the nearest drawing across both lists", NearestAcrossLists),
         ("collaborative hit testing gives exact ties to the last received drawing", ReceivedWinsTies),
         ("invisible drawings do not block visible hits or local erasure", InvisibleDoesNotBlockLocal),
+        ("a drawing hidden by Other channels opacity can't be picked, and a dimmed one can", HiddenChannelIsNotPicked),
         ("a read-only received drawing blocks local erase and highlight below it", ReadOnlyBlocksLocal),
         ("revoking erase permission clears the highlight under a still cursor", RevokePermission),
         ("a replaced received reference cannot be erased or highlighted", ReplacedReference),
@@ -76,6 +78,35 @@ internal static class CollaborativeEraseTests
         eraser.OnClick(new MapPointer(Vector2.Zero, null));
         Expect(!context.Shapes.Contains(local) && requests == 0, "expected only the visible local drawing erased");
         Expect(context.Shapes.Undo() && context.Shapes.Contains(local), "expected the local erase to undo");
+    }
+
+    private static void HiddenChannelIsNotPicked()
+    {
+        var context = new Context();
+        var visible = Stroke(alpha: 200);
+        var other = Stroke();
+        context.Shapes.DrawingChannel = "alpha";
+        Expect(context.Shapes.Add(visible), "expected the visible stroke added");
+        context.Shapes.DrawingChannel = "bravo";
+        Expect(context.Shapes.Add(other), "expected the newer stroke added");
+        context.Shapes.DrawingChannel = "alpha";
+        var map = new ChannelView(context.Shapes) { OtherOpacity = 0.5f };
+        var received = Array.Empty<MapShape>();
+        var eraser = new EraserTool(context, map, () => received, _ => false, _ => false);
+        Expect(ReferenceEquals(eraser.FindAt(Vector2.Zero), other), "expected a dimmed stroke on top still picked");
+        map.OtherOpacity = 0.003f;
+        Expect(ReferenceEquals(eraser.FindAt(Vector2.Zero), visible), "expected an opacity that rounds to nothing to hide the stroke");
+        map.OtherOpacity = 0f;
+        var teammates = Stroke();
+        teammates.Channel = "bravo";
+        received = new MapShape[] { teammates };
+        Expect(ReferenceEquals(eraser.FindAt(Vector2.Zero), visible), "expected a hidden received stroke not to block the visible one");
+        new RecolorTool(context, map).OnClick(new MapPointer(Vector2.Zero, null));
+        Expect(context.Shapes.Contains(other) && !context.Shapes.Contains(visible), "expected only the visible stroke recoloured");
+        eraser.OnClick(new MapPointer(Vector2.Zero, null));
+        Expect(context.Shapes.Shapes.Count == 1 && context.Shapes.Contains(other), "expected only the visible stroke erased");
+        eraser.OnClick(new MapPointer(Vector2.Zero, null));
+        Expect(context.Shapes.Contains(other), "expected a click on the hidden stroke alone to erase nothing");
     }
 
     private static void ReadOnlyBlocksLocal()
@@ -226,6 +257,24 @@ internal static class CollaborativeEraseTests
     {
         eraser.OnPointerMove(new MapPointer(Vector2.Zero, null));
         eraser.OnFrame(context);
+    }
+
+    /// <summary>A map that places no labels and shows other channels at <see cref="OtherOpacity"/>.</summary>
+    private sealed class ChannelView : ILabelPlacements
+    {
+        private readonly ShapeStore _shapes;
+
+        public ChannelView(ShapeStore shapes) => _shapes = shapes;
+
+        public float OtherOpacity { get; set; }
+
+        public bool TryGetBox(MapShape shape, int index, out LabelBox box)
+        {
+            box = default;
+            return false;
+        }
+
+        public bool Shows(MapShape shape) => shape.ShowsOn(_shapes.DrawingChannel, OtherOpacity);
     }
 
     private sealed class Context : IMapToolContext, IMapCanvas, IWorldLabels
