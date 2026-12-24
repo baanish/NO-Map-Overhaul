@@ -100,6 +100,28 @@ Its seven offline cases cover owned, foreign, invalid, and terminal callbacks. I
 
 The suite doesn't start Unity or the game. It doesn't cover drawing, map scale, font borrowing, input handling, 3D label stacking, the perf test switching the mod and map, or game-version compatibility.
 
+## In-game checks for 0.7.8
+
+The released 0.7.7 and the same code with the 0.7.8 fix ran the same mouse drags on Nuclear Option 0.35.4 (game build 27635720), in single player with the full map open. Neither log had an error from the mod.
+
+| Drag | Mouse moved | 0.7.7 | With the fix |
+| --- | --- | --- | --- |
+| No tool | 402 px | Map moved 382 px | PASS: map moved 382 px |
+| Pen | 431 px, 17.82 km | Map moved 420 px, stroke 0.45 km | PASS: map still, stroke 17.82 km |
+| Circle | 320 px, 13.24 km | Map moved 304 px, radius 0.66 km | PASS: map still, radius 13.24 km |
+| Waypoint tool | 402 px | Map moved 382 px, no waypoint | PASS: map moved 382 px, no waypoint |
+| From the colour wheel | 300 px | Map moved 285 px | PASS: map still |
+
+A click with no tool still selected a unit, and a click with the Waypoint tool still placed a waypoint, in both.
+
+Only a dragged circle went wrong on 0.7.7. In a normal install of 0.7.7 on 0.35.4, clicking the centre and then the edge drew the circle correctly, seen by hand.
+
+With no unit selected, a right-click during a Pen drag dropped the stroke, and the map stayed still for the next 100 px with the button held.
+
+On Nuclear Option 0.35.3 (game build 27560655) the fix drew the same full 17.82 km stroke and 13.24 km radius with the map still. Dragging with no tool or with the Waypoint tool still panned, and clicks still selected a unit and placed a waypoint. The log had one warning, that `DynamicMap.isPointerDown` is missing in that game version, which is expected there.
+
+Not checked in game: a drag that starts on a tool button where the menu lies over the map.
+
 ## In-game checks for 0.7.7
 
 Every change in 0.7.7 ran together in one build on Nuclear Option 0.35 (game build 27560655). Single player ran at 1920x1080. The two rows marked "two games" ran two copies of the game on one PC with the loopback build, which shares without Steam.
