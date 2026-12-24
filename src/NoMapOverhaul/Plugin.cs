@@ -616,6 +616,7 @@ public sealed class Plugin : BaseUnityPlugin
         {
             _atcColorSlots.Clear();
             _autoTrackLimit.Reset();
+            _approaches.Landings.Clear();
             _mapTools.SetAutoTracks(_autoTracks);
             return;
         }
@@ -707,6 +708,68 @@ public sealed class Plugin : BaseUnityPlugin
         }
 
         _mapTools.SetAutoTracks(_autoTracks);
+        if (_settings.InferLandings.Value)
+        {
+            EstimateLandings(hq);
+        }
+        else
+        {
+            _approaches.Landings.Clear();
+        }
+    }
+
+    /// <summary>
+    /// Once a second, works out which end each of the side's aircraft is landing on and in what order, from the position,
+    /// height, speed and heading the map shows for them. The player's own aircraft counts too, so the others are numbered behind it.
+    /// An end its pilot shares is taken as their word: the aircraft is checked against that one alone. Carriers and helicopters are left out.
+    /// </summary>
+    private void EstimateLandings(FactionHQ hq)
+    {
+        var landings = _approaches.Landings;
+        if (!landings.Begin(_mapTools.MissionVersion, UnityEngine.Time.time))
+        {
+            return;
+        }
+
+        foreach (var runway in _approaches.Runways)
+        {
+            if (runway.airbase == null || runway.airbase.AttachedAirbase)
+            {
+                continue;
+            }
+
+            AddEnd(new Airbase.Runway.RunwayUsage(runway, false));
+            if (runway.Reversable)
+            {
+                AddEnd(new Airbase.Runway.RunwayUsage(runway, true));
+            }
+        }
+
+        foreach (var plane in UnitRegistry.allAircraft)
+        {
+            if (plane == null || plane.disabled || plane.definition == null || plane.NetworkHQ != hq || FliesAsHelicopter(plane))
+            {
+                continue;
+            }
+
+            var id = plane.persistentID.Id;
+            var at = plane.GlobalPosition();
+            var type = plane.GetAircraftParameters();
+            // The game's AI lands these on a runway about halfway between their two landing speeds.
+            var landingSpeed = type.verticalLanding ? (type.landingSpeed + type.shortLandingSpeed) * 0.5f : type.landingSpeed;
+            landings.Observe(id, new FlatVector(at.x, at.z), at.y, plane.radarAlt, plane.speed, plane.transform.eulerAngles.y,
+                landingSpeed,
+                _approaches.PilotPicks.TryGetValue(id, out var pick) ? (pick.Usage.Runway, pick.Usage.Reverse) : null);
+        }
+
+        landings.Rank();
+
+        void AddEnd(Airbase.Runway.RunwayUsage usage)
+        {
+            var touchdown = usage.GetTouchdownPoint();
+            var landing = usage.GetDirection();
+            landings.AddEnd(usage.Runway, usage.Reverse, new FlatVector(touchdown.x, touchdown.z), new FlatVector(landing.x, landing.z), touchdown.y);
+        }
     }
 
     private AtcPriority TrackPriority(int track)
@@ -872,8 +935,12 @@ public sealed class Plugin : BaseUnityPlugin
 
     /// <summary>
     /// Helicopters fly with <see cref="HeloControlsFilter"/>. So does the Tarantula tiltrotor, which also lands on
-    /// runways, so an aircraft with a <see cref="TiltWingController"/> counts as a plane. Cached per aircraft.
+    /// runways, so an aircraft with a <see cref="TiltWingController"/> counts as a plane.
     /// </summary>
+    private static bool FliesAsHelicopter(Aircraft aircraft) =>
+        aircraft.GetControlsFilter() is HeloControlsFilter && aircraft.GetComponentInChildren<TiltWingController>(true) == null;
+
+    /// <summary><see cref="FliesAsHelicopter"/>, kept for the last aircraft asked about.</summary>
     private bool IsHelicopter(Aircraft? aircraft)
     {
         if (aircraft == null)
@@ -884,8 +951,7 @@ public sealed class Plugin : BaseUnityPlugin
         if (!ReferenceEquals(aircraft, _checkedAircraft))
         {
             _checkedAircraft = aircraft;
-            _checkedIsHelicopter = aircraft.GetControlsFilter() is HeloControlsFilter &&
-                                   aircraft.GetComponentInChildren<TiltWingController>(true) == null;
+            _checkedIsHelicopter = FliesAsHelicopter(aircraft);
         }
 
         return _checkedIsHelicopter;
