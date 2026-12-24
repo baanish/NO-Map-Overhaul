@@ -170,7 +170,7 @@ The track follows the aircraft, and its data block updates once a second. The bl
 
 On the full map the data block takes the upper right of its ring when that's clear, then the upper left, lower right, and lower left, then the same corners further out. It keeps clear of unit icons, airbase names, and other labels, as the other tools' labels do.
 
-A track is a drawing. Undo, the Eraser, right click, and **Clear** remove it, and it goes to your Broadcast channel like any other drawing. A teammate receives which aircraft you track and nothing else: their own game builds the block from what it shows them. Each aircraft shows one block, your own track first. A track goes when its aircraft is destroyed, lands and leaves the game, or leaves your side, and an enemy's track goes when your side loses its accurate fix.
+A track is a drawing. Undo, the Eraser, right click, and **Clear** remove it, and it goes to your Broadcast channel like any other drawing. A teammate receives which aircraft you track and nothing else: their own game builds the block from what it shows them. Each aircraft shows one block, your own track first. With **Other channels opacity** at `0`, a track on another channel leaves the map to the next one and still shows in the 3D view. A track goes when its aircraft is destroyed, lands and leaves the game, or leaves your side, and an enemy's track goes when your side loses its accurate fix.
 
 In [ATC mode](USER_GUIDE.md#atc-mode), every aircraft within 10 nm of a friendly airbase is tracked on its own, in that airbase's colour. Those tracks stay on your map, and the Eraser and undo leave them alone.
 

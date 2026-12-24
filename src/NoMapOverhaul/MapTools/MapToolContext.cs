@@ -83,8 +83,8 @@ internal sealed class MapToolContext : IMapToolContext, ICircleNames
     }
 
     /// <summary>
-    /// The colour setting with any alpha but zero. An invisible drawing would still draw its label plates, the eraser
-    /// skips it, and the wire format refuses it, so a zero alpha draws opaque instead.
+    /// The colour setting with any alpha but zero. The eraser skips an invisible drawing and the wire format refuses
+    /// it, so a zero alpha draws opaque instead.
     /// </summary>
     public ShapeColor Color
     {

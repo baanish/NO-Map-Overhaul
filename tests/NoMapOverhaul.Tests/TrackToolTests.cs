@@ -58,6 +58,7 @@ internal static class TrackToolTests
         ("tracks still refresh for the maps while the 3D view's drawings are hidden", RefreshesWhileHiddenInWorld),
         ("a shared track carries the aircraft's id and colour only", SharedTrackCarriesIdOnly),
         ("one block per aircraft: your own track first, then the first teammate's", OneBlockPerAircraft),
+        ("a track Other channels opacity hides leaves the map to the next track and keeps its 3D block", HiddenTrackLeavesMap),
         ("a block filling in or hiding marks the track for a redraw, and an unchanged block doesn't", BlockChangeRedraws),
         ("a track whose fix holds without a live sighting shows at the last known position", StaleFixStillShows),
         ("a track whose fix holds without a live sighting names the grid square of its last known position", StaleFixMeasuresFromShown),
@@ -611,6 +612,48 @@ internal static class TrackToolTests
         Expect(first.Text.Length > 0, "expected the teammate's track back once yours is dropped");
     }
 
+    private static void HiddenTrackLeavesMap()
+    {
+        var (tool, source, context) = Setup();
+        context.Shapes.DrawingChannel = "alpha";
+        tool.OnClick(OnUnit(Viper));
+        var own = Marks(context)[0];
+        var teammate = new TrackMark(new MapPoint(Vector2.Zero, Viper), Cyan) { Channel = "alpha" };
+        var automatic = new TrackMark(new MapPoint(Vector2.Zero, Viper), Cyan) { Channel = "bravo", IsAutomatic = true };
+        context.Shapes.DrawingChannel = "bravo";
+
+        (int Own, int All) Frame()
+        {
+            var labels = new RecordingLabels();
+            tool.OnFrame(labels);
+            var own3D = labels.Below.Count;
+            tool.FollowReceived(teammate, labels);
+            tool.FollowReceived(automatic, labels);
+            return (own3D, labels.Below.Count);
+        }
+
+        Frame();
+        Expect(own.Text.Length > 0 && automatic.Text.Length == 0, "expected your own dimmed track to keep the block");
+
+        source.OtherChannelsOpacity = 0f;
+        var world = Frame();
+        Expect(automatic.Text.Length > 0 && teammate.Text.Length == 0, "expected the automatic track alone to take the map from the hidden ones");
+        Expect(world == (1, 1), "expected your own track's block alone in the 3D view");
+
+        source.TargetedRunway = new RunwayEnd("SNDRFT 18", Vector2.Zero, offNorm: true);
+        source.Time += 1f;
+        Frame();
+        Expect(own.OffNorm && automatic.Text.Length == 0, "expected your own off-norm track, which never dims, to keep the block");
+
+        source.TargetedRunway = null;
+        source.Time += 1f;
+        Frame();
+        tool.OnClick(OnUnit(Viper));
+        world = Frame();
+        Expect(teammate.Text.Length > 0 && automatic.Text.Length > 0 && world == (0, 1),
+            "expected a teammate's hidden track to leave the map to the automatic one too");
+    }
+
     private static void BlockChangeRedraws()
     {
         var (tool, source, _) = Setup();
@@ -742,6 +785,7 @@ internal static class TrackToolTests
         public float Time { get; set; } = 10f;
         public int MaxTracks { get; set; } = 10;
         public bool ShowInHud { get; set; } = true;
+        public float OtherChannelsOpacity { get; set; } = 0.5f;
         public uint FormationUnitId { get; set; }
 
         public List<string> Lines { get; } = new();
