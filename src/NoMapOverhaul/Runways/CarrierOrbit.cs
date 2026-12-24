@@ -26,6 +26,12 @@ public readonly struct CarrierOrbit
     /// <summary>The holding circle's radius: 1.5 nm.</summary>
     public const float HoldRadiusMeters = 1.5f * 1852f;
 
+    /// <summary>
+    /// The room between the hold and the lane arrivals fly past it, 0.5 nm. A jet turning onto the lane at 350 kt can swing
+    /// about 840 m wide of it.
+    /// </summary>
+    public const float HoldRoomMeters = 0.5f * 1852f;
+
     private CarrierOrbit(Vector2 ship, Vector2 landing, bool left, float radius, float turn)
     {
         Ship = ship;
@@ -74,13 +80,13 @@ public readonly struct CarrierOrbit
 
     /// <summary>
     /// The holding circle for a pilot waiting to land, on the pattern side abeam the threshold. Its near edge is half an
-    /// offset outside downwind, past the room <see cref="ApproachGuidance"/> and <see cref="GlidePath"/> give the
+    /// offset and <see cref="HoldRoomMeters"/> outside downwind, past the room <see cref="ApproachGuidance"/> and <see cref="GlidePath"/> give the
     /// circuit, so it's clear of every slot's legs, both finals of a parallel pair and the 45 degree entry to midfield
     /// downwind. It's flown against the circuit's turn, so its near side runs the way downwind does.
     /// </summary>
     /// <param name="offset">The Downwind offset setting, for an aircraft that can hover too, so its hold is clear of a jet's circuit to the same deck.</param>
     public static CarrierOrbit Hold(Vector2 threshold, Vector2 farEnd, bool left, float offset) =>
-        new(threshold + ApproachPattern.Side(threshold, farEnd, left) * (offset * 1.5f + HoldRadiusMeters), Vector2.Normalize(farEnd - threshold), !left,
+        new(threshold + ApproachPattern.Side(threshold, farEnd, left) * (offset * 1.5f + HoldRoomMeters + HoldRadiusMeters), Vector2.Normalize(farEnd - threshold), !left,
             HoldRadiusMeters, TurnPath.RadiusMeters);
 
     /// <summary>The heading flown at <paramref name="point"/> on the orbit.</summary>

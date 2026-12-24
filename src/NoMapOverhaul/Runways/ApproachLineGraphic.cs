@@ -143,7 +143,7 @@ internal sealed class ApproachLineGraphic
         var route = patternLeft is { } left && aircraft is { } flying && settings.ApproachJoinGuidance.Value
             ? waiting || ApproachGuidance.JoinsUpwind(slot, queued, orbit)
                 ? ApproachGuidance.RoundCircuit(flying, Flat(threshold / factor), Flat(farEnd / factor), left, patternOffset, upwind, beside,
-                    waiting ? CarrierOrbit.Hold(Flat(threshold / factor), Flat(farEnd / factor), left, patternOffset) : null)
+                    CarrierOrbit.Hold(Flat(threshold / factor), Flat(farEnd / factor), left, settings.ApproachPatternOffsetNm.Value * NavFormat.MetersPerNauticalMile), waiting)
                 : ApproachGuidance.Choose(flying, Flat(threshold / factor), Flat(farEnd / factor), left, patternOffset, upwind,
                 orbit ? CarrierOrbit.Of(Flat(threshold / factor), Flat(farEnd / factor), left, vtol) : null, stagger)
             : default;
