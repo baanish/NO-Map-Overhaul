@@ -87,6 +87,16 @@ public sealed class Plugin : BaseUnityPlugin
 
     private void Awake()
     {
+        // The game destroys BepInEx's own objects during startup, and this plugin with them, unless they're hidden. BepInEx's HideManagerGameObject setting hides them too, but it's off by default.
+        foreach (var bepInExObject in new[] { Chainloader.ManagerObject, ThreadingHelper.Instance?.gameObject })
+        {
+            if (bepInExObject != null)
+            {
+                bepInExObject.hideFlags = UnityEngine.HideFlags.HideAndDontSave;
+                DontDestroyOnLoad(bepInExObject);
+            }
+        }
+
         StopOldPlugin();
         var saved = MoveSavedSettings();
         _settings = new ModSettings(Config);

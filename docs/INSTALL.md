@@ -42,6 +42,8 @@ In a mission, your side's runways show as green strips on the minimap, and the f
 
 If the line is missing, check that `NoMapOverhaul.dll` sits at `BepInEx/plugins/NoMapOverhaul/NoMapOverhaul.dll`, and that `LogOutput.log` changed when you last started the game. If the log is old, BepInEx itself didn't start. Go back to step 1.
 
+If the line is there but the runways and the **Tools** button never show, update to 0.7.9 or later. On 0.7.8 and older, BepInEx's default settings let the game remove the mod as it starts. To stay on an older version, close the game and set `HideManagerGameObject = true` under `[Chainloader]` in `BepInEx/config/BepInEx.cfg`. If it still happens on 0.7.9 or later, [open an issue](https://github.com/baanish/NO-Map-Overhaul/issues) and attach `LogOutput.log`.
+
 ## Change settings in game
 
 This part is optional. With BepInEx Configuration Manager, F1 in game opens every setting in a window, and changes apply at once. Download `BepInEx.ConfigurationManager_BepInEx5_v18.4.1.zip` from its [18.4.1 release](https://github.com/BepInEx/BepInEx.ConfigurationManager/releases/tag/v18.4.1), the version the mod is tested with, and extract it into the game folder the same way.

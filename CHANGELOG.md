@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.9 - Unreleased
+
+### Fixed
+
+- The mod works on BepInEx's default settings. Before, with BepInEx installed by hand and no Blueprinter, it could load and then do nothing.
+
 ## 0.7.8 - 2026-12-24
 
 Fix for Nuclear Option 0.35.4. It also works on 0.35.3.
