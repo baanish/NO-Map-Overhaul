@@ -91,6 +91,8 @@ public sealed class WaypointRoute : MapShape
         return kept.Length == _waypoints.Length ? this : kept.Length == 0 ? null : new WaypointRoute(Color, kept);
     }
 
+    public bool Has(MapPoint point) => System.Array.Exists(_waypoints, waypoint => waypoint.Point.Equals(point));
+
     /// <summary>The same colour and the same waypoints in the same order.</summary>
     public bool SameWaypoints(WaypointRoute other)
     {
