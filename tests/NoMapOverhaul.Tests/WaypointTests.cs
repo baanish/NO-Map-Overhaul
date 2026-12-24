@@ -42,6 +42,7 @@ internal static class WaypointTests
         ("reusing a received drawing ID never transfers progress to a new route", ReusedRouteId),
         ("a teammate's route that comes back after sharing restarts keeps its next waypoint", ReturningTeammateRoute),
         ("the teammate route flown is the one sent or changed last, never a blocked teammate's", TeammateRoutePicksLastChanged),
+        ("erasing the newest teammate route flies the one sent or changed last before it", ErasedTeammateRouteFallsBack),
     };
 
     private const float Reach = 2500f;
@@ -448,6 +449,29 @@ internal static class WaypointTests
         received.Clear();
         routes.Update(received.Shapes);
         Expect(routes.Current == null, "expected no teammate route once the drawings clear");
+    }
+
+    /// <summary>Teammate 5 sends first, 6 second, then 5 changes theirs, so 5's is next in line once 7's newer route is erased.</summary>
+    private static void ErasedTeammateRouteFallsBack()
+    {
+        var received = new ReceivedDrawings();
+        var routes = new TeammateRoutes();
+        foreach (var (sender, route) in new[]
+        {
+            (5ul, Sent(1, Fixed(5000, 0))), (6ul, Sent(1, Fixed(6000, 0))), (5ul, Sent(1, Fixed(5000, 0), Fixed(5000, 1000))), (7ul, Sent(1, Fixed(7000, 0))),
+        })
+        {
+            Expect(received.TryReplace(sender, new MapShape[] { route }), "expected the route to arrive");
+            routes.Update(received.Shapes);
+            Expect(routes.Current!.SameWaypoints(route), "expected the route just sent to fly");
+        }
+
+        foreach (var (erased, flown) in new[] { (7ul, 5000f), (5ul, 6000f) })
+        {
+            Expect(received.TryReplace(erased, Array.Empty<MapShape>()), "expected the erase to arrive");
+            routes.Update(received.Shapes);
+            Expect(routes.Current![0].Point.Position.X == flown, $"expected the route at {flown} after {erased}'s went, got {routes.Current[0].Point.Position.X}");
+        }
     }
 
     /// <summary>A teammate's route as the decoder makes it, under the sender's ID.</summary>

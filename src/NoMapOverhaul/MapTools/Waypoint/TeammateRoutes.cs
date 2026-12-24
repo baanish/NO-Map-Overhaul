@@ -10,15 +10,18 @@ namespace NoMapOverhaul.MapTools.Waypoint;
 /// </summary>
 public sealed class TeammateRoutes
 {
-    private HashSet<WaypointRoute> _seen = new();
-    private HashSet<WaypointRoute> _next = new();
+    /// <summary>Numbers each route in the order sent or changed; the received list stays in the order its senders first sent.</summary>
+    private Dictionary<WaypointRoute, int> _seen = new();
+    private Dictionary<WaypointRoute, int> _next = new();
+    private int _changes;
 
     public WaypointRoute? Current { get; private set; }
 
-    /// <summary>Call when the received drawings on the map change; they hold every teammate's route in arrival order.</summary>
+    /// <summary>Call when the received drawings on the map change; they hold every teammate's route.</summary>
     public void Update(IReadOnlyList<MapShape> received)
     {
-        WaypointRoute? changed = null, same = null, last = null;
+        Current = null;
+        var latest = 0;
         _next.Clear();
         for (var i = 0; i < received.Count; i++)
         {
@@ -27,20 +30,18 @@ public sealed class TeammateRoutes
                 continue;
             }
 
-            _next.Add(route);
-            last = route;
-            if (!_seen.Contains(route))
+            if (!_seen.TryGetValue(route, out var change))
             {
-                changed = route;
+                change = ++_changes;
             }
 
-            if (Current != null && route.Id == Current.Id)
+            _next[route] = change;
+            if (change > latest)
             {
-                same = route;
+                (Current, latest) = (route, change);
             }
         }
 
-        Current = changed ?? same ?? last;
         (_seen, _next) = (_next, _seen);
     }
 }
