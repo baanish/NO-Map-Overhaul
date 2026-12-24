@@ -112,12 +112,12 @@ These ran on Nuclear Option 0.35.4 (game build 27635720), except where a row nam
 
 | Check | Build | Result | What showed in game |
 | --- | --- | --- | --- |
-| Joining and leaving, four games | Earlier | PASS | Pilots who joined at once each got their own slot. The order came out right after a pilot left or ejected, a change of runway end, a 24 second drop, sharing turned off and on, a channel change and a block. |
+| Joining and leaving, four games | Earlier | PASS | Pilots who joined at once each got their own slot. The order came out right after a pilot left or ejected, a change of runway end, sharing turned off and on, a channel change and a block. It also did after a 24 second drop, with four pilots in the four slots and nobody waiting. |
 | Waiting behind a pilot who has the queue off, two games | Earlier | PASS | The waiting pilot didn't take the slot in use after one channel change, or after three in ten seconds, when the other game turned the third one away. After its owner ejected, the slot was taken 20.2 seconds later. |
 | Waiting, four games | Earlier | PASS | The waiting pilot kept their place through a channel change, and moved up when a slot came free. |
 | **Slot** button, two games | Beta | PASS | Each click moved to the next free slot, and both games showed the same order. |
 | Mod turned off and on, two games | Beta | PASS | Turning the mod off gave the slot up. Turning it on joined behind the other pilot. |
-| Slots given late | Beta | PASS | Slots 2 to 4, given on the run in, over the runway, past its far end, well off to each side and in the hold, each led to the start of upwind. On final there were no dashes. |
+| Slots given late | Beta | PASS | Slots 2 to 4 were given in flight. On the run in, over the runway and on final there were no dashes. Past the runway's far end, slots 2 and 3 were led across to the pattern side first, and slot 4 got no dashes, because its break is further out. Well off to either side, the dashes led back out and round to the run in. From the holding circle only slot 3 was tried, and its dashes led round to the run in too. |
 | Time to the threshold | Beta | PASS | From 3 nm before the runway end, flown level at 355 kt, slot 1 took 135.6 seconds, slot 2 143.3 and slot 4 162.8. That is 7.7 and 27.2 seconds after slot 1, against 9.9 and 29.6 worked out for that speed. Slot 3, flown at 404 kt, took 127.9, less than slot 1. |
 | Way in through the holding circle | Beta | PASS | A slot 2 pilot coming in from the pattern side followed the dashes across the circle. |
 | Jet's circuit on a carrier | Beta | PASS | The breaks for slots 1 to 4 were 900, 1,800, 2,700 and 3,600 m past the deck's far end. |
@@ -170,7 +170,8 @@ One PC hosted a private game and the other joined it, on two Steam accounts. Bot
 
 Not checked in game on this build:
 
-- a dropped connection, on one PC or over Steam. On an earlier build, which waited 10 seconds before giving a free slot away, a waiting pilot took slot 1 for about 3 seconds during a 24 second drop and gave it back afterwards. The beta waits 20 seconds;
+- a drop of 20 seconds or more while a pilot is waiting for a slot. On an earlier build, which waited 10 seconds before giving a free slot away, a waiting pilot took slot 1 for about 3 seconds during a 24 second drop and gave it back afterwards. The beta waits 20 seconds;
+- any dropped connection on the beta's own build or over Steam;
 - more than two PCs over Steam;
 - the landing queue's cockpit guidance for slots 1 to 3;
 - the holding circle moving with a ship.
