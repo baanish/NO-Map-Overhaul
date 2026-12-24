@@ -373,7 +373,7 @@ internal static class LandingQueueTests
     }
 
     /// <summary>A runway landing north from the origin and the circuit to it.</summary>
-    private readonly record struct Circuit(float Length, bool Left, float Offset, float Turn, float Beside, float Step)
+    private readonly record struct Circuit(float Length, bool Left, float Offset, float Turn, float Beside, float Step, float Setting)
     {
         public Vector2 FarEnd => new(0f, Length);
         public float Side => Left ? -1f : 1f;
@@ -386,16 +386,16 @@ internal static class LandingQueueTests
             return corners;
         }
 
-        public CarrierOrbit Hold => CarrierOrbit.Hold(Vector2.Zero, FarEnd, Left, Offset);
+        public CarrierOrbit Hold => CarrierOrbit.Hold(Vector2.Zero, FarEnd, Left, Setting);
 
         public JoinRoute WayIn(Vector2 aircraft, int slot) =>
-            ApproachGuidance.RoundCircuit(aircraft, Vector2.Zero, FarEnd, Left, Offset, Upwind(slot), Beside, slot > ApproachPattern.SlotCount ? Hold : null);
+            ApproachGuidance.RoundCircuit(aircraft, Vector2.Zero, FarEnd, Left, Offset, Upwind(slot), Beside, Hold, slot > ApproachPattern.SlotCount);
     }
 
     private static Circuit Sized(float length, bool left, bool onShip, bool vtol, float offsetNm)
     {
         var (offset, turn, beside, step) = ApproachPattern.Size(onShip, vtol, offsetNm * 1852f);
-        return new Circuit(length, left, offset, turn, beside, step);
+        return new Circuit(length, left, offset, turn, beside, step, offsetNm * 1852f);
     }
 
     private static readonly Circuit Land = Sized(2500f, true, false, false, 2.5f);
@@ -478,12 +478,22 @@ internal static class LandingQueueTests
                             continue;
                         }
 
+                        var off = Vector2.Abs(at - circuit.Hold.Ship);
+                        var fromHold = Math.Max(off.X, off.Y) <= circuit.Hold.Radius + circuit.Hold.TurnRadius;
+                        var points = new List<Vector2>();
                         for (var steps = 0; circuit.WayIn(at, slot) is { Kind: not JoinKind.None } route; steps++)
                         {
                             Expect((waiting || route.Kind == JoinKind.Upwind) && steps < 1000, $"expected slot {slot} led in from {from}, lost at {at}");
                             var to = Vector2.Distance(at, route.Waypoint) > step ? route.Waypoint : route.Join;
                             var next = Vector2.Distance(at, to) > step ? at + Vector2.Normalize(to - at) * step : to;
                             Expect(!Crosses(at, next, legs), $"expected slot {slot} from {from} to cross no leg, crossed at {at}");
+                            Expect(waiting || fromHold || Vector2.Distance(next, circuit.Hold.Ship) >= circuit.Hold.Radius, $"expected slot {slot} from {from} to stay out of the hold, got {next}");
+                            if (points.Count == 0 || Vector2.Distance(points[^1], route.Waypoint) > 1f)
+                            {
+                                Expect(waiting || route.Onward == -Vector2.UnitY || points.All(point => Vector2.Distance(point, route.Waypoint) > 1f), $"expected slot {slot} from {from} not sent back to {route.Waypoint}");
+                                points.Add(route.Waypoint);
+                            }
+
                             at = next;
                         }
 
@@ -494,7 +504,9 @@ internal static class LandingQueueTests
         }
 
         foreach (var (at, waypoint, join) in new[]
-            { (new Vector2(2000f, -20000f), new Vector2(463f, -5787.5f), new Vector2(463f, 0f)), (new(-15000f, 1000f), new(-6945f, -5787.5f), new(463f, -5787.5f)),
+            { (new Vector2(2000f, -20000f), new Vector2(463f, -5787.5f), new Vector2(463f, 0f)), (new(-9000f, 15000f), new(-6366.25f, 3652.4f), new(-6945f, -5787.5f)), (new(-15000f, 1000f), new(-13375.4f, -3652.4f), new(-6945f, -5787.5f)),
+              (new(-15000f, -4000f), new(-6945f, -5787.5f), new(463f, -5787.5f)),
+              (new(-9723f, 0f), new(-6945f, -5787.5f), new(463f, -5787.5f)),
               (new(15000f, 1000f), new(2778f, -5787.5f), new(463f, -5787.5f)), (new(-1000f, 15000f), new(-6945f, 15000f), new(-6945f, 15000f)) })
         {
             var route = Land.WayIn(at, 3);

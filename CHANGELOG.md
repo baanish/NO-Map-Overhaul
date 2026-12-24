@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- In the landing queue, the way in for slots 2 to 4 goes round the holding circle instead of straight through it. A pilot who gets a slot just outside the circle can still be led across it.
+
 ## 0.8.0 beta 1
 
 ### Added

@@ -83,6 +83,29 @@ public readonly struct CarrierOrbit
         new(threshold + ApproachPattern.Side(threshold, farEnd, left) * (offset * 1.5f + HoldRadiusMeters), Vector2.Normalize(farEnd - threshold), !left,
             HoldRadiusMeters, TurnPath.RadiusMeters);
 
+    /// <summary>
+    /// The first point to fly to from <paramref name="from"/> so the way to <paramref name="to"/> goes round the hold:
+    /// past its side nearest downwind, which runs the same way, or a turn's radius clear of its outside, which runs the
+    /// other way, when that's shorter. It's <paramref name="to"/> itself when
+    /// the straight line is clear, and for a pilot in the hold or within a turn of it.
+    /// </summary>
+    /// <param name="side">The side of the runway the hold is on.</param>
+    /// <param name="room">How far off the hold's edge the near point is.</param>
+    public Vector2 Round(Vector2 from, Vector2 to, Vector2 landing, Vector2 side, float room)
+    {
+        var (reach, offset, path) = (Radius + TurnRadius, from - Ship, Vector2.Normalize(to - from));
+        var (past, outside) = (Vector2.Dot(offset, landing), Vector2.Dot(offset, side));
+        if (offset.Length() <= reach || Vector2.Dot(offset, path) >= 0f || System.Math.Abs(offset.X * path.Y - offset.Y * path.X) >= (outside < reach ? Radius : reach))
+        {
+            return to;
+        }
+
+        var near = Ship + landing * reach - side * (Radius + room);
+        var outer = Ship + (side - landing) * reach;
+        return outside >= reach && (past < reach || Vector2.Distance(from, outer) + Vector2.Distance(outer, to) < Vector2.Distance(from, near) + Vector2.Distance(near, to))
+            ? outer : near;
+    }
+
     /// <summary>The heading flown at <paramref name="point"/> on the orbit.</summary>
     public Vector2 Heading(Vector2 point)
     {

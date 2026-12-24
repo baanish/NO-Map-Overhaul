@@ -134,11 +134,11 @@ public static class ApproachGuidance
     /// circuit to that point, half an offset outside the legs, the way downwind is flown: down whichever side the
     /// aircraft is on, and from past the far end straight across to that side first. There's none in the circuit, on
     /// final, on upwind or lined up with it, nor for a wide turn off upwind. A pilot waiting for a slot goes round the
-    /// same way to the <paramref name="hold"/>, or straight to it from outside downwind.
+    /// same way to the <paramref name="hold"/>, or straight to it from outside downwind. Everyone else goes round the hold.
     /// </summary>
     /// <param name="upwind">How far upwind runs past the far end, the slot's later break included.</param>
     /// <param name="beside">How far beside the runway upwind runs.</param>
-    public static JoinRoute RoundCircuit(Vector2 aircraft, Vector2 threshold, Vector2 farEnd, bool left, float offset, float upwind, float beside, CarrierOrbit? hold = null)
+    public static JoinRoute RoundCircuit(Vector2 aircraft, Vector2 threshold, Vector2 farEnd, bool left, float offset, float upwind, float beside, CarrierOrbit hold, bool waiting)
     {
         var landing = Vector2.Normalize(farEnd - threshold);
         var side = ApproachPattern.Side(threshold, farEnd, left);
@@ -150,17 +150,17 @@ public static class ApproachGuidance
         var start = threshold - side * beside;
         var lineUp = start - landing * lineUpOut;
         var corner = threshold - landing * lineUpOut + side * (offset + margin);
-        if (hold is { } circle && lateral > offset + margin * 0.5f)
+        if (waiting && lateral > offset + margin * 0.5f)
         {
-            return Onto(circle, aircraft);
+            return Onto(hold, aircraft);
         }
 
         // Room for a pilot crossing to the line-up point. Any closer in, one beside final would be sent back out along it.
         if (along < -(lineUpOut - LineUpRoomMeters))
         {
-            if (hold is { } waiting)
+            if (waiting)
             {
-                var onto = Onto(waiting, corner);
+                var onto = Onto(hold, corner);
                 return new JoinRoute(onto.Kind, corner, onto.Join, onto.Onward);
             }
 
@@ -176,7 +176,10 @@ public static class ApproachGuidance
             return along <= Vector2.Distance(threshold, farEnd) + upwind + margin ? default : new JoinRoute(JoinKind.Upwind, across, across, -landing);
         }
 
-        return new JoinRoute(JoinKind.Upwind, threshold - landing * lineUpOut + side * lane, hold is null ? lineUp : corner, landing);
+        var first = lateral >= 0f ? hold.Round(aircraft, corner, landing, side, offset * 0.125f) : corner;
+        return first != corner
+            ? new JoinRoute(JoinKind.Upwind, first, corner, -side)
+            : new JoinRoute(JoinKind.Upwind, threshold - landing * lineUpOut + side * lane, waiting ? corner : lineUp, landing);
     }
 
     /// <summary>The way onto a circle, or none on it, inside it or within a turn of it.</summary>
