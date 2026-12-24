@@ -18,6 +18,7 @@ internal static class LandingQueueTests
         ("landing queue: a pilot who joined without hearing the others gives way to them", BlindJoin),
         ("landing queue: a pilot joins when sharing starts, behind those already in line, and a lost connection keeps the slot", SharingStarts),
         ("landing queue: pilots past the fourth wait on slots of their own and move up in order", Waiting),
+        ("landing queue: a waiting pilot takes a slot only once it has looked free for 10 seconds", WaitingThroughRestart),
         ("landing queue: a new runway end or aircraft joins afresh", NewLine),
         ("landing queue: a pilot outside the queue is avoided but never moves anyone", OutsideQueue),
         ("landing queue: the order names each pilot by slot and cuts long names", OrderText),
@@ -68,7 +69,7 @@ internal static class LandingQueueTests
 
     private static void Settle(ref int now, params Pilot[] pilots)
     {
-        for (var i = 0; i < 12; i++)
+        for (var i = 0; i < 36; i++)
         {
             Exchange(pilots);
             now += 5;
@@ -242,6 +243,45 @@ internal static class LandingQueueTests
         Expect(Slots(all) == "1 2 0 4 3 0 5 6", $"expected the line to close up behind a pilot who gives up, got {Slots(all)}");
         Expect(ApproachPattern.Stagger(5, ApproachPattern.SlotStepMeters) > ApproachPattern.Stagger(4, ApproachPattern.SlotStepMeters),
             "expected a waiting pilot's base turn beyond slot 4's, on nobody else's circuit");
+    }
+
+    private static void WaitingThroughRestart()
+    {
+        var now = 0;
+        var pilots = Enumerable.Range(1, 5).Select(i => new Pilot((uint)i)).ToArray();
+        foreach (var pilot in pilots)
+        {
+            Exchange(pilots);
+            pilot.Refresh(++now);
+        }
+
+        Exchange(pilots);
+        var waiting = pilots[4];
+        waiting.Heard[1] = ("Sandrift", new LandingQueue.Entry(1, 1, 0));
+        var heard = waiting.Heard.ToArray();
+        void Pass(int tickets)
+        {
+            for (var end = now + tickets; now < end;)
+            {
+                waiting.Refresh(++now);
+            }
+        }
+
+        for (var restart = 0; restart < 3; restart++)
+        {
+            waiting.Heard.Clear();
+            Pass(90);
+            Expect(waiting.Slot == 5, $"expected the place in line kept while sharing restarts, got {waiting.Slot}");
+            foreach (var pick in heard) waiting.Heard.Add(pick.Key, pick.Value);
+            Pass(20);
+            Expect(waiting.Slot == 5, $"expected no slot taken from a pilot outside the queue, got {waiting.Slot}");
+        }
+
+        waiting.Heard.Remove(3);
+        Pass(LandingQueue.FreeTickets);
+        Expect(waiting.Slot == 5, "expected the wait to start afresh for a slot freed after a restart");
+        Pass(1);
+        Expect(waiting.Slot == 3 && waiting.Queue.Ticket == now, $"expected the slot of a pilot who left for good, got {waiting.Slot}");
     }
 
     private static void NewLine()

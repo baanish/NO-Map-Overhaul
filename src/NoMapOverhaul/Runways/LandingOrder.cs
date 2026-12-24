@@ -150,16 +150,29 @@ internal sealed class LandingOrder
 
     private bool ReadPicks()
     {
-        if (_picksVersion == _received.Version)
+        var changed = _picksVersion != _received.Version;
+        if (changed)
         {
-            return false;
+            _picksVersion = _received.Version;
+            _received.CollectPicks(_picks);
         }
 
-        _picksVersion = _received.Version;
-        _received.CollectPicks(_picks);
-        _orders.Clear();
-        return true;
+        changed |= _picks.RemoveAll(static teammate => HasLeft(teammate.Pick.Aircraft.UnitId)) > 0;
+        if (changed)
+        {
+            _orders.Clear();
+        }
+
+        return changed;
     }
+
+    /// <summary>
+    /// The teammate has ejected or lost the aircraft, both of which the game tells every client. Their own game can go on
+    /// sending the pick, as releases before 0.8.0 do. One this game hasn't been sent yet still counts.
+    /// </summary>
+    private static bool HasLeft(uint aircraft) =>
+        UnitRegistry.TryGetPersistentUnit(new PersistentID { Id = aircraft }, out var known) &&
+        (known.unit == null || known.unit.disabled || (known.unit is Aircraft flown && flown.HasEjected()));
 
     private static bool IsAt(RunwayPick pick, string airbase, int runway, bool reverse) =>
         !pick.Orbit && pick.Runway == runway && pick.Reverse == reverse && pick.Airbase == airbase;

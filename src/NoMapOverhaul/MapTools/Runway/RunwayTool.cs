@@ -63,7 +63,7 @@ public sealed class RunwayTool : MapTool
     private const string TargetedStatus = "Flip: other side. Slot: place in line, base 10 s later each. Clear: nearest runway.";
     private const string DeckStatus = "Flip: other side. Orbit: ship's orbit instead. Slot: place in line. Clear: nearest runway.";
     private const string AtcStatus = "ATC: click a runway end to put it in use at its airbase. Click it again or right click to clear.";
-    private const string WaitingStatus = "All 4 slots are taken. Yours is the next free one. Until then your pattern is longer.";
+    private const string WaitingStatus = "Waiting in line for one of the 4 slots. Until you get one, your pattern is longer.";
     private const string DeckOrbitStatus = "Flip: other side. Circuit: circuit instead. Clear: nearest runway.";
     private static readonly string[][] TargetedOptions = EachSlot(slot => new[] { "Flip", slot, "Clear" });
     private static readonly string[][] DeckOptions = EachSlot(slot => new[] { "Flip", "Orbit", slot, "Clear" });

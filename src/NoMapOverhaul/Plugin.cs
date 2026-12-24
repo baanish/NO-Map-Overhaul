@@ -265,6 +265,7 @@ public sealed class Plugin : BaseUnityPlugin
             {
                 // A no-op once everything is gone, so the switch takes effect the frame it flips in F1.
                 RemoveOverlays();
+                _landingOrder.Leave(_approaches); // the pick went with the overlays, so teammates may have the slot
                 return;
             }
 
@@ -273,7 +274,7 @@ public sealed class Plugin : BaseUnityPlugin
                 _approach = null; // the runways it points at went with the scene
             }
 
-            if (_approaches.Queued && LeftAircraft(SceneSingleton<CombatHUD>.i))
+            if (_mapTools.RunwayPick != null && LeftAircraft(SceneSingleton<CombatHUD>.i))
             {
                 ShareRunwayPick(null, null);
             }
@@ -569,7 +570,7 @@ public sealed class Plugin : BaseUnityPlugin
 
     /// <summary>
     /// The pilot has ejected or lost the aircraft. The map stops refreshing then while the HUD keeps the aircraft, so a
-    /// pilot in the landing queue is looked at each frame, or the place would be held until the next sortie.
+    /// pilot who shares a runway pick is looked at each frame, or teammates would keep the slot free until the next sortie.
     /// </summary>
     private static bool LeftAircraft(CombatHUD? hud) => hud == null || hud.aircraft is not { } aircraft || aircraft == null || aircraft.disabled || aircraft.HasEjected();
 
@@ -580,7 +581,7 @@ public sealed class Plugin : BaseUnityPlugin
     /// </summary>
     private string? ShareRunwayPick(Aircraft? aircraft, FlatVector? flying)
     {
-        if (aircraft == null || (_settings.LandingQueue.Value && aircraft.HasEjected()) || _landingOrder.InPattern(aircraft, flying) is not { } at || _approaches.Targeted is not { } targeted ||
+        if (aircraft == null || aircraft.HasEjected() || _landingOrder.InPattern(aircraft, flying) is not { } at || _approaches.Targeted is not { } targeted ||
             _approaches.Runways[targeted.RunwayIndex] is not { } runway ||
             (runway is ForwardStrip strip ? strip.Drawing.Channel.Length == 0 ? null : strip.Drawing.Key
                 : runway.airbase?.NetworknetworkUniqueName) is not { Length: > 0 and <= RunwayPick.MaxAirbaseLength } name)

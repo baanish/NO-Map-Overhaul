@@ -35,7 +35,16 @@ public sealed class LandingQueue
         public int Ticket { get; }
     }
 
+    /// <summary>
+    /// How long a slot has to look free before a waiting pilot takes it, in tickets (10 s). Picks go missing for a few
+    /// seconds when sharing restarts or a connection drops, and a pilot outside the queue would never give way after it.
+    /// </summary>
+    public const int FreeTickets = 100;
+
     private (uint Aircraft, string Airbase, int Runway, bool Reverse) _line;
+
+    /// <summary>The slot that looks free to a waiting pilot, or 0, and since when.</summary>
+    private (int Slot, int Since) _free;
 
     /// <summary>The player's slot, past <see cref="ApproachPattern.SlotCount"/> while waiting for one, or 0 out of the queue.</summary>
     public int Slot { get; private set; }
@@ -120,6 +129,7 @@ public sealed class LandingQueue
 
         Slot = slot;
         Ticket = now;
+        _free = default;
     }
 
     private static int Join(int preferred, IReadOnlyList<Entry> others)
@@ -135,7 +145,7 @@ public sealed class LandingQueue
             : Math.Max(last, ApproachPattern.SlotCount) + 1;
     }
 
-    /// <summary>A waiting pilot takes a free slot once nobody waits ahead, or closes up behind the one who does.</summary>
+    /// <summary>A waiting pilot takes a slot free for <see cref="FreeTickets"/> once nobody waits ahead, or closes up behind the one who does.</summary>
     private void MoveUp(IReadOnlyList<Entry> others, int now)
     {
         var ahead = 0;
@@ -149,11 +159,24 @@ public sealed class LandingQueue
 
         if (ahead > ApproachPattern.SlotCount)
         {
+            _free = default;
             Take(ahead + 1, now);
+        }
+        else if (FirstFree(1, others) is var free and > 0)
+        {
+            if (free != _free.Slot)
+            {
+                _free = (free, now);
+            }
+            else if (now - _free.Since >= FreeTickets)
+            {
+                Take(free, now);
+            }
         }
         else
         {
-            Take(FirstFree(1, others) is var free and > 0 ? free : ApproachPattern.SlotCount + 1, now);
+            _free = default;
+            Take(ApproachPattern.SlotCount + 1, now);
         }
     }
 
