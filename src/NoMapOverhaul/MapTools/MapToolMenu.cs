@@ -102,6 +102,7 @@ internal sealed class MapToolMenu
     private Image _headLine = null!;
     private GameObject _band = null!;
     private MenuHover _bandHover = null!;
+    private MenuHover _panelHover = null!;
     private Image _bandTool = null!;
     private StrokeGraphic _bandIcon = null!;
     private StrokeGraphic _warnIcon = null!;
@@ -468,6 +469,9 @@ internal sealed class MapToolMenu
 
     /// <summary>Whether the pointer is over the Tools button.</summary>
     public bool HeadHovered => _root != null && _head.Hover.Hovered;
+
+    /// <summary>Whether the pointer is over any part of the menu but the colour picker, which records its own presses.</summary>
+    public bool Hovered => _root != null && _panelHover.Hovered;
 
     /// <summary>The pointer is on a band whose channel the wheel steps, so the wheel isn't the map's to zoom with.</summary>
     public bool WheelSteps => _root != null && _pos.Length > 0 && _bandHover.Hovered;
@@ -867,6 +871,7 @@ internal sealed class MapToolMenu
         Catcher = catcher.gameObject.AddComponent<MapPointerCatcher>();
 
         _panel = NewRect("Menu", _root);
+        _panelHover = _panel.gameObject.AddComponent<MenuHover>();
         _bodyFill = NewGraphic<Image>("BodyGround", _panel, raycast: true);
         _bodyFill.color = Ground;
 
