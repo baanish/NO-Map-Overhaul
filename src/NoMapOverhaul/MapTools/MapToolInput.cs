@@ -1,5 +1,7 @@
 using System.Collections;
+using System.Reflection;
 using BepInEx;
+using HarmonyLib;
 using Rewired;
 using UnityEngine;
 using FlatVector = System.Numerics.Vector2;
@@ -17,9 +19,10 @@ namespace NoMapOverhaul.MapTools;
 /// <see cref="RightClickRule"/>).
 /// </para>
 /// <para>
-/// Drags pan the map (<c>DynamicMap.MapControls</c> reads the mouse axes while the button is held), which a click-only
-/// tool keeps. For a tool that captures drags, the player's Rewired mouse maps are off until the button comes up, even
-/// when the drag is cut short: the game would read a button still held as a pan, or as Fire once the map closes.
+/// Drags pan the map (<c>DynamicMap.MapControls</c>), which a click-only tool keeps. For a tool that captures drags, the
+/// map is held still (<see cref="HoldMap"/>) and the player's Rewired mouse maps are off until the button comes up, even
+/// when the drag is cut short: the game would zoom on the wheel, and read a button still held as Fire once the map closes.
+/// Up to 0.35.3 the game also panned on Rewired's mouse axes.
 /// </para>
 /// <para>
 /// Typing: the keyboard maps and the Escape menu are off while the tool captures the keyboard, the way the game's chat
@@ -47,6 +50,15 @@ internal sealed class MapToolInput
     /// <summary>How far, in screen pixels, the map may carry the last reported point from under a still cursor before the tool hears of it again.</summary>
     private const float MapDrift = 1f;
 
+    /// <summary>
+    /// The game's note that a left press began on the full map, which it pans by from 0.35.4 on. Null in a version
+    /// without it. Looked up without AccessTools, which logs a missing field itself.
+    /// </summary>
+    private static readonly AccessTools.FieldRef<DynamicMap, bool>? MapPressed =
+        typeof(DynamicMap).GetField("isPointerDown", BindingFlags.Instance | BindingFlags.NonPublic) is { } field && field.FieldType == typeof(bool)
+            ? AccessTools.FieldRefAccess<DynamicMap, bool>(field)
+            : null;
+
     private ControllerMapSuspension _mouse = new(ControllerType.Mouse);
     private readonly ControllerMapSuspension _keyboard = new(ControllerType.Keyboard);
     private readonly ControllerMapSuspension _wheel = new(ControllerType.Mouse);
@@ -54,10 +66,13 @@ internal sealed class MapToolInput
     private bool _pressed;
     private bool _panned;
     private bool _dragging;
+    private bool _holdingMap;
     private Vector2 _pressAt;
     private Vector2 _lastAt;
     private FlatVector _lastMeters;
     private MapTool? _pointerOver;
+
+    public static bool MapPressFound => MapPressed != null;
 
     /// <summary>The keyboard belongs to a tool, so the undo and redo keys stay quiet.</summary>
     public bool Typing => _keyboard.IsSuspended;
@@ -74,13 +89,28 @@ internal sealed class MapToolInput
     public bool CaptureMenuKeyboard() => TakeKeyboard(null);
 
     /// <summary>
-    /// A press on a menu panel: the mouse maps stay off until the button comes up, so a drag on the colour wheel doesn't
-    /// pan the map under it.
+    /// A press on a menu panel: the mouse maps stay off and the map stays still until the button comes up, so a drag on
+    /// the colour wheel doesn't pan the map under it.
     /// </summary>
     public void HoldMouseUntilRelease()
     {
         _mouse.Suspend();
         EndPress();
+        _holdingMap = true;
+    }
+
+    /// <summary>
+    /// Per frame, after <see cref="Update"/>. Keeps the map still from a press that a tool's drag took, or that began on
+    /// the menu (<paramref name="menuHovered"/>), until the button comes up. The game notes the press in its Update and
+    /// pans from a later frame, once the cursor has moved 10 pixels, so forgetting the press here, in LateUpdate, comes in time.
+    /// </summary>
+    public void HoldMap(DynamicMap map, bool menuHovered)
+    {
+        _holdingMap = Input.GetMouseButton(0) && (_holdingMap || _dragging || (menuHovered && Input.GetMouseButtonDown(0)));
+        if (_holdingMap && MapPressed != null)
+        {
+            MapPressed(map) = false;
+        }
     }
 
     /// <summary>
@@ -352,7 +382,7 @@ internal sealed class MapToolInput
     /// <summary>
     /// The game zooms the map with the wheel wherever the pointer is (<c>DynamicMap.MapControls</c>), so the mouse maps
     /// are off while the pointer is on a menu part that takes the wheel itself. They stay off through a press that
-    /// began there, so dragging off it doesn't pan the map.
+    /// began there, so dragging off it doesn't pan the map (up to 0.35.3; <see cref="HoldMap"/> covers later versions).
     /// </summary>
     public void HoldWheel(bool menuTakesWheel)
     {
