@@ -23,7 +23,7 @@ public interface IRunwayTarget
     /// <summary>On a targeted carrier deck, whether its orbit and turn in show instead of the circuit, and the way in leads onto the orbit. Targeting an end turns it off.</summary>
     bool Orbit { get; set; }
 
-    /// <summary>The pilot's place in the landing queue, 1 to <see cref="ApproachPattern.SlotCount"/>; later places turn base further out. Targeting an end goes back to 1.</summary>
+    /// <summary>The pilot's place in the landing queue, 1 to <see cref="ApproachPattern.SlotCount"/>, or past it while waiting for one (<see cref="LandingQueue"/>); later places turn base further out. Targeting an end goes back to 1.</summary>
     int Slot { get; set; }
 
     /// <summary>Targets one end of <see cref="Lines"/>, or with null clears the target, so the nearest runway shows again.</summary>
@@ -63,6 +63,7 @@ public sealed class RunwayTool : MapTool
     private const string TargetedStatus = "Flip: other side. Slot: place in line, base 10 s later each. Clear: nearest runway.";
     private const string DeckStatus = "Flip: other side. Orbit: ship's orbit instead. Slot: place in line. Clear: nearest runway.";
     private const string AtcStatus = "ATC: click a runway end to put it in use at its airbase. Click it again or right click to clear.";
+    private const string WaitingStatus = "All 4 slots are taken. Yours is the next free one. Until then your pattern is longer.";
     private const string DeckOrbitStatus = "Flip: other side. Circuit: circuit instead. Clear: nearest runway.";
     private static readonly string[][] TargetedOptions = EachSlot(slot => new[] { "Flip", slot, "Clear" });
     private static readonly string[][] DeckOptions = EachSlot(slot => new[] { "Flip", "Orbit", slot, "Clear" });
@@ -79,7 +80,7 @@ public sealed class RunwayTool : MapTool
     public override string Name => "Runway";
 
     public override string Status =>
-        _target.Atc ? AtcStatus : _target.Targeted is null ? IdleStatus : !_target.TargetedOnShip ? TargetedStatus : _target.Orbit ? DeckOrbitStatus : DeckStatus;
+        _target.Atc ? AtcStatus : _target.Targeted is null ? IdleStatus : _target.Slot > ApproachPattern.SlotCount ? WaitingStatus : !_target.TargetedOnShip ? TargetedStatus : _target.Orbit ? DeckOrbitStatus : DeckStatus;
 
     /// <summary>
     /// Orbit and Circuit are one button whose label says what it does next, and Slot one that names the current place
@@ -88,17 +89,19 @@ public sealed class RunwayTool : MapTool
     /// </summary>
     public override IReadOnlyList<string> Options =>
         _target.Atc || _target.Targeted is null ? Array.Empty<string>()
-        : !_target.TargetedOnShip ? TargetedOptions[_target.Slot - 1]
+        : !_target.TargetedOnShip ? TargetedOptions[Math.Min(_target.Slot, TargetedOptions.Length) - 1]
         : _target.Orbit ? DeckOrbitOptions
-        : DeckOptions[_target.Slot - 1];
+        : DeckOptions[Math.Min(_target.Slot, DeckOptions.Length) - 1];
 
     private static string[][] EachSlot(Func<string, string[]> options)
     {
-        var all = new string[ApproachPattern.SlotCount][];
-        for (var slot = 1; slot <= all.Length; slot++)
+        var all = new string[ApproachPattern.SlotCount + 1][];
+        for (var slot = 1; slot < all.Length; slot++)
         {
             all[slot - 1] = options($"Slot {slot}");
         }
+
+        all[ApproachPattern.SlotCount] = options("Waiting");
 
         return all;
     }
@@ -116,6 +119,8 @@ public sealed class RunwayTool : MapTool
             case "Orbit":
             case "Circuit":
                 _target.Orbit = !_target.Orbit;
+                break;
+            case "Waiting":
                 break;
             default:
                 _target.Slot = _target.Slot % ApproachPattern.SlotCount + 1;

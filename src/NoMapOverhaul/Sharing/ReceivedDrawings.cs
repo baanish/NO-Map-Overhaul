@@ -71,6 +71,22 @@ public sealed class ReceivedDrawings
         return (owned.Count, count);
     }
 
+    /// <summary>
+    /// Each teammate's runway pick, one at most, a blocked one's included: blocking hides a pilot's drawings, but the aircraft still
+    /// lands, so its slot stays taken.
+    /// </summary>
+    public void CollectPicks(List<(ulong Sender, RunwayPick Pick)> into)
+    {
+        into.Clear();
+        foreach (var sender in _order)
+            foreach (var shape in _owners[sender].Values)
+                if (shape is RunwayPick pick)
+                {
+                    into.Add((sender, pick));
+                    break;
+                }
+    }
+
     public bool TryReplace(ulong sender, MapShape[] wireShapes) => TryReplace(sender, wireShapes, out _);
 
     public int ChangeCost(ulong sender, MapShape[] wireShapes)
