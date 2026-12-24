@@ -53,6 +53,8 @@ BepInEx/plugins/NoMapOverhaul/README.txt
 BepInEx/plugins/NoMapOverhaul/THIRD_PARTY_NOTICES.txt
 ```
 
+A commit that changes only docs keeps the DLL identical, so tests of the DLL still count after it. The project file leaves the commit out of the DLL for that, with `IncludeSourceRevisionInInformationalVersion` and `EnableSourceLink` off. The archives still change, because they carry the commit's time.
+
 The same commit always produces the same archive bytes, because entries have a fixed order and carry the release commit's time. That time has to differ from the last release's: BepInEx caches each plugin's name and version by its DLL's path and last write time, so a DLL extracted over the old one with the same time loads under the old version's name and version.
 
 For a private playtest, send the plugin-only archive. Its `meta.json` records the DLL hash and version with no download URL, so NOMM can manage the extracted folder without a public release. Extract beside `NuclearOption.exe`, then restart NOMM. NOMM's Add from File does not extract ZIP archives.
