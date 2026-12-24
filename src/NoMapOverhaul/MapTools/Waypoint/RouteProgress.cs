@@ -7,13 +7,13 @@ namespace NoMapOverhaul.MapTools.Waypoint;
 
 /// <summary>
 /// Which waypoint of the store's route is next. Flying the route isn't a drawing change, so it stays out of the
-/// store's history: undo takes back waypoints, never progress. Progress belongs to a route by id, which a
+/// store's history: undo takes back waypoints, never progress. Progress belongs to a route by its progress id, which a
 /// <see cref="ShapeStore.Replace"/> keeps, so it survives adding waypoints and undoing an erase, and a new route
 /// starts from its first waypoint. An older route keeps its progress while undo or redo can still bring it back.
 /// </summary>
 public sealed class RouteProgress
 {
-    /// <summary>Local routes last through undo. Each reusable negative drawing ID holds progress for just its last received route.</summary>
+    /// <summary>By <see cref="WaypointRoute.ProgressId"/>. Local routes last through undo, received ones until the next mission.</summary>
     private readonly Dictionary<int, Flight> _others = new();
     private readonly List<int> _gone = new();
     private int _storeVersion = -1;
@@ -74,16 +74,15 @@ public sealed class RouteProgress
             return; // keep the progress for an undo that brings the route back
         }
 
-        if (Route.Id != _routeId || Route.ReceivedIdentity != _received?.ReceivedIdentity)
+        if (Route.ProgressId != _routeId)
         {
             if (_routeId != 0)
             {
                 _others[_routeId] = (_received, Next, _seenAhead);
             }
 
-            _routeId = Route.Id;
-            (_received, Next, _seenAhead) = _others.Remove(_routeId, out var kept) && kept.Received?.ReceivedIdentity == Route.ReceivedIdentity
-                ? kept : (null, 0, false);
+            _routeId = Route.ProgressId;
+            (_received, Next, _seenAhead) = _others.Remove(_routeId, out var kept) ? kept : (null, 0, false);
             ForgetGone(store);
         }
 
@@ -93,7 +92,7 @@ public sealed class RouteProgress
             (Next, _seenAhead) = Remap(_received, Next, _seenAhead, point => !Route.Has(point));
         }
 
-        _received = Route.ReceivedIdentity == null ? null : Route;
+        _received = Route.ProgressId < 0 ? Route : null;
 
         if (Next >= Route.Count)
         {

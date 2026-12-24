@@ -40,6 +40,7 @@ internal static class WaypointTests
         ("erasing a personal route resumes the teammate's next waypoint", ResumeTeammateRoute),
         ("a teammate's route that loses waypoints keeps the player heading for the same one", ShorterTeammateRouteKeepsDestination),
         ("reusing a received drawing ID never transfers progress to a new route", ReusedRouteId),
+        ("a teammate's route that comes back after sharing restarts keeps its next waypoint", ReturningTeammateRoute),
         ("the teammate route flown is the one sent or changed last, never a blocked teammate's", TeammateRoutePicksLastChanged),
     };
 
@@ -385,6 +386,45 @@ internal static class WaypointTests
             Expect(second.Id == first.Id, "the render ID was reused");
             progress.Refresh(store, second);
             Expect(progress.Route == second && progress.Next == 0, "the new route starts at WP1");
+        }
+    }
+
+    /// <summary>Teammate 5's route on WP3 while sharing restarts, or only their connection does, and 6 pairs again first.</summary>
+    private static void ReturningTeammateRoute()
+    {
+        foreach (var restart in new Action<ReceivedDrawings>[] { all => all.Clear(), all => { all.Remove(5); all.Remove(6); } })
+        {
+            var store = new ShapeStore();
+            var progress = new RouteProgress();
+            var received = new ReceivedDrawings();
+            Expect(received.TryReplace(5, new[] { Sent(1, Fixed(0, 1000), Fixed(0, 2000), Fixed(0, 30000)) }), "receive the route");
+            var first = (WaypointRoute)received.Shapes[0];
+            progress.Refresh(store, first);
+            progress.Skip();
+            progress.Skip();
+
+            restart(received);
+            progress.Refresh(store, null);
+            Expect(received.TryReplace(6, new[] { Sent(1, Fixed(9000, 0)) }), "another teammate's route comes first");
+            progress.Refresh(store, (WaypointRoute)received.Shapes[0]);
+            Expect(progress.Next == 0, "the other teammate's route starts at WP1");
+            Expect(received.TryReplace(5, new[] { Sent(1, Fixed(0, 1000), Fixed(0, 2000), Fixed(0, 30000), Fixed(0, 40000)) }),
+                "the route comes back with a waypoint added");
+            var back = (WaypointRoute)received.Shapes[1];
+            Expect(back.Id != first.Id, "the render ID changed");
+            progress.Refresh(store, back);
+            Expect(progress.Next == 2, $"expected WP3 still next, got WP{progress.Next + 1}");
+
+            restart(received);
+            Expect(received.TryReplace(5, new[] { Sent(1, Fixed(0, 4000), Fixed(0, 5000), Fixed(0, 6000)) }), "receive a different route under the same ID");
+            progress.Refresh(store, (WaypointRoute)received.Shapes[0]);
+            Expect(progress.Next == 0, "the different route starts at WP1");
+            progress.Skip();
+
+            received.Forget();
+            Expect(received.TryReplace(5, new[] { Sent(1, Fixed(0, 4000), Fixed(0, 5000), Fixed(0, 6000)) }), "receive it after a side change");
+            progress.Refresh(store, (WaypointRoute)received.Shapes[0]);
+            Expect(progress.Next == 0, "a new side starts at WP1");
         }
     }
 

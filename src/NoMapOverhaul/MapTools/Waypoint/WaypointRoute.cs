@@ -39,6 +39,7 @@ public sealed class WaypointRoute : MapShape
     private readonly RouteWaypoint[] _waypoints;
     private readonly List<Vector2> _line;
     private readonly bool[] _lost;
+    private int _progressId;
 
     public WaypointRoute(ShapeColor color, RouteWaypoint first)
         : this(color, new[] { first })
@@ -64,7 +65,15 @@ public sealed class WaypointRoute : MapShape
         _lost = new bool[waypoints.Length];
     }
 
-    internal object? ReceivedIdentity { get; set; }
+    /// <summary>
+    /// What <see cref="RouteProgress"/> keeps this route's progress under: its ID, or for a received route a number below zero that,
+    /// unlike its ID, no other route reuses.
+    /// </summary>
+    internal int ProgressId
+    {
+        get => _progressId != 0 ? _progressId : Id;
+        set => _progressId = value;
+    }
 
     public int Count => _waypoints.Length;
 
@@ -104,6 +113,20 @@ public sealed class WaypointRoute : MapShape
         for (var i = 0; i < Count; i++)
         {
             if (!other._waypoints[i].Point.Equals(_waypoints[i].Point) || other._waypoints[i].Elevation != _waypoints[i].Elevation)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>One route begins with all of the other's waypoints, as after adding or undoing waypoints.</summary>
+    public bool SameStart(WaypointRoute other)
+    {
+        for (var i = 0; i < Count && i < other.Count; i++)
+        {
+            if (!other._waypoints[i].Point.Equals(_waypoints[i].Point))
             {
                 return false;
             }
