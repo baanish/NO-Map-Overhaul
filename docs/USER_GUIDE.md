@@ -40,7 +40,7 @@ Landing as a flight, **Slot** in the tools menu sets your place in line, from Sl
 - With two or more pilots to that end, the order shows beside it on the map, such as `1 Goose` over `2 You`. A teammate who chose a display name shows by that name. A controller in ATC mode sees it too, with the setting on. The minimap shortens long names.
 - Each later slot gives you a later break as well as a longer final. You turn off upwind 900 m further on than the slot ahead, about 5 seconds at 350 kt (about 309 m on a carrier's circuit for VTOL aircraft). The break moves along the upwind leg the map draws, 0.25 nm beside the runway. It isn't an overhead run-in, and the map doesn't draw one.
 - When a pilot leaves, nobody else's slot changes, so your pattern doesn't move while you fly it. The next pilot to join gets the free slot.
-- With all four slots taken, the button reads **Waiting**. You fly a longer pattern, beyond slot 4 and anyone waiting ahead of you, until a slot frees up and you're next. Then your pattern shortens to that slot by itself.
+- With all four slots taken, the button reads **Waiting**. You fly a longer pattern, beyond slot 4 and anyone waiting ahead of you, until a slot frees up and you're next. About 10 seconds later your pattern shortens to that slot by itself.
 - Your slot is free for others 5 seconds after you touch down, so a bounce doesn't lose it. It's also free as soon as you clear the target, pick another end, leave the aircraft or fly the ship's orbit.
 - A player you've blocked still lands, so they keep their slot and show as `Blocked player`.
 - A controller on this version sees your later break whether or not they use the setting. One on 0.7.0 to 0.7.7 sees your longer final, with the break where slot 1 has it.
