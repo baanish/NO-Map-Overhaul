@@ -105,6 +105,7 @@ internal sealed class PlateText
         }
 
         _typesetter.text = NoteFont.Filter(text, _typesetter.font);
+        _typesetter.textWrappingMode = TextWrappingModes.NoWrap; // made under a hidden map, it wakes later and takes TextMeshPro's default, wrapping at 200
         _typesetter.fontSize = size;
         var typeset = TextTypesetting.TypesetNow(_typesetter);
         glyphs.Corners = 0;

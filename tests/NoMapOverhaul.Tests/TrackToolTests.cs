@@ -93,6 +93,9 @@ internal static class TrackToolTests
         Expect(name == "Baanish" && callsign == null, "expected no callsign without a bar");
         TrackBlock.SplitPlayerName("Baanish |", out name, out callsign);
         Expect(name == "Baanish |" && callsign == null, "expected the whole name with nothing after the bar");
+        ExpectText(TrackBlock.Shorten("Viper [72nd VFS]"), "Viper [72nd VFS]");
+        ExpectText(TrackBlock.Shorten("Nightingale 12-34"), "Nighting.. 12-34");
+        ExpectText(TrackBlock.Shorten("Commander Alexandria"), "Commander Alex..");
         TrackBlock.SplitPlayerName("| Viper 1-1", out name, out callsign);
         Expect(name == "| Viper 1-1" && callsign == null, "expected the whole name with nothing before the bar");
     }

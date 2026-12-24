@@ -37,6 +37,8 @@ internal static class Program
         tests.AddRange(ChannelKeyModifiersTests.All);
         tests.AddRange(DrawingProtocolTests.All);
         tests.AddRange(DrawingPeerTests.All);
+        tests.AddRange(SessionNonceTests.All);
+        tests.AddRange(DisplayNameTests.All);
         tests.AddRange(DrawingPeerStateTests.All);
         tests.AddRange(DrawingPeerQuarantineTests.All);
         tests.AddRange(DrawingDiscoveryTests.All);

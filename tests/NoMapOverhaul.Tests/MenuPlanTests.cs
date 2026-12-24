@@ -40,6 +40,7 @@ internal static class MenuPlanTests
         ("four or more channel names fold into a count", MainManyChannels),
         ("the players roster sits between the status and the broadcast list", MainRoster),
         ("past six players the roster pages and shows one page", MainRosterPages),
+        ("chosen names never make the roster taller than six rows without them", MainRosterChosenNames),
         ("sharing shows the connection with empty channel lists", ShareStates),
         ("the draw-to indicator names a shared channel only", DrawToIndicator),
     };
@@ -413,6 +414,28 @@ internal static class MenuPlanTests
             Channels("guard"), Measure);
         Expect(off.RosterLabelY < 0f && off.Roster.Count == 0 && off.RosterNone.Count == 0, "expected no roster with sharing off");
         ExpectNear(off.BroadcastLabelY, 352f, "broadcast label with the roster off");
+    }
+
+    /// <summary>A page of players with chosen names, four rows and its pager, is no taller than six rows without them.</summary>
+    private static void MainRosterChosenNames()
+    {
+        const string longest = "Forty characters is (just) [this] #1/2.x";
+        MainPlan Plan(int count, string name, string? steam, int page = 0) => MenuPlan.Body(3, string.Empty, Array.Empty<string>(), "Sharing with teammates.",
+            Channels("viper"), Channels("guard"), Measure, Enumerable.Range(1, count).Select(i =>
+                new RosterRow((ulong)i, name, "broadcasts alpha", false, steam)).ToArray(), page);
+        var named = Plan(4, "Viper 1", "Maverick");
+        ExpectLine(named.Roster[0].SteamName!.Value, "Steam: Maverick", -282f, 394f, 10f, false, "Steam name under the row");
+        ExpectNear(named.Roster[1].Name.Y, 411f, "room for the line");
+        var tallest = Plan(6, "Maverick", null).Bottom;
+        for (var count = 1; count <= 6; count++)
+            Expect(Plan(count, longest, longest).Bottom <= tallest, $"{count} players with chosen names reach {Plan(count, longest, longest).Bottom}, past {tallest}");
+        Expect(Plan(12, longest, longest).Bottom <= Plan(12, "Maverick", null).Bottom && Plan(6, longest, longest).RosterPage == "1/2" &&
+            Plan(6, longest, longest, 1).Roster.Count == 2, "four rows a page");
+        var cut = Plan(1, longest, longest).Roster[0];
+        Expect(Measure(cut.Name.Text, 13f) <= MenuPlan.InnerWidth && cut.Name.Text.StartsWith("Forty") &&
+            Measure(cut.SteamName!.Value.Text, 10f) <= MenuPlan.InnerWidth - MenuPlan.RosterButtonWidth - 6f, $"both cut to fit, got {cut.Name.Text}");
+        Expect(cut.Button.Y >= cut.Name.Y + 15f && cut.Button.Y + cut.Button.Height <= Plan(2, longest, longest).Roster[1].Name.Y, "the button is clear of both names");
+        ExpectText(Plan(1, "Baanish | Reaper 5-1", "Maverick").Roster[0].Name.Text, "Baanish | Reaper 5-1");
     }
 
     private static void MainRosterPages()

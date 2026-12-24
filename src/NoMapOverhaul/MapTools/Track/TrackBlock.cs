@@ -129,6 +129,22 @@ public static class TrackBlock
         }
     }
 
+    /// <summary>
+    /// A chosen name or callsign held to <see cref="MaxNameLength"/>, with ".." where it was cut. A short last word stays,
+    /// since it's often the number that tells a flight apart: "Nightingale 12-34" is "Nighting.. 12-34".
+    /// </summary>
+    public static string Shorten(string name)
+    {
+        if (name.Length <= MaxNameLength)
+        {
+            return name;
+        }
+
+        var space = name.LastIndexOf(' ');
+        var last = space > 0 && name.Length - space <= MaxNameLength / 2 ? name.Substring(space) : string.Empty;
+        return name.Substring(0, MaxNameLength - 2 - last.Length).TrimEnd() + ".." + last;
+    }
+
     /// <summary>"270°", with north as "360°" the way controllers say it.</summary>
     public static string Heading(float degrees)
     {
