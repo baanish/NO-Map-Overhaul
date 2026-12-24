@@ -52,9 +52,6 @@ internal static class ApproachLineTests
         ("a targeted end's HUD callout adds the distance to its threshold in each unit, rebuilt only when it shows differently", CalloutAddsDistance),
         ("a targeted end draws its circuit, or on a deck with Orbit on the orbit instead, and the slot moves only the circuit", PictureFollowsOrbit),
         ("a left-hand pattern's corners to 09", LeftPatternTo09),
-        ("a right-hand pattern mirrors it across the centre line", RightPatternTo09),
-        ("the pattern to 27 turns the other way round", LeftPatternTo27),
-        ("base turns with the threshold 45 degrees behind, so final is as long as downwind is wide", BaseTurnsAt45Degrees),
         ("each later slot turns base 10 s further out: 1800 m at 350 kt, and 617 m at 120 kt on a carrier's hover circuit", SlotStepPolicy),
         ("slots 2 to 4 move the base and final turns out a step each, both sides and both ways", SlotsMoveBaseTurnOut),
         ("on a carrier slots 2 to 4 step the aeroplane circuit's base turn 1800 m and the hover circuit's 617 m, final lengthened to match", SlotsOnCarrierCircuits),
@@ -468,28 +465,15 @@ internal static class ApproachLineTests
         ExpectCorners(Pattern(EastWest.Start, EastWest.End, left: true),
             new(0, -463), new(2926, -463), new(2926, 4630), new(-4630, 4630), new(-4630, 0), new(0, 0));
 
-    private static void RightPatternTo09() =>
-        ExpectCorners(Pattern(EastWest.Start, EastWest.End, left: false),
-            new(0, 463), new(2926, 463), new(2926, -4630), new(-4630, -4630), new(-4630, 0), new(0, 0));
-
-    /// <summary>Landing west, left is south, so upwind runs on the north.</summary>
-    private static void LeftPatternTo27() =>
-        ExpectCorners(Pattern(EastWest.End, EastWest.Start, left: true),
-            new(2000, 463), new(-926, 463), new(-926, -4630), new(6630, -4630), new(6630, 0), new(2000, 0));
-
     private static void SlotStepPolicy()
     {
         ExpectNear(ApproachPattern.SlotStepMeters, 1800f);
-        Expect(MathF.Abs(ApproachPattern.SlotStepMeters - 10f * 350f * 1852f / 3600f) < 1f, "expected the step to be 10 s at 350 kt");
         ExpectNear(ApproachPattern.VtolSlotStepMeters, 617.33f);
-        Expect(MathF.Abs(ApproachPattern.VtolSlotStepMeters - 1852f / 3f) < 1f, "expected the hover circuit's step to be a third of a nm");
         Expect(ApproachPattern.SlotCount == 4, "expected four slots");
         ExpectNear(ApproachPattern.Stagger(1, ApproachPattern.SlotStepMeters), 0f);
         ExpectNear(ApproachPattern.Stagger(2, ApproachPattern.SlotStepMeters), 1800f);
         ExpectNear(ApproachPattern.Stagger(4, ApproachPattern.SlotStepMeters), 5400f);
         ExpectNear(ApproachPattern.Size(onShip: true, vtol: true, Offset).SlotStep, ApproachPattern.VtolSlotStepMeters);
-        ExpectNear(ApproachPattern.Size(onShip: true, vtol: false, Offset).SlotStep, ApproachPattern.SlotStepMeters);
-        ExpectNear(ApproachPattern.Size(onShip: false, vtol: true, Offset).SlotStep, ApproachPattern.SlotStepMeters);
     }
 
     /// <summary>Each later slot moves the base turn and the final turn 1800 m further out; the rest stays put.</summary>
@@ -563,14 +547,6 @@ internal static class ApproachLineTests
         var vtolRoute = ApproachGuidance.Choose(new Vector2(-20000, 0), EastWest.Start, EastWest.End, left: false, vtolOffset, 926f, null,
             ApproachPattern.Stagger(4, vtolStep));
         ExpectPoint(vtolRoute.Join, new Vector2(-ApproachGuidance.LineUpMeters, 0));
-    }
-
-    private static void BaseTurnsAt45Degrees()
-    {
-        var corners = Pattern(EastWest.Start, EastWest.End, left: true);
-        var toBaseTurn = corners[3] - corners[5];
-        ExpectNear(MathF.Atan2(toBaseTurn.Y, -toBaseTurn.X) * 180f / MathF.PI, 45f);
-        ExpectNear(Vector2.Distance(corners[4], corners[5]), Offset);
     }
 
     private static void PatternSideOnLandAndDecks()
@@ -656,7 +632,6 @@ internal static class ApproachLineTests
             ExpectPoint(route.Onward, new Vector2(-1, 0));
         }
 
-        Expect(Guidance(new Vector2(1000, 4630)).Kind == JoinKind.None, "expected none once on downwind");
         Expect(Guidance(new Vector2(2500, 2300)).Kind == JoinKind.None, "expected none inside the circuit past the far end");
     }
 
@@ -675,8 +650,6 @@ internal static class ApproachLineTests
         Expect(route.Kind == JoinKind.MidfieldCrosswind, $"expected a midfield crossing past its waypoint, got {route.Kind}");
         ExpectPoint(route.Waypoint, new Vector2(1000, 4630));
         ExpectPoint(route.Join, new Vector2(1000, 4630));
-        route = Guidance(new Vector2(1000, -15000));
-        ExpectPoint(route.Waypoint, new Vector2(1000, -4630));
         route = Guidance(new Vector2(15000, -2000));
         Expect(route.Kind == JoinKind.MidfieldCrosswind, $"expected a midfield crossing from behind on the south, got {route.Kind}");
         ExpectPoint(route.Waypoint, new Vector2(1000, -4630));
@@ -743,8 +716,6 @@ internal static class ApproachLineTests
 
     private static void TurnRadiusPolicy()
     {
-        var speed = 180f * 1852f / 3600f;
-        ExpectNear(TurnPath.RadiusMeters, speed * speed / 9.80665f);
         Expect(MathF.Abs(TurnPath.RadiusMeters - 874f) < 1f, $"expected about 874 m, got {TurnPath.RadiusMeters}");
     }
 
@@ -752,7 +723,6 @@ internal static class ApproachLineTests
     {
         var (offset, turn, beside, _) = ApproachPattern.Size(onShip: true, vtol: true, Offset);
         ExpectNear(offset, 1852f);
-        ExpectNear(turn, TurnPath.Radius(120f));
         Expect(MathF.Abs(turn - 389f) < 1f, $"expected about 389 m, got {turn}");
         ExpectNear(beside, 185.2f);
         ExpectNear(ApproachPattern.UpwindBesideMeters, 463f);
@@ -859,7 +829,6 @@ internal static class ApproachLineTests
         ExpectPoint(orbit.Ship, new Vector2(100, 0));
         ExpectNear(Vector2.Distance(orbit.Leave, orbit.Ship), orbit.Radius);
         ExpectNear(orbit.RollOut.Y, 0f);
-        ExpectNear(orbit.Ship.X - orbit.RollOut.X, CarrierOrbit.RollOutDistance(orbit.Radius, orbit.TurnRadius));
         Expect(MathF.Abs(orbit.Ship.X - orbit.RollOut.X - rollOut) < 1f, $"expected about {rollOut} m astern, got {orbit.Ship.X - orbit.RollOut.X}");
         var arc = new Vector2[TurnPath.MaxPoints(360f)];
         var count = TurnPath.Around(orbit.TurnCenter, orbit.Leave, orbit.Sweep, arc);

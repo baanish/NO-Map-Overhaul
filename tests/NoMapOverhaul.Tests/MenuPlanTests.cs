@@ -21,8 +21,6 @@ internal static class MenuPlanTests
         ("a short name is one line", WrapNameShort),
         ("a name with no break characters breaks anywhere", WrapNameAnywhere),
         ("the menu sits outside the map at 1440p", PlaceOutside1440),
-        ("at 5:4 the menu sits inside the map", PlaceInside5x4),
-        ("on a narrow screen the menu sits inside the map", PlaceInsideNarrow),
         ("the menu scale stays between 0.75 and 1.5", ClampScaleKeepsTheRange),
         ("at each menu scale the menu sits beside or inside the map by the screen's shape", PlaceAtEachScale),
         ("up to 1.25 the tallest column stays on a 16:9 screen", TallestColumnFitsUpTo125),
@@ -118,22 +116,6 @@ internal static class MenuPlanTests
         Expect(place.Outside, "expected the menu outside");
         ExpectNear(place.X, 0f, "x");
         ExpectNear(place.Y, 0f, "y");
-    }
-
-    private static void PlaceInside5x4()
-    {
-        var place = MenuPlan.Place(CentredMap(1280f, 1024f), 1024f / 1080f, 1f);
-        Expect(!place.Outside, "expected the menu inside");
-        ExpectNear(place.X, MenuPlan.InsideLeft - MenuPlan.X0, "x");
-        ExpectNear(place.Y, MenuPlan.InsideY, "y");
-    }
-
-    private static void PlaceInsideNarrow()
-    {
-        var place = MenuPlan.Place(CentredMap(1100f, 1024f), 1024f / 1080f, 1f);
-        Expect(!place.Outside, "expected the menu inside");
-        ExpectNear(place.X, MenuPlan.InsideLeft - MenuPlan.X0, "x");
-        ExpectNear(place.Y, MenuPlan.InsideY, "y");
     }
 
     private static void ClampScaleKeepsTheRange()

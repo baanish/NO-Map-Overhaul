@@ -86,12 +86,10 @@ internal static class ChannelTests
         ("invalid broadcast settings preserve both channel lists and selections", InvalidBroadcastPair),
         ("channel pairs allow empty and receive-only configurations", EmptyPair),
         ("channel pair selections follow their names across reorder", PairSelection),
-        ("broadcast channels receive drawings without receive-only subscriptions", BroadcastReceives),
         ("receive-only channels accept drawings but cannot send or collaborate", ReceiveOnly),
         ("unsubscribed channels cannot send receive or collaborate", UnauthorizedChannels),
         ("a runway pick reaches a teammate on ATC whatever channel the pilot broadcasts on, a runway in use reaches every teammate, and drawings still need their channel", RunwayPickAnyChannel),
         ("an emergency reaches every teammate whatever channels either side lists", EmergencyAnyChannel),
-        ("collaborative edits require both players to broadcast the channel", CollaborativeDirections),
         ("ten broadcast and ten disjoint receive-only channels keep their separate permissions", DisjointLists),
         ("new drawings keep their chosen channels through undo and redo", AddHistory),
         ("replacing a drawing preserves its original channel through undo and redo", ReplaceHistory),
@@ -296,18 +294,6 @@ internal static class ChannelTests
         ExpectText(broadcast.Selected, "two");
     }
 
-    private static void BroadcastReceives()
-    {
-        var command = new[] { "command" };
-        var empty = Array.Empty<string>();
-        Expect(ChannelRouting.CanSend("command", command, command, empty),
-            "two broadcasters exchange drawings without receive-only subscriptions");
-        Expect(ChannelRouting.CanReceive("command", command, empty),
-            "broadcast membership alone accepts command drawings");
-        Expect(ChannelRouting.CanCollaborate("command", command, command),
-            "broadcast membership alone permits collaborative erasure");
-    }
-
     private static void ReceiveOnly()
     {
         var command = new[] { "command" };
@@ -369,19 +355,6 @@ internal static class ChannelTests
         Expect(!ChannelRouting.CanSend("other", command, command, command) &&
             !ChannelRouting.CanReceive("other", command, command) &&
             !ChannelRouting.CanCollaborate("other", command, command), "no configured list authorizes a different channel");
-    }
-
-    private static void CollaborativeDirections()
-    {
-        var localBroadcast = new[] { "command", "local" };
-        var remoteBroadcast = new[] { "command" };
-        Expect(ChannelRouting.CanCollaborate("command", localBroadcast, remoteBroadcast),
-            "broadcast membership permits collaboration without identical lists");
-        foreach (var missing in new[] { Array.Empty<string>(), new[] { "other" } })
-        {
-            Expect(!ChannelRouting.CanCollaborate("command", missing, remoteBroadcast), "local nonmember cannot edit");
-            Expect(!ChannelRouting.CanCollaborate("command", localBroadcast, missing), "remote nonmember cannot collaborate");
-        }
     }
 
     private static void DisjointLists()

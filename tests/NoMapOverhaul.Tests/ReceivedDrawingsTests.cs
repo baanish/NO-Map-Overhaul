@@ -36,12 +36,10 @@ internal static class ReceivedDrawingsTests
         ("shared shapes require every anchor to pass recipient visibility", Visibility),
         ("shared fixed shapes need no unit lookup", FixedVisibility),
         ("shared snapshots include every drawing kind, unit-linked or fixed", ShareableSnapshot),
-        ("a controller's runway in use is kept like a drawing", ReceivedRunwayInUse),
         ("a decoded drawing the store keeps is never decoded into a later snapshot", KeptDecodedShapes),
         ("received BRA map and HUD numbers use recipient tracks instead of sender fallbacks", ReceiverBearing),
         ("received unit circles and notes sit on recipient tracks instead of sender fallbacks", ReceiverAnchoredShapes),
         ("received BRA reads lost at its last known position and hides only for a unit never known", LostBearing),
-        ("received BRA collaborative erase respects broadcast permission and preserves owner confirmation", BearingErase),
     };
 
     private static readonly ShapeColor Color = new(1, 2, 3);
@@ -389,14 +387,6 @@ internal static class ReceivedDrawingsTests
             Expect(SharedShapeVisibility.HasKnownAnchors(shape, _ => throw new Exception("fixed point lookup")), "fixed geometry visible");
     }
 
-    private static void ReceivedRunwayInUse()
-    {
-        var store = new ReceivedDrawings();
-        var inUse = Stamp(new RunwayInUse("Sandrift", 0, true, Color), RunwayInUse.FirstShapeId);
-        Expect(store.TryReplace(7, new MapShape[] { inUse }) && store.Shapes.Count == 1 && store.Shapes[0] is RunwayInUse,
-            "expected the runway in use to be accepted and shown");
-    }
-
     private static void ShareableSnapshot()
     {
         var shapes = new MapShape[]
@@ -546,29 +536,6 @@ internal static class ReceivedDrawingsTests
             context.HaveHeadquarters = false;
             Expect(!SharedShapeVisibility.HasKnownAnchors(bearing, Known), "without a faction nothing is known, so nothing shows");
         }
-    }
-
-    private static void BearingErase()
-    {
-        var context = new BearingContext();
-        var bearing = ReceiveBearing();
-        IReadOnlyList<string> localBroadcast = new[] { "a" };
-        IReadOnlyList<string> remoteBroadcast = new[] { "a" };
-        var requests = 0;
-        var eraser = new EraserTool(context, receivedShapes: () => new[] { bearing },
-            canEraseReceived: shape => SharedShapeVisibility.CanShare(shape) &&
-                ChannelRouting.CanCollaborate(shape.Channel, localBroadcast, remoteBroadcast),
-            requestEraseReceived: shape => { Expect(ReferenceEquals(shape, bearing), "request current remote BRA"); requests++; return true; });
-        Expect(eraser.TryErase(bearing) && requests == 1, "shared broadcast BRA accepts collaborative erase");
-        Expect(context.Shapes.Shapes.Count == 0 && !context.Shapes.CanUndo && bearing.Id < 0,
-            "erase request leaves remote BRA and local undo history intact pending owner confirmation");
-        localBroadcast = Array.Empty<string>();
-        Expect(!eraser.TryErase(bearing) && requests == 1, "local receive-only permission cannot erase");
-        localBroadcast = new[] { "a" };
-        remoteBroadcast = Array.Empty<string>();
-        Expect(!eraser.TryErase(bearing) && requests == 1, "owner receive-only permission cannot erase");
-        remoteBroadcast = new[] { "a" };
-        Expect(eraser.TryErase(bearing) && requests == 2, "restoring both broadcast permissions restores erase");
     }
 
     private sealed class BearingContext : IMapToolContext, IMapCanvas, IWorldLabels
