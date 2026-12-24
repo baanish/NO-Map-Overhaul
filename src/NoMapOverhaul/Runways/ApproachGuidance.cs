@@ -17,8 +17,11 @@ public enum JoinKind
     /// <summary>On the other side: cross over the runway's middle and turn onto downwind there.</summary>
     MidfieldCrosswind,
 
-    /// <summary>Away from a carrier: join its orbit (<see cref="CarrierOrbit"/>), flying it the way the circuit turns.</summary>
+    /// <summary>Join a circle the way it's flown: a carrier's orbit, or the hold while waiting for a slot (<see cref="CarrierOrbit"/>).</summary>
     Orbit,
+
+    /// <summary>In the landing queue behind slot 1: line up with the upwind leg, to break at the slot's own place.</summary>
+    Upwind,
 }
 
 /// <summary>
@@ -57,6 +60,9 @@ public static class ApproachGuidance
 {
     /// <summary>A straight-in lines up on the centre line at least this far out: 3 nm.</summary>
     public const float LineUpMeters = 3f * 1852f;
+
+    /// <summary>How far inside the line-up point a pilot is still led to it by <see cref="RoundCircuit"/>.</summary>
+    private const float LineUpRoomMeters = 500f;
 
     /// <summary>How far off the extended centre line, seen from the threshold, a straight-in is still offered.</summary>
     public const float StraightInDegrees = 30f;
@@ -104,7 +110,7 @@ public static class ApproachGuidance
 
         if (orbit is { } ship)
         {
-            return ship.Entry(aircraft) is { } entry ? new JoinRoute(JoinKind.Orbit, entry, entry, ship.Heading(entry)) : default;
+            return Onto(ship, aircraft);
         }
 
         var midfield = (threshold + farEnd) * 0.5f;
@@ -117,4 +123,63 @@ public static class ApproachGuidance
         var passed = Vector2.Dot(fromWaypoint, entryLine) > 0f && System.Math.Abs(fromWaypoint.X * entryLine.Y - fromWaypoint.Y * entryLine.X) <= margin;
         return passed ? new JoinRoute(route.Kind, route.Join, route.Join, route.Onward) : route;
     }
+
+    /// <summary>True for a slot in the landing queue behind slot 1, which joins by <see cref="RoundCircuit"/>. Every other pilot's way in is <see cref="Choose"/>.</summary>
+    public static bool JoinsUpwind(int slot, bool queued, bool orbit) => queued && !orbit && slot > 1 && slot <= ApproachPattern.SlotCount;
+
+    /// <summary>
+    /// The way in for a slot in the landing queue that breaks later (<see cref="ApproachPattern.LaterBreak"/>): to the
+    /// start of upwind from anywhere, since a pilot who joins past the break gets nothing from it. In front, it's a
+    /// line-up point before the threshold, in line with upwind, and on along it. From anywhere else it goes round the
+    /// circuit to that point, half an offset outside the legs, the way downwind is flown: down whichever side the
+    /// aircraft is on, and from past the far end straight across to that side first. There's none in the circuit, on
+    /// final, on upwind or lined up with it, nor for a wide turn off upwind. A pilot waiting for a slot goes round the
+    /// same way to the <paramref name="hold"/>, or straight to it from outside downwind.
+    /// </summary>
+    /// <param name="upwind">How far upwind runs past the far end, the slot's later break included.</param>
+    /// <param name="beside">How far beside the runway upwind runs.</param>
+    public static JoinRoute RoundCircuit(Vector2 aircraft, Vector2 threshold, Vector2 farEnd, bool left, float offset, float upwind, float beside, CarrierOrbit? hold = null)
+    {
+        var landing = Vector2.Normalize(farEnd - threshold);
+        var side = ApproachPattern.Side(threshold, farEnd, left);
+        var relative = aircraft - threshold;
+        var along = Vector2.Dot(relative, landing);
+        var lateral = Vector2.Dot(relative, side);
+        var margin = offset * 0.5f;
+        var lineUpOut = System.Math.Max(LineUpMeters, offset * 1.25f);
+        var start = threshold - side * beside;
+        var lineUp = start - landing * lineUpOut;
+        var corner = threshold - landing * lineUpOut + side * (offset + margin);
+        if (hold is { } circle && lateral > offset + margin * 0.5f)
+        {
+            return Onto(circle, aircraft);
+        }
+
+        // Room for a pilot crossing to the line-up point. Any closer in, one beside final would be sent back out along it.
+        if (along < -(lineUpOut - LineUpRoomMeters))
+        {
+            if (hold is { } waiting)
+            {
+                var onto = Onto(waiting, corner);
+                return new JoinRoute(onto.Kind, corner, onto.Join, onto.Onward);
+            }
+
+            return along > -lineUpOut && System.Math.Abs(lateral + beside) <= margin * 0.5f
+                ? default
+                : new JoinRoute(JoinKind.Upwind, lineUp, start, landing);
+        }
+
+        var lane = lateral >= 0f ? offset + margin : -beside - margin;
+        if (lateral <= offset + margin * 0.5f && lateral >= -beside - margin * 0.5f)
+        {
+            var across = aircraft + side * (lane - lateral);
+            return along <= Vector2.Distance(threshold, farEnd) + upwind + margin ? default : new JoinRoute(JoinKind.Upwind, across, across, -landing);
+        }
+
+        return new JoinRoute(JoinKind.Upwind, threshold - landing * lineUpOut + side * lane, hold is null ? lineUp : corner, landing);
+    }
+
+    /// <summary>The way onto a circle, or none on it, inside it or within a turn of it.</summary>
+    public static JoinRoute Onto(CarrierOrbit circle, Vector2 aircraft) =>
+        circle.Entry(aircraft) is { } entry ? new JoinRoute(JoinKind.Orbit, entry, entry, circle.Heading(entry)) : default;
 }

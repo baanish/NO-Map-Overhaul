@@ -23,7 +23,10 @@ internal static class LandingQueueTests
         ("landing queue: a pilot outside the queue is avoided but never moves anyone", OutsideQueue),
         ("landing queue: the order names each pilot by slot and cuts long names", OrderText),
         ("landing queue: a pick carries its ticket and a blocked pilot still holds a slot", TicketOnPick),
-        ("landing queue: each later slot breaks 900 m later, and outside the queue none does", LaterBreaks),
+        ("landing queue: each later slot breaks 900 m later on the same final, 10 s more to fly, and outside the queue final lengthens instead", LaterBreaks),
+        ("landing queue: a waiting pilot gets a hold clear of the circuits and finals, and a way onto it", HoldClearOfTraffic),
+        ("landing queue: slots 2 to 4 are led to the start of upwind from every side, and a waiting pilot to the hold, never across a leg", LedRoundCircuit),
+        ("landing queue: no way in on upwind or round the break, and slot 1 and pilots outside the queue keep theirs", NoWayInOnUpwind),
     };
 
     /// <summary>One pilot's game: their queue, what the Runway tool shows, and the picks that have reached it.</summary>
@@ -241,8 +244,9 @@ internal static class LandingQueueTests
         pilots[5].Leave();
         Settle(ref now, all);
         Expect(Slots(all) == "1 2 0 4 3 0 5 6", $"expected the line to close up behind a pilot who gives up, got {Slots(all)}");
-        Expect(ApproachPattern.Stagger(5, ApproachPattern.SlotStepMeters) > ApproachPattern.Stagger(4, ApproachPattern.SlotStepMeters),
-            "expected a waiting pilot's base turn beyond slot 4's, on nobody else's circuit");
+        Expect(ApproachPattern.Drawn(true, false, 5, ApproachPattern.SlotStepMeters, true) == (PatternPicture.Hold, 0f) &&
+            ApproachPattern.Drawn(true, false, 4, ApproachPattern.SlotStepMeters, true) == (PatternPicture.Circuit, 0f),
+            "expected the hold and no circuit for a waiting pilot alone");
     }
 
     private static void WaitingThroughRestart()
@@ -343,20 +347,193 @@ internal static class LandingQueueTests
             $"1 {longest}\n2 Baanish | Reaper 5-1", "expected the full map to show a 40 character name whole");
     }
 
-    /// <summary>Landing north on a 2500 m runway, upwind 0.5 nm (926 m) past the far end. Final lengthens by 1800 m a slot with or without the queue.</summary>
+    /// <summary>Landing north on a 2500 m runway, upwind 0.5 nm (926 m) past the far end. In the queue only the break moves; outside it only the base turn.</summary>
     private static void LaterBreaks()
     {
         var corners = new Vector2[ApproachPattern.CornerCount];
         foreach (var (slot, queued, turn, final) in new[]
-            { (1, true, 3426f, 4630f), (2, true, 4326f, 6430f), (3, true, 5226f, 8230f), (4, true, 6126f, 10030f), (5, true, 7026f, 11830f), (4, false, 3426f, 10030f) })
+            { (1, true, 3426f, 4630f), (2, true, 4326f, 4630f), (3, true, 5226f, 4630f), (4, true, 6126f, 4630f), (2, false, 3426f, 6430f), (4, false, 3426f, 10030f) })
         {
             ApproachPattern.Corners(Vector2.Zero, new Vector2(0f, 2500f), true, 4630f, 926f + ApproachPattern.LaterBreak(slot, ApproachPattern.SlotStepMeters, queued),
-                463f, ApproachPattern.Stagger(slot, ApproachPattern.SlotStepMeters), corners);
+                463f, ApproachPattern.Stagger(slot, ApproachPattern.SlotStepMeters, queued), corners);
             Expect(corners[1] == new Vector2(463f, turn) && corners[2] == new Vector2(-4630f, turn), $"expected slot {slot} to break at {turn}, got {corners[1]}");
             Expect(corners[4] == new Vector2(0f, -final), $"expected slot {slot}'s final from {final}, got {corners[4]}");
         }
 
-        Expect(Math.Abs(ApproachPattern.LaterBreak(2, ApproachPattern.VtolSlotStepMeters, true) - 308.67f) < 0.01f, "expected a 5 s step at 120 kt on the hover circuit");
+        Expect(Math.Abs(ApproachPattern.LaterBreak(2, ApproachPattern.VtolSlotStepMeters, true) - 308.67f) < 0.01f, "expected a 309 m later break on the hover circuit");
+        foreach (var (circuit, spacing, knots) in new[] { (Land, 1800f, 350f), (Hover, 617.33f, 120f) })
+        {
+            for (var slot = 2; slot <= ApproachPattern.SlotCount; slot++)
+            {
+                var more = Flown(circuit, slot) - Flown(circuit, slot - 1);
+                Expect(Math.Abs(more - spacing) < 1f, $"expected slot {slot} to fly {spacing} m more than the one ahead, got {more}");
+                Expect(Math.Abs(more / (knots * 1852f / 3600f) - 10f) < 0.01f, $"expected slot {slot} 10 s behind at {knots} kt");
+            }
+        }
+    }
+
+    /// <summary>A runway landing north from the origin and the circuit to it.</summary>
+    private readonly record struct Circuit(float Length, bool Left, float Offset, float Turn, float Beside, float Step)
+    {
+        public Vector2 FarEnd => new(0f, Length);
+        public float Side => Left ? -1f : 1f;
+        public float Upwind(int slot) => 926f + ApproachPattern.LaterBreak(slot, Step, true);
+
+        public Vector2[] Corners(int slot)
+        {
+            var corners = new Vector2[ApproachPattern.CornerCount];
+            ApproachPattern.Corners(Vector2.Zero, FarEnd, Left, Offset, Upwind(slot), Beside, 0f, corners);
+            return corners;
+        }
+
+        public CarrierOrbit Hold => CarrierOrbit.Hold(Vector2.Zero, FarEnd, Left, Offset);
+
+        public JoinRoute WayIn(Vector2 aircraft, int slot) =>
+            ApproachGuidance.RoundCircuit(aircraft, Vector2.Zero, FarEnd, Left, Offset, Upwind(slot), Beside, slot > ApproachPattern.SlotCount ? Hold : null);
+    }
+
+    private static Circuit Sized(float length, bool left, bool onShip, bool vtol, float offsetNm)
+    {
+        var (offset, turn, beside, step) = ApproachPattern.Size(onShip, vtol, offsetNm * 1852f);
+        return new Circuit(length, left, offset, turn, beside, step);
+    }
+
+    private static readonly Circuit Land = Sized(2500f, true, false, false, 2.5f);
+    private static readonly Circuit Hover = Sized(200f, false, true, true, 2.5f);
+
+    private static readonly Circuit[] Circuits =
+    {
+        Land, Hover, Sized(2500f, false, false, false, 2.5f), Sized(200f, true, true, false, 2.5f), Sized(2500f, true, false, false, 0.5f), Sized(2500f, true, false, false, 5f),
+    };
+
+    private static Vector2[] Turned(Vector2[] points, float radius)
+    {
+        var path = new Vector2[points.Length * TurnPath.MaxPoints(180f)];
+        return path[..TurnPath.Round(points, points.Length, radius, new float[points.Length], path)];
+    }
+
+    private static float Flown(Circuit circuit, int slot)
+    {
+        var path = Turned(circuit.Corners(slot), circuit.Turn);
+        return path.Zip(path.Skip(1), Vector2.Distance).Sum();
+    }
+
+    private static bool Crosses(Vector2 a, Vector2 b, Vector2[] legs)
+    {
+        static float Cross(Vector2 u, Vector2 v) => u.X * v.Y - u.Y * v.X;
+        for (var i = 1; i < legs.Length; i++)
+        {
+            var (c, d) = (legs[i - 1], legs[i]);
+            if (Cross(b - a, c - a) * Cross(b - a, d - a) < 0f && Cross(d - c, a - c) * Cross(d - c, b - c) < 0f)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>A parallel runway's circuit is on its far side, so its finals and legs start at the other side of this runway.</summary>
+    private static void HoldClearOfTraffic()
+    {
+        var hold = CarrierOrbit.Hold(Vector2.Zero, Land.FarEnd, true, Land.Offset);
+        Expect(Vector2.Distance(hold.Ship, new Vector2(-9723f, 0f)) < 1f && hold.Radius == 2778f, $"expected the hold 1.5 nm across the threshold's side, got {hold.Ship}");
+        Expect(Vector2.Distance(hold.Heading(new Vector2(-6945f, 0f)), -Vector2.UnitY) < 0.01f, "expected the side nearest downwind to run its way");
+        foreach (var circuit in Circuits)
+        {
+            hold = CarrierOrbit.Hold(Vector2.Zero, circuit.FarEnd, circuit.Left, Math.Max(circuit.Offset, Land.Offset));
+            var corners = circuit.Corners(ApproachPattern.SlotCount);
+            Expect(corners.All(corner => (hold.Ship.X - corner.X) * circuit.Side - hold.Radius >= circuit.Offset * 0.5f - 1f), "expected the hold half an offset outside every leg");
+            var downwind = new Vector2(circuit.Offset * circuit.Side, circuit.Length * 0.5f);
+            var entry = Vector2.Normalize(new Vector2(circuit.Side, 1f));
+            var off = hold.Ship - downwind;
+            Expect(Math.Abs(off.X * entry.Y - off.Y * entry.X) > hold.Radius, "expected the 45 degree entry clear of the hold");
+        }
+
+        hold = CarrierOrbit.Hold(Vector2.Zero, Land.FarEnd, true, Land.Offset);
+        var route = ApproachGuidance.Onto(hold, new Vector2(3000f, -20000f));
+        Expect(route.Kind == JoinKind.Orbit && Math.Abs(Vector2.Distance(route.Join, hold.Ship) - hold.Radius) < 1f, "expected the way in to meet the hold");
+        Expect(Vector2.Dot(Vector2.Normalize(route.Join - new Vector2(3000f, -20000f)), route.Onward) > 0.99f, "expected it to meet the hold going its way");
+        Expect(ApproachGuidance.Onto(hold, hold.Ship).Kind == JoinKind.None, "expected no way in while holding");
+    }
+
+    /// <summary>Flies the way in from a grid of places all round, on every size of circuit, and checks it against the legs.</summary>
+    private static void LedRoundCircuit()
+    {
+        const float step = 200f;
+        foreach (var circuit in Circuits)
+        {
+            for (var slot = 2; slot <= ApproachPattern.SlotCount + 1; slot++)
+            {
+                var waiting = slot > ApproachPattern.SlotCount;
+                var legs = circuit.Corners(Math.Min(slot, ApproachPattern.SlotCount));
+                for (var x = -30250f; x <= 30250f; x += 2750f)
+                {
+                    for (var y = -30250f; y <= 30250f; y += 2750f)
+                    {
+                        var at = new Vector2(x, y);
+                        var from = at;
+                        if (circuit.WayIn(at, slot).Kind == JoinKind.None)
+                        {
+                            continue;
+                        }
+
+                        for (var steps = 0; circuit.WayIn(at, slot) is { Kind: not JoinKind.None } route; steps++)
+                        {
+                            Expect((waiting || route.Kind == JoinKind.Upwind) && steps < 1000, $"expected slot {slot} led in from {from}, lost at {at}");
+                            var to = Vector2.Distance(at, route.Waypoint) > step ? route.Waypoint : route.Join;
+                            var next = Vector2.Distance(at, to) > step ? at + Vector2.Normalize(to - at) * step : to;
+                            Expect(!Crosses(at, next, legs), $"expected slot {slot} from {from} to cross no leg, crossed at {at}");
+                            at = next;
+                        }
+
+                        Expect(waiting ? Vector2.Distance(at, circuit.Hold.Ship) <= circuit.Hold.Radius + TurnPath.RadiusMeters + 1f : at.Y < 0f && Math.Abs(at.X + circuit.Side * circuit.Beside) <= circuit.Offset * 0.25f + 1f, $"expected slot {slot} from {from} lined up with upwind, or at the hold while waiting, got {at}");
+                    }
+                }
+            }
+        }
+
+        foreach (var (at, waypoint, join) in new[]
+            { (new Vector2(2000f, -20000f), new Vector2(463f, -5787.5f), new Vector2(463f, 0f)), (new(-15000f, 1000f), new(-6945f, -5787.5f), new(463f, -5787.5f)),
+              (new(15000f, 1000f), new(2778f, -5787.5f), new(463f, -5787.5f)), (new(-1000f, 15000f), new(-6945f, 15000f), new(-6945f, 15000f)) })
+        {
+            var route = Land.WayIn(at, 3);
+            Expect(Vector2.Distance(route.Waypoint, waypoint) < 1f && Vector2.Distance(route.Join, join) < 1f, $"expected {waypoint} then {join} from {at}, got {route.Waypoint} then {route.Join}");
+        }
+    }
+
+    private static void NoWayInOnUpwind()
+    {
+        foreach (var circuit in Circuits)
+        {
+            for (var slot = 2; slot <= ApproachPattern.SlotCount; slot++)
+            {
+                var corners = circuit.Corners(slot);
+                var lineUp = corners[0] - Vector2.UnitY * (Math.Max(ApproachGuidance.LineUpMeters, circuit.Offset * 1.25f) - 1f);
+                foreach (var wide in new[] { 0f, circuit.Offset * 0.2f })
+                {
+                    var beyond = Vector2.UnitY * wide;
+                    var points = Turned(new[] { lineUp, corners[1] + beyond, corners[2] + beyond, corners[3], corners[4], corners[5] }, circuit.Turn);
+                    for (var i = 1; i < points.Length; i++)
+                    {
+                        for (var t = 0f; t <= 1f; t += 0.02f)
+                        {
+                            var at = Vector2.Lerp(points[i - 1], points[i], t);
+                            Expect(circuit.WayIn(at, slot).Kind == JoinKind.None, $"expected no way in at {at} in slot {slot}");
+                        }
+                    }
+                }
+            }
+        }
+
+        foreach (var x in new[] { -600f, 0f, 600f, 2000f })
+        {
+            Expect(Hover.WayIn(new Vector2(x * Hover.Side, -4000f), 2).Kind == JoinKind.None, $"expected no pilot sent back out beside final, {x} m off it");
+        }
+
+        Expect(Enumerable.Range(1, 5).All(slot => ApproachGuidance.JoinsUpwind(slot, true, false) == slot is 2 or 3 or 4), "expected slots 2 to 4 in the queue led to upwind");
+        Expect(Enumerable.Range(1, 5).All(slot => !ApproachGuidance.JoinsUpwind(slot, false, false) && !ApproachGuidance.JoinsUpwind(slot, true, true)),
+            "expected pilots outside the queue, or on a ship's orbit, to keep their way in");
     }
 
     private static void TicketOnPick()
