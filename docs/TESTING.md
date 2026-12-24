@@ -8,7 +8,7 @@ Automated checks come first, then in-game checks. A screenshot from one flight s
 dotnet run --project tests/NoMapOverhaul.Tests -c Release
 ```
 
-650 tests pass. They cover:
+The tests cover:
 
 - the approach: nothing beyond range, the closer end from either side and over the runway, a base leg flown side-on, the nearest of parallel and crossing runways, a one-way runway giving only its landing end, and a targeted end winning at any range or with no aircraft;
 - the approach line's layout: dashes, marks, and numbers in kilometres, nautical miles, and statute miles, the first mark's unit, the mark cap, and numbers and then marks hiding as the map zooms out;
@@ -102,6 +102,79 @@ Its seven offline cases cover owned, foreign, invalid, and terminal callbacks. I
 
 The suite doesn't start Unity or the game. It doesn't cover drawing, map scale, font borrowing, input handling, 3D label stacking, the perf test switching the mod and map, or game-version compatibility.
 
+## In-game checks for 0.8.0 beta 1
+
+These ran on Nuclear Option 0.35.4 (game build 27635720), except where a row names another game build. Rows marked "two games" or "four games" ran copies of the game on one PC with the loopback build, which shares without Steam. Some teammates in the landing queue were put in locally.
+
+**Build** says which code ran. "Beta" is the code in the beta's DLL. "Earlier" is a build from before the landing queue's pattern changed shape, and the code that row covers hasn't changed since.
+
+### Landing queue
+
+| Check | Build | Result | What showed in game |
+| --- | --- | --- | --- |
+| Joining and leaving, four games | Earlier | PASS | Pilots who joined at once each got their own slot. The order came out right after a pilot left or ejected, a change of runway end, a 24 second drop, sharing turned off and on, a channel change and a block. |
+| Waiting behind a pilot who has the queue off, two games | Earlier | PASS | The waiting pilot didn't take the slot in use after one channel change, or after three in ten seconds, when the other game turned the third one away. After its owner ejected, the slot was taken 20.2 seconds later. |
+| Waiting, four games | Earlier | PASS | The waiting pilot kept their place through a channel change, and moved up when a slot came free. |
+| **Slot** button, two games | Beta | PASS | Each click moved to the next free slot, and both games showed the same order. |
+| Mod turned off and on, two games | Beta | PASS | Turning the mod off gave the slot up. Turning it on joined behind the other pilot. |
+| Slots given late | Beta | PASS | Slots 2 to 4, given on the run in, over the runway, past its far end, well off to each side and in the hold, each led to the start of upwind. On final there were no dashes. |
+| Time to the threshold | Beta | PASS | From 3 nm before the runway end, flown level at 355 kt, slot 1 took 135.6 seconds, slot 2 143.3 and slot 4 162.8. That is 7.7 and 27.2 seconds after slot 1, against 9.9 and 29.6 worked out for that speed. Slot 3, flown at 404 kt, took 127.9, less than slot 1. |
+| Way in through the holding circle | Beta | PASS | A slot 2 pilot coming in from the pattern side followed the dashes across the circle. |
+| Jet's circuit on a carrier | Beta | PASS | The breaks for slots 1 to 4 were 900, 1,800, 2,700 and 3,600 m past the deck's far end. |
+| VTOL circuit on a carrier | Beta | PASS | Final was 1,900 m in every slot, and the breaks were 900, 1,200, 1,500 and 1,900 m past the deck's far end, to the nearest 100 m. |
+| Orbit on a carrier, two games | Beta | PASS | A pilot who went into the orbit gave up their slot. The pilot behind doesn't move up by themselves and has to click **Slot** to take it. |
+| Cockpit guidance | Beta | PASS | In slot 4 it matched the pattern on the map. |
+| Moving up from the hold, two games | Beta | PASS | Both pilots waited, and each took a freed slot about 20 seconds after it came free. |
+| Controller's view, two games | Beta | PASS | A slot 2 pilot in the queue showed with a 4,600 m final and a break 1,800 m past the runway's far end, and with the setting off, 6,400 m and 900 m. A waiting pilot showed as the holding circle. |
+| Order label | Earlier | PASS | With short names, 22 and 40 characters, it stayed clear of the final approach line and its distance numbers on both sides of the runway. On the minimap it did at the three headings that had the runway in view. |
+| 0.7.8 pilot ejecting, two games | Earlier | PASS | The slot went to the waiting pilot about 20 seconds later. |
+| 0.7.8 teammate, two games | Earlier | PASS | With either version hosting, drawings went both ways and the two stayed paired. The 0.8.0 pilot took slot 2 behind the 0.7.8 pilot and kept it when that pilot changed slot or cleared. |
+| 0.7.7 controller, two games | Earlier | PASS | The controller saw the queued pilot's longer final. |
+
+### Display names
+
+| Check | Build | Result | What showed in game |
+| --- | --- | --- | --- |
+| Names both ways, two games | Earlier | PASS | `Baanish \| Reaper 5-1` and a full 40 characters arrived. Changing, clearing and retyping a name worked. Half-typed names and a name with a tag weren't sent. |
+| Falling back to the Steam name, two games | Earlier | PASS | It came back when two players chose the same name or one copied a Steam name, and the chosen names returned when that ended. |
+| Hiding names, two games | Earlier | PASS | The game's chat filter, blocking a player and turning **Show teammate display names** off each hid the name, and undoing it brought the name back. |
+| Sharing turned off and on, two games | Earlier | PASS | The name went within 17 seconds. A name typed while sharing was off was the first one sent when it came back on. |
+| Where names show, two games | Earlier | PASS | A label beside a drawing showed all 40 characters. The Players list showed `Baanish \| Reaper 5-1` whole with the Steam name under it, and shortened a 40 character name. The track block shortened it to stay inside its box. |
+| 0.7.8 teammate, two games | Earlier | PASS | The typed name was in neither of 0.7.8's logs. |
+| 0.7.7 teammate, two games, game build 27560655 | Earlier | PASS | Drawings went both ways, and no name was sent to it. |
+| Opposing player, two games, game build 27560655 | Earlier | PASS | The two never paired, and no name was sent. |
+
+### Fixes and drawing
+
+| Check | Build | Result | What showed in game |
+| --- | --- | --- | --- |
+| Shared route loses a waypoint, two games | Beta | PASS | The route's first waypoint went, 3 points to 2. The teammate's guidance stayed on the same unit, now numbered WP1 instead of WP2. |
+| Place on a shared route, two games | Beta | PASS | After a channel was added, the route left and came back, and the teammate was still heading for WP3 of 3. |
+| Newest shared route erased, two games | Beta | PASS | Guidance went to the other route, which had changed most recently. Two of the teammates were put in locally. |
+| Note on a destroyed aircraft | Beta | PASS | Pressing Enter after the aircraft was destroyed saved no note. |
+| Erasing with **Other channels opacity** at `0` | Beta | PASS | A right-click erased the line in view and left the hidden one. |
+| Track on another channel with **Other channels opacity** at `0` | Beta | PASS | The aircraft showed its automatic ATC track. On 0.7.7 the same check left an empty plate and no track. |
+| Clicks and drags on the map | Beta | PASS | Clicks selected a unit, added a waypoint and placed an arrow, and right-clicks erased a drawing and gave a move order. A 6 km Pen drag drew 6.0 km and a 4 km Circle drag a 4.0 km radius, with the map still. The Waypoint tool's drag panned the map and placed nothing. In another run, a 17.82 km Pen drag and a 13.24 km Circle drag also came out full size, and the same kind of drag with no tool moved the map 392 px. |
+
+### Over Steam, two PCs
+
+One PC hosted a private game and the other joined it, on two Steam accounts. Both ran the beta's own DLL.
+
+| Check | Result | What showed in game |
+| --- | --- | --- |
+| Display names | PASS | Names went both ways. A changed name and a cleared one arrived, and a copied name fell back to the Steam name. The Players list kept the Steam name. |
+| Beside the Client-Side Renamer 0.3.0 beta | PASS | A name set for a player in the Renamer won over the one they shared, and gave way when it was removed. |
+| Without the Renamer | PASS | Chosen names showed in the mod's own places, and the game's labels kept the Steam name. |
+| Landing queue | PASS | The two pilots took slots 1 and 2, also after one left and came back. Joining at the same moment gave them different slots. |
+| Received names on disk | PASS | None of the names received was in the 103 files searched, all written during the session. |
+
+Not checked in game on this build:
+
+- a dropped connection, on one PC or over Steam. On an earlier build, which waited 10 seconds before giving a free slot away, a waiting pilot took slot 1 for about 3 seconds during a 24 second drop and gave it back afterwards. The beta waits 20 seconds;
+- more than two PCs over Steam;
+- the landing queue's cockpit guidance for slots 1 to 3;
+- the holding circle moving with a ship.
+
 ## In-game checks for 0.7.8
 
 The released 0.7.7 and the same code with the 0.7.8 fix ran the same mouse drags on Nuclear Option 0.35.4 (game build 27635720), in single player with the full map open. Neither log had an error from the mod.
@@ -122,7 +195,7 @@ With no unit selected, a right-click during a Pen drag dropped the stroke, and t
 
 On Nuclear Option 0.35.3 (game build 27560655) the fix drew the same full 17.82 km stroke and 13.24 km radius with the map still. Dragging with no tool or with the Waypoint tool still panned, and clicks still selected a unit and placed a waypoint. The log had one warning, that `DynamicMap.isPointerDown` is missing in that game version, which is expected there.
 
-Not checked in game: a drag that starts on a tool button where the menu lies over the map.
+On the released 0.7.8 files, in a 1440 x 1080 window where the menu lies over the map, a 300 px drag that started on a tool button kept the map still and drew nothing. A plain 402 px drag there moved the map 382 px.
 
 ## In-game checks for 0.7.7
 
