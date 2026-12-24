@@ -369,6 +369,7 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, ICircleNames
         }
 
         var across = toUpright * Vector3.right;
+        LabelBox? mapArea = null;
         foreach (var label in _placing)
         {
             if (switchedMap)
@@ -377,21 +378,24 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, ICircleNames
             }
 
             label.TurnUpright(across.x, across.y);
-            if (label.Placement.Anchor.Kind == LabelKind.Cursor)
+            if (label.Placement.Anchor.Kind is LabelKind.Cursor or LabelKind.Track)
             {
-                label.Placement.MapArea = MapArea(map, toUpright);
+                // The minimap has no room for long leaders, so its blocks get no area for them.
+                label.Placement.MapArea = fullMap || label.Placement.Anchor.Kind == LabelKind.Cursor ? mapArea ??= MapArea(map, toUpright) : default;
             }
 
             _placements.Add(label.Placement);
         }
 
         IReadOnlyList<LabelBox>? obstacles = null;
+        var zoomed = false;
         // Labels that only moved with their units keep their slots (obstacles stay null), so they don't jump about as
         // units move; they're laid out again when one changes, the full map comes to rest, or the minimap turns a step.
         if (fullMap && still && (changed || switchedMap || cameToRest || relaid))
         {
             _obstacleFinder.Collect(map, _layer, _inverseScale, screenAreas, _obstacles);
             obstacles = _obstacles;
+            zoomed = scale != _restScale;
             _restPosition = position;
             _restScale = scale;
         }
@@ -402,7 +406,7 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, ICircleNames
             _spacedHeading = toUpright.eulerAngles.z;
         }
 
-        _labelLayout.Place(_placements, obstacles);
+        _labelLayout.Place(_placements, obstacles, zoomed);
         var toMap = Quaternion.Inverse(toUpright);
         var plateAcross = (Vector2)(toMap * Vector3.right);
         var plateUp = (Vector2)(toMap * Vector3.up);

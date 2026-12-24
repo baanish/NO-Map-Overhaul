@@ -24,6 +24,8 @@ public readonly struct LabelBox
     /// <summary>Touching edges don't count, so labels may sit side by side.</summary>
     public bool Overlaps(LabelBox other) => Min.X < other.Max.X && other.Min.X < Max.X && Min.Y < other.Max.Y && other.Min.Y < Max.Y;
 
+    public bool Contains(LabelBox other) => Min.X <= other.Min.X && Min.Y <= other.Min.Y && other.Max.X <= Max.X && other.Max.Y <= Max.Y;
+
     public Vector2 Nearest(Vector2 point) => Vector2.Clamp(point, Min, Max);
 
     /// <summary>Whether the segment passes through the box, clipping it against each pair of sides in turn.</summary>
@@ -71,7 +73,7 @@ public sealed class PlacedLabel
     /// <summary>Higher is newer: the shape's id. For an overlay label, the id of the stored shape the overlay draws again, or 0.</summary>
     public int Order { get; set; }
 
-    /// <summary>The part of the map on show, which a <see cref="LabelKind.Cursor"/> label keeps inside. Other labels ignore it.</summary>
+    /// <summary>The part of the map on show, which a <see cref="LabelKind.Cursor"/> label keeps inside, and a crowded data block. Other labels ignore it.</summary>
     public LabelBox MapArea { get; set; } = new(new Vector2(float.NegativeInfinity), new Vector2(float.PositiveInfinity));
 
     /// <summary>
@@ -138,13 +140,14 @@ public sealed class PlacedLabel
 /// Places map labels clear of each other and of what the game draws: unit icons, airbase names, runway numbers, the grid
 /// labels, and the map tools rail. Labels are placed in priority order and a later label never pushes an earlier one:
 /// notes and waypoint numbers first (the pilot put them there), then labels being drawn right now, then bearings newest
-/// first, then circle radii newest first. Each kind tries its candidate slots in order and takes the first clear one,
+/// first, then circle radii newest first, then tracks' data blocks. Each kind tries its candidate slots in order and takes the first clear one,
 /// keeping the slot it had while that stays clear, so nothing jumps while the map pans; with no clear slot it takes its
 /// first. A bearing tries past its arrowhead, beside the head, then slid back along its shaft, and last the nearest
 /// free slot within <see cref="LeaderReach"/>, joined to the head by a leader. A radius tries its ring at 12, 2, 10, 6,
 /// 4, and 8 o'clock; a waypoint number tries upper right, upper left, lower right, lower left. A note on a unit tries
 /// right, left, above, and below the unit's icon, then the same further out for a bigger icon. A track's data block
-/// tries upper right, upper left, lower right, then lower left of its ring, on a leader, then the same further out.
+/// tries upper right, upper left, lower right, then lower left of its ring, on a leader, then the same further out, and
+/// last the nearest free slot all round it. Data blocks never cover each other while any slot is free of the others.
 /// Other notes never move. A label at the cursor goes above it, or below near the map's top edge, whatever is there.
 /// Unity-free and allocation-free once its lists have grown. Sizes are icon units: about a screen pixel at 1080p, three
 /// quarters of one at 1440p, where the design's sizes are measured.
@@ -172,6 +175,12 @@ public sealed class LabelLayout
     /// <summary>From a tracked aircraft to the near corner of its data block, the first time out: 32 px at 1440p.</summary>
     public const float TrackReach = 24f;
 
+    /// <summary>A crowded data block tries this many leader lengths, each <see cref="TrackReach"/> longer than the last: up to 160 px at 1440p.</summary>
+    private const int TrackRings = 5;
+
+    /// <summary>A data block that has to move keeps this far from the others, so aircraft closing slowly don't have it move again at once.</summary>
+    private const float TrackSpacing = 3f;
+
     private const int SlideSteps = 4;
     private const int LeaderRings = 3;
     private const int LeaderDirections = 16;
@@ -180,6 +189,9 @@ public sealed class LabelLayout
 
     /// <summary>A track's data block's corners of the ring: upper right, upper left, lower right, lower left.</summary>
     private static readonly Vector2[] TrackSides = { new(1f, 1f), new(-1f, 1f), new(1f, -1f), new(-1f, -1f) };
+
+    /// <summary>The first of a data block's slots all round the aircraft, which only a crowded block takes.</summary>
+    private static readonly int FirstFarTrack = 2 * TrackSides.Length;
 
     /// <summary>A note on a unit's sides of the icon: right, left, above, below.</summary>
     private static readonly Vector2[] UnitNoteSides = { Vector2.UnitX, -Vector2.UnitX, Vector2.UnitY, -Vector2.UnitY };
@@ -193,13 +205,17 @@ public sealed class LabelLayout
     /// <summary>The obstacles and placed labels that reach the label being placed, which only they can block.</summary>
     private readonly List<LabelBox> _near = new();
 
+    /// <summary>The data blocks placed so far, and those that have to move.</summary>
+    private readonly List<LabelBox> _blocks = new();
+    private readonly List<PlacedLabel> _crowded = new();
+
     public static int SlotCount(LabelKind kind) => kind switch
     {
         LabelKind.Waypoint => 4,
         LabelKind.Bearing => FirstLeader + LeaderRings * LeaderDirections,
         LabelKind.Radius => RingDegrees.Length,
         LabelKind.UnitNote => 2 * UnitNoteSides.Length,
-        LabelKind.Track => 2 * TrackSides.Length,
+        LabelKind.Track => FirstFarTrack + TrackRings * LeaderDirections,
         LabelKind.Cursor => 2,
         _ => 1,
     };
@@ -246,6 +262,10 @@ public sealed class LabelLayout
                 var clearance = (slot < UnitNoteSides.Length ? 1f : 2f) * MapCanvasMetrics.MarkerRadius + Gap;
                 center = Beside(origin, UnitNoteSides[slot % UnitNoteSides.Length], halfSize, clearance);
                 break;
+            case LabelKind.Track when slot >= FirstFarTrack:
+                var far = slot - FirstFarTrack;
+                center = Around(origin, Vector2.Normalize(TrackSides[0]), far % LeaderDirections, halfSize, TrackReach * (far / LeaderDirections + 1));
+                break;
             case LabelKind.Track:
                 // The block's near corner on the diagonal, as far out again for the second four.
                 var diagonal = TrackSides[slot % TrackSides.Length];
@@ -268,7 +288,8 @@ public sealed class LabelLayout
     /// A label drawn twice, such as the eraser's highlight redrawing a drawing, takes the slot of the first: of the
     /// drawing with its <see cref="PlacedLabel.Order"/> when it names one, so of two identical drawings it takes its own.
     /// </summary>
-    public void Place(List<PlacedLabel> labels, IReadOnlyList<LabelBox>? obstacles)
+    /// <param name="zoomed">The map's scale changed since the last pass, so data blocks on long leaders may come back in.</param>
+    public void Place(List<PlacedLabel> labels, IReadOnlyList<LabelBox>? obstacles, bool zoomed = false)
     {
         _order.Clear();
         foreach (var label in labels)
@@ -290,6 +311,11 @@ public sealed class LabelLayout
 
         foreach (var label in _order)
         {
+            if (obstacles != null && label.Anchor.Kind == LabelKind.Track)
+            {
+                continue;
+            }
+
             var count = SlotCount(label.Anchor.Kind);
             var kept = label.Slot >= 0 && label.Slot < count ? label.Slot : 0;
             label.Take(label.Anchor.Kind == LabelKind.Cursor ? label.CursorSlot() : obstacles == null ? kept : Choose(label, kept, count));
@@ -297,6 +323,11 @@ public sealed class LabelLayout
             {
                 _grid.Add(label.Box);
             }
+        }
+
+        if (obstacles != null)
+        {
+            PlaceTracks(zoomed);
         }
 
         foreach (var label in labels)
@@ -350,9 +381,14 @@ public sealed class LabelLayout
 
         var leader = slot - FirstLeader;
         var reach = LeaderReach * (leader / LeaderDirections + 1) / LeaderRings;
-        var turn = leader % LeaderDirections;
-        var steps = (turn + 1) / 2 * (turn % 2 == 1 ? 1 : -1); // 0, +1, -1, +2, -2 ... around from past the head
-        return Beside(head, Rotate(along, steps * 2f * MathF.PI / LeaderDirections), halfSize, reach);
+        return Around(head, along, leader % LeaderDirections, halfSize, reach);
+    }
+
+    /// <summary>One of the <see cref="LeaderDirections"/> boxes round a point, turning away from <paramref name="first"/> to either side.</summary>
+    private static Vector2 Around(Vector2 point, Vector2 first, int turn, Vector2 halfSize, float reach)
+    {
+        var steps = (turn + 1) / 2 * (turn % 2 == 1 ? 1 : -1); // 0, +1, -1, +2, -2 ...
+        return Beside(point, Rotate(first, steps * 2f * MathF.PI / LeaderDirections), halfSize, reach);
     }
 
     /// <summary>A box whose nearest side is <paramref name="gap"/> from the point in <paramref name="direction"/>.</summary>
@@ -414,6 +450,77 @@ public sealed class LabelLayout
     }
 
     /// <summary>
+    /// Every data block whose slot is still clear keeps it before any other block looks for one, so a block that has to
+    /// move never pushes one that doesn't.
+    /// </summary>
+    private void PlaceTracks(bool zoomed)
+    {
+        _blocks.Clear();
+        _crowded.Clear();
+        foreach (var label in _order)
+        {
+            if (label.Anchor.Kind != LabelKind.Track)
+            {
+                continue;
+            }
+
+            if (label.Slot >= SlotCount(LabelKind.Track) || (zoomed && label.Slot >= FirstFarTrack))
+            {
+                label.Slot = -1;
+            }
+
+            if (label.Slot >= 0 && IsClear(label, label.Slot, near: false) && !OverlapsAny(SlotBox(label, label.Slot), _blocks))
+            {
+                label.Take(label.Slot);
+                _blocks.Add(label.Box);
+            }
+            else
+            {
+                _crowded.Add(label);
+            }
+        }
+
+        foreach (var label in _crowded)
+        {
+            label.Take(ChooseTrack(label));
+            _blocks.Add(label.Box);
+        }
+    }
+
+    /// <summary>
+    /// The first slot clear of everything. Failing that, one clear of the other data blocks, since an icon hides less of
+    /// a block than another block's text does: the slot it had, else the first. Failing that too, it stays where it is.
+    /// The slots all round the aircraft count only inside the map, so a crowd can't push a block off it.
+    /// </summary>
+    private int ChooseTrack(PlacedLabel label)
+    {
+        GatherNear(label);
+        var overIcon = -1;
+        for (var slot = 0; slot < SlotCount(LabelKind.Track); slot++)
+        {
+            var box = SlotBox(label, slot);
+            if ((slot >= FirstFarTrack && !label.MapArea.Contains(box)) || OverlapsAny(box.Grown(TrackSpacing), _blocks))
+            {
+                continue;
+            }
+
+            if (!OverlapsAny(box, _near))
+            {
+                return slot;
+            }
+
+            overIcon = overIcon < 0 ? slot : overIcon;
+        }
+
+        if (label.Slot >= 0 && !OverlapsAny(SlotBox(label, label.Slot), _blocks))
+        {
+            return label.Slot;
+        }
+
+        return overIcon >= 0 ? overIcon : Math.Max(label.Slot, 0);
+    }
+
+    /// <summary>
     /// Clear of every obstacle, every label placed so far, and, for a bearing, its own shaft. With <paramref name="near"/>
     /// it checks only the boxes <see cref="GatherNear"/> gathered for this label.
     /// </summary>
@@ -443,14 +550,16 @@ public sealed class LabelLayout
     }
 
     /// <summary>
-    /// Fills <see cref="_near"/> with the obstacles and placed labels that overlap the ground a bearing's slots cover.
+    /// Fills <see cref="_near"/> with the obstacles and placed labels that overlap the ground a bearing's or a data block's slots cover.
     /// A leader slot only fits with its box's nearest point within <see cref="LeaderReach"/> of the head, so the leader
     /// slots together cover no more than that reach plus the box's size around the head, and a unit more for rounding.
     /// </summary>
     private void GatherNear(PlacedLabel label)
     {
-        var reach = LabelBox.Around(label.Anchor.Point, new Vector2(LeaderReach + 1f) + 2f * label.HalfSize);
-        for (var slot = 0; slot < FirstLeader; slot++)
+        var track = label.Anchor.Kind == LabelKind.Track;
+        var reach = LabelBox.Around(label.Anchor.Point,
+            new Vector2(track ? TrackRings * TrackReach + label.HalfSize.X + label.HalfSize.Y : LeaderReach + 1f) + 2f * label.HalfSize);
+        for (var slot = 0; slot < (track ? 0 : FirstLeader); slot++)
         {
             var box = SlotBox(label, slot);
             reach = new LabelBox(Vector2.Min(reach.Min, box.Min), Vector2.Max(reach.Max, box.Max));
@@ -659,6 +768,7 @@ public sealed class LabelLayout
         private static int Tier(PlacedLabel label) => label.Anchor.Kind switch
         {
             LabelKind.Note or LabelKind.UnitNote or LabelKind.Waypoint => 0,
+            LabelKind.Track => 4,
             _ when label.Overlay => 1,
             LabelKind.Bearing => 2,
             _ => 3,
