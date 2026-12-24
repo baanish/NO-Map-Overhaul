@@ -34,6 +34,7 @@ internal sealed class LoopbackDrawingTransport : IDrawingTransport
     private readonly byte[][] _slots = new byte[DrawingReceiveBudget.MaxMessagesPerTick][];
     private readonly GCHandle[] _pins = new GCHandle[DrawingReceiveBudget.MaxMessagesPerTick];
     private readonly Dictionary<(ulong Sender, uint Message), byte[]?[]> _partial = new();
+    private readonly Dictionary<uint, PlayerName> _names = new();
     private Socket? _socket;
     private ulong _localId;
     private uint _nextMessage;
@@ -66,6 +67,21 @@ internal sealed class LoopbackDrawingTransport : IDrawingTransport
     }
 
     public ulong IdOf(Player player) => player.NetId == 0 ? 0 : IdBase | player.NetId;
+
+    /// <summary>Test players have no accounts, so the game calls them all "Player". They go by their network ID here.</summary>
+    public PlayerName? GameNameOf(Player player)
+    {
+        if (!_names.TryGetValue(player.NetId, out var name))
+        {
+            var text = AccountNameOf(player)!;
+            name = new PlayerName(text, text);
+            _names.Add(player.NetId, name);
+        }
+
+        return name;
+    }
+
+    public string? AccountNameOf(Player player) => "Pilot " + player.NetId;
 
     private static int PortOf(ulong id) => BasePort + (int)((id & 0xFFFF_FFFFUL) % Ports);
 

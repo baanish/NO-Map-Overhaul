@@ -46,6 +46,7 @@ internal sealed class DrawingPeerState
     /// <summary>This teammate's traffic since the performance log last took it; kept across restarts, since the teammate stays.</summary>
     public DrawingTraffic LogTraffic = default;
     public Guid LastHelloSession;
+    public readonly FilteredName ShownName = new();
     public double HelloWindow;
     public int HelloSessionChanges;
 
@@ -58,6 +59,26 @@ internal sealed class DrawingPeerState
     public const int FloodBytes = 256 * 1024;
 
     public bool CanTransmit(double now) => now >= _retryAt;
+
+    /// <summary>A display name through the game's chat filter, run again only when the name or the player's filter setting changes.</summary>
+    internal sealed class FilteredName
+    {
+        private string? _name;
+        private bool _filtered;
+        private string _shown = string.Empty;
+
+        public string Of(string name, bool filtered, Func<string, string> filter)
+        {
+            if (_name != name || _filtered != filtered)
+            {
+                _name = name;
+                _filtered = filtered;
+                _shown = filter(name);
+            }
+
+            return _shown;
+        }
+    }
 
     internal struct TeammateCandidate
     {

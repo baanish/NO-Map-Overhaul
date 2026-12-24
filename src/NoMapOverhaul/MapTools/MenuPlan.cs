@@ -108,8 +108,9 @@ internal sealed class BandPlan
 /// <summary>One player on the PLAYERS roster: the name, the line under it, and the Block or Unblock button.</summary>
 internal readonly struct RosterLine
 {
-    public RosterLine(PlanLine name, PlanLine detail, PixelBox button, bool blocked)
+    public RosterLine(PlanLine name, PlanLine detail, PixelBox button, bool blocked, PlanLine? steamName)
     {
+        SteamName = steamName;
         Name = name;
         Detail = detail;
         Button = button;
@@ -119,6 +120,9 @@ internal readonly struct RosterLine
     public PlanLine Name { get; }
 
     public PlanLine Detail { get; }
+
+    /// <summary>Their Steam name on a third line, while the first shows a name they chose, as wide as the column; else null.</summary>
+    public PlanLine? SteamName { get; }
 
     public PixelBox Button { get; }
 
@@ -250,6 +254,9 @@ internal static class MenuPlan
 
     /// <summary>A PLAYERS roster row: the name over the line about their channels.</summary>
     public const float RosterRowHeight = 32f;
+
+    /// <summary>What the Steam name's line adds to the row of a player with a chosen name.</summary>
+    public const float SteamNameHeight = 13f;
 
     /// <summary>The Block and Unblock button, wide enough for Unblock; the name and its line stop short of it.</summary>
     public const float RosterButtonWidth = 56f;
@@ -472,7 +479,8 @@ internal static class MenuPlan
         var pagerY = 0f;
         if (roster != null)
         {
-            var pages = PlayerRoster.Pages(roster.Count);
+            var perPage = PlayerRoster.RowsPerPage(roster);
+            var pages = PlayerRoster.Pages(roster.Count, perPage);
             if (pages > 1)
             {
                 pageText = (rosterPage + 1) + "/" + pages;
@@ -492,14 +500,16 @@ internal static class MenuPlan
                 y += 15f;
             }
 
-            for (var i = rosterPage * PlayerRoster.PageSize; i < Math.Min(roster.Count, (rosterPage + 1) * PlayerRoster.PageSize); i++)
+            for (var i = rosterPage * perPage; i < Math.Min(roster.Count, (rosterPage + 1) * perPage); i++)
             {
                 var row = roster[i];
                 var width = InnerWidth - RosterButtonWidth - 6f;
-                rosterLines.Add(new RosterLine(new PlanLine(OneLine(row.Name, NameSize, width, measure), IL, y + 1f, NameSize, false),
+                var chosen = row.SteamName != null; // up to 40 characters, so the button sits below it
+                rosterLines.Add(new RosterLine(new PlanLine(OneLine(row.Name, NameSize, chosen ? InnerWidth : width, measure), IL, y + 1f, NameSize, false),
                     new PlanLine(OneLine(row.Detail, LabelSize, width, measure), IL, y + 17f, LabelSize, true),
-                    new PixelBox(IR - RosterButtonWidth, y + 5f, RosterButtonWidth, 20f), row.Blocked));
-                y += RosterRowHeight;
+                    new PixelBox(IR - RosterButtonWidth, y + (chosen ? 19f : 5f), RosterButtonWidth, 20f), row.Blocked,
+                    chosen ? new PlanLine(OneLine("Steam: " + row.SteamName, LabelSize, width, measure), IL, y + 29f, LabelSize, false) : null));
+                y += RosterRowHeight + (row.SteamName == null ? 0f : SteamNameHeight);
             }
 
             y += 6f;

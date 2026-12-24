@@ -116,6 +116,8 @@ internal sealed class ModSettings
         MapToolRunwayShown = BindToolShown("ShowRunway", "Runway");
         MapToolRacetrackShown = BindToolShown("ShowRacetrack", "Racetrack");
 
+        MyDisplayName = Bind(SettingSections.MapToolsSharing, "MyDisplayName", string.Empty, "My display name", "The name you go by, such as Baanish | Reaper 5-1. A name typed here is sent to your teammates who have this mod whenever sharing is on, whatever channels you share, and they see it instead of your Steam name. Clear it to take it back. Up to 40 characters: letters A to Z, digits, spaces and | - _ . ' / # ( ) [ ]. A name with anything else isn't sent.");
+        ShowDisplayNames = Bind(SettingSections.MapToolsSharing, "ShowDisplayNames", true, "Show teammate display names", "While you share drawings, show the names teammates chose instead of their Steam names: beside their drawings, in track blocks and under Players in the Tools menu, which keeps the Steam name too. The Client-Side Renamer shows them on the game's own labels. When a name matches another player's, the Steam name shows.");
         MapSharingEnabled = Bind(SettingSections.MapToolsSharing, "Enabled", false, "Share drawings", "Managed by Channels in the full map's Tools menu. Off stops sending and receiving drawings.", display: new ConfigurationManagerAttributes { Browsable = false });
         MapBroadcastChannels = Bind(SettingSections.MapToolsSharing, "BroadcastChannels", string.Empty, "Broadcast channels", "Managed by Channels in the full map's Tools menu. Channels where you send, receive and collaborate, up to 10. Empty keeps your drawings local. Channel keys choose the channel for new drawings, defaulting to Shift+1 to Shift+9 and Shift+0. Change them in the game's controls menu, under Map Overhaul.", display: new ConfigurationManagerAttributes { Browsable = false });
         MapBlockedPlayers = Bind(SettingSections.MapToolsSharing, "BlockedPlayers", string.Empty, "Blocked players", "Managed by Block and Unblock under Players in the full map's Tools menu. Comma-separated Steam IDs of players whose shared drawings, tracks, runway picks and emergencies you don't see. They aren't told.", display: new ConfigurationManagerAttributes { Browsable = false });
@@ -265,6 +267,8 @@ internal sealed class ModSettings
     public ConfigEntry<EstimatePrecision> EstimatePrecision { get; }
 
     public ConfigEntry<bool> ShowMapTools { get; }
+    public ConfigEntry<string> MyDisplayName { get; }
+    public ConfigEntry<bool> ShowDisplayNames { get; }
     public ConfigEntry<bool> MapSharingEnabled { get; }
     public ConfigEntry<string> MapBroadcastChannels { get; }
     public ConfigEntry<string> MapReceiveChannels { get; }

@@ -64,6 +64,15 @@ internal sealed class SteamDrawingTransport : IDrawingTransport
     public ulong IdOf(Player player) =>
         player.SteamID != 0 && player.CSteamID.BIndividualAccount() ? player.SteamID : 0;
 
+    /// <summary>Read from the game's name cache rather than <c>Player.GetPlayerName</c>, which logs the Steam ID and name whenever it resolves one.</summary>
+    public PlayerName? GameNameOf(Player player) => UnitRegistry.cachedPlayerNames.TryGetValue(player.CSteamID, out var name) ? name : null;
+
+    public string? AccountNameOf(Player player)
+    {
+        var name = SteamFriends.GetFriendPersonaName(player.CSteamID);
+        return string.IsNullOrEmpty(name) || name == "[unknown]" ? null : name;
+    }
+
     /// <summary>
     /// Has Steam fetch its relay network setup for the player's own networking. The game sets it up only for its
     /// game-server connection and its lobbies, so without this the first teammate's session fetches it mid-flight, with

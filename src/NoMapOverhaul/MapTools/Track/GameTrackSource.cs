@@ -6,6 +6,7 @@ using BepInEx.Bootstrap;
 using BepInEx.Logging;
 using NoMapOverhaul.MapTools.Runway;
 using NoMapOverhaul.Runways;
+using NuclearOption.Networking;
 using FlatVector = System.Numerics.Vector2;
 using WorldVector = System.Numerics.Vector3;
 
@@ -30,6 +31,7 @@ internal sealed class GameTrackSource : ITrackSource
     private readonly ModSettings _settings;
     private readonly ApproachRunways _runways;
     private readonly IReadOnlyDictionary<uint, Emergency> _emergencies;
+    private readonly Func<Player, string?> _chosenNameOf;
     private (Airbase.Runway? Runway, bool Reverse, bool Painted) _runwayKey;
     private string _runwayName = string.Empty;
     private readonly FlatVector[] _corners = new FlatVector[ApproachPattern.CornerCount];
@@ -46,11 +48,13 @@ internal sealed class GameTrackSource : ITrackSource
     private DateTime _aliasWritten;
     private float _aliasCheckedAt = float.NegativeInfinity;
 
-    public GameTrackSource(ModSettings settings, ApproachRunways runways, IReadOnlyDictionary<uint, Emergency> emergencies)
+    public GameTrackSource(ModSettings settings, ApproachRunways runways, IReadOnlyDictionary<uint, Emergency> emergencies,
+        Func<Player, string?> chosenNameOf)
     {
         _settings = settings;
         _runways = runways;
         _emergencies = emergencies;
+        _chosenNameOf = chosenNameOf;
     }
 
     public float Time => UnityEngine.Time.time;
@@ -77,7 +81,8 @@ internal sealed class GameTrackSource : ITrackSource
         string? callsign = null;
         if (aircraft.pilots.Length > 0 && aircraft.pilots[0] != null && aircraft.Player != null)
         {
-            (_, name, callsign) = Pilot(aircraft.Player.SteamID, aircraft.Player.GetPlayerName().SanitizedName);
+            var chosen = _chosenNameOf(aircraft.Player);
+            (_, name, callsign) = Pilot(aircraft.Player.SteamID, chosen ?? aircraft.Player.GetPlayerName().SanitizedName, chosen != null);
         }
 
         var global = aircraft.GlobalPosition();
@@ -218,9 +223,10 @@ internal sealed class GameTrackSource : ITrackSource
 
     /// <summary>
     /// A player's name and callsign: the callsign in their name, else the one their row in the alias list gives. A
-    /// callsign read from their name is offered to the list once.
+    /// callsign read from their name is offered to the list once. A name the player chose for themselves takes nothing from
+    /// the list and never goes into it, since the list is a file.
     /// </summary>
-    private (string Raw, string Name, string? Callsign) Pilot(ulong steamId, string raw)
+    private (string Raw, string Name, string? Callsign) Pilot(ulong steamId, string raw, bool chosen)
     {
         if (_pilots.TryGetValue(steamId, out var known) && ReferenceEquals(known.Raw, raw))
         {
@@ -228,7 +234,7 @@ internal sealed class GameTrackSource : ITrackSource
         }
 
         TrackBlock.SplitPlayerName(raw, out var name, out var callsign);
-        var aliases = Aliases();
+        var aliases = chosen ? null : Aliases();
         if (callsign == null && aliases != null && aliases.TryFind(steamId, raw, out var display))
         {
             TrackBlock.SplitPlayerName(display, out _, out callsign);
@@ -238,7 +244,9 @@ internal sealed class GameTrackSource : ITrackSource
             Offer(steamId, raw);
         }
 
-        return _pilots[steamId] = (raw, name, callsign);
+        return _pilots[steamId] = chosen
+            ? (raw, TrackBlock.Shorten(name), callsign == null ? null : TrackBlock.Shorten(callsign))
+            : (raw, name, callsign);
     }
 
     /// <summary>The alias list, reloaded when its file changes. Null while the file is missing or unreadable.</summary>
