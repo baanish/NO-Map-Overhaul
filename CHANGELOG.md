@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.8.0 beta 1
+
+### Added
+
+- **Landing queue** gives teammates landing on the same runway end a place each instead of all starting on Slot 1. Each later place turns off upwind 900 m further on and flies a longer final: 2.5, 3.5, 4.4 and 5.4 nm. The steps are shorter on a carrier's circuit for VTOL aircraft. The order shows beside the runway end, and a fifth pilot waits on a longer pattern. It's off by default, under **Map / Approach Pattern**, and needs **Sharing** on.
+- **My display name**, under **Map Tools / Sharing**, is a name teammates see instead of your Steam name beside your drawings, in track blocks, in the landing order and under **Players**, which keeps the Steam name too. It starts empty, and a name you type is sent while sharing is on. **Show teammate display names** turns off the names others send.
+- Other mods can show the same names. The Client-Side Renamer 0.3.0 beta puts them on the game's own labels.
+
+### Fixed
+
+- When a teammate's route loses a waypoint because its unit was destroyed, you keep heading for the same waypoint instead of skipping one.
+- Changing channels, or a dropped connection, no longer sends you back to waypoint 1 of a teammate's route.
+- When a teammate erases the route you're flying, you go to the shared route changed most recently instead of an older one.
+- A note you're still typing on a unit is no longer saved if the unit is destroyed first.
+- With **Other channels opacity** at `0`, a right click, the Eraser and Recolour no longer pick a drawing you can't see.
+- With **Other channels opacity** at `0`, an aircraft you track on another channel shows its automatic ATC track instead of an empty plate.
+- On Nuclear Option 0.35.4, dragging with Pen or Circle no longer drags the map along.
+
 ## 0.7.7 - 2026-12-22
 
 ### Added
