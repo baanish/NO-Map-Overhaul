@@ -36,10 +36,11 @@ public sealed class LandingQueue
     }
 
     /// <summary>
-    /// How long a slot has to look free before a waiting pilot takes it, in tickets (10 s). Picks go missing for a few
-    /// seconds when sharing restarts or a connection drops, and a pilot outside the queue would never give way after it.
+    /// How long a slot has to look free before a waiting pilot takes it, in tickets (20 s). Picks go missing when
+    /// sharing restarts: for a few seconds, or for the 15 s until the teammate's game times out after a third restart in
+    /// 30 s. A pilot outside the queue would never give way after it.
     /// </summary>
-    public const int FreeTickets = 100;
+    public const int FreeTickets = 200;
 
     private (uint Aircraft, string Airbase, int Runway, bool Reverse) _line;
 
