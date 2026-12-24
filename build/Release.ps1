@@ -1,6 +1,8 @@
 [CmdletBinding()]
 param(
     [string]$GameDir,
+    # Package a beta: 1 names the files v<version>-beta-1 and writes no catalog listing.
+    [ValidateRange(1, 99)][int]$Beta,
     # Package a dirty working tree for a local check. The output is labelled as not releasable.
     [switch]$AllowDirty
 )
@@ -31,6 +33,7 @@ $version = [string]$projectXml.SelectSingleNode('/Project/PropertyGroup/Version'
 if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Invalid project version '$version'." }
 $gameVersion = [string]$projectXml.SelectSingleNode('/Project/PropertyGroup/GameVersion').InnerText
 if ($gameVersion -notmatch '^\d+\.\d+(\.\d+)?$') { throw "Invalid project game version '$gameVersion'." }
+$release = if ($Beta) { "$version-beta-$Beta" } else { $version }
 
 $pluginVersion = [regex]::Match([IO.File]::ReadAllText($pluginSource), 'const\s+string\s+PluginVersion\s*=\s*"(?<version>[^"]+)"')
 if (-not $pluginVersion.Success) { throw 'Plugin.PluginVersion was not found.' }
@@ -40,8 +43,8 @@ if ($pluginVersion.Groups['version'].Value -ne $version) {
 if (-not (Select-String -LiteralPath (Join-Path $root 'CHANGELOG.md') -Pattern "^## $([regex]::Escape($version))\b" -Quiet)) {
     throw "CHANGELOG.md has no entry for $version."
 }
-if (-not (Test-Path -LiteralPath (Join-Path $root "docs\release-notes\v$version.md"))) {
-    throw "docs/release-notes/v$version.md is missing."
+if (-not (Test-Path -LiteralPath (Join-Path $root "docs\release-notes\v$release.md"))) {
+    throw "docs/release-notes/v$release.md is missing."
 }
 
 $game = & (Join-Path $PSScriptRoot 'Find-NuclearOption.ps1') -GameDir $GameDir
@@ -78,7 +81,7 @@ function Copy-PackageFiles([string]$Destination, [string]$PluginDll) {
     Copy-Item -LiteralPath (Join-Path (Split-Path $PluginDll) 'nomapoverhaul-shaders.bundle') -Destination $Destination
     $readme = [IO.File]::ReadAllText((Join-Path $root 'packaging\README.txt'))
     if ($readme -notlike '*@VERSION@*') { throw 'packaging/README.txt does not contain its @VERSION@ token.' }
-    [IO.File]::WriteAllText((Join-Path $Destination 'README.txt'), $readme.Replace('@VERSION@', $version).Replace('@GAME_VERSION@', $gameVersion), [Text.UTF8Encoding]::new($false))
+    [IO.File]::WriteAllText((Join-Path $Destination 'README.txt'), $readme.Replace('@VERSION@', $release).Replace('@GAME_VERSION@', $gameVersion), [Text.UTF8Encoding]::new($false))
     Copy-Item -LiteralPath (Join-Path $root 'LICENSE') -Destination (Join-Path $Destination 'LICENSE.txt')
     Copy-Item -LiteralPath (Join-Path $root 'THIRD_PARTY_NOTICES.md') -Destination (Join-Path $Destination 'THIRD_PARTY_NOTICES.txt')
 }
@@ -172,8 +175,8 @@ $localMod = [ordered]@{
 }
 [IO.File]::WriteAllText((Join-Path $pluginFolder 'meta.json'), ($localMod | ConvertTo-Json -Depth 4), [Text.UTF8Encoding]::new($false))
 
-$nommZip = Join-Path $artifacts "NoMapOverhaul-v$version-nomm.zip"
-$pluginZip = Join-Path $artifacts "NoMapOverhaul-v$version-plugin-only.zip"
+$nommZip = Join-Path $artifacts "NoMapOverhaul-v$release-nomm.zip"
+$pluginZip = Join-Path $artifacts "NoMapOverhaul-v$release-plugin-only.zip"
 New-DeterministicZip $nommStage $nommZip
 New-DeterministicZip $pluginStage $pluginZip
 Remove-Item -LiteralPath $staging -Recurse -Force
@@ -190,12 +193,14 @@ Assert-Package $pluginZip @(
 $checksums = @($nommZip, $pluginZip | ForEach-Object { "$((Get-FileHash -LiteralPath $_ -Algorithm SHA256).Hash.ToLowerInvariant())  $(Split-Path -Leaf $_)" })
 [IO.File]::WriteAllLines((Join-Path $artifacts 'SHA256SUMS.txt'), [string[]]$checksums, [Text.Encoding]::ASCII)
 
-# The catalog listing for NOMNOM, filled in with this build's version and NOMM archive hash.
-$nommHash = (Get-FileHash -LiteralPath $nommZip -Algorithm SHA256).Hash.ToLowerInvariant()
-$manifest = [IO.File]::ReadAllText((Join-Path $root 'packaging\NOMNOM-MANIFEST.template.json')).Replace('@VERSION@', $version).Replace('@GAME_VERSION@', $gameVersion).Replace('@SHA256@', $nommHash)
-[IO.File]::WriteAllText((Join-Path $artifacts 'NoMapOverhaul.nomnom.json'), $manifest, [Text.UTF8Encoding]::new($false))
-if (@(($manifest | ConvertFrom-Json).artifacts | Where-Object gameVersion -ne $gameVersion).Count) { throw "NoMapOverhaul.nomnom.json does not list game version $gameVersion." }
+# The catalog listing for NOMNOM, filled in with this build's version and NOMM archive hash. The catalog lists no betas.
+if (-not $Beta) {
+    $nommHash = (Get-FileHash -LiteralPath $nommZip -Algorithm SHA256).Hash.ToLowerInvariant()
+    $manifest = [IO.File]::ReadAllText((Join-Path $root 'packaging\NOMNOM-MANIFEST.template.json')).Replace('@VERSION@', $version).Replace('@GAME_VERSION@', $gameVersion).Replace('@SHA256@', $nommHash)
+    [IO.File]::WriteAllText((Join-Path $artifacts 'NoMapOverhaul.nomnom.json'), $manifest, [Text.UTF8Encoding]::new($false))
+    if (@(($manifest | ConvertFrom-Json).artifacts | Where-Object gameVersion -ne $gameVersion).Count) { throw "NoMapOverhaul.nomnom.json does not list game version $gameVersion." }
+}
 
 $state = if ($gitStatus.Count -eq 0) { "from commit $((& git -C $root -c "safe.directory=$safeRoot" rev-parse --short HEAD).Trim())" } else { 'from a DIRTY tree (not releasable)' }
-Write-Host "v$version $state passed tests, build, and package validation."
+Write-Host "v$release $state passed tests, build, and package validation."
 Get-Content -LiteralPath (Join-Path $artifacts 'SHA256SUMS.txt')

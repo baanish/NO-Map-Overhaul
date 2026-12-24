@@ -28,6 +28,8 @@ artifacts/
   NoMapOverhaul.nomnom.json
 ```
 
+For a beta, add `-Beta 1`. The files are then named `v<version>-beta-1`, the release notes are `docs/release-notes/v<version>-beta-1.md`, and no `NoMapOverhaul.nomnom.json` is written. The DLL and `meta.json` still read `<version>`.
+
 To check packaging before committing, add `-AllowDirty`. The output then says it came from a dirty tree and must not be published.
 
 The NOMM archive is flat:
@@ -62,6 +64,8 @@ Tag the release commit `v<version>` only after the script passes. Push the commi
 1. `NoMapOverhaul-v<version>-nomm.zip`
 2. `NoMapOverhaul-v<version>-plugin-only.zip`
 3. `SHA256SUMS.txt`
+
+Tag a beta `v<version>-beta-1`, never with `-pre`, which NOMNOM's updater reads as a full release and imports. Publish it as a prerelease that isn't marked Latest, and don't open a catalog pull request.
 
 The NOMM archive must be first. The NOMNOM catalog treats the first asset as the package.
 
