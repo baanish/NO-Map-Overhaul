@@ -8,8 +8,10 @@ namespace NoMapOverhaul.MapTools.Track;
 /// The game side of <see cref="EmergencyRules"/>, for the local player's own aircraft only: its fuel from
 /// <c>Aircraft.GetFuelLevel</c>, its share of parts gone from <c>PartDamageTracker.GetDetachedRatio</c>, and its
 /// engines' damage and failure from the events the cockpit's engine light listens to, on the engines whose thrust and
-/// power the aircraft sums (<c>Aircraft.engineStates</c>). The game never repairs an engine in flight, so each engine's
-/// state is kept for as long as the player flies that aircraft.
+/// power the aircraft sums (<c>Aircraft.engineStates</c>). That list also holds propellers (<c>ConstantSpeedProp</c>),
+/// which only take power (<see cref="IPowerOutput"/>) and stay working when the turbine driving them fails, so they don't
+/// count as engines. The game never repairs an engine in flight, so each engine's state is kept for as long as the player
+/// flies that aircraft.
 /// </summary>
 internal sealed class OwnAircraftEmergency
 {
@@ -88,7 +90,7 @@ internal sealed class OwnAircraftEmergency
 
         foreach (var engine in aircraft.engineStates)
         {
-            if (engine == null || _watched.Exists(watched => ReferenceEquals(watched.Engine, engine)))
+            if (engine is null or IPowerOutput || _watched.Exists(watched => ReferenceEquals(watched.Engine, engine)))
             {
                 continue;
             }
