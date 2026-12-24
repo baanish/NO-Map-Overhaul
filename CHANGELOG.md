@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.8 - 2026-12-24
+
+Fix for Nuclear Option 0.35.4.
+
+### Fixed
+
+- Drawing with **Pen** or **Circle** no longer drags the full map along with the cursor. The game changed how it pans the map in 0.35.4, so strokes and circles came out far too small. Dragging on the tools menu keeps the map still too.
+
 ## 0.7.7 - 2026-12-22
 
 ### Added
