@@ -171,12 +171,15 @@ internal sealed class ApproachLineGraphic
         {
             if (_landingOrder == null)
             {
-                _landingOrder = new OutlinedText("LandingOrder", _layer, new Vector2(0.5f, 0.5f), TextAlignmentOptions.Left);
+                _landingOrder = new OutlinedText("LandingOrder", _layer, new Vector2(0f, 0.5f), TextAlignmentOptions.Left);
                 _landingOrder.Rect.rotation = Quaternion.identity;
             }
 
             TransformWrites.SetLocalScale(_landingOrder.Rect, Vector3.one * inverseScale);
             _landingOrder.Set(landingOrder, DynamicMap.mapMaximized ? settings.AirbaseNameSize.Value : settings.RunwayLabelSize.Value, color, settings.OutlineColor.Value, hudStyle, settings.TextOutlineWidth.Value);
+
+            // The text starts at the left edge of its box, which never changes size, so half its own width centers it.
+            _landingOrder.Align(new Vector2(0f, 0.5f), TextAlignmentOptions.Left, new Vector2(_landingOrder.PreferredSize.x * -0.5f, 0f));
             var away = patternLeft == false ? -right : right;
             TransformWrites.SetLocalPosition(_landingOrder.Rect, threshold +
                 outward * ((OrderOut + Across(_landingOrder, outward) * 0.5f) * inverseScale) +
