@@ -131,6 +131,11 @@ public sealed class Plugin : BaseUnityPlugin
             Logger.LogWarning("CombatHUD.targetInfo is missing in this game version: no target ETA.");
         }
 
+        if (!MapToolInput.MapPressFound)
+        {
+            Logger.LogWarning("DynamicMap.isPointerDown is missing in this game version: from Nuclear Option 0.35.4 on, drawing with Pen or Circle also drags the map. Older versions don't need it.");
+        }
+
         AutopilotRightClickPatch.Apply(_mapTools, Logger);
         UnitKillPatch.Apply(_mapTools, Logger);
         RunwayServicePatch.Apply(_approaches, Logger);

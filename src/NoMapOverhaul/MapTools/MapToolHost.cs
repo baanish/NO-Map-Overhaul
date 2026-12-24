@@ -468,6 +468,7 @@ internal sealed class MapToolHost
             circle.ObserveModifiers();
         }
         _input.Update(map, _menu.Catcher, activeTool, MenuPanelOpen, _editingChannels);
+        _input.HoldMap(map, _menu.Hovered);
         // Without teammates' drawings there's nothing to name, so skip cursor projection and hit testing altogether.
         MapShape? hoveredAuthorShape = null;
         if (_erasableReceived.Count > 0)
