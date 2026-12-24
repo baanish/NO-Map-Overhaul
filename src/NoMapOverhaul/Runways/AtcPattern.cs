@@ -26,7 +26,7 @@ internal readonly struct AtcPattern
     public int Slot { get; }
     public Color Color { get; }
 
-    /// <summary>The pilot's slot is from the landing queue, so it moves their break too (<see cref="ApproachPattern.LaterBreak"/>).</summary>
+    /// <summary>The pilot's slot is from the landing queue, so it moves their break and not their base turn (<see cref="ApproachPattern.LaterBreak"/>).</summary>
     public bool Queued { get; }
 
     /// <summary>The landing queue at this end, or null; see <see cref="Runways.LandingOrder"/>.</summary>

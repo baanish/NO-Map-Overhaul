@@ -155,7 +155,8 @@ internal static class PatternSlopePatch
         var aircraft = _aircraft;
         if (aircraft == null || aircraft.disabled || aircraft.radarAlt < 1f || CameraStateManager.cameraMode != CameraMode.cockpit ||
             SceneSingleton<CameraStateManager>.i is not { } view || view.followingUnit != aircraft || view.mainCamera == null ||
-            !_runways.ToolsShown || _runways.Atc || _start == null || _finish == null || _runways.Orbit)
+            !_runways.ToolsShown || _runways.Atc || _start == null || _finish == null || _runways.Orbit ||
+            _runways.Slot > ApproachPattern.SlotCount)
         {
             Overlay.Hide();
             return false;
@@ -179,7 +180,7 @@ internal static class PatternSlopePatch
         if (_slope == null || _builtFor != key)
         {
             ApproachPattern.Corners(Flat.Zero, Flat.UnitY * usage.Runway.Length, _runways.PatternLeft,
-                size.Offset, upwind, size.Beside, ApproachPattern.Stagger(_runways.Slot, size.SlotStep), Corners);
+                size.Offset, upwind, size.Beside, ApproachPattern.Stagger(_runways.Slot, size.SlotStep, _runways.Queued), Corners);
             var touchdown = Vector3.Distance(origin, usage.GetTouchdownPoint().ToLocalPosition());
             _slope = new PatternSlope(Corners, Flat.UnitY * touchdown, size.Offset, metric, size.TurnRadius);
             _builtFor = key;

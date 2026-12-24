@@ -195,7 +195,7 @@ internal sealed class GameTrackSource : ITrackSource
         var (offset, _, beside, slotStep) = ApproachPattern.Size(carrier, pick.Vtol,
             _settings.ApproachPatternOffsetNm.Value * NavFormat.MetersPerNauticalMile);
         var (picture, stagger) = ApproachPattern.Drawn(_settings.ApproachPattern.Value && (!carrier || _settings.ApproachCarriers.Value),
-            pick.Orbit, pick.Slot, slotStep);
+            pick.Orbit, pick.Slot, slotStep, pick.Ticket != 0);
         var threshold = usage.GetStart();
         var farEnd = usage.GetEnd();
         if (picture != PatternPicture.Circuit || threshold == null || farEnd == null)

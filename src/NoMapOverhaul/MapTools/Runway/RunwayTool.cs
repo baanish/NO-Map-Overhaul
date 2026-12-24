@@ -23,7 +23,7 @@ public interface IRunwayTarget
     /// <summary>On a targeted carrier deck, whether its orbit and turn in show instead of the circuit, and the way in leads onto the orbit. Targeting an end turns it off.</summary>
     bool Orbit { get; set; }
 
-    /// <summary>The pilot's place in the landing queue, 1 to <see cref="ApproachPattern.SlotCount"/>, or past it while waiting for one (<see cref="LandingQueue"/>); later places turn base further out. Targeting an end goes back to 1.</summary>
+    /// <summary>The pilot's place in the landing queue, 1 to <see cref="ApproachPattern.SlotCount"/>, or past it while waiting for one (<see cref="LandingQueue"/>); later places turn base further out, or in the queue break later. Targeting an end goes back to 1.</summary>
     int Slot { get; set; }
 
     /// <summary>Targets one end of <see cref="Lines"/>, or with null clears the target, so the nearest runway shows again.</summary>
@@ -49,8 +49,8 @@ public interface IRunwayTarget
 /// runway nearest the cursor and the end of it nearer the cursor, the rule the line uses for the aircraft, so a
 /// one-way runway or a carrier deck always targets the end it's landed on from. The end a click would target is marked on the map while the cursor is over it. While an end is targeted,
 /// Flip moves its pattern to the other side, and on a carrier's deck Orbit swaps the circuit for the ship's orbit and
-/// leads the way in onto it, with Circuit swapping back. Slot steps through the landing queue's places, each turning
-/// base 10 s further out, so a flight lands in line. Only the circuit has a base turn to move, so Slot is hidden while
+/// leads the way in onto it, with Circuit swapping back. Slot steps through the places in line, each turning
+/// base 10 s further out, so a flight lands in line. With Landing queue on, each breaks later instead. Only the circuit has a base turn to move, so Slot is hidden while
 /// the orbit shows, and the place it held comes back with the circuit. The target isn't a drawing: undo, Clear in the
 /// rail's actions, and sharing leave it alone, and a new mission drops it.
 /// </summary>
@@ -63,7 +63,7 @@ public sealed class RunwayTool : MapTool
     private const string TargetedStatus = "Flip: other side. Slot: place in line, base 10 s later each. Clear: nearest runway.";
     private const string DeckStatus = "Flip: other side. Orbit: ship's orbit instead. Slot: place in line. Clear: nearest runway.";
     private const string AtcStatus = "ATC: click a runway end to put it in use at its airbase. Click it again or right click to clear.";
-    private const string WaitingStatus = "Waiting in line for one of the 4 slots. Until you get one, your pattern is longer.";
+    private const string WaitingStatus = "Waiting in line for one of the 4 slots. Until you get one, hold at the circle.";
     private const string DeckOrbitStatus = "Flip: other side. Circuit: circuit instead. Clear: nearest runway.";
     private static readonly string[][] TargetedOptions = EachSlot(slot => new[] { "Flip", slot, "Clear" });
     private static readonly string[][] DeckOptions = EachSlot(slot => new[] { "Flip", "Orbit", slot, "Clear" });

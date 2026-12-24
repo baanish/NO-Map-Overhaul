@@ -4,7 +4,7 @@
 
 ### Added
 
-- **Landing queue** gives teammates landing on the same runway end a place each instead of all starting on Slot 1. Each later place turns off upwind 900 m further on and flies a longer final: 2.5, 3.5, 4.4 and 5.4 nm. The steps are shorter on a carrier's circuit for VTOL aircraft. The order shows beside the runway end, and a fifth pilot waits on a longer pattern. It's off by default, under **Map / Approach Pattern**, and needs **Sharing** on.
+- **Landing queue** gives teammates landing on the same runway end a place each instead of all starting on Slot 1. Every place flies the same final, and each later one turns off upwind 900 m further on, 10 seconds more to fly at 350 kt. The steps are shorter on a carrier's circuit for VTOL aircraft. Places 2 to 4 are led in to the start of upwind. The order shows beside the runway end, and a fifth pilot holds at a circle outside the pattern. A controller on 0.7.8 still sees a longer final, and a **Slot** set by hand keeps it. It's off by default, under **Map / Approach Pattern**, and needs **Sharing** on.
 - **My display name**, under **Map Tools / Sharing**, is a name teammates see instead of your Steam name beside your drawings, in track blocks, in the landing order and under **Players**, which keeps the Steam name too. It starts empty, and a name you type is sent while sharing is on. **Show teammate display names** turns off the names others send.
 - Other mods can show the same names. The Client-Side Renamer 0.3.0 beta puts them on the game's own labels.
 
