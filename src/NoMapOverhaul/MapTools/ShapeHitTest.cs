@@ -5,11 +5,6 @@ using NoMapOverhaul.MapTools.Circle;
 
 namespace NoMapOverhaul.MapTools;
 
-internal interface IChannelOpacity
-{
-    byte DimmedAlpha(byte alpha);
-}
-
 /// <summary>Where the map placed the labels of the shapes in the store, which may be a slot or a leader away from their first.</summary>
 public interface ILabelPlacements
 {
@@ -18,6 +13,9 @@ public interface ILabelPlacements
     /// labels, in icon units. False if the map hasn't placed it.
     /// </summary>
     bool TryGetBox(MapShape shape, int index, out LabelBox box);
+
+    /// <summary>False if the map draws <paramref name="shape"/> fully transparent, as it can one on another channel, so a click can't pick it.</summary>
+    bool Shows(MapShape shape);
 }
 
 /// <summary>
@@ -60,11 +58,10 @@ public sealed class ShapeHitTest : IMapCanvas, ICircleNames
         {
             _nearest = float.MaxValue;
             _shape = i >= local.Count ? received[i - local.Count] : local[i];
-            if (_shape.Color.A == 0 || (_placements is IChannelOpacity opacity &&
-                _shape.IsDimmed(_view.Shapes.DrawingChannel) && opacity.DimmedAlpha(_shape.Color.A) == 0)) continue;
+            if (_shape.Color.A == 0) continue;
             _labelIndex = 0;
             _shape.Draw(this);
-            if (_nearest <= reach && _nearest < bestDistance)
+            if (_nearest <= reach && _nearest < bestDistance && _placements?.Shows(_shape) != false)
             {
                 best = _shape;
                 bestDistance = _nearest;

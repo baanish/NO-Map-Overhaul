@@ -24,7 +24,7 @@ namespace NoMapOverhaul.MapTools;
 /// <see cref="LabelLayout"/> places the labels after the shapes draw, together with the runway and airbase captions
 /// outside ATC mode. During a pan each label keeps its slot.
 /// </summary>
-internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, ICircleNames, IChannelOpacity
+internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, ICircleNames
 {
     /// <summary>
     /// How the mod's other map layers are named (BaanishRunwayLayer, BaanishAirbaseLabelLayer,
@@ -125,8 +125,6 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, ICircleNames
     /// </summary>
     private bool _dimmed;
 
-    public byte DimmedAlpha(byte alpha) => (byte)(alpha * Mathf.Clamp01(_settings.OtherChannelsOpacity.Value));
-
     private Color32 Shade(ShapeColor color, bool note = false)
     {
         var shade = color.ToColor32();
@@ -140,7 +138,7 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, ICircleNames
             shade.r = (byte)(shade.r * brightness);
             shade.g = (byte)(shade.g * brightness);
             shade.b = (byte)(shade.b * brightness);
-            shade.a = DimmedAlpha(shade.a);
+            shade.a = (byte)(shade.a * Mathf.Clamp01(_settings.OtherChannelsOpacity.Value));
         }
 
         return shade;
@@ -296,7 +294,7 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, ICircleNames
                     // Nothing about the drawing itself has changed, so a ring can be the one it drew moved rather
                     // than drawn again; a ring that changed in any way is built as before.
                     Begin(graphics, !graphics.Undrawn && !restyle && !synced);
-                    _dimmed = shape.IsDimmed(store.DrawingChannel);
+                    _dimmed = shape.DimsOn(store.DrawingChannel);
                     shape.Draw(this);
                     graphics.DrawnCircleName = circleName;
                     _dimmed = false;
@@ -650,6 +648,9 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, ICircleNames
         box = default;
         return false;
     }
+
+    /// <summary>By the channel and opacity of the last redraw, which is what the player sees.</summary>
+    public bool Shows(MapShape shape) => shape.ShowsOn(_style.DrawingChannel, Mathf.Clamp01(_style.OtherOpacity));
 
     public string? CircleName(CircleShape circle, bool cockpit = false) => circle.NameOn(_view, cockpit);
 

@@ -41,9 +41,6 @@ public abstract class MapShape
 
     public ShapeColor Color { get; }
 
-    internal bool IsDimmed(string drawingChannel) =>
-        Channel != drawingChannel && this is not Track.TrackMark { OffNorm: true };
-
     /// <summary>Freehand points this shape holds, counted against the MaxPenPoints setting. Shapes built from a few anchors leave it 0.</summary>
     public virtual int PointCount => 0;
 
@@ -52,6 +49,15 @@ public abstract class MapShape
     /// the map redraws it on a parked aircraft too. Shapes drawn from their points alone leave it 0.
     /// </summary>
     public virtual int Revision => 0;
+
+    /// <summary>
+    /// Whether the map draws this by the Other channels settings while new drawings go to <paramref name="drawingChannel"/>.
+    /// A track in the off-norm colour never dims.
+    /// </summary>
+    public bool DimsOn(string drawingChannel) => Channel != drawingChannel && this is not Track.TrackMark { OffNorm: true };
+
+    /// <summary>Whether any of it shows on the map with other channels at <paramref name="otherOpacity"/>, rounded to a colour byte as the map draws it.</summary>
+    public bool ShowsOn(string drawingChannel, float otherOpacity) => !DimsOn(drawingChannel) || (byte)(Color.A * otherOpacity) != 0;
 
     /// <summary>
     /// Draws the shape. The same call renders it on the map and hit-tests it for the eraser, so draw everything that
