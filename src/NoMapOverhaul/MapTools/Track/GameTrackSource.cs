@@ -32,8 +32,9 @@ internal sealed class GameTrackSource : ITrackSource
     private readonly ApproachRunways _runways;
     private readonly IReadOnlyDictionary<uint, Emergency> _emergencies;
     private readonly Func<Player, string?> _chosenNameOf;
-    private (Airbase.Runway? Runway, bool Reverse, bool Painted) _runwayKey;
-    private string _runwayName = string.Empty;
+
+    /// <summary>Short names by runway end, since ATC's labels ask for several ends on every refresh.</summary>
+    private readonly Dictionary<(Airbase.Runway Runway, bool Reverse, bool Painted), string> _runwayNames = new();
     private readonly FlatVector[] _corners = new FlatVector[ApproachPattern.CornerCount];
     private readonly ManualLogSource _log = Logger.CreateLogSource("NO Map Overhaul Track");
 
@@ -185,14 +186,13 @@ internal sealed class GameTrackSource : ITrackSource
         }
 
         var key = (runway, reverse, _settings.RunwayPaintedNumbers.Value);
-        if (key != _runwayKey)
+        if (!_runwayNames.TryGetValue(key, out var name))
         {
-            _runwayKey = key;
-            _runwayName = RunwayName(runway, reverse, key.Value);
+            _runwayNames[key] = name = RunwayName(runway, reverse, key.Value);
         }
 
         var global = threshold.GlobalPosition();
-        return new RunwayEnd(label + _runwayName, new FlatVector(global.x, global.z), offNorm, glide);
+        return new RunwayEnd(label + name, new FlatVector(global.x, global.z), offNorm, glide);
     }
 
     /// <summary>
