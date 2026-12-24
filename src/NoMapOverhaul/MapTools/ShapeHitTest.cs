@@ -13,6 +13,9 @@ public interface ILabelPlacements
     /// labels, in icon units. False if the map hasn't placed it.
     /// </summary>
     bool TryGetBox(MapShape shape, int index, out LabelBox box);
+
+    /// <summary>False if the map draws <paramref name="shape"/> fully transparent, as it can one on another channel, so a click can't pick it.</summary>
+    bool Shows(MapShape shape);
 }
 
 /// <summary>
@@ -58,7 +61,7 @@ public sealed class ShapeHitTest : IMapCanvas, ICircleNames
             if (_shape.Color.A == 0) continue;
             _labelIndex = 0;
             _shape.Draw(this);
-            if (_nearest <= reach && _nearest < bestDistance)
+            if (_nearest <= reach && _nearest < bestDistance && _placements?.Shows(_shape) != false)
             {
                 best = _shape;
                 bestDistance = _nearest;

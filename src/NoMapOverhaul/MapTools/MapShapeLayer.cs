@@ -264,7 +264,7 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, ICircleNames
                     // Nothing about the drawing itself has changed, so a ring can be the one it drew moved rather
                     // than drawn again; a ring that changed in any way is built as before.
                     Begin(graphics, !graphics.Undrawn && !restyle && !synced);
-                    _dimmed = shape.Channel != store.DrawingChannel && shape is not Track.TrackMark { OffNorm: true };
+                    _dimmed = shape.DimsOn(store.DrawingChannel);
                     shape.Draw(this);
                     graphics.DrawnCircleName = circleName;
                     _dimmed = false;
@@ -506,6 +506,9 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, ICircleNames
         box = default;
         return false;
     }
+
+    /// <summary>By the channel and opacity of the last redraw, which is what the player sees.</summary>
+    public bool Shows(MapShape shape) => shape.ShowsOn(_style.DrawingChannel, Mathf.Clamp01(_style.OtherOpacity));
 
     public string? CircleName(CircleShape circle, bool cockpit = false) => circle.NameOn(_view, cockpit);
 

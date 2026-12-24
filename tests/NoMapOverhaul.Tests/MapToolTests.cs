@@ -564,6 +564,8 @@ internal static class MapToolTests
             box = _box;
             return index == 0;
         }
+
+        public bool Shows(MapShape shape) => true;
     }
 
     private sealed class FakeContext : IMapToolContext
