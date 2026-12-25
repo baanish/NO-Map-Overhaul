@@ -753,7 +753,7 @@ internal static class TrackToolTests
         label = TrackLabel();
         new LabelLayout().Place(new List<PlacedLabel> { label }, new List<LabelBox> { new(new Vector2(-80, -33), new Vector2(80, 33)) });
         Expect(label.Slot == 4 && Near(label.Center, new Vector2(2 * corner + 30, 2 * corner + 12)), $"expected upper right further out, got {label.Center}");
-        Expect(LabelLayout.SlotCount(LabelKind.Track) == 8, "expected eight slots");
+        Expect(LabelLayout.SlotCount(LabelKind.Track) == 8 + 5 * 16, "expected eight slots, then sixteen round the aircraft at five lengths");
     }
 
     private static PlacedLabel TrackLabel() => new() { Anchor = LabelAnchor.Track(Vector2.Zero), HalfSize = new Vector2(30, 12), Text = "block" };

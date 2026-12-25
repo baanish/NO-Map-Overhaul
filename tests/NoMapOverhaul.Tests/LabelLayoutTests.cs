@@ -28,6 +28,13 @@ internal static class LabelLayoutTests
         ("a label drawn twice takes the first one's slot", MirrorTakesOriginalSlot),
         ("a highlight of one of two identical drawings takes its own drawing's slot", MirrorTakesItsOwnDrawingsSlot),
         ("crowded bearings each take the first slot clear of everything", CrowdedBearingsTakeFirstClearSlot),
+        ("data blocks of 4, 8 and 14 aircraft on one approach don't overlap", CrowdedBlocksStayApart),
+        ("a data block keeps its place until something covers it", BlocksStayPutOnApproach),
+        ("a data block with no clear place covers an icon, not another block", BlockCoversIconBeforeBlock),
+        ("a crowded data block stays inside the map", CrowdedBlockStaysOnMap),
+        ("a pan that takes a data block on a long leader off the map brings it back on", PanKeepsFarBlockOnMap),
+        ("data blocks go closer together before one covers another", BlocksCloseUpBeforeOverlap),
+        ("a data block on a long leader comes back in only after a zoom", ZoomBringsBlocksBackIn),
         ("indexed placement matches brute force across randomized maps and repeated passes", RandomizedPlacementMatchesBruteForce),
         ("indexed placement preserves touching edges and extreme coordinates", CellEdgesMatchBruteForce),
         ("label placement reuses its buffers while panning", PlacementReusesBuffers),
@@ -256,6 +263,196 @@ internal static class LabelLayoutTests
         }
 
         Expect(leaders > 0, "expected the crowd to push some bearings onto leaders");
+    }
+
+    /// <summary>A block with four lines, the last a runway line such as "EST #2 SNDRFT 36 2.9nm", at the default text size.</summary>
+    private static readonly Vector2 BlockHalf = new(62.5f, 26.5f);
+
+    /// <summary>
+    /// The pairs of blocks that overlap with the eight places nearest the aircraft alone, falling back to the first, and
+    /// with every place. The aircraft are half a mile apart at the scale where a mile is 50 units.
+    /// </summary>
+    private static void CrowdedBlocksStayApart()
+    {
+        foreach (var (count, east, nearest) in new[]
+                 {
+                     (4, false, 0), (8, false, 1), (14, false, 6),
+                     (4, true, 1), (8, true, 9), (14, true, 26),
+                 })
+        {
+            var (labels, icons) = Approach(count, east, seconds: 0);
+            var before = OverlappingPairs(NearestPlaces(labels, icons));
+            Expect(before == nearest, $"{count} aircraft flying {(east ? "east" : "north")}: expected {nearest} overlaps with the nearest places alone, got {before}");
+            new LabelLayout().Place(labels, icons);
+            var after = OverlappingPairs(labels.Select(label => label.Box).ToList());
+            Expect(after == 0, $"{count} aircraft flying {(east ? "east" : "north")}: expected no overlaps, got {after}");
+            Expect(count > 8 || !labels.Any(label => icons.Any(label.Box.Overlaps)), $"{count} aircraft flying {(east ? "east" : "north")}: expected every block clear of the icons");
+        }
+    }
+
+    /// <summary>A minute of refreshes, the aircraft closing on each other, with one more joining the middle of the line halfway.</summary>
+    private static void BlocksStayPutOnApproach()
+    {
+        foreach (var east in new[] { false, true })
+        {
+            var layout = new LabelLayout();
+            var (labels, _) = Approach(9, east, seconds: 0);
+            var joining = labels[4];
+            joining.Order = 100;
+            var moves = 0;
+            for (var second = 0; second < 60; second++)
+            {
+                var (now, icons) = Approach(9, east, second);
+                for (var i = 0; i < labels.Count; i++)
+                {
+                    labels[i].Anchor = now[i].Anchor;
+                }
+
+                var shown = second < 30 ? labels.Where(label => label != joining).ToList() : labels;
+                var kept = shown.Select(label => label.Slot).ToList();
+                layout.Place(shown, icons);
+                Expect(OverlappingPairs(shown.Select(label => label.Box).ToList()) == 0, $"flying {(east ? "east" : "north")}, second {second}: expected no overlaps");
+                for (var i = 0; i < shown.Count; i++)
+                {
+                    if (kept[i] < 0 || kept[i] == shown[i].Slot)
+                    {
+                        continue;
+                    }
+
+                    moves++;
+                    LabelLayout.Candidate(shown[i].Anchor, BlockHalf, kept[i], out _, out var center);
+                    var old = LabelBox.Around(center, BlockHalf);
+                    Expect(icons.Any(old.Overlaps) || shown.Any(other => other != shown[i] && old.Overlaps(other.Box)),
+                        $"flying {(east ? "east" : "north")}, second {second}: block {i} left a place nothing covered");
+                }
+            }
+
+            Expect(moves <= 10, $"flying {(east ? "east" : "north")}: expected at most 10 moves in a minute between nine blocks, got {moves}");
+        }
+    }
+
+    private static void BlockCoversIconBeforeBlock()
+    {
+        var icons = new List<LabelBox> { Box(-1000, -1000, 1000, 1000) };
+        var labels = new List<PlacedLabel> { Block(Vector2.Zero, 0), Block(new Vector2(20, 0), 1) };
+        var layout = new LabelLayout();
+        layout.Place(labels, icons);
+        Expect(OverlappingPairs(labels.Select(label => label.Box).ToList()) == 0, "expected the blocks apart with icons everywhere");
+        var slots = labels.Select(label => label.Slot).ToList();
+        layout.Place(labels, icons);
+        Expect(slots.SequenceEqual(labels.Select(label => label.Slot)), "expected both to stay there");
+    }
+
+    /// <summary>The nearest places are taken, and the first clear one beyond them is off the map's right edge.</summary>
+    private static void CrowdedBlockStaysOnMap()
+    {
+        var nearby = Box(-160, -90, 160, 90);
+        var open = Block(Vector2.Zero, 0);
+        Place(open, nearby);
+        var edge = Block(Vector2.Zero, 0);
+        edge.MapArea = Box(-500, -500, open.Box.Max.X - 1, open.Box.Max.Y - 1);
+        Place(edge, nearby);
+        Expect(!open.Box.Overlaps(nearby) && !edge.Box.Overlaps(nearby), "expected both clear of what's nearby");
+        Expect(edge.MapArea.Contains(edge.Box), $"expected the block inside the map, got {edge.Box.Min} to {edge.Box.Max}");
+    }
+
+    /// <summary>The map's top edge comes down past the block, which hangs above its aircraft.</summary>
+    private static void PanKeepsFarBlockOnMap()
+    {
+        var nearby = Box(-160, -90, 160, 90);
+        var block = Block(Vector2.Zero, 0);
+        block.MapArea = Box(-450, -450, 450, 450);
+        var layout = new LabelLayout();
+        layout.Place(new List<PlacedLabel> { block }, new List<LabelBox> { nearby });
+        Expect(block.Box.Max.Y > 80, $"expected the block above the new edge at first, got {block.Box.Max.Y}");
+        block.MapArea = Box(-450, -450, 450, 80);
+        layout.Place(new List<PlacedLabel> { block }, new List<LabelBox> { nearby });
+        Expect(block.MapArea.Contains(block.Box) && !block.Box.Overlaps(nearby), $"expected a clear place on the map, got {block.Box.Min} to {block.Box.Max}");
+        block.Slot = 57;
+        layout.Place(new List<PlacedLabel> { block }, new List<LabelBox> { Box(-1000, -1000, 1000, 1000) });
+        Expect(block.Slot != 57, "expected it not to stay off the map with no clear place either");
+    }
+
+    private static void BlocksCloseUpBeforeOverlap()
+    {
+        var labels = Enumerable.Range(0, 10).Select(i => Block(new Vector2(-54 + 12 * i, 0), i)).ToList();
+        foreach (var label in labels)
+        {
+            label.MapArea = Box(-450, -450, 450, 450);
+        }
+
+        new LabelLayout().Place(labels, new List<LabelBox>());
+        var pairs = OverlappingPairs(labels.Select(label => label.Box).ToList());
+        Expect(pairs == 0, $"expected no overlaps, got {pairs}");
+    }
+
+    private static void ZoomBringsBlocksBackIn()
+    {
+        var block = Block(Vector2.Zero, 0);
+        var layout = new LabelLayout();
+        var labels = new List<PlacedLabel> { block };
+        layout.Place(labels, new List<LabelBox> { Box(-160, -90, 160, 90) });
+        var far = block.Slot;
+        Expect(far >= 8, $"expected a place on a long leader, got {far}");
+        layout.Place(labels, new List<LabelBox>());
+        Expect(block.Slot == far, $"expected it to stay there, got {block.Slot}");
+        layout.Place(labels, new List<LabelBox>(), zoomed: true);
+        Expect(block.Slot == 0, $"expected it back beside the aircraft after a zoom, got {block.Slot}");
+    }
+
+    /// <summary>
+    /// Aircraft in trail down one approach, newest last, each a little to one side of the centre line and the ones behind
+    /// faster, with the icons, the runway's numbers and the airbase's name as obstacles.
+    /// </summary>
+    private static (List<PlacedLabel> Labels, List<LabelBox> Icons) Approach(int count, bool east, int seconds)
+    {
+        Vector2 At(float along, float right) => east ? new(along, -right) : new(right, along);
+        var labels = new List<PlacedLabel>();
+        var icons = new List<LabelBox>
+        {
+            LabelBox.Around(Vector2.Zero, new Vector2(8, 5)),
+            LabelBox.Around(At(40, 0), new Vector2(8, 5)),
+            LabelBox.Around(At(20, 0) - new Vector2(0, 30), new Vector2(65, 7)),
+        };
+        for (var i = 0; i < count; i++)
+        {
+            var at = At(-15f - 25f * i + (2f + 0.1f * i) * seconds, i % 3 * 8f - 8f);
+            labels.Add(Block(at, i));
+            icons.Add(LabelBox.Around(at, new Vector2(7.5f)).Grown(LabelLayout.IconMargin));
+        }
+
+        return (labels, icons);
+    }
+
+    private static PlacedLabel Block(Vector2 at, int order) =>
+        new() { Anchor = LabelAnchor.Track(at), HalfSize = BlockHalf, Order = order, Text = order.ToString() };
+
+    private static List<LabelBox> NearestPlaces(List<PlacedLabel> labels, List<LabelBox> icons)
+    {
+        var placed = new List<LabelBox>();
+        foreach (var label in labels.OrderByDescending(label => label.Order))
+        {
+            var places = Enumerable.Range(0, 8).Select(slot =>
+            {
+                LabelLayout.Candidate(label.Anchor, label.HalfSize, slot, out _, out var center);
+                return LabelBox.Around(center, label.HalfSize);
+            }).ToList();
+            var clear = places.FindIndex(box => !icons.Any(box.Overlaps) && !placed.Any(box.Overlaps));
+            placed.Add(places[Math.Max(clear, 0)]);
+        }
+
+        return placed;
+    }
+
+    private static int OverlappingPairs(List<LabelBox> boxes)
+    {
+        var pairs = 0;
+        for (var i = 0; i < boxes.Count; i++)
+        {
+            pairs += boxes.Skip(i + 1).Count(boxes[i].Overlaps);
+        }
+
+        return pairs;
     }
 
     /// <summary>The layout's rules for a slot, checked against every box.</summary>

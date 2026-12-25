@@ -5,6 +5,7 @@
 ### Changed
 
 - In the landing queue, the way in for slots 2 to 4 goes round the holding circle instead of straight through it. The circle is 0.5 nm further out, to leave room for a wide turn past it. A pilot who gets a slot close to the circle can still cross it.
+- On the full map, the data blocks of tracked aircraft bunched up near a runway move apart on longer leaders instead of covering each other. A block keeps its place until something covers it.
 
 ### Fixed
 
