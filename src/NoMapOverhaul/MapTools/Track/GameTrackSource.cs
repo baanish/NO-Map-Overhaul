@@ -147,25 +147,20 @@ internal sealed class GameTrackSource : ITrackSource
         string? label = null;
         if (_runways.Atc)
         {
-            var landing = _runways.Landings.Of(unitId);
             if (_runways.PilotPicks.TryGetValue(unitId, out var pick))
             {
                 (runway, reverse, offNorm) = (pick.Usage.Runway, pick.Usage.Reverse, pick.OffNorm);
                 glide = _settings.MapToolGlideScale.Value ? GlideDeviation(unitId, pick.Usage, pick.Pick) : null;
+                label = _runways.Landings.PlaceOn(unitId, runway, reverse) is { } place ? "#" + place + " " : null;
             }
-            else if (landing is { } estimate)
+            else if (_runways.Landings.Of(unitId) is { } estimate)
             {
                 (runway, reverse) = (estimate.Strip, estimate.Reverse);
-                label = "EST ";
+                label = "EST #" + estimate.Place + " ";
             }
             else
             {
                 return null;
-            }
-
-            if (landing is { } inLine)
-            {
-                label += "#" + inLine.Place + " ";
             }
         }
         else
@@ -194,6 +189,9 @@ internal sealed class GameTrackSource : ITrackSource
         var global = threshold.GlobalPosition();
         return new RunwayEnd(label + name, new FlatVector(global.x, global.z), offNorm, glide);
     }
+
+    /// <summary>On a new mission, lets go of the last one's runways.</summary>
+    public void ForgetRunways() => _runwayNames.Clear();
 
     /// <summary>
     /// Height above or below the path for the circuit the controller's map draws and the final it leads to.

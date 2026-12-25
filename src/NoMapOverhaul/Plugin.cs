@@ -651,7 +651,7 @@ public sealed class Plugin : BaseUnityPlugin
         AtcView.AddTrackedUnits(_atcTracked, _mapTools.VisibleReceived);
         foreach (var pick in _mapTools.ReceivedPicks)
         {
-            if (!string.Equals(pick.Channel, MapToolHost.AtcChannelName, System.StringComparison.OrdinalIgnoreCase) || !_atcTracked.Contains(pick.Aircraft.UnitId))
+            if (!string.Equals(pick.Channel, MapToolHost.AtcChannelName, System.StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }
@@ -671,7 +671,7 @@ public sealed class Plugin : BaseUnityPlugin
                         var offNorm = AtcView.IsOffNorm(_inUseShown.TryGetValue(airbase, out var inUse) ? (inUse.Runway.index, inUse.Reverse) : null,
                             runway.index, pick.Reverse);
                         _approaches.PilotPicks[pick.Aircraft.UnitId] = (usage, offNorm, pick);
-                        if (!airbase.AttachedAirbase || _settings.ApproachCarriers.Value)
+                        if (_atcTracked.Contains(pick.Aircraft.UnitId) && (!airbase.AttachedAirbase || _settings.ApproachCarriers.Value))
                         {
                             _atcPatterns.Add(new AtcPattern(usage, pick.PatternLeft, airbase.AttachedAirbase, pick.Orbit, pick.Vtol, pick.Slot,
                                 (offNorm ? AtcView.OffNormColor : pick.Color).ToColor32(), pick.Ticket != 0,

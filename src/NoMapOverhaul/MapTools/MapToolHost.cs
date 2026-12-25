@@ -61,6 +61,7 @@ internal sealed class MapToolHost
     private readonly WaypointTool _waypoints;
     private readonly EraserTool _eraser;
     private readonly TrackTool _track;
+    private readonly GameTrackSource _trackSource;
     private readonly DrawingAuthor _author = new();
     private DynamicMap? _map;
     private FactionHQ? _hq;
@@ -301,7 +302,8 @@ internal sealed class MapToolHost
         _layer = new MapShapeLayer(settings, _context);
         _eraser = new EraserTool(_context, _layer, () => _erasableReceived, CanEraseReceived,
             shape => RequestSharedErase?.Invoke(shape) ?? false);
-        _track = new TrackTool(_context, new GameTrackSource(settings, runways, _receivedEmergencies, player => ChosenNameOf?.Invoke(player)));
+        _trackSource = new GameTrackSource(settings, runways, _receivedEmergencies, player => ChosenNameOf?.Invoke(player));
+        _track = new TrackTool(_context, _trackSource);
         _waypoints = new WaypointTool(_context, settings);
         _circle = new CircleTool(_context, id => _map != null ? _iconHover.ReadCircleRanges(_map, id) : default,
             () => settings.MapToolCircleRanges.Value, () => Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt));
@@ -907,6 +909,7 @@ internal sealed class MapToolHost
         if (newMission) _store.Reset();
         else _store.KeepLocal();
         if (newMission) _killedUnits.Clear();
+        if (newMission) _trackSource.ForgetRunways();
         if (newMission) _worldDrawingsHidden = false;
         Received.Forget();
         _context.ForgetUnits();

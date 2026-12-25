@@ -141,6 +141,14 @@ internal static class LandingTests
         field.ExpectNone(2);
     }
 
+    public static void ANumberBelongsToItsEnd()
+    {
+        var landings = Approaching().Landings;
+        Program.Expect(landings.PlaceOn(1, Strip, false) == 1, "the end it's landing on has its number");
+        Program.Expect(landings.PlaceOn(1, Strip, true) == null, "a pilot who just picked 27 has no number there yet");
+        Program.Expect(landings.PlaceOn(1, new object(), false) == null, "nor on another runway");
+    }
+
     public static void EstimatesStartOver()
     {
         foreach (var (now, session) in new[] { (2.5f, 2), (6f, 1), (0.5f, 1) }) // a new mission, a gap, time going back

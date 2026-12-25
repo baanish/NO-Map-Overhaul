@@ -70,7 +70,7 @@ internal sealed class ApproachRunways : IRunwayTarget
     public Dictionary<Airbase, Airbase.Runway.RunwayUsage> InUse => _inUse;
 
     /// <summary>
-    /// In ATC mode, the runway end each tracked pilot shares, by the pilot's aircraft unit ID, whether it's off the
+    /// In ATC mode, the runway end each pilot shares, tracked or not, by the pilot's aircraft unit ID, whether it's off the
     /// end in use at its airbase, and the pick itself for its pattern.
     /// </summary>
     public Dictionary<uint, (Airbase.Runway.RunwayUsage Usage, bool OffNorm, RunwayPick Pick)> PilotPicks { get; } = new();

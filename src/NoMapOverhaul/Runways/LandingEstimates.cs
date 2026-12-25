@@ -307,4 +307,8 @@ internal sealed class LandingEstimates<T> where T : class
         _current.TryGetValue(id, out var sample) && sample.Place > 0 && sample.Strip is { } strip
             ? (strip, sample.Reverse, sample.Place, sample.Arrival)
             : null;
+
+    /// <summary>Its place in line at this end, or null while the last sample has it landing on another, as just after its pilot picks a new one.</summary>
+    public int? PlaceOn(uint id, T strip, bool reverse) =>
+        Of(id) is { } landing && landing.Strip == strip && landing.Reverse == reverse ? landing.Place : null;
 }
