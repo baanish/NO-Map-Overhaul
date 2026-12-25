@@ -11,6 +11,7 @@ internal static class ArrivalTests
     public static readonly (string Name, Action Test)[] All =
     {
         ("the arrivals panel suggests aircraft for the end shown and queues none itself", Suggest),
+        ("a runway pick keeps no arrival time from another end", PickOnAnotherEnd),
         ("the arrivals panel adds, moves and removes on one end without touching another", Edit),
         ("a queued aircraft keeps its place until a sweep loses it or its runway", Lose),
         ("the arrivals panel never shows an end of a runway this player's map leaves out", LeftOut),
@@ -28,9 +29,9 @@ internal static class ArrivalTests
         board.BeginSweep();
         board.AddEnd(Strip, false);
         board.AddTrack(1);
-        board.AddTrack(2, Strip);
+        board.AddPick(2, Strip, false, null);
         board.AddTrack(3, Strip, false, 40);
-        board.AddTrack(4, Strip, false, 30);
+        board.AddPick(4, Strip, false, (Strip, false, 1, 30));
         board.AddTrack(5, Strip, true, 20);
         board.EndSweep(new[] { Strip });
         ExpectRows(board, false, 0, 4, 3, 2);
@@ -38,6 +39,18 @@ internal static class ArrivalTests
         Expect(board.Queue.Count == 0, "suggestions join nothing");
         Expect(board.Expected(4, 3.5f) == "~0:27", $"time left rounds up, got {board.Expected(4, 3.5f)}");
         Expect(board.Expected(2, 0) == "PICK" && board.Expected(1, 0) == "" && board.Expected(5, 0) == "", "a pick, no end and the other end");
+    }
+
+    private static void PickOnAnotherEnd()
+    {
+        var board = new ArrivalBoard<object>();
+        board.BeginSweep();
+        board.AddPick(1, Strip, false, (Strip, true, 1, 20));
+        board.AddPick(2, Strip, false, (Other, false, 1, 30));
+        board.AddTrack(3, Strip, false, 40);
+        board.EndSweep(new[] { Strip, Other });
+        ExpectRows(board, false, 0, 3, 1, 2);
+        Expect(board.Expected(1, 0) == "PICK" && board.Expected(2, 0) == "PICK", "neither estimate is for the picked end");
     }
 
     private static void Edit()

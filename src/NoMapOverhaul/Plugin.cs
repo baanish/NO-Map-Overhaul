@@ -808,7 +808,7 @@ public sealed class Plugin : BaseUnityPlugin
 
             if (_approaches.PilotPicks.TryGetValue(id, out var pick))
             {
-                board.AddTrack(id, pick.Usage.Runway, pick.Usage.Reverse);
+                board.AddPick(id, pick.Usage.Runway, pick.Usage.Reverse, _approaches.Landings.Of(id));
             }
             else if (_approaches.Landings.Of(id) is { } estimate)
             {
