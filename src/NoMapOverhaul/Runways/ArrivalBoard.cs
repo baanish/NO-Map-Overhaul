@@ -54,6 +54,9 @@ internal sealed class ArrivalBoard<T> where T : class
         }
     }
 
+    public void AddPick(uint id, T strip, bool reverse, (T Strip, bool Reverse, int Place, float Arrival)? estimate) =>
+        AddTrack(id, strip, reverse, estimate is { } landing && landing.Strip == strip && landing.Reverse == reverse ? landing.Arrival : null);
+
     /// <summary>An aircraft in the air, with the end its pilot picked or it's estimated to be landing on, if any.</summary>
     public void AddTrack(uint id, T? strip = null, bool reverse = false, float? arrival = null)
     {
