@@ -464,7 +464,8 @@ public sealed class LabelLayout
                 continue;
             }
 
-            if (label.Slot >= SlotCount(LabelKind.Track) || (zoomed && label.Slot >= FirstFarTrack))
+            if (label.Slot >= SlotCount(LabelKind.Track) ||
+                (label.Slot >= FirstFarTrack && (zoomed || !label.MapArea.Contains(SlotBox(label, label.Slot)))))
             {
                 label.Slot = -1;
             }
@@ -488,28 +489,41 @@ public sealed class LabelLayout
     }
 
     /// <summary>
-    /// The first slot clear of everything. Failing that, one clear of the other data blocks, since an icon hides less of
+    /// The first slot clear of everything with <see cref="TrackSpacing"/> to spare from the other data blocks, else the
+    /// first without it. Failing that, one clear of the other data blocks, since an icon hides less of
     /// a block than another block's text does: the slot it had, else the first. Failing that too, it stays where it is.
     /// The slots all round the aircraft count only inside the map, so a crowd can't push a block off it.
     /// </summary>
     private int ChooseTrack(PlacedLabel label)
     {
         GatherNear(label);
+        var tight = -1;
         var overIcon = -1;
         for (var slot = 0; slot < SlotCount(LabelKind.Track); slot++)
         {
             var box = SlotBox(label, slot);
-            if ((slot >= FirstFarTrack && !label.MapArea.Contains(box)) || OverlapsAny(box.Grown(TrackSpacing), _blocks))
+            if ((slot >= FirstFarTrack && !label.MapArea.Contains(box)) || OverlapsAny(box, _blocks))
             {
                 continue;
             }
 
-            if (!OverlapsAny(box, _near))
+            if (OverlapsAny(box, _near))
+            {
+                overIcon = overIcon < 0 ? slot : overIcon;
+            }
+            else if (OverlapsAny(box.Grown(TrackSpacing), _blocks))
+            {
+                tight = tight < 0 ? slot : tight;
+            }
+            else
             {
                 return slot;
             }
+        }
 
-            overIcon = overIcon < 0 ? slot : overIcon;
+        if (tight >= 0)
+        {
+            return tight;
         }
 
         if (label.Slot >= 0 && !OverlapsAny(SlotBox(label, label.Slot), _blocks))

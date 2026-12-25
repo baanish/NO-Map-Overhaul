@@ -32,6 +32,8 @@ internal static class LabelLayoutTests
         ("a data block keeps its place until something covers it", BlocksStayPutOnApproach),
         ("a data block with no clear place covers an icon, not another block", BlockCoversIconBeforeBlock),
         ("a crowded data block stays inside the map", CrowdedBlockStaysOnMap),
+        ("a pan that takes a data block on a long leader off the map brings it back on", PanKeepsFarBlockOnMap),
+        ("data blocks go closer together before one covers another", BlocksCloseUpBeforeOverlap),
         ("a data block on a long leader comes back in only after a zoom", ZoomBringsBlocksBackIn),
         ("indexed placement matches brute force across randomized maps and repeated passes", RandomizedPlacementMatchesBruteForce),
         ("indexed placement preserves touching edges and extreme coordinates", CellEdgesMatchBruteForce),
@@ -352,6 +354,36 @@ internal static class LabelLayoutTests
         Place(edge, nearby);
         Expect(!open.Box.Overlaps(nearby) && !edge.Box.Overlaps(nearby), "expected both clear of what's nearby");
         Expect(edge.MapArea.Contains(edge.Box), $"expected the block inside the map, got {edge.Box.Min} to {edge.Box.Max}");
+    }
+
+    /// <summary>The map's top edge comes down past the block, which hangs above its aircraft.</summary>
+    private static void PanKeepsFarBlockOnMap()
+    {
+        var nearby = Box(-160, -90, 160, 90);
+        var block = Block(Vector2.Zero, 0);
+        block.MapArea = Box(-450, -450, 450, 450);
+        var layout = new LabelLayout();
+        layout.Place(new List<PlacedLabel> { block }, new List<LabelBox> { nearby });
+        Expect(block.Box.Max.Y > 80, $"expected the block above the new edge at first, got {block.Box.Max.Y}");
+        block.MapArea = Box(-450, -450, 450, 80);
+        layout.Place(new List<PlacedLabel> { block }, new List<LabelBox> { nearby });
+        Expect(block.MapArea.Contains(block.Box) && !block.Box.Overlaps(nearby), $"expected a clear place on the map, got {block.Box.Min} to {block.Box.Max}");
+        block.Slot = 57;
+        layout.Place(new List<PlacedLabel> { block }, new List<LabelBox> { Box(-1000, -1000, 1000, 1000) });
+        Expect(block.Slot != 57, "expected it not to stay off the map with no clear place either");
+    }
+
+    private static void BlocksCloseUpBeforeOverlap()
+    {
+        var labels = Enumerable.Range(0, 10).Select(i => Block(new Vector2(-54 + 12 * i, 0), i)).ToList();
+        foreach (var label in labels)
+        {
+            label.MapArea = Box(-450, -450, 450, 450);
+        }
+
+        new LabelLayout().Place(labels, new List<LabelBox>());
+        var pairs = OverlappingPairs(labels.Select(label => label.Box).ToList());
+        Expect(pairs == 0, $"expected no overlaps, got {pairs}");
     }
 
     private static void ZoomBringsBlocksBackIn()
