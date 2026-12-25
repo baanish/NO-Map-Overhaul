@@ -32,8 +32,9 @@ internal sealed class GameTrackSource : ITrackSource
     private readonly ApproachRunways _runways;
     private readonly IReadOnlyDictionary<uint, Emergency> _emergencies;
     private readonly Func<Player, string?> _chosenNameOf;
-    private (Airbase.Runway? Runway, bool Reverse, bool Painted) _runwayKey;
-    private string _runwayName = string.Empty;
+
+    /// <summary>Short names by runway end, since ATC's labels ask for several ends on every refresh.</summary>
+    private readonly Dictionary<(Airbase.Runway Runway, bool Reverse, bool Painted), string> _runwayNames = new();
     private readonly FlatVector[] _corners = new FlatVector[ApproachPattern.CornerCount];
     private readonly ManualLogSource _log = Logger.CreateLogSource("NO Map Overhaul Track");
 
@@ -143,15 +144,24 @@ internal sealed class GameTrackSource : ITrackSource
         bool reverse;
         var offNorm = false;
         float? glide = null;
+        string? label = null;
         if (_runways.Atc)
         {
-            if (!_runways.PilotPicks.TryGetValue(unitId, out var pick))
+            if (_runways.PilotPicks.TryGetValue(unitId, out var pick))
+            {
+                (runway, reverse, offNorm) = (pick.Usage.Runway, pick.Usage.Reverse, pick.OffNorm);
+                glide = _settings.MapToolGlideScale.Value ? GlideDeviation(unitId, pick.Usage, pick.Pick) : null;
+                label = _runways.Landings.PlaceOn(unitId, runway, reverse) is { } place ? "#" + place + " " : null;
+            }
+            else if (_runways.Landings.Of(unitId) is { } estimate)
+            {
+                (runway, reverse) = (estimate.Strip, estimate.Reverse);
+                label = "EST #" + estimate.Place + " ";
+            }
+            else
             {
                 return null;
             }
-
-            (runway, reverse, offNorm) = (pick.Usage.Runway, pick.Usage.Reverse, pick.OffNorm);
-            glide = _settings.MapToolGlideScale.Value ? GlideDeviation(unitId, pick.Usage, pick.Pick) : null;
         }
         else
         {
@@ -171,15 +181,17 @@ internal sealed class GameTrackSource : ITrackSource
         }
 
         var key = (runway, reverse, _settings.RunwayPaintedNumbers.Value);
-        if (key != _runwayKey)
+        if (!_runwayNames.TryGetValue(key, out var name))
         {
-            _runwayKey = key;
-            _runwayName = RunwayName(runway, reverse, key.Value);
+            _runwayNames[key] = name = RunwayName(runway, reverse, key.Value);
         }
 
         var global = threshold.GlobalPosition();
-        return new RunwayEnd(_runwayName, new FlatVector(global.x, global.z), offNorm, glide);
+        return new RunwayEnd(label + name, new FlatVector(global.x, global.z), offNorm, glide);
     }
+
+    /// <summary>On a new mission, lets go of the last one's runways.</summary>
+    public void ForgetRunways() => _runwayNames.Clear();
 
     /// <summary>
     /// Height above or below the path for the circuit the controller's map draws and the final it leads to.
