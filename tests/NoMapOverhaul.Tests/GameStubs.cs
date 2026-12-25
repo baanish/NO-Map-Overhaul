@@ -7,6 +7,11 @@ public interface IEngine
     event Action OnEngineDamage;
 }
 
+public interface IPowerOutput
+{
+    void SendPower(float power);
+}
+
 public sealed class PartDamageTracker
 {
     public float DetachedRatio;
