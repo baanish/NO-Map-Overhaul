@@ -87,10 +87,10 @@ Your own runway target is set aside while ATC mode is on, so it isn't drawn or s
 **Arrivals panel** (off by default, under **Map Tools / Tracks**) puts a list on the right of the full map in ATC mode, where you sort the aircraft landing at one runway end. Only you see it. Pilots aren't told their place or when you move them, so tell them yourself.
 
 - The panel lists one runway end at a time. An end gets a list once you put it in use with the Runway tool, a pilot targets it, or an estimate or an aircraft you added points to it. The arrows beside its name change ends.
-- Rows with a number are your order. Rows with a `+` are suggestions: aircraft with a landing estimate, soonest first, then pilots who targeted that end. Click one to put it at the back of your order. Nothing joins by itself.
+- Rows with a number are your order. Rows with a `+` are suggestions: aircraft with a landing estimate for that end, soonest first, then pilots who targeted it but have no estimate there. Click one to put it at the back of your order. Nothing joins by itself.
 - **Add aircraft** lists every other aircraft of your side you have a track on, for one that isn't suggested.
 - Drag a numbered row onto another to put it there, such as an aircraft in trouble onto row 1. Right-click a row to remove it. With a ship or vehicle selected on the map, a right-click orders that unit instead, so deselect it first.
-- `~0:37` is an estimate of the time to touchdown. It needs **[Estimate landing order](LANDING_ORDER.md)**, and the panel works without it. `PICK` marks a pilot who targeted that end.
+- `~0:37` is an estimate of the time to touchdown. It needs **[Estimate landing order](LANDING_ORDER.md)**, and the panel works without it. A pilot who targeted that end shows `PICK` until there's an estimate for it.
 - `LINK` marks a teammate whose mod is sharing with yours, `NO LINK` any other player, and `AI` a computer pilot.
 
 An aircraft keeps its place while it flies, even past **Most tracks**. It leaves when it touches down, is destroyed or changes sides. To move one to another end, remove it and add it there. Your order stays with the map closed or ATC mode off, and goes when you leave or restart the mission or turn the panel off.
