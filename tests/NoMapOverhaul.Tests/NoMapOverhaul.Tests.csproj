@@ -106,6 +106,7 @@
     <Compile Include="..\..\src\NoMapOverhaul\Runways\LandingQueue.cs" Link="Runways\LandingQueue.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\Runways\AtcView.cs" Link="Runways\AtcView.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\Runways\LandingEstimates.cs" Link="Runways\LandingEstimates.cs" />
+    <Compile Include="..\..\src\NoMapOverhaul\Runways\ArrivalBoard.cs" Link="Runways\ArrivalBoard.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\Runways\GlidePath.cs" Link="Runways\GlidePath.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\Runways\PatternSlope.cs" Link="Runways\PatternSlope.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\Runway\RunwayTool.cs" Link="MapTools\Runway\RunwayTool.cs" />

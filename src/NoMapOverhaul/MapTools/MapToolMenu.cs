@@ -4,6 +4,8 @@ using BepInEx.Configuration;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using NoMapOverhaul.MapTools.Track;
+using NoMapOverhaul.Runways;
 using NoMapOverhaul.Sharing;
 using static NoMapOverhaul.MapTools.MenuPlan;
 
@@ -53,7 +55,7 @@ internal enum MenuCommand
 /// a tool is active. Clicks only record a <see cref="MenuCommand"/>; the host applies it in the plugin's guarded update,
 /// so nothing the menu starts can throw inside Unity's event system.
 /// </summary>
-internal sealed class MapToolMenu
+internal sealed partial class MapToolMenu
 {
     private const float SwatchChip = 14f;
     private const float SwatchRing = 20f;
@@ -190,9 +192,11 @@ internal sealed class MapToolMenu
     private IReadOnlyList<ShapeColor>? _shownCustom;
     private int _colorPanelVersion;
 
-    public MapToolMenu(ModSettings settings)
+    public MapToolMenu(ModSettings settings, ArrivalBoard<Airbase.Runway> arrivals, GameTrackSource tracks)
     {
         _settings = settings;
+        _arrivals = arrivals;
+        _tracks = tracks;
         _measureText = (text, size) => _measure.GetPreferredValues(text).x * (size / NameSize);
     }
 
@@ -243,6 +247,11 @@ internal sealed class MapToolMenu
         SetActive(_root!.gameObject, true);
         SetActive(_outside!.gameObject, true);
         SetActive(Catcher!.gameObject, open);
+        if (_arrivalPanel != null)
+        {
+            ShowArrivals(map, atc);
+        }
+
         var sharingOn = _settings.MapSharingEnabled.Value;
         Channels!.Render(sharingStatus, hudStyle);
         if (!open)
@@ -414,6 +423,11 @@ internal sealed class MapToolMenu
         }
 
         ColorPanel?.Close();
+        if (_arrivalPanel != null)
+        {
+            ForgetArrivalInput();
+        }
+
         _command = default;
         _placedFor = null;
         if (_root != null)
@@ -432,6 +446,8 @@ internal sealed class MapToolMenu
     {
         Channels = null;
         ColorPanel = null;
+        _arrivalPanel = null;
+        ForgetArrivalInput();
         if (_root != null)
         {
             Object.Destroy(_root.gameObject);
@@ -839,6 +855,18 @@ internal sealed class MapToolMenu
             _areas.Add(_bodyFill.rectTransform);
         }
 
+        if (_arrivalPanel != null)
+        {
+            var arrivals = ArrivalPlace(_mapBox, _pixelsPerDesign, key.Scale);
+            _arrivalPanel.SetParent(arrivals.Outside ? outside : _root, false);
+            _arrivalPanel.localScale = _panel.localScale;
+            _arrivalPanel.anchoredPosition = P(arrivals.X, arrivals.Y);
+            if (!arrivals.Outside)
+            {
+                _areas.Add(_arrivalPanel);
+            }
+        }
+
         _dirty = true;
     }
 
@@ -908,6 +936,11 @@ internal sealed class MapToolMenu
         Box(page, X0, BandHeight, 0f, 0f);
         Channels = new MapChannelsPage(page);
         ColorPanel = new MapColorPanel(_root);
+        if (_settings.ArrivalPanel.Value)
+        {
+            BuildArrivals();
+        }
+
         _root.SetParent(map.transform, false);
         _authorLabel = new OutlinedText("AuthorLabel", _root, new Vector2(0f, 1f), TextAlignmentOptions.TopLeft);
         Box(_authorLabel.Rect, 0f, 0f, 0f, 0f);

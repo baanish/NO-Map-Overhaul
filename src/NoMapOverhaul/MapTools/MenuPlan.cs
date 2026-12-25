@@ -227,6 +227,17 @@ internal static class MenuPlan
     /// <summary>The inner width the body's text wraps to.</summary>
     public const float InnerWidth = 192f;
 
+    /// <summary>The arrivals panel's width, the menu column's own.</summary>
+    public const float ArrivalWidth = XR - X0;
+
+    /// <summary>The arrivals panel rows that fit beside the map at <see cref="MaxScale"/>; longer lists page.</summary>
+    public const int ArrivalRows = 9;
+    public const float ArrivalRowHeight = 39f;
+
+    /// <summary>The arrivals panel's height above its rows, and below them.</summary>
+    public const float ArrivalHeader = 68f;
+    public const float ArrivalFooter = 70f;
+
     /// <summary>The head row's height.</summary>
     public const float BandHeight = 48f;
 
@@ -301,6 +312,18 @@ internal static class MenuPlan
         }
 
         return new MenuPlace(false, InsideLeft - X0 * scale, InsideY);
+    }
+
+    /// <summary>
+    /// Places the arrivals panel, mirroring the menu: beside the map past the game's buttons, or inside the map's top-right
+    /// corner while the menu is inside its top-left one.
+    /// </summary>
+    public static MenuPlace ArrivalPlace(PixelBox map, float pixelsPerDesign, float scale)
+    {
+        var width = map.Width / pixelsPerDesign;
+        return Place(map, pixelsPerDesign, scale).Outside
+            ? new MenuPlace(true, width - XR * Math.Max(1f, scale), 0f)
+            : new MenuPlace(false, width - InsideLeft - ArrivalWidth * scale, InsideY);
     }
 
     /// <summary>The panel's outline for a shape, clockwise from the head's top-left corner.</summary>

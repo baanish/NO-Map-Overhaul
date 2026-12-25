@@ -115,6 +115,7 @@ public sealed class Plugin : BaseUnityPlugin
         _mapTools.OwnerName = _sharing.OwnerName;
         _mapTools.ChosenNameOf = _sharing.ChosenNameOf;
         _mapTools.RosterOf = _sharing.Roster;
+        _approaches.IsPaired = _sharing.IsPaired;
         _performance.Counts = PerformanceCounts;
         _performance.Context = PerformanceContext;
         _performance.Teammates = _sharing.TakeTeammates;
@@ -508,6 +509,11 @@ public sealed class Plugin : BaseUnityPlugin
         var landingOrder = ShareRunwayPick(aircraft, flying);
         ShareEmergency(aircraft);
         CollectAtcPatterns(map.HQ, aircraft);
+        if (_approaches.Atc && _settings.ArrivalPanel.Value)
+        {
+            CollectArrivals(map.HQ, aircraft);
+        }
+
         _mapOverlay.Render(map, _runways, _approach, _approaches.Targeted is null ? null : _approaches.PatternLeft, _approaches.TargetedOnShip,
             _approaches.TargetedOnShip && _approaches.Orbit, _approaches.Slot, _approaches.Queued, _approaches.Vtol, flying, _hudCallout.HudStyle, _atcPatterns, landingOrder);
 
@@ -770,6 +776,51 @@ public sealed class Plugin : BaseUnityPlugin
             var landing = usage.GetDirection();
             landings.AddEnd(usage.Runway, usage.Reverse, new FlatVector(touchdown.x, touchdown.z), new FlatVector(landing.x, landing.z), touchdown.y);
         }
+    }
+
+    /// <summary>
+    /// The arrivals panel's sweep, on every map refresh while ATC mode and the panel are on: each end in use, and every
+    /// tracked friendly in the air but the player's own, on the end its pilot picked or it's estimated to be landing on.
+    /// A queued aircraft counts as long as it flies, so one that leaves the tracks' range or falls past Most tracks keeps
+    /// its place, and it's gone once it touches down, is destroyed or changes sides.
+    /// </summary>
+    private void CollectArrivals(FactionHQ hq, Aircraft? own)
+    {
+        var board = _approaches.Arrivals;
+        board.BeginSweep();
+        foreach (var usage in _inUseShown.Values)
+        {
+            board.AddEnd(usage.Runway, usage.Reverse);
+        }
+
+        for (var i = 0; i < board.Queue.Count; i++)
+        {
+            _atcTracked.Add(board.Queue[i].Id);
+        }
+
+        foreach (var id in _atcTracked)
+        {
+            if (!UnitRegistry.TryGetUnit(new PersistentID { Id = id }, out var unit) || unit is not Aircraft aircraft || aircraft == null ||
+                aircraft == own || aircraft.disabled || aircraft.NetworkHQ != hq || aircraft.radarAlt < AirborneRadarAlt)
+            {
+                continue;
+            }
+
+            if (_approaches.PilotPicks.TryGetValue(id, out var pick))
+            {
+                board.AddTrack(id, pick.Usage.Runway, pick.Usage.Reverse);
+            }
+            else if (_approaches.Landings.Of(id) is { } estimate)
+            {
+                board.AddTrack(id, estimate.Strip, estimate.Reverse, estimate.Arrival);
+            }
+            else
+            {
+                board.AddTrack(id);
+            }
+        }
+
+        board.EndSweep(_approaches.Runways);
     }
 
     private AtcPriority TrackPriority(int track)
