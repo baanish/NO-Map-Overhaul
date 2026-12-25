@@ -227,6 +227,20 @@ internal static class MenuPlan
     /// <summary>The inner width the body's text wraps to.</summary>
     public const float InnerWidth = 192f;
 
+    /// <summary>The arrivals panel's width, the menu column's own.</summary>
+    public const float ArrivalWidth = XR - X0;
+
+    /// <summary>The arrivals panel rows that fit beside the map at <see cref="MaxScale"/>; longer lists page.</summary>
+    public const int ArrivalRows = 9;
+    public const float ArrivalRowHeight = 39f;
+
+    /// <summary>The arrivals panel's height above its rows, and below them.</summary>
+    public const float ArrivalHeader = 68f;
+    public const float ArrivalFooter = 70f;
+
+    /// <summary>The light compass's top edge, in design pixels from the map's top edge, less a small gap.</summary>
+    public const float CompassTop = 681f;
+
     /// <summary>The head row's height.</summary>
     public const float BandHeight = 48f;
 
@@ -302,6 +316,22 @@ internal static class MenuPlan
 
         return new MenuPlace(false, InsideLeft - left * scale, InsideY);
     }
+
+    /// <summary>
+    /// Places the arrivals panel: beside the map past the game's buttons, or inside the map's top-right corner where the
+    /// screen is too narrow. The menu is wider, so it's then inside the top-left corner.
+    /// </summary>
+    public static MenuPlace ArrivalPlace(PixelBox map, float pixelsPerDesign, float scale)
+    {
+        var width = map.Width / pixelsPerDesign;
+        return Place(map, pixelsPerDesign, scale).Outside
+            ? new MenuPlace(true, width - XR * Math.Max(1f, scale), 0f)
+            : new MenuPlace(false, width - InsideLeft - ArrivalWidth * scale, InsideY);
+    }
+
+    /// <summary>The arrivals panel's rows a page: fewer inside the map at large scales, to end above the light compass.</summary>
+    public static int ArrivalRowsShown(bool outside, float scale) => outside ? ArrivalRows
+        : Math.Min(ArrivalRows, (int)(((CompassTop - InsideY) / scale - ArrivalHeader - ArrivalFooter) / ArrivalRowHeight));
 
     /// <summary>The panel's outline for a shape, clockwise from the head's top-left corner.</summary>
     public static Vector2[] Outline(MenuShape shape, float bottom, float left = X0)

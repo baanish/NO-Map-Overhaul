@@ -49,5 +49,5 @@ No landing by a player has been measured. Landing queue patterns and the holding
 - A pilot who goes around keeps their place until they climb, turn away or reach the last 2.5 km without descending, and everyone behind them is one too high until then.
 - With parallel runways it can show the nearer one until the aircraft turns onto final.
 - A low pass down the runway looks like a landing until it's nearly over the runway. An aircraft flying low and straight across a final gets a number until it has crossed.
-- Carriers are left out, because their decks move, and so are marked runways and helicopters. The Tarantula counts as a plane.
+- Carriers are left out, because their decks move, and so are marked runways and helicopters. A pilot who picked a marked runway shows as `PICK` in the Arrivals panel. The Tarantula counts as a plane.
 - Only tracked aircraft have a data block to show it on. The others still count in the order, so numbers can skip.
