@@ -18,6 +18,15 @@ internal static class Program
     {
         var tests = new List<(string Name, Action Test)>
         {
+            ("landing estimates number arrivals and nothing else", LandingTests.ArrivalsAreNumberedAndOthersAreNot),
+            ("landing places hold without an overtake", LandingTests.PlacesHoldWithoutAnOvertake),
+            ("landing places follow arrival, not distance", LandingTests.PlacesFollowArrivalNotDistance),
+            ("a pilot's pick decides the landing end", LandingTests.APickDecidesTheEnd),
+            ("a landing number shows only on its own end", LandingTests.ANumberBelongsToItsEnd),
+            ("landing estimates start over", LandingTests.EstimatesStartOver),
+            ("landing times allow for slowing down", LandingTests.ArrivalAllowsForSlowingDown),
+            ("landing queue patterns are numbered and the hold isn't", LandingTests.QueuedPatternsAreNumbered),
+            ("recorded AI landings are numbered", LandingTests.RecordedLandingsAreNumbered),
             ("out of range selects nothing", OutOfRangeSelectsNothing),
             ("the closer end shows", CloserEndShows),
             ("side-on on a base leg shows the approach end", SideOnBaseLegShowsApproachEnd),
