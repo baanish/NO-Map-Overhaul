@@ -18,7 +18,9 @@ internal static class LabelLayoutTests
         ("last, a bearing label takes a free slot on a leader", BearingFallsBackToLeader),
         ("with no clear slot a label keeps its first", NoClearSlotKeepsFirst),
         ("a radius tries 12, 2, then 10 o'clock on its ring", RadiusTriesClockPositions),
+        ("the radius frame clears the ring in both modes while drawing and after release", RadiusClearsRing),
         ("the radius of a circle being placed sits above the cursor, inside the map", CursorLabelStaysOnMap),
+        ("a runway preview clears the strip and the road beyond it, even at the map edge", RunwayPreviewClearsRoad),
         ("at the map's top edge it goes below the cursor without flipping back and forth", CursorLabelGoesBelowAtTopEdge),
         ("a waypoint number tries upper right, then upper left", WaypointTriesCorners),
         ("a note on a unit sits beside its icon, then round it, then further out", UnitNoteSitsBesideIcon),
@@ -101,11 +103,48 @@ internal static class LabelLayoutTests
     private static void RadiusTriesClockPositions()
     {
         var ring = LabelAnchor.Ring(Vector2.Zero, 100);
-        var noon = Box(-5, 95, 5, 105);
+        var noon = Box(-5, 107, 5, 117);
         var two = Place(Label(ring), noon);
-        Expect(two.Slot == 1 && Near(two.Center, new Vector2(86.6f, 50)) && two.Origin == two.Center, $"expected 2 o'clock, got {two.Center}");
-        var ten = Place(Label(ring), noon, Box(80, 45, 90, 55));
-        Expect(ten.Slot == 2 && Near(ten.Center, new Vector2(-86.6f, 50)), $"expected 10 o'clock, got {ten.Center}");
+        Expect(two.Slot == 1 && Near(two.Origin, new Vector2(86.6f, 50)) && Near(two.Center, new Vector2(108.53f, 62.66f)), $"expected 2 o'clock, got {two.Center}");
+        var ten = Place(Label(ring), noon, Box(103, 57, 113, 67));
+        Expect(ten.Slot == 2 && Near(ten.Origin, new Vector2(-86.6f, 50)) && Near(ten.Center, new Vector2(-108.53f, 62.66f)), $"expected 10 o'clock, got {ten.Center}");
+    }
+
+    private static void RadiusClearsRing()
+    {
+        var map = Box(-150, -150, 150, 150);
+        var layout = new LabelLayout();
+        foreach (var pilot in new[] { false, true })
+        {
+            foreach (var point in new[] { new Vector2(100, 0), new Vector2(0, -100), new Vector2(0, 100), new Vector2(75, 75) })
+            {
+                var preview = Label(LabelAnchor.Cursor(point, Vector2.Zero, 106), overlay: true);
+                preview.MapArea = map;
+                layout.Place(new() { preview }, Array.Empty<LabelBox>(), pilot ? map : null, null);
+                Expect(preview.Box.Nearest(Vector2.Zero).Length() >= 108, "the snapped radius crossed its preview");
+                Expect(map.Nearest(preview.Box.Min) == preview.Box.Min && map.Nearest(preview.Box.Max) == preview.Box.Max, "preview left the map");
+            }
+            var placed = Label(LabelAnchor.Ring(Vector2.Zero, 100));
+            layout.Place(new() { placed }, Array.Empty<LabelBox>(), pilot ? map : null, null);
+            Expect(placed.Center == new Vector2(0, 112), "the frame should sit four units outside the top of the ring");
+        }
+    }
+
+    private static void RunwayPreviewClearsRoad()
+    {
+        var map = Box(-450, -450, 450, 450);
+        var layout = new LabelLayout();
+        foreach (var end in new[] { new Vector2(200, 140), new Vector2(-200, -140), new Vector2(440, 0), new Vector2(0, 440),
+                     new Vector2(420, 400), new Vector2(-430, 430) })
+        {
+            var preview = Label(LabelAnchor.RunwayPreview(Vector2.Zero, end), overlay: true);
+            preview.MapArea = map;
+            preview.HalfSize = new Vector2(110, 10);
+            layout.Place(new() { preview }, Array.Empty<LabelBox>(), map, null);
+            Expect(!preview.Box.Grown(8).Crosses(-end, end * 3), "the readout crossed the road");
+            Expect(map.Nearest(preview.Box.Min) == preview.Box.Min && map.Nearest(preview.Box.Max) == preview.Box.Max,
+                "runway preview left the map");
+        }
     }
 
     private static void CursorLabelStaysOnMap()

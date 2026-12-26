@@ -6,10 +6,8 @@ using FlatVector = System.Numerics.Vector2;
 namespace NoMapOverhaul.MapTools;
 
 /// <summary>
-/// Boxes around what map labels keep clear of on the full map, in the drawings layer's icon units: the game's unit and
-/// airbase icons, the grid's row letters and column numbers, the mod's own runway numbers and airbase names, and the
-/// map tools menu while it sits inside the map. Read only when labels are placed, which is when a drawing changes or the map comes to rest, never
-/// per frame. Its lists are kept, so collecting allocates nothing.
+/// Boxes in upright icon units around unit icons, grid labels and the map tools menu. In ATC mode the runway numbers
+/// and airbase names are obstacles too. On the pilot's maps they take part in placement instead.
 /// </summary>
 internal sealed class LabelObstacles
 {
@@ -19,15 +17,85 @@ internal sealed class LabelObstacles
     private readonly Vector3[] _corners = new Vector3[4];
     private readonly List<TextMeshProUGUI> _modTexts = new();
     private readonly List<UnityEngine.UI.Text> _gridTexts = new();
+    private readonly List<AirbaseMapIcon> _bases = new();
+    private Transform? _airbaseLayer;
+    private int _baseCount = -1;
+    private readonly List<MapIcon> _scan = new();
+    private List<LabelBox> _shown = new(), _building = new();
+    private Quaternion _scanRotation, _shownRotation;
+    private int _read;
+    public bool Reading => _read < _scan.Count;
+    public bool Ready { get; private set; }
+
+    public void BeginIcons(DynamicMap map, Quaternion rotation, bool visible)
+    {
+        _scan.Clear();
+        if (visible) _scan.AddRange(map.mapIcons);
+        _scanRotation = rotation;
+        _building.Clear();
+        _read = 0;
+        Ready = !Reading;
+    }
+
+    public void ReadIcons(DynamicMap map, Transform layer, float inverseScale, LabelLayout layout, bool all = false)
+    {
+        var toLayer = new WorldToLayer(layer, _scanRotation);
+        var scale = 1f / inverseScale;
+        var unitScale = map.mapDisplayFactor * scale;
+        var iconScale = 18f * Mathf.Max(1, SceneSingleton<MapOptions>.i.iconSize);
+        var end = all ? _scan.Count : Mathf.Min(_read + 56, _scan.Count);
+        for (; _read < end; _read++)
+        {
+            var icon = _scan[_read];
+            if (icon == null || icon.iconImage == null) continue;
+            var rect = icon.iconImage.rectTransform;
+            var at = toLayer.Point(rect.position) * scale;
+            if (icon is UnitMapIcon { unit: { definition: { } type } unit })
+            {
+                var reach = iconScale * Mathf.Max(1, type.mapIconSize);
+                if (unit is Building) reach = Mathf.Max(reach, Mathf.Max(type.width, type.length) * unitScale);
+                if (!layout.NearCaption(at.x, at.y, reach + LabelLayout.IconMargin)) continue;
+            }
+            if (!icon.iconImage.isActiveAndEnabled) continue;
+            _building.Add(toLayer.Icon(rect, at, scale));
+        }
+        Ready = !Reading;
+    }
+
+    public void ApplyIcons(LabelLayout layout, Quaternion rotation)
+    {
+        if (Ready)
+        {
+            (_shown, _building) = (_building, _shown);
+            _shownRotation = _scanRotation;
+            Ready = false;
+        }
+        if (_shownRotation.Equals(rotation))
+        {
+            foreach (var box in _shown) layout.AddIcon(box);
+            return;
+        }
+
+        var right = rotation * Quaternion.Inverse(_shownRotation) * Vector3.right;
+        foreach (var box in _shown)
+        {
+            var center = (box.Min + box.Max) * 0.5f;
+            var turned = new FlatVector(center.X * right.x - center.Y * right.y, center.X * right.y + center.Y * right.x);
+            layout.AddIcon(LabelBox.Around(turned, (box.Max - box.Min) * 0.5f));
+        }
+    }
 
     /// <param name="layer">The drawings layer; its parent holds the other map layers first, then the icons.</param>
     /// <param name="screenAreas">Rects fixed on screen, such as the rail. Inactive ones are skipped.</param>
-    public void Collect(DynamicMap map, RectTransform layer, float inverseScale, IReadOnlyList<RectTransform> screenAreas, List<LabelBox> into)
+    public void Collect(DynamicMap map, Transform layer, float inverseScale, IReadOnlyList<RectTransform> screenAreas, List<LabelBox> into,
+        Quaternion? pilotRotation = null, (Vector3 Min, Vector3 Max)? wind = null)
     {
         into.Clear();
-        var toLayer = new WorldToLayer(layer);
+        var toLayer = new WorldToLayer(layer, pilotRotation ?? Quaternion.identity);
+        if (wind is { } compass && DynamicMap.mapMaximized)
+            into.Add(ToIconUnits(toLayer.Point(compass.Min), toLayer.Point(compass.Max), inverseScale).Grown(LabelLayout.IconMargin));
         var icons = map.mapIcons;
-        for (var i = 0; i < icons.Count; i++)
+        for (var i = 0; pilotRotation == null && i < icons.Count; i++)
         {
             var icon = icons[i];
             if (icon != null && icon.isActiveAndEnabled && icon.iconImage != null && icon.iconImage.enabled)
@@ -36,8 +104,27 @@ internal sealed class LabelObstacles
             }
         }
 
+        if (pilotRotation != null && DynamicMap.mapMaximized && SceneSingleton<MapOptions>.i is { showAirbaseIcon: true })
+        {
+            if (_airbaseLayer == null && map.GetComponentInChildren<AirbaseMapIcon>() is { } first)
+                _airbaseLayer = first.transform.parent;
+            if (_airbaseLayer != null)
+            {
+                if (_baseCount != _airbaseLayer.childCount || _bases.Count > 0 && _bases[0] == null)
+                {
+                    _baseCount = _airbaseLayer.childCount;
+                    _airbaseLayer.GetComponentsInChildren(true, _bases);
+                }
+                foreach (var icon in _bases)
+                {
+                    if (icon != null && icon.isActiveAndEnabled && icon.iconImage != null && icon.iconImage.enabled)
+                        into.Add(Corners(icon.iconImage.rectTransform, toLayer, inverseScale));
+                }
+            }
+        }
+
         var parent = layer.parent;
-        for (var i = 0; i < parent.childCount; i++)
+        for (var i = 0; pilotRotation == null && i < parent.childCount; i++)
         {
             var child = parent.GetChild(i);
             if (child == layer)
@@ -122,16 +209,31 @@ internal sealed class LabelObstacles
     {
         private readonly Vector3 _x, _y, _z, _origin;
 
-        public WorldToLayer(Transform layer)
+        public WorldToLayer(Transform layer, Quaternion rotation)
         {
-            _x = layer.InverseTransformVector(Vector3.right);
-            _y = layer.InverseTransformVector(Vector3.up);
-            _z = layer.InverseTransformVector(Vector3.forward);
-            _origin = layer.InverseTransformPoint(Vector3.zero);
+            _x = rotation * layer.InverseTransformVector(Vector3.right);
+            _y = rotation * layer.InverseTransformVector(Vector3.up);
+            _z = rotation * layer.InverseTransformVector(Vector3.forward);
+            _origin = rotation * layer.InverseTransformPoint(Vector3.zero);
         }
 
         public Vector2 Point(Vector3 point) => new(
             _x.x * point.x + _y.x * point.y + _z.x * point.z + _origin.x,
             _x.y * point.x + _y.y * point.y + _z.y * point.z + _origin.y);
+
+        public LabelBox Icon(RectTransform rect, Vector2 at, float scale)
+        {
+            var m = rect.localToWorldMatrix;
+            var size = rect.rect;
+            var xx = (_x.x * m.m00 + _y.x * m.m10 + _z.x * m.m20) * scale;
+            var xy = (_x.y * m.m00 + _y.y * m.m10 + _z.y * m.m20) * scale;
+            var yx = (_x.x * m.m01 + _y.x * m.m11 + _z.x * m.m21) * scale;
+            var yy = (_x.y * m.m01 + _y.y * m.m11 + _z.y * m.m21) * scale;
+            var pivot = size.center;
+            var center = new FlatVector(at.x + xx * pivot.x + yx * pivot.y, at.y + xy * pivot.x + yy * pivot.y);
+            var half = new FlatVector(Mathf.Abs(xx) * size.width + Mathf.Abs(yx) * size.height,
+                Mathf.Abs(xy) * size.width + Mathf.Abs(yy) * size.height) * 0.5f;
+            return LabelBox.Around(center, half).Grown(LabelLayout.IconMargin);
+        }
     }
 }

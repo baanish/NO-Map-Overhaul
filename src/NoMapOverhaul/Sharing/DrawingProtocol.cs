@@ -470,7 +470,7 @@ public static class DrawingProtocol
                 Require(count * 8 <= reader.BaseStream.Length - reader.BaseStream.Position);
                 var positions = new Vector2[count];
                 for (var i = 0; i < count; i++) positions[i] = ReadPosition(reader, ref points);
-                shape = new PenStroke(positions, color);
+                shape = ForwardRunway.Decode(id, positions, color);
                 break;
             case 4:
                 var at = ReadPoint(reader, ref points); var elevation = ReadElevation(reader, at);

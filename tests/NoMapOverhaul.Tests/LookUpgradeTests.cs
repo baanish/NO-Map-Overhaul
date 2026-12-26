@@ -39,7 +39,7 @@ internal static class LookUpgradeTests
         var pinned = string.Join(", ", LookUpgrade.Changes.Select(change => $"{change.Release} {change.Key}={change.NewDefault}"));
         ExpectText(pinned, "0.6.0 RunwayColor=000000FF, 0.6.0 RunwayLabelColor=FFFFFFFF, 0.6.0 NumbersOnRunwayFrom=0.75, 0.6.0 PaintedNumbers=false, " +
             "0.6.0 RunwayLabelSize=10, 0.6.0 ShowNames=true, 0.6.0 Color=BFFFBFFF, 0.6.0 Size=14, 0.6.0 ShowBoundary=true, 0.6.0 OutlineColor=000000FF, " +
-            "0.6.0 TextOutlineWidth=2, 0.6.0 OutlineWidth=1, 0.6.0 IncludeAirbaseName=true, 0.7.0 LineColor=00D900B2");
+            "0.6.0 OutlineWidth=1, 0.6.0 IncludeAirbaseName=true, 0.7.0 LineColor=00D900B2");
         ExpectText(LookUpgrade.Release, "0.7.0");
     }
 

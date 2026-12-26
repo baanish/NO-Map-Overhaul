@@ -31,6 +31,7 @@ internal static class Program
             ("runway line names the airbase without its kind", ReferenceNameDropsKind),
         };
         tests.AddRange(ApproachLineTests.All);
+        tests.AddRange(ReliefTests.All);
         tests.AddRange(AtcTrackLimitTests.All);
         tests.AddRange(MapToolTests.All);
         tests.AddRange(ChannelTests.All);
@@ -61,9 +62,11 @@ internal static class Program
         tests.AddRange(MeasureToolTests.All);
         tests.AddRange(RacetrackToolTests.All);
         tests.AddRange(LabelLayoutTests.All);
+        tests.AddRange(PilotLayoutTests.All);
         tests.AddRange(NoteRunsTests.All);
         tests.AddRange(MenuLayoutTests.All);
         tests.AddRange(MenuPlanTests.All);
+        tests.AddRange(ToolboxLayoutTests.All);
         tests.AddRange(ColorWheelTests.All);
         tests.AddRange(CustomColorsTests.All);
         tests.AddRange(ChannelColorsTests.All);

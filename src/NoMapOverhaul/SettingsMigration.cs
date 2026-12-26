@@ -63,6 +63,8 @@ internal static class SettingsMigration
     /// </summary>
     internal static readonly (string Section, string Key)[] Removed =
     {
+        (SettingSections.MapOutline, "TextOutlineWidth"),
+        (SettingSections.MapToolsGeneral, "MenuLayout"),
         ("Airbase Names", "ShowEnemyAndNeutral"),
         (SettingSections.MapAirbaseNames, "ShowEnemyAndNeutral"),
         ("Missile Arrows", "ShowArrows"),

@@ -81,7 +81,7 @@ internal sealed class MapToolHost
     private string? _broadcastConfiguration;
     private string? _receiveConfiguration;
     private PerfSharing? _configuredPerf;
-    private (string Channel, bool Receives, string Error, bool Enabled, string Transport, bool Atc, int OtherVersion) _sharingStatusKey;
+    private (string Error, bool Enabled, string Transport, int OtherVersion) _sharingStatusKey;
     private string _sharingStatus = string.Empty;
     private List<RosterRow>? _roster;
     private string _rosterChannel = string.Empty;
@@ -173,6 +173,7 @@ internal sealed class MapToolHost
     /// <summary>True while the plugin has ATC mode on, shown in the channel status.</summary>
     public bool AtcMode { get; set; }
 
+    public PilotCaptions? BeginCaptions() => _layer.BeginCaptions(!AtcMode);
 
     /// <summary>The runway picks shared by teammates, gathered each frame.</summary>
     public IReadOnlyList<RunwayPick> ReceivedPicks => _receivedPicks;
@@ -265,12 +266,14 @@ internal sealed class MapToolHost
     /// </summary>
     public bool PerfShowsReceived { get; set; }
     public string SharingStatus { get; set; } = "waiting for session";
+    public bool SharingWarning { get; set; }
     public int OtherVersionCount { get; set; }
 
     /// <summary>Whether sharing has a team session to send to and receive from.</summary>
     public bool SharingConnected { get; set; }
     public ReceivedDrawings Received { get; } = new();
     public IReadOnlyList<MapShape> VisibleReceived => _visibleReceived;
+    public int VisibleReceivedVersion => _visibleReceivedVersion;
     public int MissionVersion { get; private set; }
     public System.Func<MapShape, bool>? RequestSharedErase { private get; set; }
     public System.Func<MapShape, bool>? CanRequestSharedErase { private get; set; }
@@ -287,13 +290,15 @@ internal sealed class MapToolHost
         _context = new MapToolContext(settings, _store);
         _knowsSharedUnit = _context.KnowsSharedUnit;
         _isKilledUnit = _killedUnits.Contains;
-        _layer = new MapShapeLayer(settings, _context);
+        _waypoints = new WaypointTool(_context, settings);
+        _layer = new MapShapeLayer(settings, _context, _waypoints.Progress);
         _eraser = new EraserTool(_context, _layer, () => _erasableReceived, CanEraseReceived,
             shape => RequestSharedErase?.Invoke(shape) ?? false);
         _track = new TrackTool(_context, new GameTrackSource(settings, runways, _receivedEmergencies));
-        _waypoints = new WaypointTool(_context, settings);
         _circle = new CircleTool(_context, id => _map != null ? _iconHover.ReadCircleRanges(_map, id) : default,
             () => settings.MapToolCircleRanges.Value, () => Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt));
+        var runway = new RunwayTool(_context, runways, settings.ForwardRunways.Value, NearbyRoads);
+        settings.ForwardRunways.SettingChanged += (_, _) => runway.AllowPlacement(settings.ForwardRunways.Value);
         // Rail order, each with its icon, the key that picks it (1 to 9 by default, null for a click-only tool) and its
         // Tools in Menu switch. At most MenuPlan.ToolSlots. Each tool lives in its own folder under MapTools.
         var tools = new (MapTool Tool, RailIcon Icon, MapKey? Key, ConfigEntry<bool> Shown)[]
@@ -308,7 +313,7 @@ internal sealed class MapToolHost
             (_eraser, RailIcon.Eraser, MapKey.Eraser, settings.MapToolEraserShown),
             (new RecolorTool(_context, _layer), RailIcon.Recolor, MapKey.Recolor, settings.MapToolRecolorShown),
             (_track, RailIcon.Track, MapKey.Track, settings.MapToolTrackShown),
-            (new RunwayTool(_context, runways), RailIcon.Runway, MapKey.Runway, settings.MapToolRunwayShown),
+            (runway, RailIcon.Runway, MapKey.Runway, settings.MapToolRunwayShown),
             (new RacetrackTool(_context), RailIcon.Racetrack, null, settings.MapToolRacetrackShown),
         };
         _tools = System.Array.ConvertAll(tools, entry => entry.Tool);
@@ -328,6 +333,14 @@ internal sealed class MapToolHost
 
     /// <summary>The drawings and the game lookups the tools use, for the perf test's generated drawings.</summary>
     public MapToolContext Context => _context;
+
+    private static void NearbyRoads(RunwayPlacement placement)
+    {
+        var level = NetworkSceneSingleton<LevelInfo>.i;
+        if (level == null || level.roadNetwork?.roads == null) return;
+        foreach (var road in level.roadNetwork.roads)
+            if (!road.IsBridge()) placement.AddRoad(road.points, point => new System.Numerics.Vector2(point.x, point.z));
+    }
 
     /// <summary>How far the player has flown their route, which the perf test's own route would otherwise reset.</summary>
     public RouteProgress RouteProgress => _waypoints.Progress;
@@ -357,7 +370,8 @@ internal sealed class MapToolHost
         TrackMission(map);
         if (map == null || !(_settings.ShowMapTools.Value || _settings.PerfTestShowsDrawings))
         {
-            Reset();
+            if (map != null) _layer.PlaceCaptionsOnly(map);
+            Reset(clearCaptions: map == null);
             return;
         }
 
@@ -422,10 +436,12 @@ internal sealed class MapToolHost
                 }
             }
 
-            _menu.Render(map, _tools, _icons, _shown, _keys, _active, _store, _context.Color, _customColors, hudStyle, ChannelStatus(), Channels,
-                ReceiveChannels, MenuPlan.Share(_settings.MapSharingEnabled.Value && ChannelsValid, _store.DrawingChannel.Length > 0,
+            var warning = !ChannelsValid || (_settings.MapSharingEnabled.Value && (SharingWarning || OtherVersionCount > 0));
+            _menu.Render(map, _tools, _icons, _shown, _keys, _active, _store, _context.Color, _customColors, hudStyle,
+                _active >= 0 ? ChannelStatus() : string.Empty, warning, Channels,
+                MenuPlan.Share(_settings.MapSharingEnabled.Value && ChannelsValid, _store.DrawingChannel.Length > 0,
                     ReceiveChannels.Names.Count > 0, SharingConnected), AtcMode, _settings.MapToolAtcMode.Value, UnityEngine.Time.unscaledTime < _bandFlashUntil || DrawToIndicator().Length > 0,
-                Roster(), _rosterPage);
+                _active >= 0 ? Roster() : null, _rosterPage);
         }
         else
         {
@@ -555,7 +571,7 @@ internal sealed class MapToolHost
     /// on again. No tool code runs here, since a broken tool may be why the plugin is shutting down; the active tool
     /// hears it was switched off on the next update, if there is one.
     /// </summary>
-    public void Reset(bool gameQuitting = false)
+    public void Reset(bool gameQuitting = false, bool clearCaptions = true)
     {
         _pick = null;
         _inUse = System.Array.Empty<RunwayInUse>();
@@ -571,7 +587,7 @@ internal sealed class MapToolHost
         _input.Reset(gameQuitting);
         _iconHover.Reset();
         _menu.Reset();
-        _layer.Reset();
+        _layer.Reset(clearCaptions);
         _worldLabels.Reset();
         if (_active >= 0)
         {
@@ -855,15 +871,12 @@ internal sealed class MapToolHost
 
     private string ChannelStatus()
     {
-        var receives = ReceiveChannels.Names.Count > 0;
-        var key = (_store.DrawingChannel, receives, ChannelError, _settings.MapSharingEnabled.Value, SharingStatus, AtcMode, OtherVersionCount);
+        var key = (ChannelError, _settings.MapSharingEnabled.Value, SharingStatus, OtherVersionCount);
         if (key != _sharingStatusKey || _sharingStatus.Length == 0)
         {
             _sharingStatusKey = key;
             var status = _settings.MapSharingEnabled.Value ? SharingStatus : "Sharing off.";
-            _sharingStatus = !ChannelsValid ? "Local. " + ChannelError
-                : _store.DrawingChannel.Length == 0 ? (receives ? "Receive only. " : "Local. ") + status
-                : (AtcMode ? "ATC mode. " : string.Empty) + "Broadcast: " + _store.DrawingChannel + ". " + status;
+            _sharingStatus = !ChannelsValid ? "Local. " + ChannelError : status;
             if (ChannelsValid && _settings.MapSharingEnabled.Value)
                 _sharingStatus = MenuPlan.WithVersionWarning(_sharingStatus, OtherVersionCount);
         }

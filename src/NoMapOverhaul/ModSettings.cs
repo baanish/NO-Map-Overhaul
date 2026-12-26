@@ -36,7 +36,7 @@ internal sealed class ModSettings
         RunwayLabelSize = Bind(SettingSections.MapRunways, "RunwayLabelSize", 10f, "Number size", "Runway number size on the full map.", new AcceptableValueRange<float>(4f, 64f), advanced: true);
         MinimapRunwayLabelSize = Bind(SettingSections.MapRunways, "MinimapRunwayLabelSize", 8f, "Minimap number size", "Runway number size on the minimap, which shows a smaller area.", new AcceptableValueRange<float>(4f, 64f), advanced: true);
         RunwayMinWidth = Bind(SettingSections.MapRunways, "RunwayMinWidth", 6f, "Minimum width", "Narrowest a runway strip gets when zoomed out, in map icon units.", new AcceptableValueRange<float>(1f, 30f), advanced: true);
-        RunwayNumbersMinGridSquare = Bind(SettingSections.MapRunways, "NumbersMinGridSquare", 100f, "Numbers from zoom", "On the full map, hide every runway number while one grid square is narrower than this on screen, in map icon units, so zoomed far out they don't pile onto the airbases. The minimap always shows them. 0 always shows them.", new AcceptableValueRange<float>(0f, 1000f), advanced: true);
+        RunwayNumbersMinGridSquare = Bind(SettingSections.MapRunways, "NumbersMinGridSquare", 100f, "Numbers from zoom", "Hide runway numbers on the full map when a grid square is narrower than this in map icon units. Outside ATC mode, keep the approach and any end in use. The minimap always shows the numbers. 0 always shows them.", new AcceptableValueRange<float>(0f, 1000f), advanced: true);
 
         CentreLine = Bind(SettingSections.MapCentreLine, "ShowCentreLine", true, "Show centre line", "Draw a dashed line down the middle of each runway, between its ends.");
         CentreLineColor = Bind(SettingSections.MapCentreLine, "Color", Color.white, "Line colour", "Colour of the runway centre line.");
@@ -58,7 +58,7 @@ internal sealed class ModSettings
         ApproachPatternUpwindNm = Bind(SettingSections.MapApproachPattern, "UpwindNm", 0.5f, "Upwind (nm)", "How far the upwind leg runs past the far end of the runway before the crosswind turn.", new AcceptableValueRange<float>(0f, 5f));
         ApproachJoinGuidance = Bind(SettingSections.MapApproachPattern, "ShowJoinGuidance", true, "Show the way in", "For the runway end you target, draw dashes from your aircraft to the way into its pattern, chosen by where you are: a straight-in lined up 3 nm out, or further for a later Slot, when you're in front of the runway, a 45 degree entry onto midfield downwind from the pattern side, across the runway's middle onto downwind from the other side, or onto a carrier's orbit. None inside the pattern.");
 
-        ShowAirbaseNames = Bind(SettingSections.MapAirbaseNames, "ShowNames", true, "Show airbase names", "Name your faction's airbases just under them on the full map.");
+        ShowAirbaseNames = Bind(SettingSections.MapAirbaseNames, "ShowNames", true, "Show airbase names", "Name your faction's airbases on the full map.");
         AirbaseNameColor = Bind(SettingSections.MapAirbaseNames, "Color", new Color(0.75f, 1f, 0.75f, 1f), "Name colour", "Colour of the airbase names, a fainter version of the runway numbers' green by default. Much lower alpha loses the green text over the map's green linework.");
         AirbaseNameSize = Bind(SettingSections.MapAirbaseNames, "Size", 14f, "Name size", "Airbase name size on the map.", new AcceptableValueRange<float>(4f, 64f), advanced: true);
 
@@ -66,12 +66,14 @@ internal sealed class ModSettings
         BoundaryFillOpacity = Bind(SettingSections.MapAirbaseBoundary, "FillOpacity", 0.01f, "Fill opacity", "Opacity of the shaded zone, 0 to 1. The game blends in linear colour space, so small values already read strongly over the dark map.", new AcceptableValueRange<float>(0f, 1f), advanced: true, display: new() { ShowRangeAsPercent = false });
         BoundaryEdgeOpacity = Bind(SettingSections.MapAirbaseBoundary, "EdgeOpacity", 0.1f, "Edge opacity", "Opacity of the zone's edge line, 0 to 1. 0 hides it.", new AcceptableValueRange<float>(0f, 1f), advanced: true, display: new() { ShowRangeAsPercent = false });
 
-        OutlineColor = Bind(SettingSections.MapOutline, "OutlineColor", Color.black, "Outline colour", "Dark rim around runways, approach dashes, and map text so they stay readable over bright map linework.", advanced: true);
-        TextOutlineWidth = Bind(SettingSections.MapOutline, "TextOutlineWidth", 2f, "Text outline width", "Rim width around runway numbers and airbase names, in map icon units, in the outline colour. 0 turns it off.", new AcceptableValueRange<float>(0f, 3f), advanced: true);
-        OutlineWidth = Bind(SettingSections.MapOutline, "OutlineWidth", 1f, "Outline width", "Rim width around runways, in map icon units; the approach line, traffic pattern, orbit and way in have their own Border width under Map / Approach Line. 0 turns it off. Text outline width sets the rim around map text.", new AcceptableValueRange<float>(0f, 6f), advanced: true);
+        OutlineColor = Bind(SettingSections.MapOutline, "OutlineColor", Color.black, "Outline colour", "Dark rim around runways and approach dashes.", advanced: true);
+        OutlineWidth = Bind(SettingSections.MapOutline, "OutlineWidth", 1f, "Outline width", "Rim width around runways, in map icon units; the approach line, traffic pattern, orbit and way in have their own Border width under Map / Approach Line. 0 turns it off.", new AcceptableValueRange<float>(0f, 6f), advanced: true);
 
         BaseMapColor = Bind(SettingSections.MapBaseMap, "BaseMapColor", Color.green, "Base map colour", "Colour of the terrain and coastline on the minimap and full map. At the default, the game's stock green, the map follows the game's colour theme.");
         Greyscale = Bind(SettingSections.MapBaseMap, "Greyscale", false, "Greyscale", "Show the terrain and coastline in grey without changing the saved Base map colour. Grid lines keep Grid colour.");
+        EnhancedMapBackground = Bind(SettingSections.MapBaseMap, "EnhancedMapBackground", false, "Enhanced map background", "Shade hills and valleys on both maps. Click either side of the light compass above the wind to turn it by 15 degrees.");
+        MapOpacity = Bind(SettingSections.MapBaseMap, "MapOpacity", 1f, "Map opacity", "How solid the full map's background is over the cockpit. 1 is the normal look, 2 hides the cockpit behind the map.", new AcceptableValueRange<float>(0.5f, 2f), display: new() { ShowRangeAsPercent = false });
+        LightBearing = Bind(SettingSections.MapBaseMap, "LightBearing", Relief.MapLight.Initial, "Light bearing", "Where the light comes from, clockwise from north.", display: new() { Browsable = false });
         GridColor = Bind(SettingSections.MapBaseMap, "GridColor", Color.green, "Grid colour", "Colour of the grid lines on the minimap and full map. Grid square labels keep theirs. At the default, the game's stock green, the grid follows the game's colour theme.");
 
         SupplyMapGlyphs = Bind(SettingSections.MapSupplySources, "ShowGlyphs", true, "Supply glyphs", "Show your side's ammo and fuel sources on the minimap and full map with an ammo or fuel glyph instead of their own icon, and name an airbase's ammo and fuel with glyphs after its name. A unit that supplies both gets the ammo glyph.");
@@ -87,8 +89,8 @@ internal sealed class ModSettings
         FormationRangeNm = Bind(SettingSections.HudFormationInfo, "FormationRangeNm", FormationRange.DefaultNauticalMiles, "Formation range", "Farthest a friendly aircraft can be and still show formation info. The file uses nautical miles, from 0.1 to 50. Use 51 for Unlimited.",
             new AcceptableValueRange<float>(FormationRange.MinNauticalMiles, FormationRange.UnlimitedNauticalMiles),
             display: new ConfigurationManagerAttributes { CustomDrawer = DrawFormationRange });
-        TargetEta = Bind(SettingSections.HudFormationInfo, "ShowTargetEta", true, "Show target ETA", "Beside the game's range under your target on the HUD, add a rough time to reach it. A ground target, or a target your side has lost track of, reads a dash.");
-        WeaponEta = Bind(SettingSections.HudFormationInfo, "ShowWeaponEta", true, "Show weapon ETA", "Left of your target on the HUD, show a selected bomb's fall time or an estimate of how long the selected missile would take to reach it if fired now (TOF ~23s), and beside your missiles in flight their time to impact (TTI 18s), one per missile type and target.");
+        TargetEta = Bind(SettingSections.HudFormationInfo, "ShowTargetEta", true, "Show target ETA", "Show a rough time to reach one selected target. Yellow means the estimate uses its last known position and movement.");
+        WeaponEta = Bind(SettingSections.HudFormationInfo, "ShowWeaponEta", true, "Show weapon ETA", "Show a bomb's fall time or a missile's flight time if fired now (TOF ~23s), and time to impact beside missiles in flight (TTI 18s). Stale estimates turn yellow.");
         EstimatePrecision = Bind(SettingSections.HudFormationInfo, "EstimatePrecision", Hud.EstimatePrecision.WithinASecond, "Estimate precision", "How closely the missile time estimate (TOF, and the TTI it counts down from) is worked out. Perfect: closest, about 0.01 ms per frame. ±1 s (default): within about a second, about 0.004 ms. Rough: within about 1.5 s, about 0.002 ms. In the file: Perfect, WithinASecond, or Rough.",
             advanced: true, display: new ConfigurationManagerAttributes { CustomDrawer = DrawEstimatePrecision });
 
@@ -114,6 +116,7 @@ internal sealed class ModSettings
         MapToolRecolorShown = BindToolShown("ShowRecolor", "Recolour");
         MapToolTrackShown = BindToolShown("ShowTrack", "Track");
         MapToolRunwayShown = BindToolShown("ShowRunway", "Runway");
+        ForwardRunways = Bind(SettingSections.MapToolsGeneral, "ForwardRunways", true, "Marked runways", "Place and move runways with the Runway tool and use them for guidance. Off shows marked runways as ordinary lines.");
         MapToolRacetrackShown = BindToolShown("ShowRacetrack", "Racetrack");
 
         MapSharingEnabled = Bind(SettingSections.MapToolsSharing, "Enabled", false, "Share drawings", "Managed by Channels in the full map's Tools menu. Off stops sending and receiving drawings.", display: new ConfigurationManagerAttributes { Browsable = false });
@@ -139,7 +142,7 @@ internal sealed class ModSettings
 
         MapToolTracksInHud = Bind(SettingSections.MapToolsTracks, "ShowInHud", true, "Tracks in HUD", "Show each track's data block in the 3D view too, under the aircraft. Off keeps tracks to the maps.");
         MapToolAtcMode = Bind(SettingSections.MapToolsTracks, "AtcMode", false, "ATC mode", "Work as air traffic control on the maps, in the cockpit or out of it: each friendly airbase gets its own colour, the Runway tool sets each one's runway in use, and aircraft near your airbases are tracked. The ATC switch in the full map's Tools menu sets it too.");
-        MapToolGlideScale = Bind(SettingSections.MapToolsTracks, "GlideScale", true, "Glide path scale", "On your full map, show the target height above the runway and how far off it you are while you fly a selected circuit. In ATC mode, show a high or low reading beside each tracked pilot's block on the circuit and final.");
+        MapToolGlideScale = Bind(SettingSections.MapToolsTracks, "GlideScale", true, "Glide path scale", "On both maps, show how far above or below the glide path you are on the selected circuit. In ATC mode, show a high or low reading beside each tracked pilot's block on the circuit and final.");
         MapToolMaxTracks = Bind(SettingSections.MapToolsTracks, "MaxTracks", 32, "Most tracks", "Most aircraft you track at once. Click a tracked aircraft to drop its track and make room. Teammates' tracks don't count.", new AcceptableValueRange<int>(1, 64), advanced: true);
 
         MapChannelKeysInFlight = Bind(SettingSections.MapToolsKeysAndLimits, "ChannelKeysInFlight", false, "Channel keys in flight",
@@ -200,6 +203,9 @@ internal sealed class ModSettings
 
     public ConfigEntry<Color> BaseMapColor { get; }
     public ConfigEntry<bool> Greyscale { get; }
+    public ConfigEntry<bool> EnhancedMapBackground { get; }
+    public ConfigEntry<float> MapOpacity { get; }
+    public ConfigEntry<int> LightBearing { get; }
     public ConfigEntry<Color> GridColor { get; }
 
     public ConfigEntry<bool> SupplyMapGlyphs { get; }
@@ -223,8 +229,6 @@ internal sealed class ModSettings
     public ConfigEntry<float> RunwayNumbersMinGridSquare { get; }
     public ConfigEntry<Color> OutlineColor { get; }
     public ConfigEntry<float> OutlineWidth { get; }
-    public ConfigEntry<float> TextOutlineWidth { get; }
-
     public ConfigEntry<bool> ShowBoundaries { get; }
     public ConfigEntry<float> BoundaryFillOpacity { get; }
     public ConfigEntry<float> BoundaryEdgeOpacity { get; }
@@ -309,6 +313,7 @@ internal sealed class ModSettings
     public ConfigEntry<bool> MapToolRecolorShown { get; }
     public ConfigEntry<bool> MapToolTrackShown { get; }
     public ConfigEntry<bool> MapToolRunwayShown { get; }
+    public ConfigEntry<bool> ForwardRunways { get; }
     public ConfigEntry<bool> MapToolRacetrackShown { get; }
 
     public ConfigEntry<bool> MapToolTeammateRoutes { get; }

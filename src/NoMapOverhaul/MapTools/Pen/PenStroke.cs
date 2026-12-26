@@ -4,7 +4,7 @@ using System.Numerics;
 namespace NoMapOverhaul.MapTools.Pen;
 
 /// <summary>One line drawn with <see cref="PenTool"/>. Each point counts against MaxPenPoints.</summary>
-public sealed class PenStroke : MapShape
+public class PenStroke : MapShape
 {
     private readonly Vector2[] _points;
 

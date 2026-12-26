@@ -11,6 +11,9 @@
     <TieredCompilation>false</TieredCompilation>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="..\..\src\NoMapOverhaul\Relief\MapLight.cs" Link="Relief\MapLight.cs" />
+    <Compile Include="..\..\src\NoMapOverhaul\Relief\MapOpacity.cs" Link="Relief\MapOpacity.cs" />
+    <Compile Include="..\..\src\NoMapOverhaul\Relief\HeightCache.cs" Link="Relief\HeightCache.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\Sharing\SteamConnectionOwnership.cs" Link="Sharing\SteamConnectionOwnership.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\Sharing\ReceivedDrawings.cs" Link="Sharing\ReceivedDrawings.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\Sharing\DrawingPeer.cs" Link="Sharing\DrawingPeer.cs" />
@@ -58,6 +61,7 @@
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\Recolor\RecolorTool.cs" Link="MapTools\Recolor\RecolorTool.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\IMapCanvas.cs" Link="MapTools\IMapCanvas.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\LabelLayout.cs" Link="MapTools\LabelLayout.cs" />
+    <Compile Include="..\..\src\NoMapOverhaul\MapTools\PilotLayout.cs" Link="MapTools\PilotLayout.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\LineAccent.cs" Link="MapTools\LineAccent.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\NoteRuns.cs" Link="MapTools\NoteRuns.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\MapKey.cs" Link="MapTools\MapKey.cs" />
@@ -65,6 +69,7 @@
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\MapTool.cs" Link="MapTools\MapTool.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\MenuLayout.cs" Link="MapTools\MenuLayout.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\MenuPlan.cs" Link="MapTools\MenuPlan.cs" />
+    <Compile Include="..\..\src\NoMapOverhaul\MapTools\ToolboxLayout.cs" Link="MapTools\ToolboxLayout.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\MinimapHeading.cs" Link="MapTools\MinimapHeading.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\NavFormat.cs" Link="MapTools\NavFormat.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\RightClickRule.cs" Link="MapTools\RightClickRule.cs" />
@@ -104,7 +109,10 @@
     <Compile Include="..\..\src\NoMapOverhaul\Runways\GlidePath.cs" Link="Runways\GlidePath.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\Runways\PatternSlope.cs" Link="Runways\PatternSlope.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\Runway\RunwayTool.cs" Link="MapTools\Runway\RunwayTool.cs" />
+    <Compile Include="..\..\src\NoMapOverhaul\MapTools\Runway\ForwardRunway.cs" Link="MapTools\Runway\ForwardRunway.cs" />
+    <Compile Include="..\..\src\NoMapOverhaul\MapTools\Runway\RunwayPlacement.cs" Link="MapTools\Runway\RunwayPlacement.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\Tracking\KnownPositions.cs" Link="Tracking\KnownPositions.cs" />
+    <Compile Include="..\..\src\NoMapOverhaul\Tracking\TrackEstimate.cs" Link="Tracking\TrackEstimate.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\Hud\FormationReadout.cs" Link="Hud\FormationReadout.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\Hud\FormationRange.cs" Link="Hud\FormationRange.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\Hud\MissileFlight.cs" Link="Hud\MissileFlight.cs" />

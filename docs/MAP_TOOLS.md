@@ -7,7 +7,7 @@ The [user guide's settings table](USER_GUIDE.md#settings) lists every setting me
 ## Quick start
 
 1. Open the full map.
-2. Click **Tools** just outside the map's top-left corner, or press `H`. A green menu of tools opens left of the map. Bearing/range is picked the first time, and after that the tool you last picked.
+2. Click **Tools** near the map's top-left corner, or press `H`. The grid opens on Bearing/range the first time, then on the last tool you picked.
 3. Press `5` for Waypoint, then click the map to drop waypoints. A numbered route appears, and a line runs from your aircraft to the next waypoint.
 4. Close the map. The next two waypoints show in the 3D view with their distance, bearing and time to go, such as `WP2 4.2nm 045° 1:36`.
 5. Open the map again. The menu closed with the map, so your clicks go to the game until you press `H` or click **Tools**.
@@ -54,15 +54,23 @@ If you already use `J` for one of the game's controls, it does both until you ch
 
 ## The menu
 
-![The tools menu left of the map with Bearing/range picked: the band naming the channel alpha, the tool cells, the colours, the hint and the sharing rows](images/tools-menu.jpg)
+![The two-column tool grid with Bearing/range selected, viper as the drawing channel and one paired player](images/toolbox.jpg)
 
-The menu stands left of the map, hanging from the **Tools** button. Its top band names the channel your next drawing goes to (see [sharing](SHARING_GUIDE.md)). Below it is a grid with a cell for each tool, each showing its key, `1` to `9`: Bearing/range, Circle, Text, Pen, Waypoint, Eraser, Recolour, Track, and Runway, then Racetrack, which has no key. To keep the menu to the tools you use, switch the others off under **F1 → Map Tools / Tools in Menu**. The remaining tools close up in the same order, the grid drops any row it no longer needs, and a hidden tool's key does nothing. Drawings already made with a hidden tool stay on the map and are still shared. With every tool off, Bearing/range stays. Empty cells at the end of the last row show dots. Clicking **Tools** opens it on the tool you last picked, or on Bearing/range the first time after starting the game. Closing the map closes it. The picked tool is solid green. Under the tools are Undo, Redo, and Clear, and then six colour swatches: green, white, orange, red, magenta, and cyan. The swatch you pick colours everything you draw next. While you draw to a channel, it also becomes that channel's colour, so each channel can keep its own (see [sharing](SHARING_GUIDE.md#choosing-where-new-drawings-go)).
+The band beside **Tools** names the channel your next drawing goes to (see [sharing](SHARING_GUIDE.md)). The menu opens on Bearing/range (`BRG/RNG`) the first time, then on the last tool you picked. Closing the map closes the menu.
 
-Under the swatches is a row for up to six colours of your own. Click **+** to open the colour picker in the map's top-left corner. Drag around the wheel to pick the hue, out from its centre for a stronger colour, and along **Brightness** for a lighter or darker one. The swatch beside **Add** shows the result. **Add** puts the colour in the next free slot and draws with it. If a swatch already has that exact colour, **Add** picks that swatch instead. **Cancel**, Escape, or closing the map leaves the row as it was. Your colours work like the six above and are kept for your next game. Right click one to remove it. The colour you're drawing with stays until you pick another. Once all six slots are used, the **+** disappears until you remove one.
+Click any tool in the grid or press the key shown beside its name. The selected tool turns green. Click **Racetrack** to use it, since it has no key by default.
 
-Under the colours, the menu names the picked tool and says what your next click does. It also holds that tool's buttons, such as **Skip** and **Restart** for a route. When something can't be done, such as when a limit is reached, the name and hint turn amber and say why. Sharing's switch, its status, and your channels come last.
+Turn off tools you don't use under **F1 → Map Tools / Tools in Menu**. Hidden tools lose their shortcuts, but their drawings stay on the map and are still shared. If you turn off every tool, Bearing/range stays.
 
-When the screen leaves no room left of the map, as on a 4:3 or 5:4 screen, the menu moves inside the map's top-left corner instead. **Menu scale**, under Map Tools / General in the settings, makes the whole menu and its text larger or smaller, from 0.75 to 1.5, where 1 is the default. Above about 1.25 a very full menu can run off the bottom of a smaller screen.
+Tools that use colour show six swatches: green, white, orange, red, magenta and cyan. Pick one for your next drawing. By default, each Broadcast channel remembers the colour you pick on it (see [sharing](SHARING_GUIDE.md#choosing-where-new-drawings-go)).
+
+Under the swatches is a row for up to six colours of your own. Click **+** to open the colour picker in the map's top-left corner. Drag around the wheel to pick the hue, out from its centre for a stronger colour, and along **Brightness** for a lighter or darker one. The swatch beside **Add** shows the result. **Add** puts the colour in the next free slot and draws with it. If a swatch already has that exact colour, **Add** picks that swatch instead. **Cancel**, Escape, or closing the map leaves the row as it was. Your colours work like the six above and are kept for your next game. Right click one to remove it. The colour you're drawing with stays until you pick another. When all six slots are full, **Add** picks the colour without saving it.
+
+The hint says what your next click does. The buttons below it belong to the tool, such as **Skip** and **Restart** for a route. An amber hint explains a limit or warning. Undo, Redo and Clear appear when you can use them.
+
+**Sharing** and **ATC mode** each have a switch. Click **Channels** between them to manage both channel lists and check the connection. Once teammates pair, click **Players** for the list and the Block buttons.
+
+When there's no room left of the map, the menu moves inside its top-left corner. **Menu scale** under **Map Tools / General** sizes the whole menu and its text from 0.75 to 1.5, with 1 the default. If a scroll bar appears, roll the wheel over the list. Over the band, the wheel changes your drawing channel instead.
 
 ## Waypoint
 
@@ -82,7 +90,7 @@ While you fly, a line runs from your aircraft to the next waypoint. A waypoint c
 - **Restart** goes back to waypoint 1. A waypoint already behind you then waits until you've turned toward it.
 - **Undo** takes back the last waypoint. The Eraser deletes the whole route.
 
-The next two waypoints show in the 3D view with their distance and bearing from you, and the time to reach each along the route at your ground speed, such as `WP2 4.2nm 045° 1:36`. The time shows while you're heading toward the next waypoint. A waypoint on a unit no longer tracked by your side, or one that leaves the game, reads `lost` and stays where the unit was last seen. When the unit is destroyed, its waypoint leaves the route: the waypoints either side join up and are numbered again, the waypoint you're heading for stays next, and Undo can't bring it back. A route left with no waypoints goes. A route holds up to 50 waypoints.
+The next two waypoints show in the 3D view with their distance and bearing from you, and the time to reach each along the route at your ground speed, such as `WP2 4.2nm 045° 1:36`. The time shows while you're heading toward the next waypoint. A waypoint on a unit no longer tracked by your side, or one that leaves the game, reads `lost` and stays where the unit was last seen. A time that depends on a lost waypoint turns yellow, including the time to the waypoint beyond it. When the unit is destroyed, its waypoint leaves the route: the waypoints either side join up and are numbered again, the waypoint you're heading for stays next, and Undo can't bring it back. A route left with no waypoints goes. A route holds up to 50 waypoints.
 
 With NOAutopilot installed, both routes work side by side. Plan the autopilot's route with right clicks while the tools menu is closed. The menu holds NOAutopilot's right clicks back while it's open, so a right click to delete a drawing doesn't also drop an autopilot waypoint.
 
@@ -128,7 +136,7 @@ The range is the straight line between the two ends, through the air: a unit's e
 
 ## Circle
 
-Press on the centre and drag out to the radius, or click the centre and then the edge. The radius shows above the cursor until you place the circle, then on the ring. Near the top of the map it shows below the cursor.
+Press on the centre and drag out to the radius, or click the centre and then the edge. The radius shows near the cursor as you draw, then just outside the ring. It moves aside if the ring would cross the text.
 
 ![Two 2 nm range circles with their radius labels](images/circles.jpg)
 
@@ -150,13 +158,13 @@ On a shared channel, both players must broadcast its name to erase another membe
 
 ## Recolour
 
-![A cyan route, a red circle and an orange SAM note recoloured on the full map, with a green arrow under the cursor previewing magenta](images/recolour.jpg)
+![Recolour selected, with a route changed to cyan and a circle previewing magenta on the full map](images/toolbox-recolour.jpg)
 
-Pick a swatch, then Recolour. Point at one of your drawings and it shows in that colour. Click to keep it, and Undo puts the old colour back. A drawing you share changes colour for your teammates too. A teammate's drawing keeps the colour they gave it.
+Pick **Recolour**, then a swatch. Point at one of your drawings and it shows in that colour. Click to keep it, and Undo puts the old colour back. A drawing you share changes colour for your teammates too. A teammate's drawing keeps the colour they gave it.
 
 ## Track
 
-Track is for a player working as air traffic control. Click an aircraft's icon to track it: any aircraft on your side, or an enemy while your side has an accurate fix on it, the same rule the game's map tooltip uses before it shows an enemy's speed, altitude, and heading. An aircraft's icon wins over a nearer ground unit's, so a parked aircraft can be tracked through the revetment it sits in. A ring goes round the icon, and a data block hangs beside it on a short line:
+Track is for a player working as air traffic control. Click an aircraft's icon to track it: any aircraft on your side, or an enemy while your side tracks it live. An aircraft's icon wins over a nearer ground unit's, so a parked aircraft can be tracked through the revetment it sits in. A ring goes round the icon, and a data block hangs beside it on a short line:
 
 ```text
 KR-67 Ifrit Viper 1-1 Maverick
@@ -170,13 +178,19 @@ The track follows the aircraft, and its data block updates once a second. The bl
 
 On the full map the data block takes the upper right of its ring when that's clear, then the upper left, lower right, and lower left, then the same corners further out. It keeps clear of unit icons, airbase names, and other labels, as the other tools' labels do.
 
-A track is a drawing. Undo, the Eraser, right click, and **Clear** remove it, and it goes to your Broadcast channel like any other drawing. A teammate receives which aircraft you track and nothing else: their own game builds the block from what it shows them. Each aircraft shows one block, your own track first. A track goes when its aircraft is destroyed, lands and leaves the game, or leaves your side, and an enemy's track goes when your side loses its accurate fix.
+A track is a drawing. Undo, the Eraser, right click, and **Clear** remove it, and it goes to your Broadcast channel like any other drawing. A teammate receives which aircraft you track and nothing else: their own game builds the block from what it shows them. Each aircraft shows one block, your own track first. A track goes when its aircraft is destroyed, lands and leaves the game, or leaves your side, and an enemy's track goes when the track goes stale.
 
 In [ATC mode](USER_GUIDE.md#atc-mode), every aircraft within 10 nm of a friendly airbase is tracked on its own, in that airbase's colour. Those tracks stay on your map, and the Eraser and undo leave them alone.
 
 ## Runway
 
-The Runway tool targets one end of a friendly runway or carrier deck, so its approach line and traffic pattern show wherever you are. Point near a runway end and a bar across its threshold, with a short stub of centre line, marks the end a click picks. Click to target it. **Flip** in the menu moves the targeted end's traffic pattern to the other side. Click the targeted end again, right click it, or click **Clear** to go back to the nearest runway's line. The target isn't a drawing: undo and the **Clear** under the tools leave it alone, and it's shared only on a Broadcast channel named `ATC`. In [ATC mode](USER_GUIDE.md#atc-mode), a click puts an end in use at its airbase instead of targeting it, and teammates see that end's pattern in their drawing colour, turning red while they target another end there. The [user guide](USER_GUIDE.md#targeting-a-runway) covers what the line and the pattern show.
+The Runway tool targets one end of a friendly runway, carrier deck or marked runway, so its approach line and traffic pattern show wherever you are. Point near a runway end and a bar across its threshold, with a short stub of centre line, marks the end a click picks. Click to target it. **Flip** moves the traffic pattern to the other side. Click the targeted end again, right click it, or click **Clear** to go back to the nearest runway's line. In [ATC mode](USER_GUIDE.md#atc-mode), a click puts an end in use instead of targeting it.
+
+To mark a runway, choose **Place** and drag between the thresholds. The arrow shows length, heading and average grade in the direction you draw. **Road** means both ends snapped to the same straight stretch of road. Otherwise the arrow reads **Free**. Click **Snap on** to draw freely even beside a road. Release to place the strip, then click the end you want to approach.
+
+Choose **Move** and drag one of your strips to shift both ends together. Anyone targeting it follows the move. Erase the strip to remove it and clear that target. You can undo, redo and recolour a strip like a pen line.
+
+Share the strip on a drawing channel so teammates can pick it too. A teammate on 0.7.8 or with **Marked runways** off sees a straight pen line instead. A runway choice alone never draws the strip for someone who doesn't receive it.
 
 ## Racetrack
 
@@ -204,7 +218,9 @@ On the full map, point at a teammate's drawing, with the tools menu open or clos
 
 In the 3D view, a measurement's label shows at the arrowhead, a note shows on its unit or on the ground at its spot, the next two waypoints show with their distance and bearing, and each circle shows as a ring. They hide with the HUD and while the map is open. Labels on one point, such as a measurement and a note on the same contact, stack downward from it with the measurement on top.
 
-Measurements, radii, and waypoint numbers sit on small dark plates. On the full map, they move aside so they don't cover unit icons, airbase names, runway numbers, or each other. On the minimap, they move aside so they don't cover each other.
+On both maps, notes use a lighter tint of your drawing colour and heavier strokes. Waypoint numbers sit directly on the map. Bearings, ranges and circle radii have thin coloured frames. Only aircraft data blocks have a dark background.
+
+With ATC mode off, both maps keep labels in view when space runs out. Waypoint numbers and bearings get a spot before circle radii and vehicle ranges. A label looks for a free spot near its mark, then tries two lines if it can break between words. Waypoint numbers and measurements can shrink one step. If nothing fits, the label overlaps as little as possible, avoiding aircraft first. Notes keep their size, the point you picked and any line breaks you typed. The markers, lines and circles stay where you drew them. The same goes for drawings from teammates.
 
 Distances follow the game's unit setting: kilometres for metric, nautical miles for imperial. Set **Distance units** to always use one unit. Altitudes go with it: metres beside kilometres, feet beside miles.
 

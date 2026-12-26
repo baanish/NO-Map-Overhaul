@@ -7,18 +7,17 @@ using FlatVector = System.Numerics.Vector2;
 namespace NoMapOverhaul.MapTools;
 
 /// <summary>
-/// One map label: the text, its plate for anything but a note, and a leader when the layout moved it off its
+/// One map label: the text, an optional frame, and a leader when the layout moved it off its
 /// arrowhead. A shape's draw sets what it says (<see cref="Set"/>); the layer's placement pass then says where, and
 /// adds it to the layer's meshes. The layout works in the frame the labels stand upright in, the screen's, which the
 /// heading-up minimap turns against the map's, so a bearing's label sits past its arrowhead as it shows on screen. No
-/// label is an object of its own: every label adds its plate and leader to the layer's one mesh of plates
-/// (<see cref="AddPlate"/>) and its text, turned upright, to the layer's <see cref="PlateText"/>, or for a note with its
-/// rim to the layer's <see cref="NoteText"/> (<see cref="AddText"/>).
+/// label is an object of its own. Frames and leaders share one mesh (<see cref="AddPlate"/>). <see cref="AddText"/>
+/// sends notes to <see cref="NoteText"/> and other labels to <see cref="PlateText"/>.
 /// </summary>
 internal sealed class MapLabel
 {
-    /// <summary>The design's plate: #050E07 at 78%.</summary>
     private const float PlateRimOpacity = 0.55f;
+    private static readonly Color TrackFill = new(5f / 255f, 14f / 255f, 7f / 255f, 0.78f);
     private const float LeaderOpacity = 0.7f;
 
     /// <summary>1 px and 1.5 px at 1440p, in icon units.</summary>
@@ -38,12 +37,10 @@ internal sealed class MapLabel
     /// <summary>How far the text's world scale may drift before it's typeset again for the glyphs' new SDF scale.</summary>
     internal const float RetypesetScaleChange = 0.01f;
 
-    /// <summary>The design's plate: #050E07 at 78%, the rail's ground.</summary>
-    private static readonly Color PlateColor = new(5f / 255f, 14f / 255f, 7f / 255f, 0.78f);
-
     private readonly PlateText _plateText;
     private readonly NoteText _noteText;
     private readonly PlateText.Glyphs _glyphs = new();
+    private PlateText.Glyphs? _wrappedGlyphs;
     private readonly PlateText.Glyphs _glideGlyphs = new();
 
     /// <summary>Made the first time this label is a note, so it covers the notes made before it.</summary>
@@ -54,15 +51,12 @@ internal sealed class MapLabel
     private string? _measuredText;
     private float _measuredSize = -1f;
     private Object? _measuredFont;
-    private bool _measuredPlated;
     private float _typesetScale;
     private Vector2 _textSize;
     private FlatVector _plateHalf;
     private Color32 _color;
-    private Color32 _rim;
     private int _accentLine = -1;
     private Color32 _accentColor;
-    private bool _plated;
     private string? _glideText;
     private Vector2 _glideSize;
     private float _caret;
@@ -80,26 +74,33 @@ internal sealed class MapLabel
     /// The label's text and look, and its anchor in icon units. Measures and typesets the text only when it changes, or
     /// when <paramref name="scale"/>, the text's world scale, has moved far enough for its glyphs' SDF edge to blur.
     /// Says whether its text or size changed, so the labels need laying out again, or only where it hangs or its colour,
-    /// so it keeps its slot and only its plate and text move.
+    /// so it keeps its slot and only the drawing changes.
     /// </summary>
-    public LabelChange Set(LabelAnchor anchor, string text, float size, Color32 color, int accentLine, Color32 accentColor, Color32 rim,
+    public LabelChange Set(LabelAnchor anchor, string text, float size, Color32 color, int accentLine, Color32 accentColor,
         TextMeshProUGUI? hudStyle, float inverseScale, float scale, GlideScale? glide = null)
     {
-        _plated = !LabelLayout.IsNote(anchor.Kind);
+        var note = LabelLayout.IsNote(anchor.Kind);
         var font = hudStyle != null ? hudStyle.font : null;
         var changed = !ReferenceEquals(text, _measuredText) || size != _measuredSize || !ReferenceEquals(font, _measuredFont) ||
-                      _plated != _measuredPlated;
+                      anchor.Kind != _anchor.Kind;
         var caret = glide?.Caret ?? 0f;
-        var moved = !anchor.Equals(_anchor) || !Same(color, _color) || !Same(rim, _rim) || caret != _caret || accentLine != _accentLine ||
+        var moved = !anchor.Equals(_anchor) || !Same(color, _color) || caret != _caret || accentLine != _accentLine ||
                     !Same(accentColor, _accentColor);
-        if (!_plated)
+        if (note)
         {
             _note ??= _noteText.NewNote();
         }
 
         if (changed || Mathf.Abs(scale - _typesetScale) > RetypesetScaleChange * Mathf.Abs(_typesetScale))
         {
-            _textSize = _plateText.Typeset(text, size, hudStyle, inverseScale, _glyphs, includeNoteMetadata: !_plated);
+            _textSize = _plateText.Typeset(text, size, hudStyle, inverseScale, _glyphs, includeNoteMetadata: note);
+            Placement.WrappedHalf = default;
+            if ((note || anchor.Kind is LabelKind.Bearing or LabelKind.Radius) && LabelLayout.WrapText(text) is { } wrapped)
+            {
+                _wrappedGlyphs ??= new PlateText.Glyphs();
+                var measured = _plateText.Typeset(wrapped, size, hudStyle, inverseScale, _wrappedGlyphs, includeNoteMetadata: note);
+                Placement.WrappedHalf = LabelLayout.HalfSize(anchor.Kind, new FlatVector(measured.x, measured.y), size);
+            }
             _typesetScale = scale;
             // TextMeshPro generates nothing before its Awake, which waits for an inactive parent; the next call tries again.
             _measuredText = text.Length == 0 || _glyphs.Ready ? text : null;
@@ -107,7 +108,7 @@ internal sealed class MapLabel
             _glideText = null;
         }
 
-        var glideText = _plated ? glide?.Text : null;
+        var glideText = glide?.Text;
         if (!ReferenceEquals(glideText, _glideText))
         {
             _glideSize = glideText == null
@@ -119,9 +120,7 @@ internal sealed class MapLabel
 
         _measuredSize = size;
         _measuredFont = font;
-        _measuredPlated = _plated;
         _color = color;
-        _rim = rim;
         _accentLine = accentLine;
         _accentColor = accentColor;
         _anchor = anchor;
@@ -134,18 +133,20 @@ internal sealed class MapLabel
     }
 
     /// <summary>Hands the layout the anchor turned by the angle with this cosine and sine, from the map's frame into the upright one.</summary>
-    public void TurnUpright(float cos, float sin) => Placement.Anchor = _anchor.Turned(cos, sin);
+    public void TurnUpright(float cos, float sin, bool pilot)
+    {
+        Placement.Anchor = _anchor.Turned(cos, sin);
+        if (_anchor.Kind != LabelKind.Waypoint) return;
+        Placement.HalfSize = pilot ? new FlatVector(_textSize.x, _textSize.y) * 0.5f : _plateHalf;
+    }
 
     /// <summary>
-    /// Adds this label's leader and plate, the leader first since it ends under the plate, in the label canvas's space,
+    /// Adds this label's leader, frame and glide scale where present, in the label canvas's space,
     /// the map's frame. <paramref name="across"/> and <paramref name="up"/> are the upright frame's basis vectors in it.
     /// </summary>
     public void AddPlate(FeatheredRectBatch plates, Vector2 across, Vector2 up, float inverseScale)
     {
-        if (!_plated && !Placement.Leader)
-        {
-            return;
-        }
+        if (_color.a == 0) return;
 
         Vector2 At(FlatVector point) => (across * point.X + up * point.Y) * inverseScale;
 
@@ -166,9 +167,11 @@ internal sealed class MapLabel
                 EdgeProfile.AntiAliasWidth * inverseScale);
         }
 
-        if (_plated)
+        if (_anchor.Kind is LabelKind.Bearing or LabelKind.Radius or LabelKind.Cursor or LabelKind.Track)
         {
-            plates.Add(At(PlateCenter), across, ToUnity(_plateHalf) * inverseScale, PlateColor, PlateRimWidth * inverseScale,
+            var fill = _anchor.Kind == LabelKind.Track ? (Color32)TrackFill : Faded(_color, 0f);
+            var half = _glideText == null ? Placement.HalfSize : _plateHalf;
+            plates.Add(At(PlateCenter), across, ToUnity(half) * inverseScale, fill, PlateRimWidth * inverseScale,
                 Faded(_color, PlateRimOpacity), EdgeProfile.AntiAliasWidth * inverseScale);
         }
 
@@ -218,14 +221,16 @@ internal sealed class MapLabel
     private float GlideReach => _textSize.y * 0.5f;
 
     /// <summary>
-    /// Adds the label's text, centred where the layout put it: a plated label's to the layer's text mesh, a note's
+    /// Adds the label's text, centred where the layout put it: measurements and numbers to the layer's text mesh, a note's
     /// to the layer's notes. Both roots turn the upright frame into the map's once per placement pass.
     /// </summary>
     public void AddText(float inverseScale)
     {
-        if (_plated)
+        if (!LabelLayout.IsNote(_anchor.Kind))
         {
-            _plateText.Add(_glyphs, _color, _accentLine, _accentColor, ToUnity(PlateCenter), inverseScale);
+            var scale = Placement.TextScale;
+            _plateText.Add(Placement.Wrapped ? _wrappedGlyphs! : _glyphs, _color, _accentLine, _accentColor,
+                ToUnity(PlateCenter) / scale, inverseScale * scale);
             if (_glideText != null)
             {
                 var label = new Vector2(GlideLineX + (GlideCaretGap + GlideCaretWidth + GlideLabelGap) * _measuredSize + _glideSize.x * 0.5f,
@@ -235,7 +240,7 @@ internal sealed class MapLabel
         }
         else
         {
-            _noteText.Add(_note!, _glyphs, _color, _rim, ToUnity(Placement.Center));
+            _noteText.Add(_note!, Placement.Wrapped ? _wrappedGlyphs! : _glyphs, _color, ToUnity(Placement.Center));
         }
     }
 

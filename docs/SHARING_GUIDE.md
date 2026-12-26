@@ -10,10 +10,10 @@ Everyone in the flight does this:
 
 1. Install NO Map Overhaul and join the same side in a Steam multiplayer game.
 2. Open the full map and press `H` to open the tools menu. The band along its top reads `DRAW TO Local`. Click **Channels**, near the bottom of the menu.
-3. In **Broadcast**, type the flight's channel name, such as `viper`, pick a colour and click **Add**. Click **Sharing: Off** so it reads **Sharing: On**, then click **Apply**.
-4. The band now reads `DRAW TO viper` and `SHARING ON`. Draw something, and it shows on your flight's maps once your games pair. To check, read the status under **Sharing** in the menu: `Broadcast: viper. Sharing with 3 teammate(s).`
+3. Under **Broadcast**, enter the flight's channel name, such as `viper`, pick a colour and click **Add**. Click **Sharing: Off** so it reads **Sharing: On**, then click **Apply**.
+4. The band now reads `DRAW TO viper` and `SHARING ON`. Draw something, and it shows on your flight's maps once your games pair. To check, open **Channels** and read the status above **Apply**, such as `Sharing with 3 teammate(s).`
 
-![Broadcast with falcon added in cyan below viper, cobra and lead, and a Remove button beside each name](images/sharing-channels.jpg)
+![Channels with viper and command under Broadcast, tower under Receive only and a Remove button beside each name](images/sharing-channels.jpg)
 
 Your settings are saved, so next time you only need to join the same side.
 
@@ -62,7 +62,11 @@ With sharing on and both lists empty, the band reads `DRAW TO Local` and shows `
 
 ### Adding and removing channels
 
-- Add one name at a time under **Broadcast** or **Receive only**. To leave a channel, click **Remove** beside its name, then **Apply**. Each list takes up to 10 names, 32 characters each.
+**Channels** shows both lists and a count beside each heading. Each list takes up to 10 names, 32 characters each. Roll the wheel over the list to scroll.
+
+- The name field starts under **Broadcast**. To move it to **Receive only**, click **+ Add** beside that heading. The other list stays in view.
+- Type a name and click **Add**. For a Broadcast channel, pick a colour with the colour chip before you click **Add**.
+- To leave a channel, click **Remove** beside its name, then **Apply**.
 - Names use letters, digits, spaces, dots, underscores, and hyphens. Capitals turn lowercase as you type, so `Viper` and `viper` are the same channel.
 - **Apply** saves both lists and the Sharing button. If a name isn't allowed, the page shows why in amber and keeps your old lists.
 - **Cancel**, Escape, or closing the map throws away changes you haven't applied.
@@ -86,7 +90,7 @@ A drawing stays on the channel you drew it on. Changing Draw to later, or editin
 
 Drawings on any other channel, yours and teammates', show fainter and darker, so you can see at a glance what the current channel holds. **Other channels opacity** and **Other channels brightness** in **F1 → Map Tools / Drawing** set how faint. Set both to `1` to turn the dimming off.
 
-![The full map with a route on viper drawn normally, a command circle dimmed, and the menu's band reading DRAW TO viper](images/sharing-dimmed.jpg)
+![The full map with a route on viper drawn normally, a command circle dimmed, and the menu's band reading DRAW TO viper](images/toolbox-dimmed.jpg)
 
 You fly one route, whatever Draw to says. **Skip** and **Restart** act on it, new waypoints go on your own route, and the route stays on the channel it started on, not the one Draw to names.
 
@@ -110,7 +114,7 @@ Your game asks theirs to erase it, so the drawing stays on your map until their 
 
 ## Blocking a player
 
-With sharing on, **Players** in the tools menu lists every teammate whose game has paired with yours, six to a page. Under each name it says what they do on your channels, such as `broadcasts alpha, command` or `receive only: alpha`. Teammates broadcasting on the channel you draw to come first.
+Once a teammate pairs with you, click **Players** in the tools menu to see everyone paired with you, six to a page. Under each name it says what they do on your channels, such as `broadcasts alpha, command` or `receive only: alpha`. Teammates broadcasting on the channel you draw to come first.
 
 **Block** hides everything that player shares with you: drawings, tracks, routes, notes, Bearing/range arrows, circles, their runway pick, the runways they've set in use as a controller, and their emergency. It all goes at once, and **Unblock** brings it back at once. Their row stays at the bottom of the list, reading `blocked, hidden from you`.
 
@@ -147,7 +151,7 @@ Players on 0.7.0 can't pair with players on 0.6.1 or earlier, or on a 0.7.0 beta
 
 ### What the status line means
 
-The status line sits under **Sharing** in the tools menu, and on the Channels page. It starts with where your drawings go (`Broadcast: viper.`, `Receive only.`, or `Local.`), then one of these:
+The band shows where your drawings go. Open **Channels** to check the connection above **Apply**. Warnings also appear in amber under the switches in the tools menu.
 
 | Status | What it means |
 | --- | --- |

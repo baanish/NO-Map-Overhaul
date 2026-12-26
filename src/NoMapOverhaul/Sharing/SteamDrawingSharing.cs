@@ -171,6 +171,7 @@ internal sealed class SteamDrawingSharing : IDisposable
                 Reset(reason);
                 _host.SharingConnected = false;
                 _host.OtherVersionCount = 0;
+                _host.SharingWarning = _faulted || !SteamConnectionOwnershipPatch.IsApplied;
                 _host.SharingStatus = _faulted ? "Sharing unavailable; toggle sharing to retry."
                     : !SteamConnectionOwnershipPatch.IsApplied ? "Sharing unavailable on this game build."
                     : "Waiting for a Steam team session.";
@@ -243,6 +244,7 @@ internal sealed class SteamDrawingSharing : IDisposable
             }
             _host.SharingConnected = !_faulted;
             _host.OtherVersionCount = _faulted ? 0 : otherVersion;
+            _host.SharingWarning = _faulted || unshared > 0;
             _host.SharingStatus = _faulted ? "Sharing unavailable; toggle sharing to retry."
                 : unshared > 0 ? $"Sharing limit reached: your newest {unshared} drawing(s) aren't shared."
                 : ReadyStatuses[ready];
@@ -267,6 +269,7 @@ internal sealed class SteamDrawingSharing : IDisposable
         Reset("exception");
         _host.SharingConnected = false;
         _host.OtherVersionCount = 0;
+        _host.SharingWarning = true;
         _host.SharingStatus = "Sharing unavailable; toggle sharing to retry.";
     }
 

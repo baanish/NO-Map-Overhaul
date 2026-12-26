@@ -12,11 +12,9 @@ namespace NoMapOverhaul.MapTools;
 /// </summary>
 internal sealed class MapChannelsPage
 {
-    private const float PageWidth = 208f;
-    private const float PageHeight = MenuPlan.ChannelsBottom - MenuPlan.BandHeight;
+    private const string Info = "Sharing sends emergencies to every paired teammate and runway picks to controllers, even without a channel.";
     private static readonly Color Green = Rgb(0x41FF52, 1f);
     private static readonly Color Hud = Rgb(0x2BE127, 0.9f);
-    private static readonly Color Ink = Rgb(0x03140A, 1f);
     private static readonly Color Hint = Rgb(0xC8F5CD, 1f);
     private static readonly Color Warning = Rgb(0xFFB23E, 1f);
     private static readonly Color FieldGround = Rgb(0x03140A, 0.9f);
@@ -26,8 +24,18 @@ internal sealed class MapChannelsPage
     private readonly TextMeshProUGUI _pilotInfo;
     private readonly TMP_InputField _name;
     private readonly PanelButton _sharing;
-    private readonly PanelButton _broadcastTab;
-    private readonly PanelButton _receiveTab;
+    private readonly TextMeshProUGUI _title;
+    private readonly TextMeshProUGUI[] _headings = new TextMeshProUGUI[2];
+    private readonly PanelButton[] _groups = new PanelButton[2];
+    private readonly Image[] _rules = new Image[3];
+    private readonly PanelButton _add;
+    private readonly PanelButton _colour;
+    private readonly Image _chip;
+    private readonly PanelButton _applyButton;
+    private readonly PanelButton _cancel;
+    private bool _paletteOpen;
+    private bool _dirty;
+    private bool _focus;
     private readonly RectTransform _palette;
     private readonly RectTransform _selection;
     private readonly List<(TextMeshProUGUI Name, Image Chip, PanelButton Remove)> _rows = new();
@@ -38,31 +46,36 @@ internal sealed class MapChannelsPage
     private ShapeColor _color;
     private TMP_Text? _fontSource;
     private string _error = string.Empty;
-    private string _shownStatus = string.Empty;
-    private Color _shownStatusColor;
+    private string _statusText = string.Empty;
     private bool _apply;
-    private bool _inkDirty = true;
 
     public MapChannelsPage(RectTransform parent)
     {
         _root = NewRect("ChannelsPage", parent);
-        _root.anchorMin = _root.anchorMax = _root.pivot = new Vector2(0f, 1f);
-        _root.anchoredPosition = Vector2.zero;
-        _root.sizeDelta = new Vector2(PageWidth, PageHeight);
+        Box(_root, 0f, 0f, 0f, 0f);
+        _title = NewText(_root, "CHANNELS", 13f, Green);
+        _groups[0] = NewButton(_root, "AddBroadcast", "+ Add", false, () => EditGroup(false));
+        _groups[1] = NewButton(_root, "AddReceive", "+ Add", false, () => EditGroup(true));
+        for (var i = 0; i < _headings.Length; i++) _headings[i] = NewText(_root, string.Empty, 11f, Green);
+        for (var i = 0; i < _rules.Length; i++)
+        {
+            _rules[i] = NewRect("Rule", _root).gameObject.AddComponent<Image>();
+            _rules[i].color = Rgb(0x2BE127, 0.32f);
+            _rules[i].raycastTarget = false;
+        }
 
-        var title = NewText(_root, "CHANNELS", 13f, Green);
-        Box(title.rectTransform, 8f, 8f, 192f, 17f);
-
-        _broadcastTab = NewButton(_root, "BroadcastTab", "Broadcast", true, () => ShowList(false));
-        _receiveTab = NewButton(_root, "ReceiveTab", "Receive only", false, () => ShowList(true));
-        Box(_broadcastTab.Rect, 8f, 36f, 92f, 24f);
-        Box(_receiveTab.Rect, 108f, 36f, 92f, 24f);
         _name = NewInput(_root, "ChannelName", "Channel name");
-        Box(_name.GetComponent<RectTransform>(), 8f, 66f, 132f, 26f);
-        var add = NewButton(_root, "AddChannel", "Add", false, AddChannel);
-        Box(add.Rect, 146f, 66f, 54f, 26f);
+        _add = NewButton(_root, "AddChannel", "Add", false, AddChannel);
+        _colour = NewButton(_root, "Colour", string.Empty, false, () =>
+        {
+            _paletteOpen = !_paletteOpen;
+            _dirty = true;
+        });
+        _chip = NewRect("Chip", _colour.Rect).gameObject.AddComponent<Image>();
+        _chip.raycastTarget = false;
+        Box(_chip.rectTransform, 7f, 7f, 13f, 13f);
+        Box(MapToolMenu.NewArrow(_colour.Rect, Green).rectTransform, 26f, 11f, 9f, 6f);
         _palette = NewRect("Palette", _root);
-        Box(_palette, 8f, 96f, 192f, 24f);
         _selection = NewPlate("Selection", _palette);
         _selection.GetComponent<FeatheredRect>().SetEdges(1f, Color.white, 1f);
         for (var i = 0; i < ShapeColor.Palette.Count; i++)
@@ -75,21 +88,20 @@ internal sealed class MapChannelsPage
             button.navigation = new Navigation { mode = Navigation.Mode.None };
             button.onClick.AddListener(() => Pick(index));
         }
-        for (var i = 0; i < DrawingChannels.MaxChannels; i++)
+        for (var i = 0; i < 2 * DrawingChannels.MaxChannels; i++)
         {
-            var row = i;
-            var y = 126f + 21f * i;
+            var row = i % DrawingChannels.MaxChannels;
+            var group = i < DrawingChannels.MaxChannels ? _broadcast : _receive;
             var chip = NewRect("ChannelChip", _root).gameObject.AddComponent<Image>();
-            Box(chip.rectTransform, 8f, y + 4f, 11f, 11f);
-            var name = NewText(_root, string.Empty, 12f, Hint);
-            Box(name.rectTransform, 24f, y, 116f, 19f);
+            chip.raycastTarget = false;
+            var name = NewText(_root, string.Empty, 13f, Hint);
+            name.overflowMode = TextOverflowModes.Overflow;
             var remove = NewButton(_root, "RemoveChannel" + i, "Remove", false, () =>
             {
-                Names.RemoveAt(row);
-                ShowList(_receiving);
+                group.RemoveAt(row);
+                _error = string.Empty;
+                _dirty = true;
             });
-            remove.Label.fontSize = 11f;
-            Box(remove.Rect, 144f, y, 56f, 19f);
             _rows.Add((name, chip, remove));
         }
 
@@ -98,28 +110,14 @@ internal sealed class MapChannelsPage
             DraftEnabled = !DraftEnabled;
             ShowSharing();
         });
-        Box(_sharing.Rect, 92f, 6f, 108f, 24f);
-
         _status = NewText(_root, string.Empty, 11f, Hint);
-        _status.textWrappingMode = TextWrappingModes.Normal;
-        _status.alignment = TextAlignmentOptions.TopLeft;
-        Box(_status.rectTransform, 8f, 338f, 192f, 44f);
-
-        _pilotInfo = NewText(_root,
-            "With sharing on, emergencies go to every paired teammate and runway picks to teammates in ATC mode, even with no channels.",
-            11f, Hint);
-        _pilotInfo.textWrappingMode = TextWrappingModes.Normal;
-        _pilotInfo.alignment = TextAlignmentOptions.TopLeft;
-        Box(_pilotInfo.rectTransform, 8f, 254f, 192f, 80f);
-
-        var apply = NewButton(_root, "Apply", "Apply", true, () =>
+        _pilotInfo = NewText(_root, Info, 11f, Hint);
+        _applyButton = NewButton(_root, "Apply", "Apply", true, () =>
         {
             if (_name.text.Trim().Length > 0) ShowError("Click Add or clear the name before applying.");
             else _apply = true;
         });
-        Box(apply.Rect, 8f, 384f, 92f, 28f);
-        var cancel = NewButton(_root, "Cancel", "Cancel", false, Close);
-        Box(cancel.Rect, 108f, 384f, 92f, 28f);
+        _cancel = NewButton(_root, "Cancel", "Cancel", false, Close);
 
         SetActive(_root.gameObject, false);
     }
@@ -152,21 +150,24 @@ internal sealed class MapChannelsPage
         DraftEnabled = enabled;
         ShowSharing();
         _color = color;
+        _chip.color = color.ToColor32();
         SetActive(_selection.gameObject, false);
         for (var i = 0; i < ShapeColor.Palette.Count; i++)
         {
             if (ShapeColor.Palette[i] == color) Pick(i);
         }
         _name.SetTextWithoutNotify(string.Empty);
-        ShowList(false);
+        EditGroup(false);
         Open = true;
         SetActive(_root.gameObject, true);
-        _name.ActivateInputField();
     }
 
     private void Pick(int index)
     {
         _color = ShapeColor.Palette[index];
+        _chip.color = _color.ToColor32();
+        _paletteOpen = false;
+        _dirty = _focus = true;
         Box(_selection, 4f + index * 32f, 0f, 24f, 24f);
         SetActive(_selection.gameObject, true);
     }
@@ -182,29 +183,17 @@ internal sealed class MapChannelsPage
             Names.Add(name);
             if (!_receiving) DraftColors = ChannelColors.With(DraftColors, name, _color, _broadcast);
             _name.SetTextWithoutNotify(string.Empty);
-            ShowList(_receiving);
+            _error = string.Empty;
+            EditGroup(_receiving);
         }
     }
 
-    private void ShowList(bool receiving)
+    private void EditGroup(bool receiving)
     {
         _receiving = receiving;
         _error = string.Empty;
-        _broadcastTab.Show(!receiving);
-        _receiveTab.Show(receiving);
-        SetActive(_palette.gameObject, !receiving);
-        SetActive(_pilotInfo.gameObject, Names.Count <= 6);
-        for (var i = 0; i < _rows.Count; i++)
-        {
-            var row = _rows[i];
-            var visible = i < Names.Count;
-            SetActive(row.Remove.Rect.gameObject, visible);
-            SetActive(row.Chip.gameObject, visible && !receiving);
-            row.Name.text = visible ? Names[i] : string.Empty;
-            if (visible && !receiving && ChannelColors.TryFind(DraftColors, Names[i], out var color))
-                row.Chip.color = color.ToColor32();
-        }
-        _inkDirty = true;
+        _paletteOpen = false;
+        _dirty = _focus = true;
     }
 
     /// <summary>Hides the page and drops the pending apply and any error.</summary>
@@ -221,57 +210,103 @@ internal sealed class MapChannelsPage
     public void ShowError(string error)
     {
         _error = error;
-        ShowStatus(error, Warning);
+        _dirty = true;
     }
 
-    public void Render(string status, TMP_Text? hudStyle)
+    public bool Render(string status, TMP_Text? hudStyle)
     {
         if (hudStyle != null && !ReferenceEquals(hudStyle, _fontSource))
         {
             _fontSource = hudStyle;
             foreach (var text in _texts)
             {
-                text.font = hudStyle.font;
-                text.fontSharedMaterial = hudStyle.fontSharedMaterial;
-                text.fontStyle = hudStyle.fontStyle;
+                MapTextStyle.Apply(text, hudStyle, filled: text.color == MapTextStyle.Ink);
             }
 
             _name.fontAsset = hudStyle.font;
-            _inkDirty = true;
+            _dirty = true;
         }
 
-        if (_error.Length > 0) ShowStatus(_error, Warning);
-        else ShowStatus(status, Hint);
-        if (Open && _inkDirty && _fontSource != null)
-        {
-            _inkDirty = false;
-            foreach (var text in _texts)
-            {
-                InkText.Sync(text, Ink, _fontSource);
-            }
-        }
+        var changed = _dirty || _statusText != status;
+        _statusText = status;
+        _dirty = false;
+        return changed;
     }
 
-    private void ShowStatus(string text, Color color)
+    public float Layout(MeasureText measure)
     {
-        if (_shownStatus != text)
+        const float inner = ToolboxLayout.Inner;
+        const float right = ToolboxLayout.Width - 9f;
+        var half = (inner - 6f) / 2f;
+        Box(_title.rectTransform, 9f, 12f, 90f, 27f);
+        Box(_sharing.Rect, right - 103f, 12f, 103f, 27f);
+        SetActive(_colour.Rect.gameObject, !_receiving);
+        SetActive(_palette.gameObject, _paletteOpen);
+        var y = 62f;
+        for (var i = 0; i < 2; i++)
         {
-            _shownStatus = text;
-            _status.text = text;
+            var receive = i == 1;
+            var names = receive ? _receive : _broadcast;
+            var selected = receive == _receiving;
+            var group = _groups[i];
+            var plan = ToolboxLayout.Group(names, y, receive, selected, _paletteOpen, measure);
+            Box(_rules[i].rectTransform, 9f, y - 11f, inner, 1f);
+            _headings[i].text = plan.Heading;
+            Box(_headings[i].rectTransform, 9f, y, inner - 68f, 23f);
+            SetActive(group.Rect.gameObject, !selected);
+            Box(group.Rect, right - 65f, y, 65f, 23f);
+            if (selected)
+            {
+                const float addWidth = 53f;
+                Box(_name.GetComponent<RectTransform>(), 9f, plan.FieldY, inner - addWidth - (receive ? 6f : 54f), 27f);
+                Box(_add.Rect, right - addWidth, plan.FieldY, addWidth, 27f);
+                Box(_colour.Rect, right - addWidth - 48f, plan.FieldY, 42f, 27f);
+                Box(_palette, (ToolboxLayout.Width - 192f) / 2f, plan.FieldY + 33f, 192f, 24f);
+                if (_focus) _name.ActivateInputField();
+            }
+
+            for (var j = 0; j < DrawingChannels.MaxChannels; j++)
+            {
+                var row = _rows[i * DrawingChannels.MaxChannels + j];
+                var visible = j < names.Count;
+                SetActive(row.Name.gameObject, visible);
+                SetActive(row.Chip.gameObject, visible && !receive);
+                SetActive(row.Remove.Rect.gameObject, visible);
+                if (!visible) continue;
+                var (name, box) = plan.Rows[j];
+                row.Name.text = name;
+                Box(row.Name.rectTransform, 27f, box.Y, inner - 90f, box.Height);
+                Box(row.Remove.Rect, box.X, box.Y, box.Width, box.Height);
+                if (receive) continue;
+                Box(row.Chip.rectTransform, 9f, box.Y + 6f, 10f, 10f);
+                row.Chip.color = ChannelColors.TryFind(DraftColors, names[j], out var colour) ? colour.ToColor32() : _color.ToColor32();
+            }
+
+            y = plan.Bottom + 11f;
         }
 
-        if (_shownStatusColor != color)
-        {
-            _shownStatusColor = color;
-            _status.color = color;
-        }
+        _focus = false;
+        Box(_rules[2].rectTransform, 9f, y - 11f, inner, 1f);
+        y = Paragraph(_pilotInfo, Info, y, inner, measure);
+        _status.color = _error.Length > 0 ? Warning : Hint;
+        y = Paragraph(_status, _error.Length > 0 ? _error : _statusText, y, inner, measure);
+        Box(_applyButton.Rect, 9f, y, half, 27f);
+        Box(_cancel.Rect, 15f + half, y, half, 27f);
+        return y + 38f;
     }
 
+    private static float Paragraph(TextMeshProUGUI label, string text, float y, float width, MeasureText measure)
+    {
+        var lines = MenuPlan.Wrap(text, 11f, width, 10, measure);
+        label.text = string.Join("\n", lines);
+        var height = lines.Count * 15f + 4f;
+        Box(label.rectTransform, 9f, y, width, height);
+        return y + height + 12f;
+    }
     private void ShowSharing()
     {
         _sharing.Label.text = DraftEnabled ? "Sharing: On" : "Sharing: Off";
         _sharing.Show(DraftEnabled);
-        _inkDirty = true;
     }
 
     private TMP_InputField NewInput(Transform parent, string name, string placeholder)
@@ -319,7 +354,7 @@ internal sealed class MapChannelsPage
         button.targetGraphic = fill;
         button.navigation = new Navigation { mode = Navigation.Mode.None };
         button.onClick.AddListener(onClick);
-        var label = NewText(rect, text, 13f, filled ? Ink : Green);
+        var label = NewText(rect, text, 13f, Green);
         Stretch(label.rectTransform);
         label.margin = new Vector4(5f, 0f, 5f, 0f);
         label.alignment = TextAlignmentOptions.Center;
@@ -414,7 +449,7 @@ internal sealed class MapChannelsPage
                 fadeDuration = 0.05f,
             };
             Rect.GetComponent<FeatheredRect>().SetEdges(1f, filled ? Color.clear : Green, 1f);
-            Label.color = filled ? Ink : Green;
+            MapTextStyle.Button(Label, filled, Green);
         }
     }
 }

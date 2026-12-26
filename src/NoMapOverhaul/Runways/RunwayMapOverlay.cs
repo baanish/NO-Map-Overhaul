@@ -60,7 +60,8 @@ internal sealed class RunwayMapOverlay
     /// <param name="aircraft">The flying aircraft, in meters, for a targeted end's way in; null while not flying.</param>
     /// <param name="atcPatterns">In ATC mode, the runway ends drawn with their patterns in their own colours; empty otherwise.</param>
     public void Render(DynamicMap map, IReadOnlyList<Airbase.Runway> runways, Airbase.Runway.RunwayUsage? approach, bool? patternLeft, bool carrier,
-        bool orbit, int slot, bool vtol, System.Numerics.Vector2? aircraft, TextMeshProUGUI? hudStyle, IReadOnlyList<AtcPattern> atcPatterns)
+        bool orbit, int slot, bool vtol, System.Numerics.Vector2? aircraft, TextMeshProUGUI? hudStyle, IReadOnlyList<AtcPattern> atcPatterns,
+        PilotCaptions? captions)
     {
         var layer = EnsureLayer(map);
         var factor = map.mapDisplayFactor;
@@ -82,7 +83,23 @@ internal sealed class RunwayMapOverlay
                     _graphics.Add(runway, graphic);
                 }
 
-                graphic.Update(_settings, factor, inverseScale, numbersShown, hudStyle);
+                var start = captions != null && approach?.Runway == runway && !approach.Value.Reverse;
+                var end = captions != null && approach?.Runway == runway && approach.Value.Reverse;
+                var left = approach?.Runway != runway || patternLeft != approach.Value.Reverse;
+                if (captions != null || runway is ForwardStrip)
+                {
+                    for (var i = 0; i < atcPatterns.Count; i++)
+                    {
+                        var pattern = atcPatterns[i];
+                        var usage = pattern.Usage;
+                        if (usage.Runway != runway) continue;
+                        left = pattern.PatternLeft != usage.Reverse;
+                        if (captions == null) break;
+                        if (usage.Reverse) end = true;
+                        else start = true;
+                    }
+                }
+                graphic.Update(_settings, factor, inverseScale, numbersShown, hudStyle, captions, start, end, left);
                 _seen.Add(runway);
             }
         }
@@ -103,7 +120,7 @@ internal sealed class RunwayMapOverlay
 
         KeepLineLayerUnderNames();
         _approachLine ??= new ApproachLineGraphic(_lineLayer!);
-        _approachLine.Update(approach, patternLeft, carrier, orbit, slot, vtol, aircraft, _settings, factor, inverseScale, hudStyle);
+        _approachLine.Update(approach, patternLeft, carrier, orbit, slot, vtol, aircraft, _settings, factor, inverseScale, hudStyle, captions: captions);
 
         while (_atcLines.Count < atcPatterns.Count)
         {
@@ -116,7 +133,7 @@ internal sealed class RunwayMapOverlay
             {
                 var pattern = atcPatterns[i];
                 _atcLines[i].Update(pattern.Usage, pattern.PatternLeft, pattern.Carrier, pattern.Orbit, pattern.Slot, pattern.Vtol, aircraft: null, _settings, factor,
-                    inverseScale, hudStyle, pattern.Color);
+                    inverseScale, hudStyle, pattern.Color, captions);
             }
             else
             {
@@ -317,10 +334,11 @@ internal sealed class RunwayMapOverlay
         private readonly FeatheredRect _strip;
         private readonly FeatheredRectBatch _centreLine;
         private (Vector2 Start, Vector2 End, float InverseScale, float Width, float Dash, float Gap, Color Color, float Margin) _centreLineFor;
-        private readonly OutlinedText _startLabel;
-        private readonly OutlinedText _endLabel;
+        private readonly MapCaption _startLabel;
+        private readonly MapCaption _endLabel;
         private bool _startTurned;
         private bool _endTurned;
+        private bool _patternLeft;
         private bool? _numbersPainted;
         private (string Start, string End) _numbers = (string.Empty, string.Empty);
 
@@ -330,12 +348,18 @@ internal sealed class RunwayMapOverlay
             _strip = NewFeatheredRect("RunwayStrip", layer, new Vector2(0.5f, 0.5f));
             _centreLine = NewRect("RunwayCentreLine", layer).gameObject.AddComponent<FeatheredRectBatch>(); // over its strip, under the numbers
             _centreLine.raycastTarget = false;
-            _startLabel = new OutlinedText("RunwayLabel", layer, new Vector2(0.5f, 0.5f), TextAlignmentOptions.Center);
-            _endLabel = new OutlinedText("RunwayLabel", layer, new Vector2(0.5f, 0.5f), TextAlignmentOptions.Center);
+            _startLabel = new MapCaption("RunwayLabel", layer, new Vector2(0.5f, 0.5f), TextAlignmentOptions.Center);
+            _endLabel = new MapCaption("RunwayLabel", layer, new Vector2(0.5f, 0.5f), TextAlignmentOptions.Center);
+            if (runway is ForwardStrip)
+            {
+                _startLabel.Placement.OtherStripEnd = _endLabel.Placement;
+                _endLabel.Placement.OtherStripEnd = _startLabel.Placement;
+            }
             KeepLabelsUpright();
         }
 
-        public void Update(ModSettings settings, float factor, float inverseScale, bool numbersShown, TextMeshProUGUI? hudStyle)
+        public void Update(ModSettings settings, float factor, float inverseScale, bool numbersShown, TextMeshProUGUI? hudStyle,
+            PilotCaptions? captions, bool startActive, bool endActive, bool patternLeft)
         {
             var start = MapPoint(_runway.Start, factor);
             var end = MapPoint(_runway.End, factor);
@@ -364,11 +388,40 @@ internal sealed class RunwayMapOverlay
 
             var (startNumber, endNumber) = _numbers;
             var width = _runway.GetWidth() * factor;
-            _startTurned = PlaceLabel(_startLabel, startNumber, start, axis, width, _startTurned, settings, inverseScale, hudStyle);
-            _endTurned = PlaceLabel(_endLabel, endNumber, end, -axis, width, _endTurned, settings, inverseScale, hudStyle);
+            var showStart = numbersShown || startActive;
+            var showEnd = endActive || numbersShown && (_runway.Reversable || settings.RunwayBothEnds.Value);
+            _startLabel.Visible = showStart;
+            _endLabel.Visible = showEnd;
+            if (_runway is ForwardStrip)
+            {
+                if (_patternLeft != patternLeft)
+                {
+                    _patternLeft = patternLeft;
+                    _startLabel.Placement.Slot = _endLabel.Placement.Slot = -1;
+                }
+                var size = DynamicMap.mapMaximized ? settings.RunwayLabelSize.Value : settings.MinimapRunwayLabelSize.Value;
+                _startLabel.Set(startNumber, size, settings.RunwayLabelColor.Value, hudStyle);
+                _endLabel.Set(endNumber, size, settings.RunwayLabelColor.Value, hudStyle);
+                var half = Vector2.Max(_startLabel.PlacementSize, _endLabel.PlacementSize) * 0.5f;
+                var (inset, side) = LabelLayout.StripOffsets(new(axis.x, axis.y), rect.sizeDelta.y / inverseScale,
+                    rect.sizeDelta.x / inverseScale, new(half.x, half.y), patternLeft);
+                var along = new Vector2(inset.X, inset.Y) * inverseScale;
+                var offset = new Vector2(side.X, side.Y);
+                PlaceEnd(_startLabel, start + along, showStart, startActive);
+                PlaceEnd(_endLabel, end - along, showEnd, endActive);
+                return;
 
-            _startLabel.Visible = numbersShown;
-            _endLabel.Visible = numbersShown && (_runway.Reversable || settings.RunwayBothEnds.Value);
+                void PlaceEnd(MapCaption label, Vector2 point, bool shown, bool active)
+                {
+                    if (!shown) label.Placement.Outside = true;
+                    TransformWrites.SetLocalScale(label.Rect, Vector3.one * inverseScale);
+                    label.Position(shown ? captions : null, active ? PilotRole.ActiveRunway : PilotRole.Runway, point, offset, inverseScale);
+                }
+            }
+            _startTurned = PlaceLabel(_startLabel, startNumber, start, axis, width, _startTurned, settings, inverseScale, hudStyle,
+                showStart ? captions : null, startActive);
+            _endTurned = PlaceLabel(_endLabel, endNumber, end, -axis, width, _endTurned, settings, inverseScale, hudStyle,
+                showEnd ? captions : null, endActive);
         }
 
         /// <summary>
@@ -441,8 +494,8 @@ internal sealed class RunwayMapOverlay
         /// runway as you zoom in. It stays upright, or with "Turn with runway" it turns to read for that pilot, like the
         /// paint. Returns whether it's turned.
         /// </summary>
-        private static bool PlaceLabel(OutlinedText label, string number, Vector2 threshold, Vector2 landing, float runwayWidth,
-            bool wasTurned, ModSettings settings, float inverseScale, TextMeshProUGUI? hudStyle)
+        private static bool PlaceLabel(MapCaption label, string number, Vector2 threshold, Vector2 landing, float runwayWidth,
+            bool wasTurned, ModSettings settings, float inverseScale, TextMeshProUGUI? hudStyle, PilotCaptions? captions, bool active)
         {
             var size = label.PreferredSize; // zero until the label first typesets, so it starts beside the runway
             // The text's box measured across the runway and along it, in the layer's frame. Upright, the box turns with
@@ -456,7 +509,6 @@ internal sealed class RunwayMapOverlay
             var alongExtent = Mathf.Abs(Vector2.Dot(right, landing)) * size.x + Mathf.Abs(Vector2.Dot(up, landing)) * size.y;
             var scale = acrossExtent > 0f ? PaintedSpan * runwayWidth / acrossExtent : 0f;
             var painted = settings.RunwayNumbersOnRunway.Value && scale >= inverseScale * settings.RunwayNumbersOnRunwayFrom.Value;
-            var rimWidth = settings.TextOutlineWidth.Value;
             var turned = painted && turn;
             if (turned)
             {
@@ -467,11 +519,11 @@ internal sealed class RunwayMapOverlay
                 label.Rect.rotation = Quaternion.identity;
             }
 
+            var offset = Vector2.zero;
             if (painted)
             {
-                TransformWrites.SetLocalPosition(label.Rect, threshold + landing * (alongExtent * scale * (0.5f + PaintedInset)));
+                threshold += landing * (alongExtent * scale * (0.5f + PaintedInset));
                 TransformWrites.SetLocalScale(label.Rect, Vector3.one * scale);
-                rimWidth *= inverseScale / scale; // the rim keeps its width on screen as the number grows
             }
             else
             {
@@ -479,14 +531,14 @@ internal sealed class RunwayMapOverlay
                 // number steps aside, towards its own side, by half its width.
                 var side = number.EndsWith("L") ? 1f : number.EndsWith("R") ? -1f : 0f;
                 var left = new Vector2(-landing.y, landing.x);
-                TransformWrites.SetLocalPosition(label.Rect,
-                    threshold - landing * (LabelGap * inverseScale) + left * (side * size.x * 0.5f * inverseScale));
+                offset = -landing * LabelGap + left * (side * size.x * 0.5f);
                 TransformWrites.SetLocalScale(label.Rect, Vector3.one * inverseScale);
             }
 
             var labelSize = DynamicMap.mapMaximized ? settings.RunwayLabelSize.Value : settings.MinimapRunwayLabelSize.Value;
-            label.Set(number, labelSize, settings.RunwayLabelColor.Value, settings.OutlineColor.Value, hudStyle,
-                rimWidth);
+            label.Set(number, labelSize, settings.RunwayLabelColor.Value, hudStyle);
+            label.Position(captions, painted ? PilotRole.Painted : active ? PilotRole.ActiveRunway : PilotRole.Runway,
+                threshold, offset, inverseScale);
             return turned;
         }
     }

@@ -37,6 +37,7 @@ public sealed class EraserTool : MapTool
     }
 
     public override string Name => "Eraser";
+    internal override bool UsesColor => false;
 
     public override string Status => _status;
 

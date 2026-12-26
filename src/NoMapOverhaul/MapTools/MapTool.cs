@@ -90,6 +90,8 @@ public abstract class MapTool
     /// <summary>The menu label.</summary>
     public abstract string Name { get; }
 
+    internal virtual bool UsesColor => true;
+
     /// <summary>
     /// False (the default): dragging still pans the map, and the tool gets <see cref="OnClick"/> for a press and
     /// release that didn't move. True: the tool gets <see cref="OnPointerDown"/>, <see cref="OnPointerDrag"/>, and

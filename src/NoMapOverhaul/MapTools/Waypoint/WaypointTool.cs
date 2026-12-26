@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using NoMapOverhaul.Hud;
+using NoMapOverhaul.Tracking;
 using FlatVector = System.Numerics.Vector2;
 using WorldVector = System.Numerics.Vector3;
 
@@ -179,6 +180,7 @@ public sealed class WaypointTool : MapTool
         }
 
         var closing = false;
+        var stale = false;
         var along = 0f;
         var from = aircraft;
         for (var i = 0; i < LabelledAhead && _progress.Next + i < route.Count; i++)
@@ -186,12 +188,27 @@ public sealed class WaypointTool : MapTool
             var waypoint = route[_progress.Next + i];
             var found = WorldPosition(waypoint, out var position);
             var at = new FlatVector(position.X, position.Z);
-            closing |= i == 0 && FlatVector.Dot(velocity, at - aircraft) > 0f;
-            along += FlatVector.Distance(from, at);
-            from = at;
+            var timed = at;
+            if (waypoint.Point.IsAnchored && SceneSingleton<DynamicMap>.i is { HQ: { } hq } &&
+                TargetTracks.Read(hq.GetTrackingData(new PersistentID { Id = waypoint.Point.UnitId })) is { } fix)
+            {
+                timed = new FlatVector(fix.Position.X, fix.Position.Z);
+            }
+
+            stale |= !found;
+            closing |= i == 0 && FlatVector.Dot(velocity, timed - aircraft) > 0f;
+            along += FlatVector.Distance(from, timed);
+            from = timed;
             var seconds = closing ? FormationReadout.EtaSeconds(along, velocity.Length()) : null;
             var text = _callouts[i].Text(_progress.Next + i + 1, aircraft, at, Context.Units, !found, seconds);
-            labels.Add(position, text, route.Color);
+            if (stale && seconds.HasValue && labels is WorldLabelPool pool)
+            {
+                pool.AddStaleTime(position, text, route.Color);
+            }
+            else
+            {
+                labels.Add(position, text, route.Color);
+            }
         }
     }
 

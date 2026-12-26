@@ -230,19 +230,16 @@ public static class GlidePath
         return length - Math.Clamp(distance, 0f, length);
     }
 
-    public static string PilotLabel(float height, float deviation, DistanceUnit unit) =>
-        "PATH " + Label(height - deviation, unit).TrimStart('+') + " above RWY\n" + Label(deviation, unit);
-
     /// <summary>The scale for a deviation in meters, positive high: the label to 10 ft, or to 5 m in metric units.</summary>
     public static GlideScale Scale(float deviation, DistanceUnit unit) =>
         new(Math.Clamp(deviation / FullScaleMeters, -1f, 1f), Label(deviation, unit));
 
     /// <summary>"+120ft", "-80ft", "+35m", or "0ft" on the path.</summary>
-    public static string Label(float deviation, DistanceUnit unit)
+    public static string Label(float deviation, DistanceUnit unit, bool signZero = false)
     {
         var metric = unit == DistanceUnit.Kilometres;
         var step = metric ? 5.0 : 10.0;
         var value = (long)(Math.Round((metric ? deviation : deviation / NavFormat.MetersPerFoot) / step, MidpointRounding.AwayFromZero) * step);
-        return (value > 0 ? "+" : string.Empty) + value.ToString(CultureInfo.InvariantCulture) + (metric ? "m" : "ft");
+        return (value > 0 || signZero && value == 0 ? "+" : string.Empty) + value.ToString(CultureInfo.InvariantCulture) + (metric ? "m" : "ft");
     }
 }

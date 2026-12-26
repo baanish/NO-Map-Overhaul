@@ -27,7 +27,6 @@ internal static class LookUpgrade
         ("0.6.0", SettingSections.MapAirbaseNames, "Size", new[] { "8", "11" }, "14"),
         ("0.6.0", SettingSections.MapAirbaseBoundary, "ShowBoundary", new[] { "false" }, "true"),
         ("0.6.0", SettingSections.MapOutline, "OutlineColor", new[] { "051405D9" }, "000000FF"),
-        ("0.6.0", SettingSections.MapOutline, "TextOutlineWidth", new[] { "1" }, "2"),
         ("0.6.0", SettingSections.MapOutline, "OutlineWidth", new[] { "0.75" }, "1"),
         ("0.6.0", SettingSections.HudRunwayCallout, "IncludeAirbaseName", new[] { "false" }, "true"),
         ("0.7.0", SettingSections.MapApproachLine, "LineColor", new[] { "00D90066" }, "00D900B2"),

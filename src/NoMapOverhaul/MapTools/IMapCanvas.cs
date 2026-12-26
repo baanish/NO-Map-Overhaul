@@ -41,10 +41,10 @@ public interface IMapView
 /// <summary>What a label names, which sets the places it may take and which labels give way to it (see <see cref="LabelLayout"/>).</summary>
 public enum LabelKind
 {
-    /// <summary>Typed text, centred on its point. It never moves and has no plate.</summary>
+    /// <summary>Typed text at a fixed point.</summary>
     Note,
 
-    /// <summary>Typed text on a unit, beside its icon. Like a note, it has no plate.</summary>
+    /// <summary>Typed text on a unit, beside its icon.</summary>
     UnitNote,
 
     /// <summary>A waypoint's number beside its marker.</summary>
@@ -53,13 +53,13 @@ public enum LabelKind
     /// <summary>A bearing and range at an arrow's head.</summary>
     Bearing,
 
-    /// <summary>A circle's radius, on its ring.</summary>
+    /// <summary>A circle's radius, just outside its ring.</summary>
     Radius,
 
     /// <summary>A tracked aircraft's data block, beside the ring round its icon on a leader.</summary>
     Track,
 
-    /// <summary>The radius of a circle still being placed, above the cursor. It keeps inside the map and never steps clear of anything.</summary>
+    /// <summary>A circle or runway preview, near the cursor and inside the map.</summary>
     Cursor,
 }
 
@@ -79,7 +79,7 @@ public readonly struct LabelAnchor : IEquatable<LabelAnchor>
     /// <summary>The note's point, the note's unit, the marker, the arrow's head, the circle's centre, the tracked aircraft, or the cursor.</summary>
     public Vector2 Point { get; }
 
-    /// <summary>The arrow's tail, for a bearing.</summary>
+    /// <summary>The arrow's tail for a bearing or runway preview, or the circle's centre for a radius preview.</summary>
     public Vector2 From { get; }
 
     /// <summary>The circle's radius, for a radius.</summary>
@@ -98,6 +98,10 @@ public readonly struct LabelAnchor : IEquatable<LabelAnchor>
     public static LabelAnchor Track(Vector2 unit) => new(LabelKind.Track, unit, unit, 0f);
 
     public static LabelAnchor Cursor(Vector2 cursor) => new(LabelKind.Cursor, cursor, cursor, 0f);
+
+    public static LabelAnchor RunwayPreview(Vector2 start, Vector2 end) => new(LabelKind.Cursor, end, start, 0f);
+
+    public static LabelAnchor Cursor(Vector2 cursor, Vector2 center, float radius) => new(LabelKind.Cursor, cursor, center, radius);
 
     /// <summary>The same anchor with every position and length times <paramref name="factor"/>, such as meters to icon units.</summary>
     public LabelAnchor Scaled(float factor) => new(Kind, Point * factor, From * factor, Radius * factor);
@@ -118,7 +122,7 @@ public readonly struct LabelAnchor : IEquatable<LabelAnchor>
 }
 
 /// <summary>
-/// Draw calls for one shape, in meters. Line width, the dark rim, and text size come from the settings and stay the
+/// Draw calls for one shape, in meters. Line width and text size come from the settings and stay the
 /// same on screen at any zoom. Everything drawn here can be clicked by the eraser.
 /// </summary>
 public interface IMapCanvas : IMapView
@@ -138,9 +142,9 @@ public interface IMapCanvas : IMapView
     void Marker(Vector2 position, ShapeColor color);
 
     /// <summary>
-    /// Upright text in the HUD font: a note with a dark rim, anything else on a dark plate that the full map moves clear
+    /// Upright text in the HUD font. The full map moves labels other than fixed notes clear
     /// of the game's labels and icons (see <see cref="LabelLayout"/>). May hold line breaks. A live shape draws ten times
-    /// a second, so pass a cached string. A <paramref name="glide"/> scale stands a short gap right of the plate.
+    /// a second, so pass a cached string. A <paramref name="glide"/> scale stands a short gap right of the block.
     /// </summary>
     /// <param name="accent">One line of the text in a colour of its own, or null for the whole text in <paramref name="color"/>.</param>
     /// <param name="textScale">The text's size as a multiple of <see cref="IMapView.TextSize"/>, for a note's size.</param>

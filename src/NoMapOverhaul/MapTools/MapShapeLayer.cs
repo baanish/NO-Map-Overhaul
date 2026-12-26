@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using NoMapOverhaul.Diagnostics;
 using NoMapOverhaul.Drawing;
 using NoMapOverhaul.MapTools.Circle;
+using NoMapOverhaul.MapTools.Waypoint;
 using TMPro;
 using UnityEngine;
 using FlatVector = System.Numerics.Vector2;
@@ -20,10 +21,8 @@ namespace NoMapOverhaul.MapTools;
 /// graphic in it changes or moves, so the layer is two: the lines in the layer's own canvas, so rebuilding a shape doesn't
 /// re-batch the game's icons and icons moving every frame don't re-batch a long pen stroke, and the markers and labels in
 /// a canvas of their own, since the minimap turns them upright as it turns.
-/// Labels are placed after the shapes draw, by <see cref="LabelLayout"/>: on the full map clear of the game's icons and
-/// labels and of each other, whenever a drawing's labels change and once the map comes to rest after a pan or zoom, and
-/// while it moves each label keeps its slot. On the minimap they keep clear of each other only, and move with it as it
-/// turns.
+/// <see cref="LabelLayout"/> places the labels after the shapes draw, together with the runway and airbase captions
+/// outside ATC mode. During a pan each label keeps its slot.
 /// </summary>
 internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, ICircleNames
 {
@@ -41,6 +40,7 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, ICircleNames
 
     /// <summary>How long the full map holds still after a pan or zoom before its labels step clear of what moved under them.</summary>
     private const float RestSeconds = 0.1f;
+    private const float IconCheckSeconds = 0.5f;
 
     /// <summary>
     /// How far the full map may drift while it holds still before its labels are placed again. Only the menu and the
@@ -66,21 +66,32 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, ICircleNames
     private readonly List<LabelBox> _obstacles = new();
     private readonly List<PlacedLabel> _placements = new();
     private readonly List<MapLabel> _placing = new();
+    private readonly RouteProgress _route;
+    private readonly PilotCaptions _captions = new();
+    private readonly List<(Vector2 From, Vector2 To)> _lines = new();
+    private readonly List<(FlatVector From, FlatVector To)> _uprightLines = new();
+    private readonly List<(FeatheredRectBatch Path, int Version)> _paths = new();
+    private bool _pilot, _linesChanged;
+    private Quaternion _linesRotation;
+    private float _linesScale;
+    private float _nextCheck;
+    private int _lastCheckFrame = -1;
+    private (int? Id, int Index) _nextWaypoint;
     private RectTransform? _layer;
 
-    /// <summary>Every marker, then the plates, then every label, after every drawing's lines, in a canvas of their own.</summary>
+    /// <summary>Markers, frames and labels draw after the lines in a canvas of their own.</summary>
     private RectTransform? _labelRoot;
 
     /// <summary>The first child of <see cref="_labelRoot"/>, so markers draw under every label.</summary>
     private RectTransform? _markerRoot;
 
-    /// <summary>Every label's plate and leader as one mesh, after the markers and under every label's text.</summary>
+    /// <summary>Frames, leaders and glide scales as one mesh, after the markers and under the text.</summary>
     private FeatheredRectBatch? _plates;
 
-    /// <summary>The text of every label on a plate, after the plates and under the notes.</summary>
+    /// <summary>All label text except notes.</summary>
     private PlateText? _plateText;
 
-    /// <summary>Every note, after every label on a plate.</summary>
+    /// <summary>Notes draw after the other labels.</summary>
     private NoteText? _noteText;
     private GameObject? _markerPrefab;
     private TextMeshProUGUI? _hudStyle;
@@ -89,7 +100,7 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, ICircleNames
     private float _lastTick = -1f;
     private float _factor;
     private float _inverseScale;
-    private (float Line, Color RimColor, float Text, DistanceUnit Units, string DrawingChannel, float OtherOpacity, float OtherBrightness) _style;
+    private (float Line, float Text, DistanceUnit Units, string DrawingChannel, float OtherOpacity, float OtherBrightness) _style;
 
     /// <summary>
     /// World units per icon unit when every label was last typeset: the text's world scale, which TextMeshPro bakes into
@@ -102,11 +113,10 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, ICircleNames
 
     /// <summary>The half width and edge fade this redraw's strokes draw with.</summary>
     private (float Half, float Feather) _strokeSize;
-    /// <summary>Meters to icon units for a label's anchor, the text's world scale, its size, and its rim, as this redraw's labels read them.</summary>
+    /// <summary>Meters to icon units for a label's anchor, the text's world scale, and its size, as this redraw's labels read them.</summary>
     private float _anchorFactor;
     private float _labelScale;
     private float _labelSize;
-    private Color32 _labelRim;
 
     /// <summary>
     /// The shape drawing now is on a channel other than the one new drawings go to, and draws fainter and darker by the
@@ -115,9 +125,13 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, ICircleNames
     /// </summary>
     private bool _dimmed;
 
-    private Color32 Shade(ShapeColor color)
+    private Color32 Shade(ShapeColor color, bool note = false)
     {
         var shade = color.ToColor32();
+        if (note)
+        {
+            shade = Color32.Lerp(shade, new Color32(255, 255, 255, shade.a), MapTextStyle.Notes.Tint);
+        }
         if (_dimmed)
         {
             var brightness = Mathf.Clamp01(_settings.OtherChannelsBrightness.Value);
@@ -149,10 +163,24 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, ICircleNames
     private bool _placedOnFullMap;
     private int _placedForScreenLayout = -1;
 
-    public MapShapeLayer(ModSettings settings, IMapView view)
+    public MapShapeLayer(ModSettings settings, IMapView view, RouteProgress route)
     {
         _settings = settings;
         _view = view;
+        _route = route;
+    }
+
+    public PilotCaptions? BeginCaptions(bool pilot)
+    {
+        _captions.Clear();
+        if (_pilot != pilot)
+        {
+            _labelsChanged = true;
+            _captions.Changed = true;
+            _placedForScreenLayout = -1;
+        }
+        _pilot = pilot;
+        return _pilot ? _captions : null;
     }
 
     public DistanceUnit Units => _view.Units;
@@ -179,6 +207,7 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, ICircleNames
     public void Render(DynamicMap map, ShapeStore store, IReadOnlyList<MapTool> tools, TextMeshProUGUI? hudStyle,
         IReadOnlyList<RectTransform> screenAreas, int screenLayout, IReadOnlyList<MapShape> received, int receivedVersion)
     {
+        if (!map.isActiveAndEnabled) return;
         var fresh = EnsureLayer(map, tools.Count);
         var shown = DynamicMap.mapMaximized || _settings.MapToolShowOnMinimap.Value || _settings.PerfTestShowsDrawings;
         if (_layer!.gameObject.activeSelf != shown)
@@ -189,6 +218,7 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, ICircleNames
 
         if (!shown)
         {
+            PlaceCaptionsOnly(map);
             return;
         }
 
@@ -208,7 +238,7 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, ICircleNames
         var canvasReturned = _plateText.CanvasReturned();
         var woke = awake && (!_typesetterAwake || canvasReturned); // labels typeset while it was asleep, or skipped, have no glyphs
         _typesetterAwake = awake;
-        var style = (_settings.MapToolLineWidth.Value, _settings.OutlineColor.Value, _settings.MapToolTextSize.Value, Units, store.DrawingChannel, _settings.OtherChannelsOpacity.Value, _settings.OtherChannelsBrightness.Value);
+        var style = (_settings.MapToolLineWidth.Value, _settings.MapToolTextSize.Value, Units, store.DrawingChannel, _settings.OtherChannelsOpacity.Value, _settings.OtherChannelsBrightness.Value);
         var restyle = fresh || woke || factor != _factor || inverseScale != _inverseScale || !style.Equals(_style) ||
                       !ReferenceEquals(hudStyle, _hudStyle) || Mathf.Abs(unit - _typesetUnit) > MapLabel.RetypesetScaleChange * Mathf.Abs(_typesetUnit);
         var synced = store.Version != _storeVersion || receivedVersion != _receivedVersion;
@@ -242,12 +272,12 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, ICircleNames
 
             // A zoom or a new style moves every label, and a shape gone from the store takes its labels with it.
             _labelsChanged |= restyle || synced;
+            _linesChanged |= restyle || synced;
             _strokeSize = StrokeSize;
-            // Every label of this redraw hangs and typesets at the same scale, size, and rim, so these are read once, not per label.
+            // Every label of this redraw hangs and typesets at the same scale and size, so these are read once, not per label.
             _anchorFactor = factor / inverseScale;
             _labelScale = _plateText!.WorldScale(inverseScale);
             _labelSize = _settings.MapToolTextSize.Value;
-            _labelRim = _settings.OutlineColor.Value;
 
             foreach (var graphics in _graphics.Values)
             {
@@ -298,6 +328,7 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, ICircleNames
                 if (inView != graphics.InView)
                 {
                     graphics.ShowInView(inView);
+                    _linesChanged = true;
                     _labelsChanged = true; // the labels to lay out are the ones in view
                 }
             }
@@ -313,14 +344,8 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, ICircleNames
     }
 
     /// <summary>
-    /// Places every label when one changed, the full map came to rest, the labels were turned upright again, the full
-    /// map opened or closed, or the menu changed shape. On the full map at rest, labels step clear of the game's icons
-    /// and labels and of each other; while it moves they keep their slots. It comes to rest once it has held still for
-    /// <see cref="RestSeconds"/> after a pan or zoom, or has drifted <see cref="RestDrift"/> while holding still. On the
-    /// minimap they step clear of each other only, when one changed and every
-    /// <see cref="MinimapHeading.RespaceStepDegrees"/> of turn. The layout works in the frame the labels stand upright
-    /// in, which the heading-up minimap turns against the map, so each upright step moves every label even when it
-    /// keeps its slot.
+    /// The layout works in the frame the labels stand upright in. A turn moves their anchors even if they keep their
+    /// slots. At rest the pilot layout samples moving icons twice a second.
     /// </summary>
     /// <param name="scale">The layer's world scale, read once a frame.</param>
     private void PlaceLabels(DynamicMap map, IReadOnlyList<RectTransform> screenAreas, int screenLayout, float scale)
@@ -339,15 +364,22 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, ICircleNames
         var cameToRest = fullMap && still && (scale != _restScale || (position - _restPosition).magnitude > RestDrift * unit);
         var toUpright = _uprightFor;
         var turned = !toUpright.Equals(_placedForRotation); // exact: KeepUpright steps it
-        if (!_labelsChanged && !_labelsMoved && !cameToRest && !turned && fullMap == _placedOnFullMap && screenLayout == _placedForScreenLayout)
+        var next = (_route.Route?.Id, _route.Next);
+        _labelsChanged |= _pilot && next != _nextWaypoint;
+        _nextWaypoint = next;
+        var switchedMap = fullMap != _placedOnFullMap;
+        var relaid = screenLayout != _placedForScreenLayout;
+        var immediate = cameToRest || switchedMap || relaid;
+        var check = _pilot && !immediate && (!fullMap || still) && (_captions.Labels.Count > 0 || _placing.Count > 0) &&
+                    StepIcons(map, _layer, _inverseScale);
+        if (!(_pilot && _captions.NeedsPlacement) && !check && !_labelsChanged && !_labelsMoved && !immediate && !turned)
         {
             return;
         }
 
         ModActivity.LabelLayouts++;
-        var switchedMap = fullMap != _placedOnFullMap;
-        var relaid = screenLayout != _placedForScreenLayout;
         var changed = _labelsChanged;
+        var redraw = changed || _labelsMoved || turned || switchedMap;
         _labelsChanged = false;
         _labelsMoved = false;
         _placedForRotation = toUpright;
@@ -359,7 +391,7 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, ICircleNames
         {
             if (pair.Value.InView)
             {
-                pair.Value.AddLabels(_placing, pair.Key, overlay: false);
+                pair.Value.AddLabels(_placing, pair.Key, overlay: false, _route);
             }
         }
 
@@ -374,12 +406,13 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, ICircleNames
             if (switchedMap)
             {
                 label.Placement.Slot = -1; // a slot clear of the full map's icons means nothing on the minimap, and back
+                label.Placement.Wrapped = label.Placement.Small = false;
             }
 
-            label.TurnUpright(across.x, across.y);
+            label.TurnUpright(across.x, across.y, _pilot);
             if (label.Placement.Anchor.Kind == LabelKind.Cursor)
             {
-                label.Placement.MapArea = MapArea(map, toUpright);
+                label.Placement.MapArea = MapArea(map, _layer, toUpright, _inverseScale);
             }
 
             _placements.Add(label.Placement);
@@ -388,7 +421,17 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, ICircleNames
         IReadOnlyList<LabelBox>? obstacles = null;
         // Labels that only moved with their units keep their slots (obstacles stay null), so they don't jump about as
         // units move; they're laid out again when one changes, the full map comes to rest, or the minimap turns a step.
-        if (fullMap && still && (changed || switchedMap || cameToRest || relaid))
+        if (_pilot)
+        {
+            if (immediate || check)
+            {
+                _restPosition = position;
+                _restScale = scale;
+            }
+            PlacePilot(map, _layer, toUpright, _inverseScale, screenAreas, check || immediate, immediate, switchedMap);
+            if (!redraw && !_labelLayout.ToolsMoved) return;
+        }
+        else if (fullMap && still && (changed || switchedMap || cameToRest || relaid))
         {
             _obstacleFinder.Collect(map, _layer, _inverseScale, screenAreas, _obstacles);
             obstacles = _obstacles;
@@ -402,7 +445,7 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, ICircleNames
             _spacedHeading = toUpright.eulerAngles.z;
         }
 
-        _labelLayout.Place(_placements, obstacles);
+        if (!_pilot) _labelLayout.Place(_placements, obstacles);
         var toMap = Quaternion.Inverse(toUpright);
         var plateAcross = (Vector2)(toMap * Vector3.right);
         var plateUp = (Vector2)(toMap * Vector3.up);
@@ -423,18 +466,115 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, ICircleNames
         notes.Apply(toMap, _inverseScale);
     }
 
+    public void PlaceCaptionsOnly(DynamicMap map)
+    {
+        if (!map.isActiveAndEnabled || !_pilot || _captions.Labels.Count == 0) return;
+        var layer = map.iconLayer.transform;
+        var scale = 1f / map.mapImage.transform.localScale.x;
+        var switched = DynamicMap.mapMaximized != _placedOnFullMap;
+        var search = switched || StepIcons(map, layer, scale);
+        if (!search && !_captions.NeedsPlacement) return;
+        _placedOnFullMap = DynamicMap.mapMaximized;
+        _placements.Clear();
+        PlacePilot(map, layer, layer.rotation, scale, System.Array.Empty<RectTransform>(), search, switched, switched);
+    }
+
+    private bool StepIcons(DynamicMap map, Transform layer, float inverseScale)
+    {
+        if (_lastCheckFrame == Time.frameCount) return false;
+        _lastCheckFrame = Time.frameCount;
+        if (_obstacleFinder.Ready || _labelLayout.MoreSearches) return true;
+        if (!_obstacleFinder.Reading) return Time.unscaledTime >= _nextCheck;
+        _obstacleFinder.ReadIcons(map, layer, inverseScale, _labelLayout);
+        return false;
+    }
+
+    private void PlacePilot(DynamicMap map, Transform layer, Quaternion rotation, float inverseScale,
+        IReadOnlyList<RectTransform> screenAreas, bool search, bool immediate, bool switchedMap)
+    {
+        foreach (var caption in _captions.Labels)
+        {
+            if (switchedMap) caption.Placement.Slot = -1;
+            caption.TurnUpright(rotation);
+            _placements.Add(caption.Placement);
+        }
+        var area = MapArea(map, layer, rotation, inverseScale);
+        if (search && (immediate || !_labelLayout.MoreSearches))
+        {
+            _labelLayout.IndexCaptionAreas(_placements, area);
+            if (immediate || !_obstacleFinder.Ready && !_obstacleFinder.Reading && Time.unscaledTime >= _nextCheck)
+            {
+                _nextCheck = Time.unscaledTime + IconCheckSeconds;
+                _obstacleFinder.BeginIcons(map, rotation, _labelLayout.HasCaptionAreas);
+                if (_obstacleFinder.Reading) _obstacleFinder.ReadIcons(map, layer, inverseScale, _labelLayout, immediate);
+                search = _obstacleFinder.Ready;
+            }
+            if (search)
+            {
+                _obstacleFinder.ApplyIcons(_labelLayout, rotation);
+                if (_labelLayout.HasCaptionAreas)
+                {
+                    _obstacleFinder.Collect(map, layer, inverseScale, screenAreas, _obstacles, rotation, _captions.Wind);
+                    GatherLines(layer, rotation, inverseScale);
+                }
+                else _obstacles.Clear();
+            }
+        }
+        _labelLayout.Place(_placements, search ? _obstacles : null, area, _uprightLines, immediate ? int.MaxValue : 2);
+        var toMap = Quaternion.Inverse(rotation);
+        foreach (var caption in _captions.Labels) caption.Apply(toMap, inverseScale);
+        _captions.Placed();
+    }
+
+    private void GatherLines(Transform layer, Quaternion rotation, float inverseScale)
+    {
+        _linesChanged |= _paths.Count != _captions.Paths.Count;
+        for (var i = 0; !_linesChanged && i < _paths.Count; i++)
+        {
+            var path = _captions.Paths[i];
+            _linesChanged = _paths[i] != (path, path.Version);
+        }
+        if (_linesChanged)
+        {
+            _paths.Clear();
+            _lines.Clear();
+            foreach (var path in _captions.Paths)
+            {
+                _paths.Add((path, path.Version));
+                path.AppendLines(_lines);
+            }
+            if (layer == _layer)
+            {
+                foreach (var graphics in _graphics.Values)
+                    if (graphics.InView && graphics.Shape is not CircleShape) graphics.Strokes.AppendOpenLines(_lines);
+                foreach (var overlay in _overlays) overlay!.Strokes.AppendOpenLines(_lines);
+            }
+        }
+        if (!_linesChanged && _linesRotation.Equals(rotation) && _linesScale == inverseScale) return;
+        _linesChanged = false;
+        _linesRotation = rotation;
+        _linesScale = inverseScale;
+        _uprightLines.Clear();
+        foreach (var (from, to) in _lines)
+        {
+            var a = rotation * from / inverseScale;
+            var b = rotation * to / inverseScale;
+            _uprightLines.Add((new FlatVector(a.x, a.y), new FlatVector(b.x, b.y)));
+        }
+    }
+
     /// <summary>
     /// The part of the map on show, in icon units in the frame the labels stand upright in, less a gap all round: the
     /// map fades out over its last few units.
     /// </summary>
-    private LabelBox MapArea(DynamicMap map, Quaternion toUpright)
+    private LabelBox MapArea(DynamicMap map, Transform layer, Quaternion toUpright, float inverseScale)
     {
         ((RectTransform)map.transform).GetWorldCorners(_corners);
         var min = new Vector2(float.MaxValue, float.MaxValue);
         var max = new Vector2(float.MinValue, float.MinValue);
         foreach (var corner in _corners)
         {
-            var at = (Vector2)(toUpright * _layer!.InverseTransformPoint(corner)) / _inverseScale;
+            var at = (Vector2)(toUpright * layer.InverseTransformPoint(corner)) / inverseScale;
             min = Vector2.Min(min, at);
             max = Vector2.Max(max, at);
         }
@@ -471,8 +611,10 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, ICircleNames
         }
     }
 
-    public void Reset()
+    public void Reset(bool clearCaptions = true)
     {
+        if (clearCaptions) _captions.Clear();
+        _linesChanged |= _layer != null;
         if (_layer != null)
         {
             Object.Destroy(_layer.gameObject);
@@ -683,11 +825,11 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, ICircleNames
     public void Label(LabelAnchor anchor, string text, ShapeColor color, Runways.GlideScale? glide = null, LineAccent? accent = null, float textScale = 1f)
     {
         Local(anchor.Point);
-        var shade = Shade(color);
+        var shade = Shade(color, LabelLayout.IsNote(anchor.Kind));
         var change = _target!.NextLabel().Set(anchor.Scaled(_anchorFactor), text, _labelSize * textScale,
             shade, accent?.Line ?? -1,
             accent is { } a ? Shade(new ShapeColor(a.Color.R, a.Color.G, a.Color.B, color.A)) : shade,
-            _labelRim, _hudStyle, _inverseScale, _labelScale, glide);
+            _hudStyle, _inverseScale, _labelScale, glide);
         _labelsChanged |= change == LabelChange.Changed;
         _labelsMoved |= change == LabelChange.Moved;
     }
@@ -700,7 +842,7 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, ICircleNames
             return false;
         }
 
-        Reset();
+        Reset(clearCaptions: false);
         if (_overlays.Length != toolCount)
         {
             _overlays = new ShapeGraphics?[toolCount];
@@ -814,6 +956,7 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, ICircleNames
     /// <summary>Starts a draw into <paramref name="graphics"/>, which may move the rings it drew last time when nothing but where they sit has changed.</summary>
     private void Begin(ShapeGraphics graphics, bool moving)
     {
+        _linesChanged |= graphics.Strokes.HasLines;
         graphics.Begin(moving, _strokeSize);
         _target = graphics;
     }
@@ -821,6 +964,7 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, ICircleNames
     private void End()
     {
         _labelsChanged |= _target!.End();
+        _linesChanged |= _target.Strokes.HasLines;
         _target = null;
     }
 
@@ -1119,13 +1263,14 @@ internal sealed class MapShapeLayer : IMapCanvas, ILabelPlacements, ICircleNames
         public PlacedLabel? TryGetPlacement(int index) => index < _labelsUsed ? _labels[index].Placement : null;
 
         /// <summary>This draw's labels, for the layer to place.</summary>
-        public void AddLabels(List<MapLabel> into, int order, bool overlay)
+        public void AddLabels(List<MapLabel> into, int order, bool overlay, RouteProgress? route = null)
         {
             for (var i = 0; i < _labelsUsed; i++)
             {
                 var label = _labels[i];
                 label.Placement.Order = order;
                 label.Placement.Overlay = overlay;
+                label.Placement.Role = route != null && ReferenceEquals(_shape, route.Route) && route.Next == i ? PilotRole.NextWaypoint : PilotRole.Tool;
                 into.Add(label);
             }
         }

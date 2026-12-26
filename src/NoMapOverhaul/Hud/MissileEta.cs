@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using BepInEx.Logging;
+using NoMapOverhaul.Tracking;
 using UnityEngine;
 using Numerics = System.Numerics;
 
@@ -42,6 +43,8 @@ internal sealed class MissileEta
     private Aircraft? _aircraft;
     private WeaponInfo? _info;
     private Unit? _target;
+    private TrackingInfo? _track;
+    private bool _observed;
     private float _lastRefreshTime;
     private float _averageFrameSeconds;
 
@@ -70,20 +73,25 @@ internal sealed class MissileEta
         }
 
         var targets = own != null ? hud.GetTargetList() : null;
-        var target = targets != null && targets.Count > 0 ? targets[0] : null;
-        var info = target != null ? hud.GetWeaponStation()?.WeaponInfo : null;
+        var target = targets != null && targets.Count == 1 ? targets[0] : null;
+        var info = target is not null ? hud.GetWeaponStation()?.WeaponInfo : null;
         var frame = Time.unscaledDeltaTime;
         var light = frame < _averageFrameSeconds;
         _averageFrameSeconds += (frame - _averageFrameSeconds) * FrameAverageWeight;
         var sinceRefresh = Time.unscaledTime - _lastRefreshTime;
         var scale = RefreshScale(_settings.EstimatePrecision.Value);
-        if (sinceRefresh >= LatestRefreshSeconds * scale || (light && sinceRefresh >= SoonestRefreshSeconds * scale) || info != _info || target != _target)
+        if (sinceRefresh >= LatestRefreshSeconds * scale || (light && sinceRefresh >= SoonestRefreshSeconds * scale) ||
+            info != _info || !ReferenceEquals(target, _target) || _track != null && _track.Observed() != _observed)
         {
             _lastRefreshTime = Time.unscaledTime;
             _info = info;
             _target = target;
-            Seconds = own != null && own.rb != null && info != null && info.missile && target != null && target.NetworkHQ != own.NetworkHQ
-                ? Predict(own, info, target, own.GlobalPosition(), own.rb.linearVelocity)
+            _track = own != null && own.NetworkHQ != null && info != null && info.missile && target is not null
+                ? own.NetworkHQ.GetTrackingData(target.persistentID)
+                : null;
+            _observed = _track != null && _track.Observed();
+            Seconds = TargetTracks.Read(_track) is { } estimate && own!.rb != null
+                ? Predict(own, info!, _track!, estimate, own.GlobalPosition(), own.rb.linearVelocity)
                 : null;
         }
     }
@@ -117,6 +125,7 @@ internal sealed class MissileEta
         Seconds = null;
         _info = null;
         _target = null;
+        _track = null;
         _lastRefreshTime = float.NegativeInfinity;
         if (own == null)
         {
@@ -134,21 +143,29 @@ internal sealed class MissileEta
         }
     }
 
-    private float? Predict(Aircraft own, WeaponInfo info, Unit target, GlobalPosition from, Vector3 velocity)
+    private float? Predict(Aircraft own, WeaponInfo info, TrackingInfo track, TrackEstimate estimate, GlobalPosition from, Vector3 velocity)
     {
         var profile = MissileProfiles.For(info, _log);
-        var hq = own.NetworkHQ;
-        if (profile == null || hq == null || !hq.TryGetKnownPosition(target, out var known) || !Guided(profile, hq, target) ||
-            OutsideLaunchRange(own, info, target, from, known))
+        if (profile == null || OutsideLaunchRange(own, info, from, estimate))
         {
             return null;
         }
 
-        var targetVelocity = HeldVelocity(hq, target);
+        var topAttack = false;
+        if (!estimate.Stale && track.TryGetUnit(out var target))
+        {
+            if (profile.Seeker == MissileSeekerKind.Laser && !own.NetworkHQ.IsTargetLased(target) ||
+                profile.Seeker == MissileSeekerKind.AntiRadiation && target.radar is not Radar { activated: true })
+            {
+                return null;
+            }
+
+            topAttack = profile.Seeker == MissileSeekerKind.Optical && MissileProfiles.UsesTopAttack(info, target);
+        }
+
         var level = NetworkSceneSingleton<LevelInfo>.i;
-        var launch = new MissileLaunch(Vector(from), Vector(velocity), Vector(own.transform.forward), Vector(known), Vector(targetVelocity),
-            level != null ? Vector(level.GetWind()) : Numerics.Vector3.Zero, Time.fixedDeltaTime,
-            profile.Seeker == MissileSeekerKind.Optical && MissileProfiles.UsesTopAttack(info, target));
+        var launch = new MissileLaunch(Vector(from), Vector(velocity), Vector(own.transform.forward), estimate.Position, estimate.Velocity,
+            level != null ? Vector(level.GetWind()) : Numerics.Vector3.Zero, Time.fixedDeltaTime, topAttack);
         return MissileFlight.TimeOfFlight(profile, launch, FlightSteps.For(_settings.EstimatePrecision.Value));
     }
 
@@ -169,39 +186,32 @@ internal sealed class MissileEta
     /// MAX (<c>Missile.CalcRange</c>, OUT OF RANGE). The flight model alone would still time a shot there that the seeker
     /// can't make, so the estimate leaves it blank and never contradicts the game's own call.
     /// </summary>
-    private static bool OutsideLaunchRange(Aircraft own, WeaponInfo info, Unit target, GlobalPosition from, GlobalPosition known)
+    private static bool OutsideLaunchRange(Aircraft own, WeaponInfo info, GlobalPosition from, TrackEstimate estimate)
     {
-        var range = FastMath.Distance(from, known);
+        var range = Numerics.Vector3.Distance(Vector(from), estimate.Position);
         var max = info.weaponPrefab.TryGetComponent<Missile>(out var prefab)
-            ? prefab.CalcRange(own.speed, from.y, known.y, range, target.speed, out _)
+            ? prefab.CalcRange(own.speed, from.y, estimate.Position.Y, range, estimate.Velocity.Length(), out _)
             : float.PositiveInfinity;
         return !WeaponReadout.InLaunchRange(range, info.targetRequirements.minRange, max);
     }
-
-    /// <summary>The seekers that need something from outside the missile to guide at all: a lased target, or a radar to home on, read only while the track is live so a stale target never shows whether its radar is on.</summary>
-    private static bool Guided(MissileProfile profile, FactionHQ hq, Unit target) => profile.Seeker switch
-    {
-        MissileSeekerKind.Laser => hq.IsTargetLased(target),
-        MissileSeekerKind.AntiRadiation => target.radar is Radar { activated: true } && hq.IsTargetBeingTracked(target),
-        _ => true,
-    };
 
     private void OnLaunch(Missile missile)
     {
         var own = _aircraft;
         var hq = own != null ? own.NetworkHQ : null;
-        if (own == null || hq == null || !UnitRegistry.TryGetUnit(missile.targetID, out var target) || missile.GetWeaponInfo() is not { } info ||
-            !hq.TryGetKnownPosition(target, out var known))
+        if (own == null || hq == null || missile.GetWeaponInfo() is not { } info ||
+            hq.GetTrackingData(missile.targetID) is not { } track || TargetTracks.Read(track) is not { } estimate)
         {
             return;
         }
 
         var from = own.GlobalPosition() + missile.startOffsetFromOwner;
-        var targetVelocity = HeldVelocity(hq, target);
+        var known = estimate.Position;
         var shot = string.Format(CultureInfo.InvariantCulture, "at {0} {1:0} m away, from {2:0} m and {3:0} m/s to {4:0} m; launch {5} moving {6} nose {7}, target {8} moving {9}",
-            target.definition.unitName, FastMath.Distance(from, known), from.y, missile.startingVelocity.magnitude, known.y,
-            Text(Vector(from)), Text(missile.startingVelocity), Text(own.transform.forward), Text(Vector(known)), Text(targetVelocity));
-        _launched[missile] = (Predict(own, info, target, from, missile.startingVelocity), Time.timeSinceLevelLoad, shot);
+            !estimate.Stale && track.TryGetUnit(out var target) ? target.definition.unitName : "last fix",
+            Numerics.Vector3.Distance(Vector(from), known), from.y, missile.startingVelocity.magnitude, known.Y,
+            Text(Vector(from)), Text(missile.startingVelocity), Text(own.transform.forward), Text(known), Text(estimate.Velocity));
+        _launched[missile] = (Predict(own, info, track, estimate, from, missile.startingVelocity), Time.timeSinceLevelLoad, shot);
     }
 
     private void OnMissileEnd(Missile missile)
@@ -215,23 +225,6 @@ internal sealed class MissileEta
         var guess = launch.Predicted.HasValue ? launch.Predicted.Value.ToString("0.0", CultureInfo.InvariantCulture) + " s" : "none";
         var flew = missile.timeSinceSpawn.ToString("0.0", CultureInfo.InvariantCulture);
         _log.LogInfo($"Missile ETA: {missile.GetWeaponInfo().weaponName} {launch.Shot}: predicted {guess} at launch, flew {flew} s.");
-    }
-
-    /// <summary>
-    /// The velocity the estimate holds a live target to, and none for a stale one. A ship's or vehicle's vertical
-    /// velocity is its heave on the waves or a bump in the road, not its course: held for a 30 s flight it puts the
-    /// target metres under the sea, where the flown missile never reaches it and the estimate comes out blank. Only
-    /// aircraft and missiles keep it.
-    /// </summary>
-    private static Vector3 HeldVelocity(FactionHQ hq, Unit target)
-    {
-        if (target.rb == null || !hq.IsTargetBeingTracked(target))
-        {
-            return Vector3.zero;
-        }
-
-        var velocity = target.rb.linearVelocity;
-        return target is Aircraft or Missile ? velocity : new Vector3(velocity.x, 0f, velocity.z);
     }
 
     private static Numerics.Vector3 Vector(Vector3 v) => new(v.x, v.y, v.z);

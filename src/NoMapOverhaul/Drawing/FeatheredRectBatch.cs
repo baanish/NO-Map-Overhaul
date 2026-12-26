@@ -36,7 +36,22 @@ internal sealed class FeatheredRectBatch : ModGraphic
     /// </summary>
     public bool RimsUnder { get; set; }
 
-    public void Clear() => _items.Clear();
+    public int Version { get; private set; }
+
+    public void Clear()
+    {
+        Version++;
+        _items.Clear();
+    }
+
+    public void AppendLines(List<(Vector2 From, Vector2 To)> into)
+    {
+        foreach (var item in _items)
+        {
+            var half = item.Across * item.Half.x;
+            into.Add((item.Center - half, item.Center + half));
+        }
+    }
 
     /// <param name="across">A unit vector along the rectangle's width.</param>
     public void Add(Vector2 center, Vector2 across, Vector2 half, Color32 fill, float rimWidth, Color32 rim, float feather)

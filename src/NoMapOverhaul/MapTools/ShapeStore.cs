@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using NoMapOverhaul.MapTools.Runway;
 
 namespace NoMapOverhaul.MapTools;
 
@@ -83,7 +84,11 @@ public sealed class ShapeStore
             return false;
         }
 
-        shape.Id = _nextId++;
+        if (shape is not ForwardRunway)
+        {
+            if (_nextId >= ForwardRunway.FirstId) return false;
+            shape.Id = _nextId++;
+        }
         shape.Channel = DrawingChannel;
         var next = new MapShape[shapes.Length + 1];
         shapes.CopyTo(next, 0);

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using NoMapOverhaul.Tracking;
 using NuclearOption.PhysicalHUD;
 using TMPro;
 using UnityEngine;
@@ -10,9 +11,8 @@ namespace NoMapOverhaul.Hud;
 /// Puts a fired missile's time to its target (<c>TTI 18s</c>) beside its HUD icon, whatever weapon is selected now: on
 /// the newest of each type of missile at each target, at most four, the soonest to hit
 /// (<see cref="WeaponReadout.PickLabelled"/>), so a mixed salvo can be timed to land together. The time is the
-/// estimate the missile was fired on, counted down (<see cref="WeaponReadout.InFlightSeconds"/>), or the map tooltip's
-/// time (<c>MapToolTip.RefreshMissileUnitTooltip</c>) where there is none. A missile whose target the side isn't tracking
-/// live gets no label, since the time counts down to where the target is now. The icon is the game's own marker for the
+/// estimate the missile was fired on, counted down (<see cref="WeaponReadout.InFlightSeconds"/>), or range divided
+/// by closure when no estimate remains. The icon is the game's own marker for the
 /// missile (<c>CombatHUD.TryGetMarker</c>); the label is a sibling on the same layer, moved to it every frame and shown
 /// only while the icon is, stacked a line down where missiles close together would put labels on top of each other
 /// (<see cref="WeaponReadout.StackLabels"/>), in the target readout's font, colour and on-screen size (that layer is scaled differently, so
@@ -38,7 +38,7 @@ internal sealed class InFlightLabels
     private readonly List<TMP_Text?> _texts = new();
     private readonly List<Missile?> _missiles = new();
     private readonly List<Flying> _flying = new();
-    private readonly List<(WeaponInfo Type, Unit Target, float Seconds)> _pairs = new();
+    private readonly List<(WeaponInfo Type, TrackingInfo Target, float Seconds)> _pairs = new();
     private readonly List<int> _picked = new();
     /// <summary>Each label's whole seconds and size, so its text is set and measured again only when the second changes.</summary>
     private readonly List<int> _textSeconds = new();
@@ -59,7 +59,7 @@ internal sealed class InFlightLabels
 
     private readonly struct Flying
     {
-        public Flying(Missile missile, WeaponInfo info, Unit target, Transform layer, float launchedAt, float seconds)
+        public Flying(Missile missile, WeaponInfo info, TrackingInfo target, Transform layer, float launchedAt, float seconds, bool stale)
         {
             Missile = missile;
             Target = target;
@@ -67,11 +67,13 @@ internal sealed class InFlightLabels
             Info = info;
             LaunchedAt = launchedAt;
             Seconds = seconds;
+            Stale = stale;
         }
 
         public Missile Missile { get; }
         public WeaponInfo Info { get; }
-        public Unit Target { get; }
+        public TrackingInfo Target { get; }
+        public bool Stale { get; }
         public Transform Layer { get; }
         public float LaunchedAt { get; }
         public float Seconds { get; }
@@ -168,19 +170,19 @@ internal sealed class InFlightLabels
         for (var i = 0; hq != null && i < units.Count; i++)
         {
             if (units[i] is not Missile missile || missile.owner != own || missile.disabled || missile.GetWeaponInfo() is not { } info ||
-                !UnitRegistry.TryGetUnit(missile.targetID, out var target) ||
-                WeaponReadout.NeedsLiveTrack(WeaponTimer.Missile, missileInFlight: true) && !hq.IsTargetBeingTracked(target) ||
-                !hq.TryGetKnownPosition(target, out var known) || !TryGetIcon(hud, missile, style, out var layer, out _))
+                hq.GetTrackingData(missile.targetID) is not { } target || TargetTracks.Read(target) is not { } estimate ||
+                !TryGetIcon(hud, missile, style, out var layer, out _))
             {
                 continue;
             }
 
             var now = Time.timeSinceLevelLoad;
             var launchedAt = _missileEta.TryGetLaunch(missile, out var predicted, out var at) ? at : now - missile.timeSinceSpawn;
-            var position = missile.GlobalPosition();
-            var speed = Vector3.Dot(missile.rb.linearVelocity, FastMath.NormalizedDirection(position, known));
-            var mapSeconds = FastMath.Distance(position, known) / Mathf.Max(speed, 0.1f);
-            _flying.Add(new Flying(missile, info, target, layer, launchedAt, WeaponReadout.InFlightSeconds(predicted, now - launchedAt, mapSeconds)));
+            var seconds = WeaponReadout.InFlightSeconds(predicted, now - launchedAt, TargetTracks.MissileSeconds(missile, estimate));
+            if (float.IsFinite(seconds))
+            {
+                _flying.Add(new Flying(missile, info, target, layer, launchedAt, seconds, estimate.Stale));
+            }
         }
 
         _flying.Sort(NewestFirst);
@@ -234,7 +236,7 @@ internal sealed class InFlightLabels
                 }
             }
 
-            text.color = style.color;
+            StaleTimer.Paint(text, style, flying.Stale);
             _missiles.Add(flying.Missile);
         }
     }

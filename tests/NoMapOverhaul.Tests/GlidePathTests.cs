@@ -51,12 +51,12 @@ internal static class GlidePathTests
         var corners = new Vector2[ApproachPattern.CornerCount];
         ApproachPattern.Corners(Vector2.Zero, North * 2500f, true, 4630f, 926f, 463f, 0f, corners);
         var downwind = GlidePath.Deviation(new Vector2(-4630f, 0f), 180f, 487.68f, 487.68f, Vector2.Zero, North, corners)!.Value;
-        ExpectText(GlidePath.PilotLabel(487.68f, downwind, DistanceUnit.NauticalMiles), "PATH 1500ft above RWY\n+100ft");
+        ExpectText(GlidePath.Label(downwind, DistanceUnit.NauticalMiles, signZero: true), "+100ft");
         var final = new Vector2(0f, -3000f);
         var high = GlidePath.Deviation(final, 0f, 205f, 205f, Vector2.Zero, North, corners)!.Value;
         var low = GlidePath.Deviation(final, 0f, 155f, 155f, Vector2.Zero, North, null)!.Value;
-        ExpectText(GlidePath.PilotLabel(205f, high, DistanceUnit.Kilometres), "PATH 180m above RWY\n+25m");
-        ExpectText(GlidePath.PilotLabel(155f, low, DistanceUnit.Kilometres), "PATH 180m above RWY\n-25m");
+        ExpectText(GlidePath.Label(high, DistanceUnit.Kilometres, signZero: true), "+25m");
+        ExpectText(GlidePath.Label(low, DistanceUnit.Kilometres, signZero: true), "-25m");
         ExpectNear(GlidePath.Scale(low, DistanceUnit.Kilometres).Caret, -0.25f, "the controller's low reading");
     }
 
@@ -121,8 +121,9 @@ internal static class GlidePathTests
         ExpectText(Label(Pattern(new Vector2(463f, 1000f), 0f)), "-190ft");
         ExpectText(Label(Pattern(new Vector2(-2000f, 3426f), 270f)), "-190ft");
         Expect(Pattern(new Vector2(0f, 1000f), 0f) is null, "the runway itself is not upwind");
-        ExpectText(GlidePath.PilotLabel(600f, 25f, DistanceUnit.Kilometres), "PATH 575m above RWY\n+25m");
-        ExpectText(GlidePath.PilotLabel(600f, -25f, DistanceUnit.NauticalMiles), "PATH 2050ft above RWY\n-80ft");
+        ExpectText(GlidePath.Label(25f, DistanceUnit.Kilometres, signZero: true), "+25m");
+        ExpectText(GlidePath.Label(-25f, DistanceUnit.NauticalMiles, signZero: true), "-80ft");
+        ExpectText(GlidePath.Label(-1f, DistanceUnit.NauticalMiles, signZero: true), "+0ft");
         Expect(Pattern(new Vector2(-4630f, 0f), 180f, height: 5f) is null, "expected an aircraft on the ground to read nothing");
         var tight = new Vector2[ApproachPattern.CornerCount];
         ApproachPattern.Corners(Vector2.Zero, new Vector2(0f, 2500f), true, 926f, 926f, 463f, 0f, tight);
