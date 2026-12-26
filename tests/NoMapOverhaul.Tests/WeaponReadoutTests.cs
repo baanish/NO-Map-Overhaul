@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Numerics;
 using NoMapOverhaul.Hud;
+using NoMapOverhaul.Tracking;
 using static NoMapOverhaul.Tests.Program;
 
 namespace NoMapOverhaul.Tests;
@@ -13,7 +15,9 @@ internal static class WeaponReadoutTests
         ("an empty bomb or missile station shows no timer beside the target", EmptyStation),
         ("weapon ETA labels: BOMB to a tenth, TOF and TTI in whole seconds", Labels),
         ("the missile estimate needs the target inside the HUD's MIN to MAX range", LaunchRange),
-        ("the missile estimate uses a stale track's last known position; fall and flight times need a live track", LiveTrack),
+        ("target and weapon times use the last fix until the target is seen again", LiveTrack),
+        ("old moving fixes stop at 30 seconds or sea level and keep their time", OldTrack),
+        ("the missile fallback needs closure and a reachable time", MissileClosure),
         ("a fired missile counts down the estimate it was fired on, and falls back to the map's time", InFlight),
         ("TTI labels: the newest missile of each type at each target, at most four, the soonest to hit", Labelled),
         ("TTI labels for missiles close together stack a line apart instead of overlapping", Stacked),
@@ -57,9 +61,49 @@ internal static class WeaponReadoutTests
 
     private static void LiveTrack()
     {
-        Expect(!WeaponReadout.NeedsLiveTrack(WeaponTimer.Missile, false), "estimate for a missile not yet fired");
-        Expect(WeaponReadout.NeedsLiveTrack(WeaponTimer.Missile, true), "missile in flight");
-        Expect(WeaponReadout.NeedsLiveTrack(WeaponTimer.Bomb, false), "bomb fall time");
+        var motion = new TrackMotion();
+        var known = Vector3.UnitZ * 6000f;
+        var inbound = -Vector3.UnitZ * 100f;
+        var turned = Vector3.UnitX * 200f;
+        var live = motion.Read(known, 0, 3.9f, inbound);
+        Expect(!live.Stale, "live through the observation window");
+        ExpectText(FormationReadout.EtaLine(live.RelativeTo(default, Vector3.UnitZ * 200f)), "ETA 0:20");
+        var stale = motion.Read(known, 0, 4f, turned);
+        Expect(stale.Stale && stale.Position == known && stale.Velocity == inbound, "the first stale frame ignores a turn");
+        var later = motion.Read(known, 0, 7f, turned);
+        Expect(later.Stale && later.Position.Z == 5700f && later.Position.X == 0f, "advance from the last fix, not the last spot");
+        ExpectText(FormationReadout.EtaLine(later.RelativeTo(default, Vector3.UnitZ * 200f)), "ETA 0:19");
+        ExpectText(WeaponReadout.TimeToImpact(later.MissileSeconds(default, Vector3.UnitZ * 500f)), "TTI 10s");
+        var found = motion.Read(known, 8, 8, turned);
+        Expect(!found.Stale && found.Velocity == turned, "reacquired");
+        ExpectText(FormationReadout.EtaLine(found.RelativeTo(default, Vector3.UnitZ * 200f)), "ETA 0:30");
+    }
+
+    private static void OldTrack()
+    {
+        var motion = new TrackMotion();
+        var known = new Vector3(0f, 100f, 2000f);
+        Expect(motion.Read(known, 0, 50, default).Position == known, "first selected when stale");
+        motion.Read(known, 60, 60, Vector3.UnitZ * 100f);
+        Expect(motion.Read(known, 60, 94, default).Position.Z == 5000f, "30 seconds of drift");
+        var held = motion.Read(known, 60, 160, default);
+        Expect(held.Stale && held.Position.Z == 5000f && held.Velocity == Vector3.Zero, "hold the endpoint");
+        ExpectText(FormationReadout.EtaLine(held.RelativeTo(Vector3.UnitY * 100f, Vector3.UnitZ * 200f)), "ETA 0:25");
+        Expect(motion.Read(known, 100, 106, default).Position == known, "a new sighting invalidates older motion");
+        motion.Read(known, 110, 110, new Vector3(50f, -100f, 0f));
+        var sea = motion.Read(known, 110, 116, default);
+        Expect(sea.Stale && sea.Position == new Vector3(50f, 0f, 2000f) && sea.Velocity == Vector3.Zero, "hold at sea level");
+        motion.Read(known, 120, 120, default);
+        Expect(motion.Read(known, 120, 300, default).Position == known, "stationary");
+    }
+
+    private static void MissileClosure()
+    {
+        var fix = new TrackEstimate(Vector3.UnitZ * 1000f, Vector3.Zero, true);
+        Expect(float.IsNaN(fix.MissileSeconds(default, default)), "stationary");
+        Expect(float.IsNaN(fix.MissileSeconds(default, -Vector3.UnitZ)), "opening");
+        Expect(float.IsNaN(fix.MissileSeconds(default, Vector3.UnitZ)), "beyond the flight model");
+        Expect(fix.MissileSeconds(default, Vector3.UnitZ * 100) == 10f, "closing");
     }
 
     private static void InFlight()

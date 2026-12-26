@@ -32,7 +32,7 @@ public sealed class Plugin : BaseUnityPlugin
 {
     public const string PluginGuid = "com.baanish.nuclearoption.mapoverhaul";
     public const string PluginName = "NO Map Overhaul";
-    public const string PluginVersion = "0.7.8";
+    public const string PluginVersion = "0.7.9";
 
     /// <summary>This plugin's GUID up to 0.4.0, as Baanish UI Improvements: its settings carry over, and a leftover install is switched off.</summary>
     private const string OldPluginGuid = "com.baanish.nuclearoption.uiimprovements";
@@ -45,6 +45,7 @@ public sealed class Plugin : BaseUnityPlugin
     private readonly List<Airbase> _airbases = new();
     private readonly List<Airbase.Runway> _runways = new();
     private readonly ApproachRunways _approaches = new();
+    private readonly ForwardStrips _forward = new();
     private readonly OwnAircraftEmergency _ownEmergency = new();
     private bool _emergencyReadFailed;
     private ModSettings _settings = null!;
@@ -55,6 +56,7 @@ public sealed class Plugin : BaseUnityPlugin
     private SupplyTags _supplyTags = null!;
     private MissileEta _missileEta = null!;
     private WindIndicator _wind = null!;
+    private Relief.HillShading? _shading;
     private AirbaseBoundaryOverlay _boundaryOverlay = null!;
     private AirbaseLabelOverlay _labelOverlay = null!;
     private MapToolHost _mapTools = null!;
@@ -68,6 +70,7 @@ public sealed class Plugin : BaseUnityPlugin
     /// <summary>The per-frame callbacks, made once: a lambda that reads the plugin's fields is a new delegate on every call.</summary>
     private System.Action? _frameStep, _drawStep, _refreshStep, _refreshMap;
     private DynamicMap? _listenedMap;
+    private UnityEngine.Color? _originalBacking;
     private Airbase.Runway.RunwayUsage? _approach;
     private readonly List<AtcPattern> _atcPatterns = new();
     private readonly List<FlatVector> _atcAirbases = new();
@@ -151,6 +154,10 @@ public sealed class Plugin : BaseUnityPlugin
         });
         SupplyGlyphs.Build();
         RingShader.Load(Logger);
+        _settings.Enabled.SettingChanged += RefreshBackground;
+        _settings.Enabled.SettingChanged += RefreshOpacity;
+        _settings.MapOpacity.SettingChanged += RefreshOpacity;
+        _settings.EnhancedMapBackground.SettingChanged += RefreshBackground;
 
         Logger.LogInfo($"{PluginName} {PluginVersion} loaded.");
     }
@@ -277,7 +284,7 @@ public sealed class Plugin : BaseUnityPlugin
                 var supply = ModTimings.Start();
                 _supplyTags.Update(_hudCallout.HudStyle, PhysicalHud.Active ? _hudCallout.PhysicalHudStyle : null);
                 ModTimings.Stop(ModSection.SupplySources, supply);
-                _wind.Update();
+                _wind.Update(_hudCallout.HudStyle);
                 _mapTools.Update(_hudCallout.HudStyle);
             });
         });
@@ -370,13 +377,48 @@ public sealed class Plugin : BaseUnityPlugin
             return;
         }
 
-        if (_listenedMap != null) _listenedMap.onMapChanged -= OnMapChanged;
+        if (_listenedMap != null)
+        {
+            _listenedMap.onMapChanged -= OnMapChanged;
+            _listenedMap.onMapMaximized -= OnMapMaximized;
+            if (DynamicMap.mapMaximized && _originalBacking is { } original) _listenedMap.mapBackground.color = original;
+        }
         _listenedMap = map;
+        RefreshBackground(null, System.EventArgs.Empty);
         if (map != null)
         {
             map.onMapChanged += OnMapChanged;
+            map.onMapMaximized += OnMapMaximized;
+            if (DynamicMap.mapMaximized) OnMapMaximized();
             if (ModOn) Draw(_mapTools.PrepareMenu);
         }
+    }
+
+    private void OnMapMaximized()
+    {
+        // Minimize replaces the backing colour, and Maximize leaves that colour in place.
+        _originalBacking = null;
+        RefreshOpacity(null, System.EventArgs.Empty);
+    }
+
+    private void RefreshOpacity(object? sender, System.EventArgs args)
+    {
+        if (_listenedMap == null || !DynamicMap.mapMaximized) return;
+        var scale = _settings.Enabled.Value ? _settings.MapOpacity.Value : 1f;
+        if (scale == 1f && _originalBacking == null) return;
+        var image = _listenedMap.mapBackground;
+        var color = _originalBacking ?? image.color;
+        _originalBacking = scale == 1f ? null : color;
+        color.a = Relief.MapOpacity.Alpha(color.a, scale);
+        image.color = color;
+    }
+
+    private void RefreshBackground(object? sender, System.EventArgs args)
+    {
+        _shading?.Dispose();
+        _shading = null;
+        if (_listenedMap != null && _settings.Enabled.Value && _settings.EnhancedMapBackground.Value)
+            _shading = new Relief.HillShading(this, _listenedMap, _settings, _wind, Logger);
     }
 
     /// <summary>Raised from inside the game's DynamicMap.Update, so it must never throw back into the game.</summary>
@@ -428,6 +470,10 @@ public sealed class Plugin : BaseUnityPlugin
     {
         ShutdownStep(() => _sharing?.Dispose());
         ShutdownStep(() => ListenToMap(null));
+        ShutdownStep(() => _settings.Enabled.SettingChanged -= RefreshBackground);
+        ShutdownStep(() => _settings.Enabled.SettingChanged -= RefreshOpacity);
+        ShutdownStep(() => _settings.MapOpacity.SettingChanged -= RefreshOpacity);
+        ShutdownStep(() => _settings.EnhancedMapBackground.SettingChanged -= RefreshBackground);
         ShutdownStep(AutopilotRightClickPatch.Remove);
         ShutdownStep(UnitKillPatch.Remove);
         ShutdownStep(RunwayServicePatch.Remove);
@@ -436,6 +482,7 @@ public sealed class Plugin : BaseUnityPlugin
         ShutdownStep(SupplyMapGlyphs.Remove);
         ShutdownStep(MapKeyBindings.Remove);
         ShutdownStep(_mapOverlay.Reset);
+        ShutdownStep(_forward.Clear);
         ShutdownStep(_hudCallout.Reset);
         ShutdownStep(_formationHover.Reset);
         ShutdownStep(_targetEta.Reset);
@@ -466,6 +513,7 @@ public sealed class Plugin : BaseUnityPlugin
     /// <summary>Each overlay rebuilds itself on its next render, so turning the mod back on needs nothing more.</summary>
     private void RemoveOverlays()
     {
+        _forward.Clear();
         _mapOverlay.Reset();
         _hudCallout.Reset();
         _formationHover.Reset();
@@ -499,12 +547,14 @@ public sealed class Plugin : BaseUnityPlugin
         ShareRunwayPick(aircraft, flying);
         ShareEmergency(aircraft);
         CollectAtcPatterns(map.HQ, aircraft);
+        var captions = _mapTools.BeginCaptions();
+        if (captions != null && DynamicMap.mapMaximized) captions.Wind = _wind.Bounds;
         _mapOverlay.Render(map, _runways, _approach, _approaches.Targeted is null ? null : _approaches.PatternLeft, _approaches.TargetedOnShip,
-            _approaches.TargetedOnShip && _approaches.Orbit, _approaches.Slot, _approaches.Vtol, flying, _hudCallout.HudStyle, _atcPatterns);
+            _approaches.TargetedOnShip && _approaches.Orbit, _approaches.Slot, _approaches.Vtol, flying, _hudCallout.HudStyle, _atcPatterns, captions);
 
         // The boundary keeps the icon layer's first slot and the names the one after it, so both draw under the runways.
         CollectNamedAirbases();
-        _labelOverlay.Render(map, _namedAirbases, _hudCallout.HudStyle);
+        _labelOverlay.Render(map, _namedAirbases, _hudCallout.HudStyle, captions);
         _boundaryOverlay.Render(map, _airbases);
     }
 
@@ -515,8 +565,9 @@ public sealed class Plugin : BaseUnityPlugin
     private void ShareRunwayPick(Aircraft? aircraft, FlatVector? flying)
     {
         if (aircraft == null || flying is not { } at || _approaches.Targeted is not { } targeted ||
-            _approaches.Runways[targeted.RunwayIndex] is not { airbase: { } airbase } runway ||
-            airbase.NetworknetworkUniqueName is not { Length: > 0 and <= RunwayPick.MaxAirbaseLength } name)
+            _approaches.Runways[targeted.RunwayIndex] is not { } runway ||
+            (runway is ForwardStrip strip ? strip.Drawing.Channel.Length == 0 ? null : strip.Drawing.Key
+                : runway.airbase?.NetworknetworkUniqueName) is not { Length: > 0 and <= RunwayPick.MaxAirbaseLength } name)
         {
             _mapTools.SetRunwayPick(null);
             return;
@@ -627,6 +678,16 @@ public sealed class Plugin : BaseUnityPlugin
             }
         }
 
+        foreach (var strip in _forward.All)
+        {
+            var color = AtcView.AirbaseColor(_atcAirbases.Count);
+            var line = strip.Drawing.Points;
+            _atcAirbases.Add((line[0] + line[1]) * 0.5f);
+            _atcAirbaseColors.Add(color);
+            if ((strip.InUse ?? strip.ReceivedEnd) is { } reverse)
+                _atcPatterns.Add(new AtcPattern(new Airbase.Runway.RunwayUsage(strip, reverse), true, false, false, false, 1, color.ToColor32()));
+        }
+
         _atcTracked.Clear();
         AtcView.AddTrackedUnits(_atcTracked, _mapTools.Context.Shapes.Shapes);
         AtcView.AddTrackedUnits(_atcTracked, _mapTools.VisibleReceived);
@@ -634,6 +695,16 @@ public sealed class Plugin : BaseUnityPlugin
         {
             if (!string.Equals(pick.Channel, MapToolHost.AtcChannelName, System.StringComparison.OrdinalIgnoreCase) || !_atcTracked.Contains(pick.Aircraft.UnitId))
             {
+                continue;
+            }
+
+            if (_forward.TryGet(pick.Airbase, pick.Runway, out var strip))
+            {
+                var usage = new Airbase.Runway.RunwayUsage(strip, pick.Reverse);
+                var offNorm = (strip.InUse ?? strip.ReceivedEnd) is { } reverse && reverse != pick.Reverse;
+                _approaches.PilotPicks[pick.Aircraft.UnitId] = (usage, offNorm, pick);
+                _atcPatterns.Add(new AtcPattern(usage, pick.PatternLeft, false, false, pick.Vtol, pick.Slot,
+                    (offNorm ? AtcView.OffNormColor : pick.Color).ToColor32()));
                 continue;
             }
 
@@ -667,8 +738,9 @@ public sealed class Plugin : BaseUnityPlugin
         var choosing = _autoTrackLimit.ChoiceDue(limit, now);
         foreach (var other in UnitRegistry.allAircraft)
         {
-            if (other == null || other == aircraft || other.disabled || (!choosing && !_autoTrackLimit.IsChosen(other.persistentID.Id)) ||
-                (other.NetworkHQ != null && other.NetworkHQ != hq && !hq.IsTargetPositionAccurate(other, 20f)))
+            if (other is null || ReferenceEquals(other, aircraft) || (!choosing && !_autoTrackLimit.IsChosen(other.persistentID.Id)) ||
+                (other.NetworkHQ != null && other.NetworkHQ != hq && hq.GetTrackingData(other.persistentID)?.Observed() != true) ||
+                other == null || other.disabled)
             {
                 continue;
             }
@@ -716,13 +788,21 @@ public sealed class Plugin : BaseUnityPlugin
             foreach (var pair in _approaches.InUse)
             {
                 if (pair.Key.NetworknetworkUniqueName is { Length: > 0 and <= RunwayPick.MaxAirbaseLength } name)
-                {
-                    var slot = _inUseShared.Count;
-                    var previous = slot < sent.Count ? sent[slot] : null;
-                    var choice = RunwayInUse.ForSharing(previous, slot, channel, name, pair.Value.Runway.index, pair.Value.Reverse, _mapTools.Context.Color);
-                    changed |= choice != previous;
-                    _inUseShared.Add(choice);
-                }
+                    Share(name, pair.Value.Runway.index, pair.Value.Reverse);
+            }
+            foreach (var strip in _forward.All)
+            {
+                if (strip.InUse is { } reverse && strip.Drawing.Channel.Length != 0)
+                    Share(strip.Drawing.Key, strip.index, reverse);
+            }
+
+            void Share(string name, int index, bool reverse)
+            {
+                var slot = _inUseShared.Count;
+                var previous = slot < sent.Count ? sent[slot] : null;
+                var choice = RunwayInUse.ForSharing(previous, slot, channel, name, index, reverse, _mapTools.Context.Color);
+                changed |= choice != previous;
+                _inUseShared.Add(choice);
             }
         }
 
@@ -739,11 +819,24 @@ public sealed class Plugin : BaseUnityPlugin
     private void CollectRunwaysInUse(FactionHQ hq)
     {
         _inUseShown.Clear();
+        foreach (var strip in _forward.All) strip.ReceivedEnd = null;
         var targeted = _approaches.Targeted is { } end ? (Runway: _approaches.Runways[end.RunwayIndex], end.Reverse) : default;
         foreach (var inUse in _mapTools.ReceivedRunwaysInUse)
         {
             if (!string.Equals(inUse.Channel, MapToolHost.AtcChannelName, System.StringComparison.OrdinalIgnoreCase))
             {
+                continue;
+            }
+
+            if (_forward.TryGet(inUse.Airbase, inUse.Runway, out var strip))
+            {
+                if (strip.ReceivedEnd != null) continue;
+                strip.ReceivedEnd = inUse.Reverse;
+                if (_approaches.Atc) continue;
+                var offNorm = targeted.Runway == strip && targeted.Reverse != inUse.Reverse;
+                var color = offNorm ? AtcView.ContrastColor(_mapTools.Context.Color) : _mapTools.Context.Color;
+                _atcPatterns.Add(new AtcPattern(new Airbase.Runway.RunwayUsage(strip, inUse.Reverse), true, false, false,
+                    _approaches.Vtol, 1, color.ToColor32()));
                 continue;
             }
 
@@ -848,6 +941,16 @@ public sealed class Plugin : BaseUnityPlugin
             }
         }
 
+        if (_settings.ForwardRunways.Value && _settings.ShowMapTools.Value && Datum.origin != null)
+        {
+            _forward.Sync(_mapTools, _approaches);
+            foreach (var strip in _forward.All)
+            {
+                _approaches.Add(strip);
+                if (DynamicMap.mapMaximized || _settings.MapToolShowOnMinimap.Value) _runways.Add(strip);
+            }
+        }
+        else _forward.Clear();
         _approaches.DropMissingTarget();
     }
 

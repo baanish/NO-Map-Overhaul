@@ -91,12 +91,18 @@ internal sealed class ApproachRunways : IRunwayTarget
     public bool IsInUse(ApproachChoice end)
     {
         var runway = _runways[end.RunwayIndex];
+        if (runway is ForwardStrip strip) return strip.InUse == end.Reverse;
         return runway.airbase != null && _inUse.TryGetValue(runway.airbase, out var usage) && usage.Runway == runway && usage.Reverse == end.Reverse;
     }
 
     public void SetInUse(ApproachChoice end, bool inUse)
     {
         var runway = _runways[end.RunwayIndex];
+        if (runway is ForwardStrip strip)
+        {
+            strip.InUse = inUse ? end.Reverse : null;
+            return;
+        }
         if (runway.airbase == null)
         {
             return;
@@ -117,6 +123,11 @@ internal sealed class ApproachRunways : IRunwayTarget
         ToolsShown && _hovered is { } end && end.RunwayIndex < _runways.Count ? new Airbase.Runway.RunwayUsage(_runways[end.RunwayIndex], end.Reverse) : null;
 
     public event System.Action? TargetChanged;
+
+    public void Moved(ForwardStrip strip)
+    {
+        if (_targeted == strip) TargetChanged?.Invoke();
+    }
 
     public Airbase.Runway.RunwayUsage? SelectedRunway =>
         _targeted == null ? null : new Airbase.Runway.RunwayUsage(_targeted, _targetedReverse);

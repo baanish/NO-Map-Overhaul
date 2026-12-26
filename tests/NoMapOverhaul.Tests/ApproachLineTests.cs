@@ -23,6 +23,9 @@ internal static class ApproachLineTests
         ("a one-way runway shows its landing end from either side", OneWayRunwayShowsLandingEnd),
         ("a targeted end shows at any range and with no aircraft flying", TargetedEndShowsAtAnyRange),
         ("a targeted end wins over a nearer runway", TargetedEndWinsOverNearerRunway),
+        ("a runway snaps between road vertices in either direction, never across a bend", SnapRoad),
+        ("a marked runway reads signed grade in the direction drawn", RunwayGrade),
+        ("Place and Move return to picking and keep the drawing's identity and channel", MarkRunway),
         ("with no aircraft flying and no target there's no line", NoAircraftNoTargetNoLine),
         ("marks fall on every whole kilometre", MarksEveryKilometre),
         ("marks fall on every whole nautical mile and statute mile", MarksEveryMile),
@@ -889,6 +892,72 @@ internal static class ApproachLineTests
         {
             Expect(Vector2.Distance(actual[i], expected[i]) < 0.01f, $"expected corner {i} at {expected[i]}, got {actual[i]}");
         }
+    }
+
+    private static void SnapRoad()
+    {
+        var road = new[] { Vector2.Zero, new Vector2(500, 4), new Vector2(1200, 0) };
+        var drag = new RunwayPlacement(new Vector2(1000, 10), 2f);
+        drag.AddRoad(road, p => p);
+        Expect(drag.Snap(new Vector2(100, 10), out var line) && line.Start.X > 990 && line.End.X < 110 &&
+            line.Start.Y < 2 && line.End.Y < 2, "must project both ends without reversing them");
+        Expect(!drag.Snap(new Vector2(100, 100), out line) && line.Start == new Vector2(1000, 10) &&
+            line.End == new Vector2(100, 100), "away from the road both ends are free");
+        drag = new RunwayPlacement(Vector2.Zero, 100f);
+        road[1] = new Vector2(500, 6);
+        drag.AddRoad(road, p => p);
+        Expect(!drag.Snap(road[2], out _), "a straight runway cannot cut a corner");
+    }
+
+    private static void RunwayGrade()
+    {
+        var line = new RunwayLine(Vector2.Zero, new Vector2(500, 0));
+        Expect(RunwayPlacement.Readout(line, 10, DistanceUnit.Kilometres, true) == "Road  500m  090°  grade +2.0%", "east uphill");
+        Expect(RunwayPlacement.Readout(new RunwayLine(line.End, line.Start), -10, DistanceUnit.Kilometres, false) ==
+            "Free  500m  270°  grade -2.0%", "west downhill");
+    }
+
+    private static void MarkRunway()
+    {
+        var context = new FakeContext();
+        var target = new FakeTarget(new[] { EastWest });
+        var calls = 0;
+        var tool = new RunwayTool(context, target, true, placement =>
+        {
+            calls++;
+            placement.AddRoad(new[] { Vector2.Zero, new Vector2(2000, 0) }, p => p);
+        });
+        var store = context.Shapes;
+        store.DrawingChannel = "flight";
+        tool.OnClick(At(10, 0));
+        Expect(target.Targeted != null && !tool.CapturesDrag && calls == 0, "picking keeps normal map panning");
+        tool.OnOption(tool.Options.ToList().IndexOf("Place"));
+        tool.OnPointerDown(At(100, 10));
+        tool.OnPointerUp(At(1100, 10));
+        Expect(calls == 1 && !tool.InProgress && store.Shapes.Count == 1 && store.Shapes[0] is ForwardRunway, "one road lookup per placement");
+        var initial = (ForwardRunway)store.Shapes[0];
+        Expect(initial.Points[0] == new Vector2(100, 0) && initial.Points[1] == new Vector2(1100, 0), "road centre");
+        store.DrawingChannel = "other";
+        tool.OnOption(tool.Options.ToList().IndexOf("Move"));
+        tool.OnPointerDown(At(500, 0));
+        tool.OnPointerUp(At(500, 250));
+        var moved = (ForwardRunway)store.Shapes.Single();
+        Expect(moved.Key == initial.Key && moved.Channel == "flight" && moved.Points[0] == new Vector2(100, 250) &&
+            moved.Points[1] == new Vector2(1100, 250) && !tool.CapturesDrag, "move translates the same strip");
+        Expect(store.Undo() && store.Shapes[0] == initial, "move takes one undo");
+        tool.OnOption(tool.Options.ToList().IndexOf("Place"));
+        tool.OnOption(0);
+        tool.OnPointerDown(At(100, 10));
+        tool.OnPointerUp(At(1100, 10));
+        Expect(calls == 1 && ((ForwardRunway)store.Shapes[1]).Points[0].Y == 10, "snap off bypasses roads");
+        tool.OnOption(tool.Options.ToList().IndexOf("Move"));
+        tool.OnPointerDown(At(500, 0));
+        tool.OnPointerDrag(At(500, 300));
+        tool.AllowPlacement(false);
+        tool.OnPointerUp(At(500, 300));
+        Expect(!tool.InProgress && !tool.Options.Contains("Move") && store.Shapes[0] == initial, "disabling cancels a pending move");
+        tool.AllowPlacement(true);
+        Expect(tool.Options.Contains("Place") && tool.Options.Contains("Move"), "placement controls return");
     }
 
     private static (RunwayTool Tool, FakeTarget Target) NewTool(params RunwayLine[] runways)

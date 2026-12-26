@@ -65,6 +65,8 @@ internal static class SettingsMigrationTests
             [(SettingSections.MapAirbaseNames, "ShowEnemyAndNeutral")] = "true",
             [(SettingSections.MapAirbaseNames, "ShowNames")] = "true",
             [(SettingSections.HudFormationInfo, "MissileEtaBeta")] = "true",
+            [(SettingSections.MapOutline, "TextOutlineWidth")] = "3",
+            [(SettingSections.MapToolsGeneral, "MenuLayout")] = "Active tool",
         };
         SettingsMigration.MoveSavedValues(saved, (section, key) => (section, key));
         Expect(saved.Count == 1 && saved.ContainsKey((SettingSections.MapAirbaseNames, "ShowNames")), "expected only ShowNames left");

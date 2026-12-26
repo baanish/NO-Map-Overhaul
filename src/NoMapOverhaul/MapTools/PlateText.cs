@@ -6,12 +6,12 @@ using UnityEngine;
 namespace NoMapOverhaul.MapTools;
 
 /// <summary>
-/// The text of every map label on a plate: waypoint numbers, bearings, and radii. One hidden TextMeshPro typesets each
+/// Waypoint numbers, bearings, radii and track blocks. One hidden TextMeshPro typesets each
 /// label's text when it changes, and the glyphs it makes are copied into one <see cref="GlyphBatch"/> per font
 /// material, rebuilt whenever the labels are placed. So a hundred labels are one graphic rather than a hundred: Unity
 /// culls every graphic under the map's mask on every frame and updates every TextMeshPro, whether anything changed or
 /// not. The typesetter sits at the labels' own scale, since TextMeshPro bakes the text's world scale into each glyph
-/// for its SDF edge. Notes are typeset here too, and drawn with their rims by <see cref="NoteText"/>, over this text.
+/// for its SDF edge. Notes are typeset here too, and drawn by <see cref="NoteText"/>, over this text.
 /// </summary>
 internal sealed class PlateText
 {
@@ -35,7 +35,7 @@ internal sealed class PlateText
     private Material? _lastMaterial;
     private GlyphBatch? _lastBatch;
 
-    /// <param name="labels">The label canvas; the batches go at its end, so put them after the plates.</param>
+    /// <param name="labels">The label canvas; the batches go at its end, so put them after the frames.</param>
     public PlateText(RectTransform labels)
     {
         // TextMeshPro asks its canvas for these as it draws, and this one never draws. The glyphs' SDF scale is in TexCoord1.
@@ -99,9 +99,7 @@ internal sealed class PlateText
         SetScale(inverseScale);
         if (hudStyle != null && _typesetter.font != hudStyle.font)
         {
-            _typesetter.font = hudStyle.font;
-            _typesetter.fontSharedMaterial = hudStyle.fontSharedMaterial;
-            _typesetter.fontStyle = hudStyle.fontStyle;
+            MapTextStyle.Apply(_typesetter, hudStyle);
         }
 
         _typesetter.text = NoteFont.Filter(text, _typesetter.font);
@@ -109,7 +107,6 @@ internal sealed class PlateText
         var typeset = TextTypesetting.TypesetNow(_typesetter);
         glyphs.Corners = 0;
         if (glyphs.Materials.Count > 0) glyphs.Materials.Clear();
-        glyphs.Font = _typesetter.font;
         if (glyphs.MaterialIndices.Count > 0) glyphs.MaterialIndices.Clear();
         if (glyphs.Sprites.Count > 0) glyphs.Sprites.Clear();
         var ranges = glyphs.Ranges;
@@ -369,9 +366,6 @@ internal sealed class PlateText
         }
 
         public List<Material> Materials { get; } = new();
-
-        /// <summary>The HUD font the glyphs at material index 0 come from, for their rim's material (<see cref="Drawing.TextRimMaterial"/>).</summary>
-        public TMP_FontAsset? Font { get; set; }
 
         /// <summary>Each glyph's place among the text's materials: 0 for the HUD font, then one per fallback font it used.</summary>
         public List<int> MaterialIndices { get; } = new();

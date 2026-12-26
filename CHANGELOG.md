@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.7.9 - 2026-12-26
+
+### Added
+
+- **Map / Base Map > Enhanced map background** (`EnhancedMapBackground`) is off by default. Turn it on to see hills and valleys shaded on both maps. Click either side of the light compass above the wind to turn the light in 15° steps.
+- **Map / Base Map > Map opacity** adjusts how much of the cockpit shows through the full map. The default keeps the game's opacity.
+- **Runway** (`9`) can mark a runway anywhere, snap it to a straight road and share it with teammates. Pick either end for map and cockpit guidance. **Move** shifts both ends together. Teammates on 0.7.8 see marked runways as plain lines.
+- **Map Tools / General > Marked runways** (`ForwardRunways`) is on by default. Turn it off to hide **Place** and **Move** and see marked runways as plain lines.
+
+### Changed
+
+- Target ETA now includes ground targets. When your side loses sight of a target, the HUD keeps estimating times from its last known position and movement. Those times turn yellow, as do waypoint times that use a stale track.
+- Runway numbers and airbase names no longer have dark outlines. Notes use a brighter, heavier version of the drawing colour at the same size. Waypoint numbers have no box. Bearings, ranges and radii keep a thin frame but no fill. Only ATC data blocks keep their dark background.
+- The Tools menu has a solid background and bolder text on selected buttons. The grid shows each tool by name, with its key if assigned. Tools that use colour always show the swatches and **+**. **Channels** shows **Broadcast** and **Receive only** together, with a count for each. Long lists scroll.
+- Removed **Map / Outline > Text outline width** (`TextOutlineWidth`). The saved value is discarded. There is no replacement setting.
+- With ATC mode off, crowded labels on the full map and minimap move, wrap or overlap rather than disappear. Waypoint numbers and measurements can also shrink one step. Bearings and waypoint numbers get a spot before circle measurements. Notes keep every word at the point you picked. On the full map, airbase names move with their supply symbols and stay in full.
+- The signed glide deviation now sits just to the right of your aircraft on both maps, or on the left to clear the path. Removed the **PATH ... above RWY** line on the full map.
+
 ## 0.7.8 - 2026-12-24
 
 Fix for Nuclear Option 0.35.4. It also works on 0.35.3.

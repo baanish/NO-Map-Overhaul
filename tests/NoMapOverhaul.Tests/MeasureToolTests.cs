@@ -487,8 +487,9 @@ internal static class MeasureToolTests
             circle.Draw(canvas);
             var (anchor, text) = canvas.Labels.Single();
             ExpectText(text, "Boltstrike range, 16km");
-            LabelLayout.Candidate(anchor, Vector2.One, 0, out _, out var labelCenter);
-            Expect(labelCenter == new Vector2(position.X, position.Z + circle.Radius), "expected the name on the exact north rim");
+            LabelLayout.Candidate(anchor, Vector2.One, 0, out var rim, out var labelCenter);
+            Expect(rim == new Vector2(position.X, position.Z + circle.Radius), "expected the name anchored on the exact north rim");
+            Expect(labelCenter == rim + Vector2.UnitY * 5, "expected the name's lower edge four units outside the rim");
             var hud = new RecordingLabels();
             circle.AddWorldRing(map, hud);
             Expect(hud.Added is [{ Position: var labelAt, Text: "Boltstrike" }] && labelAt == position + Vector3.UnitZ * circle.Radius,

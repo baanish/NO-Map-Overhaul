@@ -190,7 +190,7 @@ public sealed class CircleTool : MapTool
         canvas.Line(middle, middle + offset * (drawnRadius / radius), Context.Color);
         var label = _previewLabel.Radius(drawnRadius, canvas.Units, !found, snapped.HasValue ? _ranges.UnitName : null);
         CircleShape.DrawRing(canvas, middle, drawnRadius, center.IsAnchored, Context.Color);
-        canvas.Label(LabelAnchor.Cursor(_edge), label, Context.Color);
+        canvas.Label(LabelAnchor.Cursor(_edge, middle, drawnRadius), label, Context.Color);
     }
 
     public override void OnFrame(IWorldLabels? labels)

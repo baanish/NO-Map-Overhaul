@@ -286,18 +286,18 @@ internal static class MenuPlan
     /// Places the menu, drawn at <paramref name="scale"/> times its design size, outside the map when its left edge clears
     /// the screen, otherwise a little inside the map's top-left corner.
     /// </summary>
-    public static MenuPlace Place(PixelBox map, float pixelsPerDesign, float scale)
+    public static MenuPlace Place(PixelBox map, float pixelsPerDesign, float scale, float left = X0)
     {
-        if (map.X + (X0 * scale - ScreenGap) * pixelsPerDesign >= 0f)
+        if (map.X + (left * scale - ScreenGap) * pixelsPerDesign >= 0f)
         {
             return new MenuPlace(true, 0f, 0f);
         }
 
-        return new MenuPlace(false, InsideLeft - X0 * scale, InsideY);
+        return new MenuPlace(false, InsideLeft - left * scale, InsideY);
     }
 
     /// <summary>The panel's outline for a shape, clockwise from the head's top-left corner.</summary>
-    public static Vector2[] Outline(MenuShape shape, float bottom)
+    public static Vector2[] Outline(MenuShape shape, float bottom, float left = X0)
     {
         if (shape == MenuShape.Head)
         {
@@ -311,14 +311,14 @@ internal static class MenuPlan
         {
             return new Vector2[]
             {
-                new(X0, 0f), new(HR - 6f, 0f), new(HR, 6f), new(HR, BandHeight), new(X0, BandHeight),
+                new(left, 0f), new(HR - 6f, 0f), new(HR, 6f), new(HR, BandHeight), new(left, BandHeight),
             };
         }
 
         return new Vector2[]
         {
-            new(X0, 0f), new(HR - 6f, 0f), new(HR, 6f), new(HR, BandHeight), new(XR, BandHeight), new(XR, bottom),
-            new(X0, bottom),
+            new(left, 0f), new(HR - 6f, 0f), new(HR, 6f), new(HR, BandHeight), new(XR, BandHeight), new(XR, bottom),
+            new(left, bottom),
         };
     }
 
@@ -402,9 +402,9 @@ internal static class MenuPlan
     /// The band's text, starting past the armed tool's icon, with the name wrapped to the room before the step buttons or
     /// the sharing label.
     /// </summary>
-    public static BandPlan Band(bool toolArmed, bool steps, string drawTo, MeasureText measure)
+    public static BandPlan Band(bool toolArmed, bool steps, string drawTo, MeasureText measure, float start = IL)
     {
-        var textX = toolArmed ? IL + 36f : IL;
+        var textX = toolArmed ? start + 36f : start;
         var nameWidth = (steps ? HL - 58f : HL - 10f) - textX;
         var lines = WrapName(drawTo, NameSize, nameWidth, 2, measure);
         var name = new List<PlanLine>(lines.Count);
@@ -414,6 +414,35 @@ internal static class MenuPlan
         }
 
         return new BandPlan(textX, nameWidth, name);
+    }
+
+    public static List<PixelBox> OptionBoxes(IReadOnlyList<string> options, MeasureText measure, float left, float right, ref float y)
+    {
+        var boxes = new List<PixelBox>(options.Count);
+        var x = left;
+        foreach (var label in options)
+        {
+            var width = Math.Max(32f, measure(label, NameSize) + 16f);
+            if (x > left && x + width > right)
+            {
+                x = left;
+                y += 32f;
+            }
+
+            boxes.Add(new PixelBox(x, y, width, 28f));
+            x += width + 6f;
+        }
+
+        if (options.Count > 0) y += 36f;
+        return boxes;
+    }
+
+    public static RosterLine PlayerLine(RosterRow row, float x, float y, float innerWidth, MeasureText measure)
+    {
+        var width = innerWidth - RosterButtonWidth - 6f;
+        return new RosterLine(new PlanLine(OneLine(row.Name, NameSize, width, measure), x, y + 1f, NameSize, false),
+            new PlanLine(OneLine(row.Detail, LabelSize, width, measure), x, y + 17f, LabelSize, true),
+            new PixelBox(x + innerWidth - RosterButtonWidth, y + 5f, RosterButtonWidth, 20f), row.Blocked);
     }
 
     /// <summary>
@@ -434,25 +463,7 @@ internal static class MenuPlan
 
         var y = hintLines.Count == 0 ? hintTop : hintTop + 17f * hintLines.Count + 6f;
 
-        var optionBoxes = new List<PixelBox>(options.Count);
-        var x = IL;
-        foreach (var label in options)
-        {
-            var width = Math.Max(32f, measure(label, NameSize) + 16f);
-            if (x > IL && x + width > IR)
-            {
-                x = IL;
-                y += 32f;
-            }
-
-            optionBoxes.Add(new PixelBox(x, y, width, 28f));
-            x += width + 6f;
-        }
-
-        if (options.Count > 0)
-        {
-            y += 28f + 8f;
-        }
+        var optionBoxes = OptionBoxes(options, measure, IL, IR, ref y);
 
         var sharingTop = y;
 
@@ -494,11 +505,7 @@ internal static class MenuPlan
 
             for (var i = rosterPage * PlayerRoster.PageSize; i < Math.Min(roster.Count, (rosterPage + 1) * PlayerRoster.PageSize); i++)
             {
-                var row = roster[i];
-                var width = InnerWidth - RosterButtonWidth - 6f;
-                rosterLines.Add(new RosterLine(new PlanLine(OneLine(row.Name, NameSize, width, measure), IL, y + 1f, NameSize, false),
-                    new PlanLine(OneLine(row.Detail, LabelSize, width, measure), IL, y + 17f, LabelSize, true),
-                    new PixelBox(IR - RosterButtonWidth, y + 5f, RosterButtonWidth, 20f), row.Blocked));
+                rosterLines.Add(PlayerLine(roster[i], IL, y, InnerWidth, measure));
                 y += RosterRowHeight;
             }
 
@@ -551,7 +558,7 @@ internal static class MenuPlan
     {
         var lines = new List<string>();
         var current = string.Empty;
-        foreach (var source in text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+        foreach (var source in name ? new[] { text } : text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
         {
             var word = source;
             while (true)
@@ -635,7 +642,7 @@ internal static class MenuPlan
         for (var i = n; i > 0; i--)
         {
             var c = word[i - 1];
-            if (c == '-' || c == '_' || c == '.')
+            if (c == '-' || c == '_' || c == '.' || c == ' ')
             {
                 return (word.Substring(0, i), word.Substring(i));
             }

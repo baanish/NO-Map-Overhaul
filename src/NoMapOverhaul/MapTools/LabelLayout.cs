@@ -4,7 +4,7 @@ using System.Numerics;
 
 namespace NoMapOverhaul.MapTools;
 
-/// <summary>An axis-aligned box in icon units, Y up: a label's plate, or something on the map a label keeps clear of.</summary>
+/// <summary>An axis-aligned box in icon units, Y up: a label's bounds, or something on the map a label keeps clear of.</summary>
 public readonly struct LabelBox
 {
     public LabelBox(Vector2 min, Vector2 max)
@@ -59,8 +59,24 @@ public sealed class PlacedLabel
 {
     public LabelAnchor Anchor { get; set; }
 
-    /// <summary>Half the plate's width and height.</summary>
-    public Vector2 HalfSize { get; set; }
+    /// <summary>Half the label's width and height, including space around it.</summary>
+    public Vector2 HalfSize
+    {
+        get => (Wrapped ? WrappedHalf : FullHalf) * TextScale;
+        set => FullHalf = value;
+    }
+
+    internal Vector2 FullHalf { get; private set; }
+    internal Vector2 WrappedHalf { get; set; }
+    internal PilotRole Role { get; set; }
+    internal PlacedLabel? OtherStripEnd { get; set; }
+    internal Vector2 Offset { get; set; }
+    internal bool Wrapped { get; set; }
+    internal bool Small { get; set; }
+    internal float TextScale => Small ? 0.9f : 1f;
+    internal LabelBox Reach { get; set; }
+    internal bool Outside { get; set; }
+    internal List<LabelBox> Icons { get; } = new();
 
     /// <summary>Compared with other labels' text to find the same label drawn twice.</summary>
     public string Text { get; set; } = string.Empty;
@@ -96,12 +112,21 @@ public sealed class PlacedLabel
 
     internal PlacedLabel? MirrorOf { get; set; }
 
-    internal void Take(int slot)
+    internal void Take(int slot, bool pilot = false)
     {
         Slot = slot;
-        LabelLayout.Candidate(Anchor, HalfSize, slot, out var origin, out var center);
+        var origin = Anchor.Point;
+        Vector2 center;
+        if (pilot)
+        {
+            center = LabelLayout.PilotCenter(this, slot);
+        }
+        else
+        {
+            LabelLayout.Candidate(Anchor, HalfSize, slot, out origin, out center);
+        }
         Origin = origin;
-        Center = Anchor.Kind == LabelKind.Cursor ? Vector2.Clamp(center, MapArea.Min + HalfSize, MapArea.Max - HalfSize) : center;
+        Center = Anchor.Kind == LabelKind.Cursor ? LabelLayout.PreviewCenter(Anchor, center, HalfSize, MapArea) : center;
         Leader = LabelLayout.IsLeaderSlot(Anchor.Kind, slot);
         if (Leader)
         {
@@ -125,6 +150,8 @@ public sealed class PlacedLabel
 
     internal void CopyFrom(PlacedLabel other)
     {
+        Small = other.Small;
+        Wrapped = other.Wrapped;
         Slot = other.Slot;
         Origin = other.Origin;
         Center = other.Center;
@@ -135,8 +162,8 @@ public sealed class PlacedLabel
 }
 
 /// <summary>
-/// Places map labels clear of each other and of what the game draws: unit icons, airbase names, runway numbers, the grid
-/// labels, and the map tools rail. Labels are placed in priority order and a later label never pushes an earlier one:
+/// Places map labels clear of each other and of what the game draws. Pilots lay out runway and airbase text with the
+/// tool labels (see <see cref="PlacePilot"/>). ATC mode places tool labels around the runway and airbase text:
 /// notes and waypoint numbers first (the pilot put them there), then labels being drawn right now, then bearings newest
 /// first, then circle radii newest first. Each kind tries its candidate slots in order and takes the first clear one,
 /// keeping the slot it had while that stays clear, so nothing jumps while the map pans; with no clear slot it takes its
@@ -149,7 +176,7 @@ public sealed class PlacedLabel
 /// Unity-free and allocation-free once its lists have grown. Sizes are icon units: about a screen pixel at 1080p, three
 /// quarters of one at 1440p, where the design's sizes are measured.
 /// </summary>
-public sealed class LabelLayout
+public sealed partial class LabelLayout
 {
     /// <summary>Between a label and what it names: 8 px at 1440p.</summary>
     public const float Gap = MapCanvasMetrics.LabelGap;
@@ -163,8 +190,8 @@ public sealed class LabelLayout
     /// <summary>From the cursor's tip down to a label below it, clear of the pointer's arrow, which hangs down from the tip.</summary>
     public const float CursorDrop = 24f;
 
-    /// <summary>How far back along the shaft a bearing may slide, as a fraction of its length.</summary>
-    public const float SlideLimit = 0.4f;
+    /// <summary>How far back along the shaft a bearing slides before trying a leader, as a fraction of its length.</summary>
+    public const float SlideLimit = (float)SlideSteps / FullSlideSteps;
 
     /// <summary>How far a unit icon's box grows before labels keep clear of it: 6 px at 1440p.</summary>
     public const float IconMargin = 4.5f;
@@ -173,10 +200,12 @@ public sealed class LabelLayout
     public const float TrackReach = 24f;
 
     private const int SlideSteps = 4;
+    private const int FullSlideSteps = 10;
     private const int LeaderRings = 3;
     private const int LeaderDirections = 16;
     private const int FirstSlide = 3;
     private const int FirstLeader = FirstSlide + 2 * SlideSteps;
+    private const int FirstTail = FirstLeader + LeaderRings * LeaderDirections;
 
     /// <summary>A track's data block's corners of the ring: upper right, upper left, lower right, lower left.</summary>
     private static readonly Vector2[] TrackSides = { new(1f, 1f), new(-1f, 1f), new(1f, -1f), new(-1f, -1f) };
@@ -186,6 +215,7 @@ public sealed class LabelLayout
 
     /// <summary>Clock positions of a radius on its ring, in degrees clockwise from north: 12, 2, 10, 6, 4, 8.</summary>
     private static readonly float[] RingDegrees = { 0f, 60f, -60f, 180f, 120f, -120f };
+    private const float RingGap = 4f;
 
     private readonly List<PlacedLabel> _order = new();
     private readonly LabelGrid _grid = new();
@@ -196,7 +226,7 @@ public sealed class LabelLayout
     public static int SlotCount(LabelKind kind) => kind switch
     {
         LabelKind.Waypoint => 4,
-        LabelKind.Bearing => FirstLeader + LeaderRings * LeaderDirections,
+        LabelKind.Bearing => FirstTail,
         LabelKind.Radius => RingDegrees.Length,
         LabelKind.UnitNote => 2 * UnitNoteSides.Length,
         LabelKind.Track => 2 * TrackSides.Length,
@@ -204,23 +234,24 @@ public sealed class LabelLayout
         _ => 1,
     };
 
-    /// <summary>A bearing's last slots hang from a leader; a track's data block always does.</summary>
-    public static bool IsLeaderSlot(LabelKind kind, int slot) => (kind == LabelKind.Bearing && slot >= FirstLeader) || kind == LabelKind.Track;
+    /// <summary>A track's data block always hangs from a leader, a bearing only in the slots around the head.</summary>
+    public static bool IsLeaderSlot(LabelKind kind, int slot) =>
+        kind == LabelKind.Bearing && slot is >= FirstLeader and < FirstTail || kind == LabelKind.Track;
 
-    /// <summary>Typed text, fixed or on a unit, drawn with a dark rim rather than on a plate.</summary>
+    /// <summary>Typed text, fixed or on a unit.</summary>
     public static bool IsNote(LabelKind kind) => kind is LabelKind.Note or LabelKind.UnitNote;
 
     /// <summary>
-    /// A text plate's half size for text of <paramref name="textSize"/>, measured or estimated, at <paramref name="fontSize"/>:
-    /// half an em of padding either side and a little above and below, as the design's 22 px plate holds 14 px text.
-    /// A note has no plate, so it gets its rim's width.
+    /// A label's half size for text of <paramref name="textSize"/>, measured or estimated, at <paramref name="fontSize"/>:
+    /// half an em of padding either side and a little above and below.
+    /// A note gets one unit of padding on each side.
     /// </summary>
     public static Vector2 HalfSize(LabelKind kind, Vector2 textSize, float fontSize) =>
         IsNote(kind) ? textSize * 0.5f + Vector2.One : textSize * 0.5f + new Vector2(0.5f, 0.15f) * fontSize;
 
     /// <summary>
     /// Where a label of <paramref name="halfSize"/> sits in a candidate slot: <paramref name="origin"/> is the point it
-    /// hangs from and <paramref name="center"/> the middle of its plate.
+    /// hangs from and <paramref name="center"/> the middle of the label.
     /// </summary>
     public static void Candidate(LabelAnchor anchor, Vector2 halfSize, int slot, out Vector2 origin, out Vector2 center)
     {
@@ -235,8 +266,9 @@ public sealed class LabelLayout
                 break;
             case LabelKind.Radius:
                 var angle = RingDegrees[slot] * MathF.PI / 180f;
-                origin = anchor.Point + new Vector2(MathF.Sin(angle), MathF.Cos(angle)) * anchor.Radius;
-                center = origin;
+                var outward = new Vector2(MathF.Sin(angle), MathF.Cos(angle));
+                origin = anchor.Point + outward * anchor.Radius;
+                center = Beside(origin, outward, halfSize, RingGap);
                 break;
             case LabelKind.Bearing:
                 center = BearingCandidate(anchor, halfSize, slot);
@@ -268,11 +300,16 @@ public sealed class LabelLayout
     /// A label drawn twice, such as the eraser's highlight redrawing a drawing, takes the slot of the first: of the
     /// drawing with its <see cref="PlacedLabel.Order"/> when it names one, so of two identical drawings it takes its own.
     /// </summary>
-    public void Place(List<PlacedLabel> labels, IReadOnlyList<LabelBox>? obstacles)
+    public void Place(List<PlacedLabel> labels, IReadOnlyList<LabelBox>? obstacles) =>
+        Place(labels, obstacles, null);
+
+    internal void Place(List<PlacedLabel> labels, IReadOnlyList<LabelBox>? obstacles, LabelBox? area,
+        List<(Vector2 From, Vector2 To)>? lines = null, int searches = int.MaxValue)
     {
         _order.Clear();
         foreach (var label in labels)
         {
+            if (area == null) label.Wrapped = label.Small = false;
             label.MirrorOf = label.Overlay ? FindOriginal(labels, label) : null;
             if (label.MirrorOf == null)
             {
@@ -280,7 +317,7 @@ public sealed class LabelLayout
             }
         }
 
-        _order.Sort(PriorityOrder.Comparison);
+        if (obstacles != null) _order.Sort(area == null ? PriorityOrder.Comparison : PilotOrder);
         _grid.Clear();
         var obstacleCount = obstacles?.Count ?? 0;
         for (var i = 0; i < obstacleCount; i++)
@@ -288,14 +325,22 @@ public sealed class LabelLayout
             _grid.Add(obstacles![i]);
         }
 
-        foreach (var label in _order)
+        if (area is { } view)
         {
-            var count = SlotCount(label.Anchor.Kind);
-            var kept = label.Slot >= 0 && label.Slot < count ? label.Slot : 0;
-            label.Take(label.Anchor.Kind == LabelKind.Cursor ? label.CursorSlot() : obstacles == null ? kept : Choose(label, kept, count));
-            if (obstacles != null)
+            if (obstacles != null) GatherInk(labels, lines);
+            PlacePilot(view, obstacles != null, searches);
+        }
+        else
+        {
+            foreach (var label in _order)
             {
-                _grid.Add(label.Box);
+                var count = SlotCount(label.Anchor.Kind);
+                var kept = label.Slot >= 0 && label.Slot < count ? label.Slot : 0;
+                label.Take(label.Anchor.Kind == LabelKind.Cursor ? label.CursorSlot() : obstacles == null ? kept : Choose(label, kept, count));
+                if (obstacles != null)
+                {
+                    _grid.Add(label.Box);
+                }
             }
         }
 
@@ -322,6 +367,44 @@ public sealed class LabelLayout
         return null;
     }
 
+    internal static Vector2 PreviewCenter(LabelAnchor anchor, Vector2 preferred, Vector2 half, LabelBox area)
+    {
+        var min = area.Min + half;
+        var max = area.Max - half;
+        if (anchor.Radius == 0f && anchor.From != anchor.Point)
+        {
+            var normal = Above(Vector2.Normalize(anchor.Point - anchor.From));
+            var reach = Vector2.Dot(Vector2.Abs(normal), half) + CursorDrop;
+            var above = Vector2.Clamp(anchor.Point + normal * reach, min, max);
+            var below = Vector2.Clamp(anchor.Point - normal * reach, min, max);
+            if (Vector2.Dot(above - anchor.Point, normal) >= reach - 1f) return above;
+            if (Vector2.Dot(anchor.Point - below, normal) >= reach - 1f) return below;
+            var middle = (anchor.Point + anchor.From) * 0.5f;
+            var side = Vector2.Dot((area.Min + area.Max) * 0.5f - middle, normal) >= 0f ? normal : -normal;
+            return Vector2.Clamp(middle + side * reach, min, max);
+        }
+        var clamped = Vector2.Clamp(preferred, min, max);
+        if (anchor.Radius <= 0 || Clear(clamped)) return clamped;
+
+        var outward = Vector2.Normalize(anchor.Point - anchor.From);
+        var rim = anchor.From + anchor.Radius * outward;
+        var beside = Vector2.Clamp(Beside(rim, outward, half, RingGap), min, max);
+        if (Clear(beside)) return beside;
+
+        var nearest = float.PositiveInfinity;
+        foreach (var side in Sides)
+        {
+            var candidate = Vector2.Clamp(anchor.From + side * (half + new Vector2(anchor.Radius + RingGap)), min, max);
+            var distance = Vector2.DistanceSquared(candidate, preferred);
+            if (distance >= nearest || !Clear(candidate)) continue;
+            nearest = distance;
+            clamped = candidate;
+        }
+        return clamped;
+
+        bool Clear(Vector2 at) => Vector2.Distance(LabelBox.Around(at, half).Nearest(anchor.From), anchor.From) >= anchor.Radius + LineGap;
+    }
+
     /// <summary>A bearing's slots: past the head, beside it, slid back along the shaft, then leader slots nearest first.</summary>
     private static Vector2 BearingCandidate(LabelAnchor anchor, Vector2 halfSize, int slot)
     {
@@ -340,9 +423,9 @@ public sealed class LabelLayout
             return Beside(head, slot == 1 ? away : -away, halfSize, Gap);
         }
 
-        if (slot < FirstLeader)
+        if (slot < FirstLeader || slot >= FirstTail)
         {
-            var step = slot - FirstSlide;
+            var step = slot < FirstLeader ? slot - FirstSlide : 2 * SlideSteps + slot - FirstTail;
             var above = Above(along);
             var back = head - along * (length * SlideLimit * (step / 2 + 1) / SlideSteps);
             return Beside(back, step % 2 == 0 ? above : -above, halfSize, Gap);

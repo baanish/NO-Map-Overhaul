@@ -13,9 +13,6 @@ internal sealed class MapToolContext : IMapToolContext, ICircleNames
     /// <summary>The same drop as <c>DynamicMap.JumpCameraTo</c>: straight down from 10 km above sea level.</summary>
     private const float RayHeight = 10000f;
 
-    /// <summary>Matches <c>FactionHQ.IsTargetBeingTracked</c>: a tracked enemy stays live for 4 s after its last spot.</summary>
-    private const float TrackFreshSeconds = 4f;
-
     private readonly ModSettings _settings;
     private readonly KnownPositions _known = new();
     private readonly RaycastHit[] _groundHits = new RaycastHit[16];
@@ -222,6 +219,18 @@ internal sealed class MapToolContext : IMapToolContext, ICircleNames
     private static TrackState Locate(uint unitId, FactionHQ? hq, float timeSinceLevelLoad, out GlobalPosition position)
     {
         position = default;
+        if (hq != null && hq.GetTrackingData(new PersistentID { Id = unitId }) is { } tracking)
+        {
+            if (timeSinceLevelLoad - tracking.lastSpottedTime >= TrackMotion.LiveSeconds)
+            {
+                position = tracking.lastKnownPosition;
+                return TrackState.Stale;
+            }
+
+            position = tracking.GetPosition();
+            return TrackState.Live;
+        }
+
         if (!TryGetUnit(unitId, out var unit))
         {
             return TrackState.Unknown;
@@ -233,13 +242,7 @@ internal sealed class MapToolContext : IMapToolContext, ICircleNames
             return TrackState.Live;
         }
 
-        if (!hq.trackingDatabase.TryGetValue(unit.persistentID, out var tracking) || tracking == null)
-        {
-            return TrackState.Unknown;
-        }
-
-        position = tracking.GetPosition();
-        return timeSinceLevelLoad - tracking.lastSpottedTime > TrackFreshSeconds ? TrackState.Stale : TrackState.Live;
+        return TrackState.Unknown;
     }
 
     /// <summary>

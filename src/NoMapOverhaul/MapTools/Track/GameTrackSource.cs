@@ -14,7 +14,7 @@ namespace NoMapOverhaul.MapTools.Track;
 /// <summary>
 /// The game side of <see cref="TrackTool"/>. It reads a tracked aircraft only while the game's own map tooltip shows
 /// its speed, altitude and heading (<c>MapToolTip.RefreshAirUnitTooltip</c>): an aircraft on the player's side, any
-/// aircraft with no side, or an enemy while <c>FactionHQ.IsTargetPositionAccurate(unit, 20f)</c>. It reads the same
+/// aircraft with no side, or an enemy while the side observes it. It reads the same
 /// <c>Unit.speed</c> and heading of <c>unit.transform</c>, and the player's name the tooltip's title shows for any
 /// aircraft (<c>UnitMapIcon.GetInfoText</c>). Callsigns also come from the Client-Side Renamer's alias list when it's
 /// there, and callsigns read from players' names go back into it (<see cref="RenamerAliases"/>).
@@ -93,15 +93,18 @@ internal sealed class GameTrackSource : ITrackSource
     /// </summary>
     private static Aircraft? Trackable(uint unitId)
     {
-        if (!UnitRegistry.TryGetUnit(new PersistentID { Id = unitId }, out var unit) || unit == null || unit.disabled ||
+        var map = SceneSingleton<DynamicMap>.i;
+        var hq = map != null ? map.HQ : null;
+        var id = new PersistentID { Id = unitId };
+        var track = hq != null ? hq.GetTrackingData(id) : null;
+        if (track is not null && !track.Observed() ||
+            !UnitRegistry.TryGetUnit(id, out var unit) || unit == null || unit.disabled ||
             unit is not Aircraft aircraft || aircraft.definition == null)
         {
             return null;
         }
 
-        var map = SceneSingleton<DynamicMap>.i;
-        var hq = map != null ? map.HQ : null;
-        return hq != null && aircraft.NetworkHQ != null && aircraft.NetworkHQ != hq && !hq.IsTargetPositionAccurate(aircraft, 20f)
+        return hq != null && aircraft.NetworkHQ != null && aircraft.NetworkHQ != hq && track == null
             ? null
             : aircraft;
     }

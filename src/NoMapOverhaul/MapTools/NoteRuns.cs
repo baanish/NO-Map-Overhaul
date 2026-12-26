@@ -4,7 +4,7 @@ namespace NoMapOverhaul.MapTools;
 
 /// <summary>
 /// Sorts the pieces of map notes, in draw order, into runs that each draw in one material as one mesh, without
-/// changing what any overlap looks like. A piece is one note's glyphs in one font material, its rim included. It joins
+/// changing what any overlap looks like. A piece is one note's glyphs in one font material. It joins
 /// the last run in its material unless that run is full or a piece in a later run overlaps it: a joined piece then
 /// moves ahead only of pieces it doesn't touch. With only the HUD font every piece joins the one run, and no box is
 /// tested.

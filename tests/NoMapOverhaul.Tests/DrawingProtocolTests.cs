@@ -23,6 +23,10 @@ internal static class DrawingProtocolTests
         ("drawing protocol puts no anchored fallback coordinates on the wire", AnchoredWire),
         ("shared BRA wire keeps unit IDs and fixed geometry while rejecting sender track data", BearingWire),
         ("drawing protocol shares single-click pen dots and rejects empty strokes", PenDots),
+        ("marked runway IDs stay above ordinary drawings and below queue tickets", RunwayIdRange),
+        ("only two-point pen records in the runway range become marked runways", RunwayLineWire),
+        ("ordinary drawings cannot enter the runway range across clear, undo and reset", OrdinaryDrawingIds),
+        ("a runway key survives a pick and an ATC notice without adding geometry", RunwayKey),
         ("a shared runway pick keeps its airbase, runway end, slot, side and pilot", PickWire),
         ("a shared runway in use keeps its airbase and runway end, and counts one point like the received store", InUseWire),
         ("a shared emergency carries the pilot and the status alone", EmergencyWire),
@@ -277,6 +281,58 @@ internal static class DrawingProtocolTests
     private static RunwayPick Pick(uint pilot = 55, string airbase = "<UNIT_AIRBASE>++carrier_1", bool reverse = true, int slot = 3) =>
         Stamp(new RunwayPick(new MapPoint(new Vector2(3, 4), pilot), airbase, 2, reverse, slot, true, true, true, Color),
             RunwayPick.ShapeId);
+
+    private static void RunwayIdRange()
+    {
+        var store = new ShapeStore();
+        var id = ForwardRunway.NewId(store);
+        Expect(ForwardRunway.FirstId == 536870912 && ForwardRunway.EndId == 1073741824, "reserved interval changed");
+        var strip = new ForwardRunway(Vector2.Zero, Vector2.One, Color, id);
+        Expect(store.Add(strip) && strip.Id is >= 536870912 and < 1073741824, "a strip needs its own positive ID");
+        Expect(store.Replace(strip, strip.WithColor(ShapeColor.Palette[0])) && store.Shapes[0].Id == id, "recolour preserves identity");
+    }
+
+    private static void RunwayLineWire()
+    {
+        var line = new[] { Vector2.Zero, new Vector2(1200, 0) };
+        var first = ForwardRunway.FirstId;
+        var end = ForwardRunway.EndId;
+        var bytes = Encode(Packet(Stamp(new ForwardRunway(line[0], line[1], Color, first), first)));
+        Expect(bytes.Length == 90 && bytes[4] == 11 && bytes[60] == 3 &&
+            bytes.SequenceEqual(Encode(Packet(Stamp(new PenStroke(line, Color), first)))), "one ordinary two-point pen record");
+        var shapes = Decode(Encode(Packet(
+            Stamp(new PenStroke(line, Color), first - 1), Stamp(new PenStroke(line, Color), first),
+            Stamp(new PenStroke(line, Color), end - 1), Stamp(new PenStroke(line, Color), end),
+            Stamp(new PenStroke(new[] { Vector2.One }, Color), first + 1),
+            Stamp(new PenStroke(new[] { Vector2.Zero, Vector2.One, Vector2.UnitX }, Color), first + 2),
+            Stamp(new PenStroke(new[] { Vector2.One, Vector2.One }, Color), first + 3),
+            Stamp(Note(), first + 4)))).Shapes;
+        Expect(shapes.Select(s => s is ForwardRunway).SequenceEqual(new[] { false, true, true, false, false, false, false, false }),
+            "kind, range, count and distinct endpoints all matter");
+    }
+
+    private static void OrdinaryDrawingIds()
+    {
+        var store = new ShapeStore();
+        typeof(ShapeStore).GetField("_nextId", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .SetValue(store, ForwardRunway.FirstId - 1);
+        var pen = new PenStroke(new[] { Vector2.Zero, Vector2.One }, Color);
+        Expect(store.Add(pen) && pen.Id == ForwardRunway.FirstId - 1, "the last ordinary ID is usable");
+        store.Clear();
+        Expect(store.Undo() && store.Shapes[0].Id == pen.Id, "undo restores the same pen");
+        store.Reset();
+        Expect(!store.Add(new PenStroke(new[] { Vector2.Zero, Vector2.One }, Color)), "no ordinary line can take the first runway ID");
+    }
+
+    private static void RunwayKey()
+    {
+        var strip = new ForwardRunway(Vector2.Zero, Vector2.One, Color, ForwardRunway.FirstId);
+        var shapes = Decode(Encode(Packet(
+            Stamp(new RunwayPick(new MapPoint(Vector2.Zero, 55), strip.Key, 255, false, 1, true, false, false, Color), RunwayPick.ShapeId),
+            InUse(strip.Key, 255)))).Shapes;
+        Expect(((RunwayPick)shapes[0]).Airbase == strip.Key && ((RunwayInUse)shapes[1]).Matches(strip.Key, 255, true),
+            "controller and pilot refer to the same marked strip");
+    }
 
     private static void PickWire()
     {

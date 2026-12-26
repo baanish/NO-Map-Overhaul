@@ -56,6 +56,16 @@ internal sealed class StrokeGraphic : ModGraphic
     /// <summary>The mesh it last built holds a line, which <see cref="Move"/> keeps.</summary>
     public bool HasLines => !_wasEmpty;
 
+    public void AppendOpenLines(List<(Vector2 From, Vector2 To)> into)
+    {
+        foreach (var stroke in _strokes)
+        {
+            if (stroke.Closed) continue;
+            for (var i = stroke.Start + 1; i < stroke.Start + stroke.Count; i++)
+                into.Add((_points[i - 1], _points[i]));
+        }
+    }
+
     public void Clear()
     {
         _points.Clear();

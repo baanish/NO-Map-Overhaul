@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using NoMapOverhaul.Drawing;
-using BepInEx.Configuration;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -38,13 +37,9 @@ internal enum MenuCommand
 /// <summary>
 /// The map tools' menu on the full map, in the game's MFD green on dark. Closed, it is the Tools button alone, just left
 /// of the map's top-left corner. Open, a band beside the button names the channel being drawn to, with two arrows (and the
-/// mouse wheel over the band) that step through the broadcast channels, and says how sharing stands. Below the band hangs
-/// one column: the tool grid with its keys, Undo, Redo and Clear, the colour swatches (the built-in six and a + in the
-/// first row, the player's own in the second, see <see cref="MapColorPanel"/>), the picked tool's name, hint and options,
-/// then sharing: its switch, the Channels button, the status, and the broadcast and receive lists. Channels swaps the
-/// column for the channel editor (<see cref="MapChannelsPage"/>). A warning turns the tool's name and hint amber. While
-/// the menu is closed, <c>band</c> shows the band alone, so the channel being drawn to is seen.
-/// <see cref="MenuPlan"/> holds the layout in design pixels from the menu's origin, which are map canvas units. The map
+/// mouse wheel over the band) that step through the broadcast channels. The body below it shows the tool controls
+/// or the Channels editor. A pinned channel keeps the band visible after the tools close.
+/// <see cref="ToolboxLayout"/> places the controls in design pixels, which are map canvas units. The map
 /// canvas, like the game's HUD, is a 1920x1080 reference scaled to the screen's height, so the menu and its text scale
 /// with the game's UI. Text is in the HUD label's font.
 /// Where the screen has room left of the map the menu stands there, on the map's parent canvas, since the map's
@@ -65,12 +60,12 @@ internal sealed class MapToolMenu
     private const int MaxOptions = 6;
     private const string FullStatus = "Drawing limit reached: erase or undo to draw more.";
 
-    private static readonly Color Ground = Rgb(0x050E07, 0.78f);
+    private static readonly Color Ground = MapTextStyle.Ground;
     private static readonly Color Rim = Rgb(0x2BE127, 0.32f);
     private static readonly Color Green = Rgb(0x41FF52, 1f);
     private static readonly Color Dim = Rgb(0x41FF52, DimOpacity);
     private static readonly Color HudGreen = Rgb(0x2BE127, 1f);
-    private static readonly Color Ink = Rgb(0x03140A, 1f);
+    private static readonly Color Ink = MapTextStyle.Ink;
     private static readonly Color HintColor = Rgb(0xC8F5CD, 1f);
     private static readonly Color WarnColor = Rgb(0xFFB23E, 1f);
     private static readonly Color RingColor = Rgb(0xE8FFE8, 1f);
@@ -103,7 +98,6 @@ internal sealed class MapToolMenu
     private GameObject _band = null!;
     private MenuHover _bandHover = null!;
     private MenuHover _panelHover = null!;
-    private Image _bandTool = null!;
     private StrokeGraphic _bandIcon = null!;
     private StrokeGraphic _warnIcon = null!;
     private TextMeshProUGUI _drawToLabel = null!;
@@ -117,9 +111,14 @@ internal sealed class MapToolMenu
     private Cell _undo = null!;
     private Cell _redo = null!;
     private Cell _clear = null!;
-    private GameObject _plus = null!;
     private StrokeGraphic _swatchRing = null!;
-    private TextMeshProUGUI _toolName = null!;
+    private RectTransform _palette = null!;
+    private StrokeGraphic _rules = null!;
+    private OptionButton _players = null!;
+    private RectTransform _content = null!;
+    private RectMask2D _mask = null!;
+    private Image _thumb = null!;
+    private MenuHover _bodyHover = null!;
     private TextMeshProUGUI _counter = null!;
     private TextMeshProUGUI[] _hintLines = null!;
     private TextMeshProUGUI _sharingLabel = null!;
@@ -128,20 +127,14 @@ internal sealed class MapToolMenu
     private TextMeshProUGUI _atcLabel = null!;
     private OptionButton _atcSwitch = null!;
     private TextMeshProUGUI[] _statusLines = null!;
-    private TextMeshProUGUI _rosterLabel = null!;
-    private TextMeshProUGUI[] _rosterNone = null!;
     private TextMeshProUGUI[] _rosterNames = null!;
     private TextMeshProUGUI[] _rosterDetails = null!;
     private OptionButton[] _rosterButtons = null!;
     private TextMeshProUGUI _rosterPageText = null!;
     private StepButton _rosterPrevious = null!;
     private StepButton _rosterNext = null!;
-    private TextMeshProUGUI _broadcastLabel = null!;
-    private TextMeshProUGUI[] _broadcastLines = null!;
-    private TextMeshProUGUI _receiveLabel = null!;
-    private TextMeshProUGUI[] _receiveLines = null!;
     private TextMeshProUGUI _measure = null!;
-    private OutlinedText _authorLabel = null!;
+    private MapText _authorLabel = null!;
     private string? _shownAuthor;
     private TextMeshProUGUI? _authorFont;
     private Vector2 _authorSize;
@@ -149,8 +142,16 @@ internal sealed class MapToolMenu
     private readonly List<PixelBox> _authorObstacles = new();
     private PixelBox _mapBox;
 
-    /// <summary>The tool grid's rows for the tools the menu was built for.</summary>
-    private int _toolRows;
+    private RailIcon _lastIcon = RailIcon.Tools;
+    private bool _usesColor;
+    private bool _playersOpen;
+    private bool _canUndo;
+    private bool _canRedo;
+    private bool _canClear;
+    private float _scroll;
+    private float _overflow;
+    private float _visible;
+    private float _available;
     private float _pixelsPerDesign;
     private PixelBox[] _hud = System.Array.Empty<PixelBox>();
     private TextMeshProUGUI? _fontSource;
@@ -159,6 +160,7 @@ internal sealed class MapToolMenu
 
     /// <summary>The map's screen rectangle and the screen size the menu was last placed for.</summary>
     private (Rect Map, int Width, int Height, float Scale)? _placedFor;
+    private Vector2 _mapSize;
 
     /// <summary>What the last layout showed; a difference in any of them lays the menu out again.</summary>
     private int _shape = -1;
@@ -171,7 +173,6 @@ internal sealed class MapToolMenu
     private string _status = string.Empty;
     private string _drawTo = string.Empty;
     private IReadOnlyList<string>? _broadcastNames;
-    private IReadOnlyList<string>? _receiveNames;
     private IReadOnlyList<RosterRow>? _roster;
     private int _rosterPage;
     private bool _rosterPaged;
@@ -181,7 +182,6 @@ internal sealed class MapToolMenu
     private bool _sharingOn;
     private bool _atcOn;
     private bool _dirty;
-    private bool _inkDirty = true;
 
     /// <summary>Frames left to lay out again after a build or a font change, while TextMeshPro wakes and measures.</summary>
     private int _settle;
@@ -233,27 +233,30 @@ internal sealed class MapToolMenu
     /// </summary>
     public void Render(DynamicMap map, IReadOnlyList<MapTool> tools, IReadOnlyList<RailIcon> icons, IReadOnlyList<int> shown,
         IReadOnlyList<MapKey?> keys, int activeTool, ShapeStore store, ShapeColor color, IReadOnlyList<ShapeColor> customColors,
-        TextMeshProUGUI? hudStyle, string sharingStatus, DrawingChannels broadcast, DrawingChannels receive, ShareState share, bool atc, bool atcOn, bool band,
+        TextMeshProUGUI? hudStyle, string sharingStatus, bool statusWarning, DrawingChannels broadcast,
+        ShareState share, bool atc, bool atcOn, bool band,
         IReadOnlyList<RosterRow>? roster, int rosterPage)
     {
         EnsureBuilt(map, tools, icons, shown);
-        PlaceMenu(map);
         var open = activeTool >= 0;
-        SetActive(_root!.gameObject, true);
-        SetActive(_outside!.gameObject, true);
-        SetActive(Catcher!.gameObject, open);
-        var sharingOn = _settings.MapSharingEnabled.Value;
-        Channels!.Render(sharingStatus, hudStyle);
-        if (!open)
+        if (_placedFor == null)
         {
-            ColorPanel!.Close();
-            if (Channels.Open)
+            SetActive(_root!.gameObject, true);
+            SetActive(_outside!.gameObject, true);
+        }
+
+        PlaceMenu(map);
+        if (_shape < 0 || open != (_shape == (int)MenuShape.Open))
+        {
+            SetActive(Catcher!.gameObject, open);
+            if (!open)
             {
-                Channels.Close();
+                ColorPanel!.Close();
+                if (Channels!.Open) Channels.Close();
             }
         }
 
-        ColorPanel!.Render(hudStyle);
+        if (ColorPanel!.Open) ColorPanel.Render(hudStyle);
         if (_colorPanelVersion != ColorPanel.LayoutVersion)
         {
             _colorPanelVersion = ColorPanel.LayoutVersion;
@@ -265,20 +268,30 @@ internal sealed class MapToolMenu
             _fontSource = hudStyle;
             foreach (var (text, extra) in _texts)
             {
-                text.font = hudStyle.font;
-                text.fontSharedMaterial = hudStyle.fontSharedMaterial;
-                text.fontStyle = hudStyle.fontStyle | extra;
+                MapTextStyle.Apply(text, hudStyle, extra, text.color == Ink);
             }
 
             _settle = 2;
-            _inkDirty = true;
         }
 
         var hint = string.Empty;
         var warning = false;
         if (open)
         {
+            if (Channels!.Open) _dirty |= Channels.Render(sharingStatus, hudStyle);
+            if (_shownTool != activeTool || _page != Channels.Open)
+            {
+                _scroll = 0f;
+            }
+
+            _lastIcon = icons[activeTool];
+            _dirty |= Set(ref _canUndo, store.CanUndo) | Set(ref _canRedo, store.CanRedo) | Set(ref _canClear, store.Shapes.Count > 0);
+            _dirty |= Set(ref _status, statusWarning ? sharingStatus : string.Empty) |
+                Set(ref _atcOn, atcOn) | Set(ref _sharingOn, _settings.MapSharingEnabled.Value) | Set(ref _roster, roster) |
+                Set(ref _rosterPage, rosterPage);
             var tool = tools[activeTool];
+            _dirty |= Set(ref _usesColor, tool.UsesColor);
+            if (_usesColor && !Channels.Open && !ReferenceEquals(customColors, _shownCustom)) _dirty = true;
             hint = tool.Status;
             warning = tool.Warning;
             if (hint.Length == 0 && store.IsFull)
@@ -326,10 +339,8 @@ internal sealed class MapToolMenu
         }
 
         var shape = open ? MenuShape.Open : band ? MenuShape.Band : MenuShape.Head;
-        _dirty |= Set(ref _shape, (int)shape) | Set(ref _page, open && Channels.Open) | Set(ref _shownTool, activeTool) | Set(ref _hint, hint) |
-            Set(ref _warning, warning) | Set(ref _status, sharingStatus) | Set(ref _receiveNames, receive.Names) | Set(ref _share, (int)share) |
-            Set(ref _atc, atc) | Set(ref _atcOn, atcOn) | Set(ref _sharingOn, sharingOn) | Set(ref _roster, roster) |
-            Set(ref _rosterPage, rosterPage);
+        _dirty |= Set(ref _shape, (int)shape) | Set(ref _page, open && Channels!.Open) | Set(ref _shownTool, activeTool) |
+            Set(ref _hint, hint) | Set(ref _warning, warning) | Set(ref _share, (int)share) | Set(ref _atc, atc);
         if (_settle > 0)
         {
             _settle--;
@@ -339,13 +350,15 @@ internal sealed class MapToolMenu
         if (_dirty)
         {
             _dirty = false;
-            _inkDirty = true;
-            Layout(shape, open ? tools[activeTool].Name : string.Empty, open ? icons[activeTool] : RailIcon.Tools);
+            Layout(shape, customColors.Count);
+            _head.Show(false, true);
             if (open)
             {
                 for (var i = 0; i < _toolCells.Count; i++)
                 {
-                    _toolCells[i].SetKey(keys[shown[i]] is { } key ? MapKeyBindings.Text(key) : string.Empty);
+                    var keyText = keys[shown[i]] is { } key ? MapKeyBindings.Text(key) : string.Empty;
+                    _toolCells[i].SetKey(keyText);
+                    _toolCells[i].Show(shown[i] == activeTool, true);
                 }
 
                 _undo.SetKey(MapKeyBindings.Text(MapKey.Undo));
@@ -353,21 +366,23 @@ internal sealed class MapToolMenu
             }
         }
 
-        _inkDirty |= _head.Show(picked: false, interactable: true);
         if (shape != MenuShape.Head && _pos.Length > 0)
         {
             _previous.Show();
             _next.Show();
-            var wheel = Input.mouseScrollDelta.y;
-            if (wheel != 0f && _bandHover.Hovered)
+            if (_bandHover.Hovered && Input.mouseScrollDelta.y != 0f)
             {
-                Record(MenuCommand.StepChannel, wheel > 0f ? -1 : 1);
+                Record(MenuCommand.StepChannel, Input.mouseScrollDelta.y > 0f ? -1 : 1);
             }
+        }
+
+        if (open && _overflow > 0f && _bodyHover.Hovered && Input.mouseScrollDelta.y != 0f)
+        {
+            Scroll(_scroll - Input.mouseScrollDelta.y * 52f);
         }
 
         if (!open || _page)
         {
-            SyncInkText();
             return;
         }
 
@@ -377,30 +392,10 @@ internal sealed class MapToolMenu
             _rosterNext.Show();
         }
 
-        for (var i = 0; i < _toolCells.Count; i++)
+        if (_usesColor)
         {
-            _inkDirty |= _toolCells[i].Show(shown[i] == activeTool, interactable: true);
-        }
-
-        _inkDirty |= _undo.Show(false, store.CanUndo);
-        _inkDirty |= _redo.Show(false, store.CanRedo);
-        _inkDirty |= _clear.Show(false, store.Shapes.Count > 0);
-        ShowCustomSwatches(customColors);
-        ShowSwatch(IndexOf(color, customColors));
-        SyncInkText();
-    }
-
-    private void SyncInkText()
-    {
-        if (!_inkDirty || _fontSource == null)
-        {
-            return;
-        }
-
-        _inkDirty = false;
-        foreach (var (text, _) in _texts)
-        {
-            InkText.Sync(text, Ink, _fontSource);
+            ShowCustomSwatches(customColors);
+            ShowSwatch(IndexOf(color, customColors));
         }
     }
 
@@ -453,7 +448,6 @@ internal sealed class MapToolMenu
         _areas.Clear();
         _colorPanelVersion = 0;
         _placedFor = null;
-        _inkDirty = true;
         _fontSource = null;
         _command = default;
         _shape = -1;
@@ -462,7 +456,6 @@ internal sealed class MapToolMenu
         _shownCustom = null;
         _shownAuthor = null;
         _broadcastNames = null;
-        _receiveNames = null;
         LayoutVersion++;
     }
 
@@ -473,7 +466,7 @@ internal sealed class MapToolMenu
     public bool Hovered => _root != null && _panelHover.Hovered;
 
     /// <summary>The pointer is on a band whose channel the wheel steps, so the wheel isn't the map's to zoom with.</summary>
-    public bool WheelSteps => _root != null && _pos.Length > 0 && _bandHover.Hovered;
+    public bool WheelSteps => _root != null && ((_pos.Length > 0 && _bandHover.Hovered) || (_overflow > 0f && _bodyHover.Hovered));
 
     /// <summary>
     /// Shows who drew the teammate's drawing under the cursor, beside the cursor and clear of the menu and the game's HUD,
@@ -490,8 +483,8 @@ internal sealed class MapToolMenu
         _authorLabel.Visible = true;
         if (!ReferenceEquals(author, _shownAuthor) || !ReferenceEquals(hudStyle, _authorFont))
         {
-            _authorLabel.Set(author, AuthorSize * MenuPlan.ClampScale(_settings.MapToolMenuScale.Value), HintColor, _settings.OutlineColor.Value, hudStyle);
-            _authorSize = _authorLabel.PreferredSize;
+            _authorLabel.Set(author, AuthorSize * MenuPlan.ClampScale(_settings.MapToolMenuScale.Value), HintColor, hudStyle);
+            _authorSize = _authorLabel.PlacementSize;
             _shownAuthor = _authorLabel.Ready ? author : null; // TextMeshPro sizes nothing before it wakes; try again next frame
             _authorFont = hudStyle;
         }
@@ -512,7 +505,7 @@ internal sealed class MapToolMenu
         Vector2 mouse = Input.mousePosition;
         var (x, y) = MenuLayout.AuthorLabel(_mapBox, _pixelsPerDesign, mouse.x, Screen.height - mouse.y, _authorSize.x, _authorSize.y,
             _authorObstacles);
-        var at = P(x, y);
+        var at = P(x + 1f, y + 1f);
         if (at != _authorAt)
         {
             _authorAt = at;
@@ -521,27 +514,30 @@ internal sealed class MapToolMenu
     }
 
     /// <summary>Lays out everything that depends on what the menu shows: its outline, the band and the column's flow.</summary>
-    private void Layout(MenuShape shape, string toolName, RailIcon toolIcon)
+    private void Layout(MenuShape shape, int customCount)
     {
         var band = shape != MenuShape.Head;
         var open = shape == MenuShape.Open;
         var main = open && !_page;
-        var plan = main
-            ? Body(_toolRows, _hint, _optionTexts, _status, _broadcastNames!, _receiveNames!, _measureText, _roster, _rosterPage)
-            : null;
-        var bottom = plan != null ? plan.Bottom : open ? ChannelsBottom : BandHeight;
+        var height = main ? LayoutMain(customCount) : open ? Channels!.Layout(_measureText) : 0f;
+        _visible = ToolboxLayout.VisibleHeight(height, _available, _placedFor!.Value.Scale);
+        var bottom = BandHeight + _visible;
+        _overflow = height - _visible;
+        _mask.enabled = _overflow > 0f;
+        SetActive(_thumb.gameObject, _overflow > 0f);
+        Scroll(_scroll);
         SetActive(_band, band);
         SetActive(_bodyFill.gameObject, open);
         SetActive(_main, main);
         SetActive(_headLine.gameObject, open);
 
-        var left = band ? X0 : HL;
+        var left = band ? ToolboxLayout.Left : HL;
         var width = HR - left;
         Box(_bandFill.rectTransform, left, 0f, width, BandHeight);
         _bandFill.SetPoints(P(0f, 0f), P(width - 6f, 0f), P(width, 6f), P(width, BandHeight), P(0f, BandHeight));
-        Box(_bodyFill.rectTransform, X0, BandHeight, XR - X0, bottom - BandHeight);
+        Box(_bodyFill.rectTransform, ToolboxLayout.Left, BandHeight, ToolboxLayout.Width, _visible);
         _rim.Clear();
-        foreach (var point in Outline(shape, bottom))
+        foreach (var point in Outline(shape, bottom, ToolboxLayout.Left))
         {
             _rim.AddPoint(P(point.X, point.Y));
         }
@@ -559,72 +555,64 @@ internal sealed class MapToolMenu
 
         if (open)
         {
-            AddDivider(BandHeight);
+            _dividers.AddPoint(P(ToolboxLayout.Left, BandHeight));
+            _dividers.AddPoint(P(XR, BandHeight));
+            EndLine(_dividers, Rim);
         }
 
-        if (plan != null)
+        if (band)
         {
-            AddDivider(ToolsBottom(_toolRows) + 4f);
-            AddDivider(ToolsBottom(_toolRows) + 44f);
-            AddDivider(ToolNameY(_toolRows) - 6f);
-            AddDivider(plan.SharingTop);
+            _dividers.AddPoint(P(ToolboxLayout.Left + 43f, 8f));
+            _dividers.AddPoint(P(ToolboxLayout.Left + 43f, 40f));
+            EndLine(_dividers, Rim);
         }
 
         _dividers.Apply();
-        if (band)
-        {
-            LayoutBand(toolIcon);
-        }
-
-        if (plan != null)
-        {
-            LayoutMain(plan, toolName);
-        }
-
+        if (band) LayoutBand(_lastIcon);
         LayoutVersion++;
     }
 
-    private void AddDivider(float y)
+    private void Scroll(float offset)
     {
-        _dividers.AddPoint(P(IL, y));
-        _dividers.AddPoint(P(IR, y));
-        EndLine(_dividers, Rim);
+        _scroll = Mathf.Clamp(offset, 0f, _overflow);
+        _content.anchoredPosition = new Vector2(0f, _scroll);
+        if (_overflow <= 0f) return;
+        var fraction = _visible / (_overflow + _visible);
+        Box(_thumb.rectTransform, ToolboxLayout.Width - 4f, _scroll * fraction, 2f, _visible * fraction);
     }
 
-    /// <summary>The band: the armed tool's icon, Draw to with the channel's place in the list, the sharing state, the step buttons.</summary>
+    private void AddRule(float y)
+    {
+        _rules.AddPoint(P(9f, y));
+        _rules.AddPoint(P(ToolboxLayout.Width - 9f, y));
+        EndLine(_rules, Rim);
+    }
+
     private void LayoutBand(RailIcon toolIcon)
     {
-        var armed = _shownTool >= 0;
         var steps = _pos.Length > 0;
-        SetActive(_bandTool.gameObject, armed);
-        SetActive(_warnIcon.gameObject, armed && _warning);
-        if (armed)
-        {
-            RailIcons.Draw(_bandIcon, toolIcon, P(16f, 16f), 22f / 24f, Feather, Ink);
-            if (_warning)
-            {
-                RailIcons.DrawWarning(_warnIcon, P(IL + 32f, 2f), 0.75f, Feather, WarnColor, Ground);
-            }
-        }
+        SetActive(_warnIcon.gameObject, _warning);
+        RailIcons.Draw(_bandIcon, toolIcon, P(16f, 16f), 22f / 24f, Feather, Green);
+        if (_warning) RailIcons.DrawWarning(_warnIcon, P(ToolboxLayout.Left + 34f, 3f), 0.75f, Feather, WarnColor, Ground);
 
-        var plan = Band(armed, steps, _drawTo, _measureText);
+        var plan = Band(true, steps, _drawTo, _measureText, ToolboxLayout.Left + 19f);
         var labelWidth = _measureText(_drawToLabel.text, LabelSize);
-        PlaceLine(_drawToLabel, plan.TextX, 8f, labelWidth, LabelSize);
+        PlaceLine(_drawToLabel, plan.TextX, 4f, labelWidth, LabelSize);
         SetActive(_posText.gameObject, steps);
         _posText.text = _pos;
-        PlaceLine(_posText, plan.TextX + labelWidth + 8f, 8f, 40f, LabelSize);
+        PlaceLine(_posText, plan.TextX + labelWidth + 8f, 4f, 40f, LabelSize);
 
         var share = (ShareState)_share;
         _shareText.text = share == ShareState.On ? "SHARING ON" : share == ShareState.Waiting ? "WAITING"
             : share == ShareState.ReceiveOnly ? "RECEIVE ONLY" : "SHARING OFF";
         _shareText.color = share == ShareState.On ? Green : share == ShareState.Off ? Dim : HintColor;
         var shareWidth = _measureText(_shareText.text, LabelSize);
-        PlaceLine(_shareText, HL - 10f - shareWidth, 8f, shareWidth, LabelSize);
+        PlaceLine(_shareText, HL - 10f - shareWidth, 4f, shareWidth, LabelSize);
         SetActive(_atcBadge.gameObject, _atc);
         if (_atc)
         {
             var atcWidth = _measureText("ATC", LabelSize) + 6f;
-            Box(_atcBadge.rectTransform, HL - 10f - shareWidth - 8f - atcWidth, 7f, atcWidth, LabelSize + 6f);
+            Box(_atcBadge.rectTransform, HL - 10f - shareWidth - 8f - atcWidth, 3f, atcWidth, LabelSize + 6f);
         }
 
         SetActive(_previous.Rect.gameObject, steps);
@@ -632,75 +620,117 @@ internal sealed class MapToolMenu
         ShowLines(_nameLines, plan.Name, HintColor);
     }
 
-    /// <summary>The column below the swatches: the tool's name, hint and options, then sharing and the channel lists.</summary>
-    private void LayoutMain(MainPlan plan, string toolName)
+    private float LayoutMain(int customCount)
     {
-        _toolName.text = toolName;
-        _toolName.color = _warning ? WarnColor : Green;
-        _counter.text = _count;
-        ShowLines(_hintLines, plan.Hint, _warning ? WarnColor : HintColor);
+        var header = ToolboxLayout.Header(_toolCells.Count, _hint, _measureText);
+        _rules.Clear();
+        AddRule(header.Divider);
+        for (var i = 0; i < _toolCells.Count; i++) _toolCells[i].Place(header.Tools[i]);
+
+        var lines = header.HintLines;
+        var y = header.Divider + 9f;
+        for (var i = 0; i < _hintLines.Length; i++)
+        {
+            var label = _hintLines[i];
+            SetActive(label.gameObject, i < lines.Count);
+            if (i >= lines.Count) continue;
+            label.text = lines[i];
+            label.color = _warning ? WarnColor : HintColor;
+            PlaceLine(label, 9f, y, ToolboxLayout.Inner, NameSize);
+            y += 17f;
+        }
+
+        y += 10f;
+        SetActive(_palette.gameObject, _usesColor);
+        if (_usesColor)
+        {
+            Box(_palette, (ToolboxLayout.Width - 196f) / 2f, y, 0f, 0f);
+            y += customCount > 0 ? 60f : 32f;
+        }
+
+        SetActive(_counter.gameObject, _count.Length > 0);
+        if (_count.Length > 0)
+        {
+            _counter.text = _count;
+            PlaceLine(_counter, 9f, y, ToolboxLayout.Inner, NameSize);
+            y += 21f;
+        }
+
+        var options = OptionBoxes(_optionTexts, _measureText, 9f, ToolboxLayout.Width - 9f, ref y);
         for (var i = 0; i < _options.Count; i++)
         {
-            var shown = i < plan.Options.Count;
-            SetActive(_options[i].Rect.gameObject, shown);
-            if (shown)
-            {
-                var box = plan.Options[i];
-                _options[i].Label.text = _optionTexts[i];
-                Box(_options[i].Rect, box.X, box.Y, box.Width, box.Height);
-                _options[i].Show(i == _pickedOption, box.Width, box.Height);
-            }
+            SetActive(_options[i].Rect.gameObject, i < options.Count);
+            if (i < options.Count) _options[i].Place(options[i], _optionTexts[i], i == _pickedOption);
         }
 
-        var top = plan.SharingTop;
-        PlaceLine(_sharingLabel, IL, top + 6f, InnerWidth, LabelSize);
-        Box(_sharingSwitch.Rect, IL, top + 20f, 64f, 24f);
-        _sharingSwitch.Label.text = _sharingOn ? "On" : "Off";
-        _sharingSwitch.Show(_sharingOn, 64f, 24f);
-        Box(_channelsButton.Rect, IR - 76f, top + 20f, 76f, 24f);
-        _channelsButton.Show(false, 76f, 24f);
-        ShowLines(_statusLines, plan.Status, HintColor);
-        LayoutRoster(plan);
-        _broadcastLabel.text = "BROADCAST  " + _broadcastNames!.Count;
-        PlaceLine(_broadcastLabel, IL, plan.BroadcastLabelY, InnerWidth, LabelSize);
-        ShowLines(_broadcastLines, plan.Broadcast, HintColor);
-        _receiveLabel.text = "RECEIVE ONLY  " + _receiveNames!.Count;
-        PlaceLine(_receiveLabel, IL, plan.ReceiveLabelY, InnerWidth, LabelSize);
-        ShowLines(_receiveLines, plan.Receive, HintColor);
-        PlaceLine(_atcLabel, IL, plan.AtcTop + 6f, InnerWidth, LabelSize);
-        Box(_atcSwitch.Rect, IL, plan.AtcTop + 20f, 64f, 24f);
-        _atcSwitch.Label.text = _atcOn ? "On" : "Off";
-        _atcSwitch.Show(_atcOn, 64f, 24f);
+        var x = 9f;
+        PlaceAction(_undo, _canUndo, ref x, y);
+        PlaceAction(_redo, _canRedo, ref x, y);
+        PlaceAction(_clear, _canClear, ref x, y);
+        if (x > 9f) y += 36f;
+        AddRule(y);
+        _rules.Apply();
+        var switches = ToolboxLayout.Switches(y + 29f);
+        PlaceLine(_sharingLabel, switches.Sharing.X, y + 8f, 64f, LabelSize);
+        PlaceLine(_atcLabel, switches.Atc.X, y + 8f, 64f, LabelSize);
+        _sharingSwitch.Place(switches.Sharing, _sharingOn ? "On" : "Off", _sharingOn);
+        _channelsButton.Place(switches.Channels, "Channels", false);
+        _atcSwitch.Place(switches.Atc, _atcOn ? "On" : "Off", _atcOn);
+        y = switches.Atc.Bottom + 9f;
+
+        var warning = Wrap(_status, StatusSize, ToolboxLayout.Inner, _statusLines.Length, _measureText);
+        for (var i = 0; i < _statusLines.Length; i++)
+        {
+            SetActive(_statusLines[i].gameObject, i < warning.Count);
+            if (i >= warning.Count) continue;
+            _statusLines[i].text = warning[i];
+            _statusLines[i].color = WarnColor;
+            _statusLines[i].fontSize = StatusSize;
+            PlaceLine(_statusLines[i], 9f, y, ToolboxLayout.Inner, StatusSize);
+            y += 15f;
+        }
+
+        return LayoutRoster(y) + 2f;
     }
 
-    /// <summary>The PLAYERS roster under the sharing status: the label with the page arrows, then a row per player with Block or Unblock.</summary>
-    private void LayoutRoster(MainPlan plan)
+    private static void PlaceAction(Cell cell, bool show, ref float x, float y)
     {
-        var shown = plan.RosterLabelY >= 0f;
-        SetActive(_rosterLabel.gameObject, shown);
-        if (shown)
-        {
-            _rosterLabel.text = "PLAYERS  " + _roster!.Count;
-            PlaceLine(_rosterLabel, IL, plan.RosterLabelY, InnerWidth, LabelSize);
-        }
+        SetActive(cell.Rect.gameObject, show);
+        if (!show) return;
+        Box(cell.Rect, x, y, 64f, 32f);
+        cell.Show(false, true);
+        x += 68f;
+    }
 
-        _rosterPaged = plan.RosterPage.Length > 0;
+    private float LayoutRoster(float y)
+    {
+        var count = _roster?.Count ?? 0;
+        SetActive(_players.Rect.gameObject, count > 0);
+        if (count == 0) _playersOpen = false;
+        var right = ToolboxLayout.Width - 9f;
+        var pages = PlayerRoster.Pages(count);
+        _rosterPaged = _playersOpen && pages > 1;
+        if (count > 0)
+        {
+            _players.Place(new PixelBox(9f, y, ToolboxLayout.Inner - (_rosterPaged ? 90f : 0f), 26f), "Players " + count, _playersOpen);
+        }
         SetActive(_rosterPageText.gameObject, _rosterPaged);
         SetActive(_rosterPrevious.Rect.gameObject, _rosterPaged);
         SetActive(_rosterNext.Rect.gameObject, _rosterPaged);
         if (_rosterPaged)
         {
-            Box(_rosterPrevious.Rect, IR - 84f, plan.PagerY, 20f, 20f);
-            Box(_rosterNext.Rect, IR - 20f, plan.PagerY, 20f, 20f);
-            _rosterPageText.text = plan.RosterPage;
-            PlaceLine(_rosterPageText, IR - 64f, plan.PagerY + 3f, 44f, LabelSize);
+            Box(_rosterPrevious.Rect, right - 84f, y + 3f, 20f, 20f);
+            Box(_rosterNext.Rect, right - 20f, y + 3f, 20f, 20f);
+            _rosterPageText.text = (_rosterPage + 1) + "/" + pages;
+            PlaceLine(_rosterPageText, right - 64f, y + 6f, 44f, LabelSize);
         }
 
-        ShowLines(_rosterNone, plan.RosterNone, HintColor);
-        var textWidth = InnerWidth - RosterButtonWidth - 6f;
+        if (count > 0) y += 32f;
+        var rows = _playersOpen ? ToolboxLayout.Players(_roster!, _rosterPage, y, _measureText) : null;
+        var textWidth = ToolboxLayout.Inner - RosterButtonWidth - 6f;
         for (var i = 0; i < _rosterButtons.Length; i++)
         {
-            var row = i < plan.Roster.Count;
+            var row = rows != null && i < rows.Count;
             SetActive(_rosterNames[i].gameObject, row);
             SetActive(_rosterDetails[i].gameObject, row);
             SetActive(_rosterButtons[i].Rect.gameObject, row);
@@ -709,7 +739,7 @@ internal sealed class MapToolMenu
                 continue;
             }
 
-            var line = plan.Roster[i];
+            var line = rows![i];
             _rosterNames[i].text = line.Name.Text;
             _rosterNames[i].color = line.Blocked ? Fade(HintColor, 0.45f) : HintColor;
             PlaceLine(_rosterNames[i], line.Name.X, line.Name.Y, textWidth, line.Name.Size);
@@ -721,6 +751,7 @@ internal sealed class MapToolMenu
             Box(_rosterButtons[i].Rect, box.X, box.Y, box.Width, box.Height);
             _rosterButtons[i].Show(false, box.Width, box.Height, line.Blocked ? WarnColor : Green);
         }
+        return y + (rows?.Count ?? 0) * RosterRowHeight;
     }
 
     /// <summary>Shows the planned lines in a pool of texts and hides the pool's rest.</summary>
@@ -741,7 +772,7 @@ internal sealed class MapToolMenu
         }
     }
 
-    /// <summary>The player's own colours fill the second row; the + stays while a slot is free.</summary>
+    /// <summary>The player's own colours fill the second row.</summary>
     private void ShowCustomSwatches(IReadOnlyList<ShapeColor> colors)
     {
         if (ReferenceEquals(colors, _shownCustom))
@@ -750,7 +781,6 @@ internal sealed class MapToolMenu
         }
 
         _shownCustom = colors;
-        SetActive(_plus, colors.Count < _customSwatches.Count);
         for (var i = 0; i < _customSwatches.Count; i++)
         {
             SetActive(_customSwatches[i], i < colors.Count);
@@ -774,7 +804,7 @@ internal sealed class MapToolMenu
         if (index >= 0)
         {
             var presets = ShapeColor.Palette.Count;
-            var cell = index < presets ? SwatchCell(0, index, _toolRows) : SwatchCell(1, index - presets, _toolRows);
+            var cell = index < presets ? ToolboxLayout.Swatch(0, index) : ToolboxLayout.Swatch(1, index - presets);
             var inset = (cell.Width - SwatchRing) * 0.5f;
             DrawBox(_swatchRing, cell.X + inset, cell.Y + inset, SwatchRing, SwatchRing, RingColor);
         }
@@ -786,10 +816,22 @@ internal sealed class MapToolMenu
     /// </summary>
     private void PlaceMenu(DynamicMap map)
     {
+        var width = Screen.width;
+        var height = Screen.height;
+        var menuScale = ClampScale(_settings.MapToolMenuScale.Value);
+        var root = _root!;
+        if (_placedFor is { } last && last.Width == width && last.Height == height && last.Scale == menuScale &&
+            !root.hasChanged && root.rect.size == _mapSize)
+        {
+            return;
+        }
+
+        root.hasChanged = false;
+        _mapSize = root.rect.size;
         var mapRect = (RectTransform)map.transform;
         mapRect.GetWorldCorners(_corners);
-        (Rect Map, int Width, int Height, float Scale) key = (Rect.MinMaxRect(_corners[0].x, _corners[0].y, _corners[2].x, _corners[2].y), Screen.width,
-            Screen.height, MenuPlan.ClampScale(_settings.MapToolMenuScale.Value));
+        (Rect Map, int Width, int Height, float Scale) key = (Rect.MinMaxRect(_corners[0].x, _corners[0].y, _corners[2].x, _corners[2].y),
+            width, height, menuScale);
         if (_placedFor == key)
         {
             return;
@@ -814,12 +856,13 @@ internal sealed class MapToolMenu
         _mapBox = new PixelBox(key.Map.xMin, key.Height - key.Map.yMax, key.Map.width, key.Map.height);
         _pixelsPerDesign = scale;
         _hud = MenuLayout.GameHud(key.Width, key.Height, scale);
-        _place = Place(_mapBox, _pixelsPerDesign, key.Scale);
+        _place = Place(_mapBox, _pixelsPerDesign, key.Scale, ToolboxLayout.Left);
+        _available = (_place.Outside ? (key.Height - _mapBox.Y) : _mapBox.Height) / scale - _place.Y;
         _panel.SetParent(_place.Outside ? outside : _root, false);
         _panel.localScale = new Vector3(key.Scale, key.Scale, 1f);
         _panel.SetAsLastSibling();
         _authorLabel.Rect.SetAsLastSibling();
-        _shownAuthor = null; // the rim is baked at the canvas's scale
+        _shownAuthor = null;
         Box(_panel, _place.X, _place.Y, 0f, 0f);
         ColorPanel!.Place(_place.Outside ? PanelMargin : _place.X, _place.Outside ? PanelMargin : _place.Y, key.Scale);
         _areas.Clear();
@@ -865,7 +908,13 @@ internal sealed class MapToolMenu
         _panelHover = _panel.gameObject.AddComponent<MenuHover>();
         _bodyFill = NewGraphic<Image>("BodyGround", _panel, raycast: true);
         _bodyFill.color = Ground;
-
+        _bodyHover = _bodyFill.gameObject.AddComponent<MenuHover>();
+        _mask = _bodyFill.gameObject.AddComponent<RectMask2D>();
+        _mask.enabled = false;
+        _content = NewRect("Content", _bodyFill.rectTransform);
+        Box(_content, 0f, 0f, 0f, 0f);
+        _thumb = NewGraphic<Image>("Scroll", _bodyFill.rectTransform, raycast: false);
+        _thumb.color = Green;
         var band = NewRect("Band", _panel);
         Box(band, 0f, 0f, 0f, 0f);
         _bandHover = band.gameObject.AddComponent<MenuHover>();
@@ -890,17 +939,17 @@ internal sealed class MapToolMenu
         _band = bandParts.gameObject;
         BuildBand(bandParts);
 
-        var main = NewRect("Main", _panel);
+        var main = NewRect("Main", _content);
         Box(main, 0f, 0f, 0f, 0f);
         _main = main.gameObject;
         BuildMain(main, tools, icons, shown);
 
-        var page = NewRect("Channels", _panel);
-        Box(page, X0, BandHeight, 0f, 0f);
+        var page = NewRect("Channels", _content);
+        Box(page, 0f, 0f, 0f, 0f);
         Channels = new MapChannelsPage(page);
         ColorPanel = new MapColorPanel(_root);
         _root.SetParent(map.transform, false);
-        _authorLabel = new OutlinedText("AuthorLabel", _root, new Vector2(0f, 1f), TextAlignmentOptions.TopLeft);
+        _authorLabel = new MapText("AuthorLabel", _root, new Vector2(0f, 1f), TextAlignmentOptions.TopLeft);
         Box(_authorLabel.Rect, 0f, 0f, 0f, 0f);
         _authorAt = Vector2.zero;
         _authorLabel.Visible = false;
@@ -909,10 +958,9 @@ internal sealed class MapToolMenu
 
     private void BuildBand(RectTransform band)
     {
-        _bandTool = NewGraphic<Image>("Tool", band, raycast: false);
-        _bandTool.color = Fade(HudGreen, 0.9f);
-        Box(_bandTool.rectTransform, IL, 8f, 32f, 32f);
-        _bandIcon = NewGraphic<StrokeGraphic>("Icon", _bandTool.rectTransform, raycast: false);
+        var tool = NewRect("Tool", band);
+        Box(tool, ToolboxLayout.Left + 5f, 8f, 32f, 32f);
+        _bandIcon = NewGraphic<StrokeGraphic>("Icon", tool, raycast: false);
         _warnIcon = NewGraphic<StrokeGraphic>("WarnIcon", band, raycast: false);
         _drawToLabel = NewText(band, "DRAW TO", LabelSize, FontStyles.Normal, TextAlignmentOptions.Left);
         _drawToLabel.color = Dim;
@@ -932,37 +980,28 @@ internal sealed class MapToolMenu
 
     private void BuildMain(RectTransform main, IReadOnlyList<MapTool> tools, IReadOnlyList<RailIcon> icons, IReadOnlyList<int> shown)
     {
-        _toolRows = ToolRows(shown.Count);
-        for (var slot = 0; slot < _toolRows * 3; slot++)
+        _rules = NewGraphic<StrokeGraphic>("Rules", main, raycast: false);
+        foreach (var index in shown)
         {
-            var box = ToolCell(slot);
-            if (slot < shown.Count)
-            {
-                var index = shown[slot];
-                _toolCells.Add(NewCell(main, tools[index].Name, icons[index], box, box.Height * 0.5f, 24f, 3f, 2f, hasKey: true,
-                    () => Record(MenuCommand.Tool, index)));
-            }
-            else
-            {
-                var empty = NewText(main, "...", NameSize, FontStyles.Normal, TextAlignmentOptions.Center);
-                empty.color = Fade(Green, DisabledOpacity);
-                PlaceLine(empty, box.X, box.Y + (box.Height - NameSize - 4f) * 0.5f, box.Width, NameSize);
-            }
+            var cell = NewCell(main, tools[index].Name, icons[index], new PixelBox(0f, 0f, 120f, 31f), 15.5f, 19f, 0f, 0f, true,
+                () => Record(MenuCommand.Tool, index));
+            cell.Name = NewText(cell.Rect, ShortName(tools[index].Name), NameSize, FontStyles.Normal, TextAlignmentOptions.Left);
+            _toolCells.Add(cell);
         }
 
-        _undo = NewAction(main, "Undo", RailIcon.Undo, 0, hasKey: true, MenuCommand.Undo);
-        _redo = NewAction(main, "Redo", RailIcon.Redo, 1, hasKey: true, MenuCommand.Redo);
-        _clear = NewAction(main, "Clear", RailIcon.Clear, 2, hasKey: false, MenuCommand.Clear);
+        _palette = NewRect("Palette", main);
+        _undo = NewAction(main, "Undo", RailIcon.Undo, hasKey: true, MenuCommand.Undo);
+        _redo = NewAction(main, "Redo", RailIcon.Redo, hasKey: true, MenuCommand.Redo);
+        _clear = NewAction(main, "Clear", RailIcon.Clear, hasKey: false, MenuCommand.Clear);
 
         for (var i = 0; i < ShapeColor.Palette.Count; i++)
         {
             var index = i;
-            NewSwatch(main, "Swatch", SwatchCell(0, i, _toolRows), () => Record(MenuCommand.Swatch, index)).color = ShapeColor.Palette[i].ToColor32();
+            NewSwatch(_palette, "Swatch" + index, ToolboxLayout.Swatch(0, i), () => Record(MenuCommand.Swatch, index)).color = ShapeColor.Palette[i].ToColor32();
         }
 
-        // The + stands after the built-in colours and opens the picker for the first free slot.
-        var plusCell = SwatchCell(0, ShapeColor.Palette.Count, _toolRows);
-        var plus = NewGraphic<PolygonGraphic>("Add", main, raycast: true);
+        var plusCell = ToolboxLayout.Swatch(0, ShapeColor.Palette.Count);
+        var plus = NewGraphic<PolygonGraphic>("Add", _palette, raycast: true);
         Box(plus.rectTransform, plusCell.X, plusCell.Y, plusCell.Width, plusCell.Height);
         var plusButton = plus.gameObject.AddComponent<Button>();
         plusButton.transition = Selectable.Transition.None;
@@ -977,40 +1016,37 @@ internal sealed class MapToolMenu
         cross.AddPoint(P(middle, middle + 5f));
         cross.EndStroke(false, 0.75f, Green, 0f, Green, Feather);
         cross.Apply();
-        _plus = plus.gameObject;
 
         for (var i = 0; i < CustomColors.Max; i++)
         {
             var index = i;
-            var chip = NewSwatch(main, "CustomSwatch", SwatchCell(1, i, _toolRows), () => Record(MenuCommand.CustomSwatch, index));
+            var chip = NewSwatch(_palette, "CustomSwatch" + index, ToolboxLayout.Swatch(1, i), () => Record(MenuCommand.CustomSwatch, index));
             var cell = chip.transform.parent.gameObject;
             cell.AddComponent<MenuRightClick>().Clicked = () => Record(MenuCommand.RemoveCustomSwatch, index);
             _customSwatches.Add(cell);
             _customChips.Add(chip);
         }
 
-        _swatchRing = NewGraphic<StrokeGraphic>("SwatchRing", main, raycast: false);
-
-        _toolName = NewText(main, string.Empty, NameSize, FontStyles.UpperCase, TextAlignmentOptions.Left);
-        PlaceLine(_toolName, IL, ToolNameY(_toolRows), InnerWidth, NameSize);
+        _swatchRing = NewGraphic<StrokeGraphic>("SwatchRing", _palette, raycast: false);
         _counter = NewText(main, string.Empty, NameSize, FontStyles.Normal, TextAlignmentOptions.Right);
         _counter.color = Dim;
-        PlaceLine(_counter, IL, ToolNameY(_toolRows), InnerWidth, NameSize);
-        _hintLines = NewLines(main, 5);
+        _hintLines = NewLines(main, ToolboxLayout.MaxHintLines);
         for (var i = 0; i < MaxOptions; i++)
         {
             var index = i;
-            _options.Add(NewButton(main, "Option", string.Empty, () => Record(MenuCommand.Option, index)));
+            _options.Add(NewButton(main, "Option" + index, string.Empty, () => Record(MenuCommand.Option, index)));
         }
 
         _sharingLabel = NewText(main, "SHARING", LabelSize, FontStyles.Normal, TextAlignmentOptions.Left);
         _sharingLabel.color = Dim;
         _sharingSwitch = NewButton(main, "Sharing", "Off", () => Record(MenuCommand.ToggleSharing, 0));
         _channelsButton = NewButton(main, "EditChannels", "Channels", () => Record(MenuCommand.EditChannels, 0));
-        _statusLines = NewLines(main, MaxStatusLines);
-        _rosterLabel = NewText(main, string.Empty, LabelSize, FontStyles.Normal, TextAlignmentOptions.Left);
-        _rosterLabel.color = Dim;
-        _rosterNone = NewLines(main, 1);
+        _statusLines = NewLines(main, 8);
+        _players = NewButton(main, "Players", string.Empty, () =>
+        {
+            _playersOpen = !_playersOpen;
+            _dirty = true;
+        });
         _rosterPageText = NewText(main, string.Empty, LabelSize, FontStyles.Normal, TextAlignmentOptions.Center);
         _rosterPageText.color = Green;
         _rosterPrevious = NewStep(main, "PlayersPrevious", MenuCommand.StepPlayers, -1);
@@ -1033,20 +1069,24 @@ internal sealed class MapToolMenu
             _rosterButtons[i].Label.fontSize = LabelSize;
         }
 
-        _broadcastLabel = NewText(main, string.Empty, LabelSize, FontStyles.Normal, TextAlignmentOptions.Left);
-        _broadcastLabel.color = Dim;
-        _broadcastLines = NewLines(main, MaxChannelLines);
-        _receiveLabel = NewText(main, string.Empty, LabelSize, FontStyles.Normal, TextAlignmentOptions.Left);
-        _receiveLabel.color = Dim;
-        _receiveLines = NewLines(main, MaxChannelLines);
         _atcLabel = NewText(main, "ATC MODE", LabelSize, FontStyles.Normal, TextAlignmentOptions.Left);
         _atcLabel.color = Dim;
         _atcSwitch = NewButton(main, "AtcMode", "Off", () => Record(MenuCommand.ToggleAtc, 0));
     }
 
-    private Cell NewAction(Transform parent, string name, RailIcon icon, int index, bool hasKey, MenuCommand command)
+    private static string ShortName(string name) => name == "Bearing/range" ? "BRG/RNG" : name;
+
+    internal static PolygonGraphic NewArrow(RectTransform parent, Color color)
     {
-        var box = ActionCell(index, _toolRows);
+        var arrow = NewGraphic<PolygonGraphic>("Arrow", parent, raycast: false);
+        arrow.color = color;
+        arrow.SetPoints(P(0f, 0f), P(9f, 0f), P(4.5f, 6f));
+        return arrow;
+    }
+
+    private Cell NewAction(Transform parent, string name, RailIcon icon, bool hasKey, MenuCommand command)
+    {
+        var box = new PixelBox(0f, 0f, 64f, 32f);
         return NewCell(parent, name, icon, box, box.Height * 0.5f, 22f, 3f, 2f, hasKey, () => Record(command, 0));
     }
 
@@ -1299,31 +1339,40 @@ internal sealed class MapToolMenu
         public RectTransform Rect { get; }
 
         public MenuHover Hover { get; }
+        public TextMeshProUGUI? Name { get; set; }
+
+        public void Place(PixelBox box)
+        {
+            Box(Rect, box.X, box.Y, box.Width, box.Height);
+            Stretch(_button.targetGraphic.rectTransform);
+            PlaceLine(Name!, 33f, 7f, box.Width - 46f, NameSize);
+            _key!.alignment = TextAlignmentOptions.Right;
+            PlaceLine(_key, box.Width - 19f, 8.5f, 14f, LabelSize);
+        }
 
         /// <summary>Shows the key bound to the cell now, which the player can change while the game runs.</summary>
         public void SetKey(string key) => _key!.text = key;
 
         /// <summary>Draws the cell picked (ink on a solid fill), ready, or switched off and faint. Redraws only on a change.</summary>
-        public bool Show(bool picked, bool interactable)
+        public void Show(bool picked, bool interactable)
         {
             var look = picked ? 0 : interactable ? 1 : 2;
             if (look == _look)
             {
-                return false;
+                return;
             }
 
             _look = look;
             _button.interactable = interactable;
             _button.colors = picked ? PickedLook : CellLook;
             var opacity = interactable ? 1f : DisabledOpacity;
-            RailIcons.Draw(_icon, _kind, _iconCenter, _iconScale, Feather, picked ? Ink : Fade(Green, opacity));
+            var center = Name != null ? P(16f, 15.5f) : _iconCenter;
+            RailIcons.Draw(_icon, _kind, center, _iconScale, Feather, picked ? Ink : Fade(Green, opacity));
+            if (Name != null) MapTextStyle.Button(Name, picked, Green);
             if (_key != null)
             {
-                _key.color = picked ? Ink : Fade(Green, DimOpacity * opacity);
-                return true;
+                MapTextStyle.Button(_key, picked, Fade(Green, DimOpacity * opacity));
             }
-
-            return false;
         }
     }
 
@@ -1345,13 +1394,18 @@ internal sealed class MapToolMenu
 
         public TextMeshProUGUI Label { get; }
 
-        public void Show(bool picked, float width, float height) => Show(picked, width, height, Green);
+        public void Place(PixelBox box, string text, bool picked)
+        {
+            Box(Rect, box.X, box.Y, box.Width, box.Height);
+            Label.text = text;
+            Show(picked, box.Width, box.Height, Green);
+        }
 
         /// <summary>Like <see cref="Show(bool, float, float)"/>, with the label and border in <paramref name="accent"/> while not picked.</summary>
         public void Show(bool picked, float width, float height, Color accent)
         {
             _button.colors = picked ? PickedLook : CellLook;
-            Label.color = picked ? Ink : accent;
+            MapTextStyle.Button(Label, picked, accent);
             DrawBox(_border, 0f, 0f, width, height, Fade(picked ? Green : accent, picked ? 0.9f : 0.45f));
         }
     }

@@ -107,10 +107,12 @@ internal sealed class MapToolInput
     public void HoldMap(DynamicMap map, bool menuHovered)
     {
         _holdingMap = Input.GetMouseButton(0) && (_holdingMap || _dragging || (menuHovered && Input.GetMouseButtonDown(0)));
-        if (_holdingMap && MapPressed != null)
-        {
-            MapPressed(map) = false;
-        }
+        if (_holdingMap) CancelPan(map);
+    }
+
+    public static void CancelPan(DynamicMap map)
+    {
+        if (MapPressed != null) MapPressed(map) = false;
     }
 
     /// <summary>

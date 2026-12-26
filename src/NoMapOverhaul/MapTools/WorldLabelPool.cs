@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using NoMapOverhaul.Diagnostics;
 using NoMapOverhaul.Drawing;
+using NoMapOverhaul.Tracking;
 using NuclearOption.UIStyleSystem;
 using TMPro;
 using UnityEngine;
@@ -98,10 +99,13 @@ internal sealed class WorldLabelPool : IWorldLabels
 
     public void Add(NumericsVector3 position, string text, ShapeColor color) => Place(position, text, color, accent: null, below: false);
 
+    public void AddStaleTime(NumericsVector3 position, string text, ShapeColor color) =>
+        Place(position, text, color, new LineAccent(0, TargetTracks.StaleYellow), below: false, timeOnly: true);
+
     public void AddBelow(NumericsVector3 position, string text, ShapeColor color, LineAccent? accent = null) =>
         Place(position, text, color, accent, below: true);
 
-    private void Place(NumericsVector3 position, string text, ShapeColor color, LineAccent? accent, bool below)
+    private void Place(NumericsVector3 position, string text, ShapeColor color, LineAccent? accent, bool below, bool timeOnly = false)
     {
         if (_camera == null || _used >= MaxLabels)
         {
@@ -123,6 +127,7 @@ internal sealed class WorldLabelPool : IWorldLabels
         var shown = _shown[slot];
         var fresh = shown.Source is null;
         var regenerated = false;
+        shown.TimeOnly = timeOnly;
         if (fresh || shown.Source != text || !ReferenceEquals(shown.Font, label.font))
         {
             shown.Source = text;
@@ -222,7 +227,10 @@ internal sealed class WorldLabelPool : IWorldLabels
 
         var accentColor = shown.AccentColor.ToColor32();
         accentColor.a = ((Color32)label.color).a;
-        for (var i = 0; i < info.characterCount; i++)
+        var colon = shown.TimeOnly ? shown.Source.IndexOf(':') : -1;
+        var first = colon < 0 ? 0 : shown.Source.LastIndexOf(' ', colon) + 1;
+        var last = colon < 0 ? info.characterCount : colon + 3;
+        for (var i = first; i < last && i < info.characterCount; i++)
         {
             var character = info.characterInfo[i];
             if (!character.isVisible || character.lineNumber != shown.AccentLine)
@@ -346,5 +354,6 @@ internal sealed class WorldLabelPool : IWorldLabels
         public int AccentLine;
 
         public ShapeColor AccentColor;
+        public bool TimeOnly;
     }
 }

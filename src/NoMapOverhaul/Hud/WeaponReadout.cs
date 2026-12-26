@@ -43,21 +43,14 @@ internal static class WeaponReadout
     public static bool InLaunchRange(float range, float minRange, float maxRange) => range >= minRange && range <= maxRange;
 
     /// <summary>
-    /// Whether the line needs the target tracked live. A bomb's fall time and a fired missile's time count down to where
-    /// the target is now, so they blank once the track goes stale. The estimate for a missile not yet fired times a shot at
-    /// the target's last known position, live or not, taking it as stationary: a ship or a building is still about there.
-    /// </summary>
-    public static bool NeedsLiveTrack(WeaponTimer timer, bool missileInFlight) => timer == WeaponTimer.Bomb || missileInFlight;
-
-    /// <summary>
     /// A fired missile's time to its target: the estimate it was fired on, counted down by the time it has flown, so the
-    /// label starts at the TOF the shot was taken on and runs down a second a second. The map's time, the distance over the
-    /// speed toward the target, reads about twice the real time while a lofting missile climbs and is still accelerating,
+    /// label starts at the TOF the shot was taken on and runs down a second a second. Range divided by closure
+    /// reads about twice the real time while a lofting missile climbs and is still accelerating,
     /// so it stands in only for a launch the estimate left blank, or once the estimate has run out with the missile still
     /// flying (a target that turned away).
     /// </summary>
-    public static float InFlightSeconds(float? predictedAtLaunch, float flown, float mapSeconds) =>
-        predictedAtLaunch is { } predicted && predicted - flown > 0f ? predicted - flown : mapSeconds;
+    public static float InFlightSeconds(float? predictedAtLaunch, float flown, float fallbackSeconds) =>
+        predictedAtLaunch is { } predicted && predicted - flown > 0f ? predicted - flown : fallbackSeconds;
 
     /// <summary>
     /// Which of the player's missiles in flight get a TTI label, given each one's type, target and time to impact, newest

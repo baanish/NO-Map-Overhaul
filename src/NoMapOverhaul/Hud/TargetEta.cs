@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using NoMapOverhaul.Diagnostics;
+using NoMapOverhaul.Tracking;
 using System.Reflection;
 using HarmonyLib;
 using NuclearOption.PhysicalHUD;
@@ -12,13 +13,10 @@ namespace NoMapOverhaul.Hud;
 /// Shows a rough time to reach the target beside the game's own target readout
 /// (<c>CombatHUD.targetInfo</c>: the type above the marker and the range below it). Like that readout it sits on the first
 /// target in the target list. It shows only while the game's readout does and only for a target not on the player's
-/// side. The ETA follows formation info's rule (<see cref="FormationReadout.EtaSeconds"/>) and uses only what the game
-/// already shows about the target: the cockpit target screen gives its closure (REL) for a single aircraft or missile
-/// target whose tracked position is within 20 m (<c>TargetScreenUI</c>, <c>FactionHQ.IsTargetPositionAccurate</c>), and
-/// the ETA asks that and that the side is spotting it now (<c>FactionHQ.IsTargetBeingTracked</c>). Otherwise, a ground
-/// target, a stale or lost track, or several targets, it reads a dash. The text is a child of the game's readout, so it
+/// side. The ETA follows formation info's rule (<see cref="FormationReadout.EtaSeconds"/>).
+/// The text is a child of the game's readout, so it
 /// moves with it, in its font, size and colour. A single target also gets the selected bomb's fall time
-/// (<c>HUDBombingState</c>) while tracked live, or the selected missile's estimate (<see cref="MissileEta"/>), which stays
+/// (<c>HUDBombingState</c>), or the selected missile's estimate (<see cref="MissileEta"/>), which stays
 /// after a shot; each missile in flight shows its own time by its icon (<see cref="InFlightLabels"/>). On the canvas HUD the
 /// ETA sits right of the marker and the weapon time left of it. On the game's 3D HUD the readout is
 /// <c>PhysicalHMDCenter.targetInfo</c> and the texts are 3D ones (<see cref="PhysicalHud"/>), centred above and below the
@@ -33,9 +31,6 @@ internal sealed class TargetEta
 
     /// <summary>On the 3D HUD, the gap between the readout and the texts above and below it, as a share of its font size.</summary>
     private const float ReadoutGapLines = 0.25f;
-
-    /// <summary>The accuracy the target screen asks of a tracked position before it shows the target's closure.</summary>
-    private const float AccurateWithinMeters = 20f;
 
     private static readonly FieldInfo? LabelField = AccessTools.DeclaredField(typeof(CombatHUD), "targetInfo");
     private static readonly FieldInfo? PhysicalLabelField = AccessTools.DeclaredField(typeof(PhysicalHMDCenter), "targetInfo");
@@ -94,7 +89,7 @@ internal sealed class TargetEta
     private void UpdateTarget(Aircraft? own, List<Unit> targets, WeaponStation? station)
     {
         var target = _label!.enabled && own != null && targets.Count > 0 ? targets[0] : null;
-        if (target == null || target.NetworkHQ == own!.NetworkHQ)
+        if (target is null || own == null || own.NetworkHQ == null)
         {
             if (_shownTarget is not null)
             {
@@ -106,7 +101,7 @@ internal sealed class TargetEta
             return;
         }
 
-        if (target == _shownTarget && station == _shownStation && targets.Count == _targetCount && Time.unscaledTime < _nextRefreshTime)
+        if (ReferenceEquals(target, _shownTarget) && station == _shownStation && targets.Count == _targetCount && Time.unscaledTime < _nextRefreshTime)
         {
             return;
         }
@@ -115,11 +110,14 @@ internal sealed class TargetEta
         _shownTarget = target;
         _shownStation = station;
         _targetCount = targets.Count;
-        var line = _settings.TargetEta.Value && targets.Count == 1 && target is Aircraft or Missile && own.NetworkHQ != null && LiveTrack(own.NetworkHQ, target)
-            ? EtaLine(own, target)
-            : "ETA " + FormationReadout.NoEta;
-        SetLine(_eta!, _settings.TargetEta.Value ? line : "");
-        SetLine(_weaponEta!, WeaponLine(own, target, station, targets.Count));
+        var track = own.NetworkHQ.GetTrackingData(target.persistentID);
+        var estimate = targets.Count == 1 ? TargetTracks.Read(track) : null;
+        var seconds = estimate is { } fix && _settings.TargetEta.Value
+            ? EtaSeconds(own, fix)
+            : null;
+        SetLine(_eta!, _settings.TargetEta.Value && track != null ? "ETA " + FormationReadout.Eta(seconds) : "",
+            seconds.HasValue && estimate is { Stale: true });
+        SetLine(_weaponEta!, estimate is { } known ? WeaponLine(own, known, station, targets.Count) : "", estimate is { Stale: true });
         if (_label is TextMeshPro)
         {
             var gap = ReadoutGapLines * _label.fontSize * PhysicalHud.UnitsPerPoint;
@@ -130,7 +128,7 @@ internal sealed class TargetEta
     }
 
     /// <summary>The selected bomb's fall time, or the estimate for the selected missile, before and after a shot (Show weapon ETA).</summary>
-    private string WeaponLine(Aircraft own, Unit target, WeaponStation? station, int targets)
+    private string WeaponLine(Aircraft own, TrackEstimate estimate, WeaponStation? station, int targets)
     {
         if (station == null || station.WeaponInfo == null || !_settings.WeaponEta.Value)
         {
@@ -139,27 +137,21 @@ internal sealed class TargetEta
 
         var info = station.WeaponInfo;
         var timer = WeaponReadout.Select(targets, info.bomb, info.missile, station.Ammo);
-        var hq = own.NetworkHQ;
-        if (timer == WeaponTimer.None || target.disabled || hq == null || !hq.TryGetKnownPosition(target, out var known))
-        {
-            return "";
-        }
-
-        if (WeaponReadout.NeedsLiveTrack(timer, missileInFlight: false) && !hq.IsTargetBeingTracked(target))
+        if (timer == WeaponTimer.None)
         {
             return "";
         }
 
         if (timer == WeaponTimer.Bomb)
         {
-            var height = own.GlobalPosition().y - (known.y + info.airburstHeight);
+            var height = own.GlobalPosition().y - (estimate.Position.Y + info.airburstHeight);
             return height > 0f ? WeaponReadout.FallTime(Kinematics.FallTime(height, own.rb.linearVelocity.y)) : "";
         }
 
         return _missileEta.Seconds is { } seconds ? WeaponReadout.Estimate(seconds) : "";
     }
 
-    private void SetLine(TMP_Text text, string line)
+    private void SetLine(TMP_Text text, string line, bool stale)
     {
         text.enabled = line.Length != 0;
         if (text.enabled)
@@ -170,15 +162,16 @@ internal sealed class TargetEta
             }
 
             text.fontSize = _label!.fontSize;
-            text.color = _label.color;
+            StaleTimer.Paint(text, _label, stale);
         }
     }
 
-    /// <summary>The side spotted the unit in the last 4 s and tracks it within 20 m: when the target screen shows its closure.</summary>
-    private static bool LiveTrack(FactionHQ hq, Unit unit) => hq.IsTargetBeingTracked(unit) && hq.IsTargetPositionAccurate(unit, AccurateWithinMeters);
-
-    private static string EtaLine(Aircraft own, Unit unit) =>
-        FormationReadout.EtaLine(FormationReadout.Measure(Numerics(unit.GlobalPosition() - own.GlobalPosition()), Numerics(own.rb.linearVelocity), Numerics(unit.rb.linearVelocity)));
+    private static int? EtaSeconds(Aircraft own, TrackEstimate estimate)
+    {
+        var p = own.GlobalPosition();
+        var state = estimate.RelativeTo(new System.Numerics.Vector3(p.x, p.y, p.z), Numerics(own.rb.linearVelocity));
+        return FormationReadout.EtaSeconds(state.RangeMeters, state.ClosureMetersPerSecond);
+    }
 
     /// <summary>Takes the texts down; the next update builds new ones.</summary>
     public void Reset()

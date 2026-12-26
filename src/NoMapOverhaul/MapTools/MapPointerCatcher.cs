@@ -35,6 +35,7 @@ internal sealed class MapPointerCatcher : MonoBehaviour, IPointerDownHandler, IP
 
     void IPointerDownHandler.OnPointerDown(PointerEventData eventData)
     {
+        if (Wind.LightDial.Press(eventData)) return;
         _pressed |= eventData.button == PointerEventData.InputButton.Left;
         _rightPressed |= eventData.button == PointerEventData.InputButton.Right;
     }

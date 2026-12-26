@@ -1,5 +1,6 @@
 using System.Numerics;
 using NoMapOverhaul.Hud;
+using NoMapOverhaul.Tracking;
 using static NoMapOverhaul.Tests.Program;
 
 namespace NoMapOverhaul.Tests;
@@ -11,9 +12,30 @@ internal static class MissileFlightTests
         ("missile flight matches the rocket equation on a straight shot with no air or gravity", MatchesRocketEquation),
         ("missile flight reads blank for a missile that slows below its self-destruct speed short of the target", BlankWhenTooFar),
         ("missile flight takes longer off the nose, less against a closing target, and reads blank against one it can't catch", FollowsGeometry),
+        ("a turn after the last fix cannot change the missile flight time", StaleTurn),
     };
 
     private const float Step = 0.02f;
+
+    private static void StaleTurn()
+    {
+        var missile = AirToAir();
+        var track = new TrackMotion();
+        var position = Vector3.UnitZ * 8000f;
+        var inbound = -Vector3.UnitZ * 100f;
+        var turned = Vector3.UnitX * 150f;
+        track.Read(position, 0f, 3f, inbound);
+        float? Time(float spotted, Vector3 velocity)
+        {
+            var fix = track.Read(position, spotted, 6f, velocity);
+            return MissileFlight.TimeOfFlight(missile, Shot(fix.Position, fix.Velocity));
+        }
+
+        var straight = Time(0f, inbound);
+        Expect(straight.HasValue && Time(0f, turned) == straight, "hidden turn does not affect TOF");
+        Expect(straight == MissileFlight.TimeOfFlight(missile, Shot(Vector3.UnitZ * 7800f, inbound)), "two seconds of drift");
+        Expect(Time(6f, turned) > straight, "the turn affects TOF once seen");
+    }
 
     /// <summary>A missile in still air with no lift, drag or gravity, so only the motor moves it.</summary>
     private static MissileProfile Vacuum() => new()

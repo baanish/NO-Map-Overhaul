@@ -67,18 +67,52 @@ public sealed class RunwayTool : MapTool
     private static readonly string[][] TargetedOptions = EachSlot(slot => new[] { "Flip", slot, "Clear" });
     private static readonly string[][] DeckOptions = EachSlot(slot => new[] { "Flip", "Orbit", slot, "Clear" });
     private static readonly string[] DeckOrbitOptions = { "Flip", "Circuit", "Clear" };
+    private static readonly string[] PlacementOptions = { "Place", "Move" };
+    private static readonly string[][] LandPlacement = EachSlot(slot => new[] { "Flip", slot, "Clear", "Place", "Move" });
+    private static readonly string[][] DeckPlacement = EachSlot(slot => new[] { "Flip", "Orbit", slot, "Clear", "Place", "Move" });
+    private static readonly string[] OrbitPlacement = { "Flip", "Circuit", "Clear", "Place", "Move" };
+    private static readonly string[] SnapOn = { "Snap on", "Cancel" };
+    private static readonly string[] SnapOff = { "Snap off", "Cancel" };
+    private static readonly string[] Moving = { "Cancel" };
 
     private readonly IRunwayTarget _target;
     private Vector2? _cursor;
     private ApproachChoice? _hovered;
+    private bool _enabled;
+    private readonly Action<RunwayPlacement>? _roads;
+    private bool _place, _move, _snap = true;
+    private ForwardRunway? _moving;
+    private RunwayPlacement? _placement;
+    private Vector2 _down;
+    private RunwayLine _preview;
+    private float _startHeight;
+    private string? _readout;
 
     public RunwayTool(IMapToolContext context, IRunwayTarget target)
         : base(context) =>
         _target = target;
 
+    internal RunwayTool(IMapToolContext context, IRunwayTarget target, bool enabled, Action<RunwayPlacement> roads)
+        : this(context, target)
+    {
+        _enabled = enabled;
+        _roads = roads;
+    }
+
+    internal void AllowPlacement(bool enabled)
+    {
+        _enabled = enabled;
+        if (!enabled && CapturesDrag) OnDeactivate();
+    }
+
     public override string Name => "Runway";
+    public override bool CapturesDrag => _place || _move;
+    public override bool InProgress => CapturesDrag;
+    public override MapShape? RedrawnShape => _moving;
 
     public override string Status =>
+        _place ? "Drag from one threshold to the other. Grade is in the direction of the arrow." :
+        _move ? "Drag one of your marked runways to move it." :
         _target.Atc ? AtcStatus : _target.Targeted is null ? IdleStatus : !_target.TargetedOnShip ? TargetedStatus : _target.Orbit ? DeckOrbitStatus : DeckStatus;
 
     /// <summary>
@@ -86,11 +120,18 @@ public sealed class RunwayTool : MapTool
     /// and steps to the next, so neither needs a picked state. Each combination is built once, since the strip compares
     /// its labels by reference every frame.
     /// </summary>
-    public override IReadOnlyList<string> Options =>
-        _target.Atc || _target.Targeted is null ? Array.Empty<string>()
-        : !_target.TargetedOnShip ? TargetedOptions[_target.Slot - 1]
-        : _target.Orbit ? DeckOrbitOptions
-        : DeckOptions[_target.Slot - 1];
+    public override IReadOnlyList<string> Options
+    {
+        get
+        {
+            if (_place) return _snap ? SnapOn : SnapOff;
+            if (_move) return Moving;
+            if (_target.Atc || _target.Targeted is null) return _enabled ? PlacementOptions : Array.Empty<string>();
+            if (!_target.TargetedOnShip) return (_enabled ? LandPlacement : TargetedOptions)[_target.Slot - 1];
+            if (_target.Orbit) return _enabled ? OrbitPlacement : DeckOrbitOptions;
+            return (_enabled ? DeckPlacement : DeckOptions)[_target.Slot - 1];
+        }
+    }
 
     private static string[][] EachSlot(Func<string, string[]> options)
     {
@@ -107,6 +148,21 @@ public sealed class RunwayTool : MapTool
     {
         switch (Options[index])
         {
+            case "Place":
+                _place = true;
+                _cursor = null;
+                break;
+            case "Move":
+                _move = true;
+                _cursor = null;
+                break;
+            case "Snap on":
+            case "Snap off":
+                _snap = !_snap;
+                break;
+            case "Cancel":
+                OnDeactivate();
+                break;
             case "Clear":
                 _target.Target(null);
                 break;
@@ -155,11 +211,85 @@ public sealed class RunwayTool : MapTool
         }
     }
 
-    public override void OnPointerMove(MapPointer pointer) => _cursor = pointer.Position;
+    public override void OnPointerDown(MapPointer pointer)
+    {
+        _down = pointer.Position;
+        if (_place)
+        {
+            _placement = new RunwayPlacement(_down, Context.MetersPerIconUnit);
+            if (_snap) _roads?.Invoke(_placement);
+        }
+        else if (_move)
+        {
+            var best = Reach * Context.MetersPerIconUnit;
+            foreach (var shape in Context.Shapes.Shapes)
+            {
+                if (shape is not ForwardRunway strip) continue;
+                var distance = new RunwayLine(strip.Points[0], strip.Points[1]).DistanceTo(_down);
+                if (distance <= best)
+                {
+                    best = distance;
+                    _moving = strip;
+                }
+            }
+        }
+    }
+
+    public override void OnPointerDrag(MapPointer pointer)
+    {
+        if (_placement == null && _moving == null) return;
+        InvalidateOverlay();
+        var delta = pointer.Position - _down;
+        if (delta.LengthSquared() < 1f)
+        {
+            _readout = null;
+            return;
+        }
+        var oldStart = _preview.Start;
+        var snapped = false;
+        if (_moving != null)
+            _preview = new RunwayLine(_moving.Points[0] + delta, _moving.Points[1] + delta);
+        else
+            snapped = _placement!.Snap(pointer.Position, out _preview);
+        if (_readout == null || oldStart != _preview.Start) _startHeight = Context.GroundElevation(_preview.Start);
+        _readout = RunwayPlacement.Readout(_preview, Context.GroundElevation(_preview.End) - _startHeight, Context.Units, snapped);
+    }
+
+    public override void OnPointerUp(MapPointer pointer)
+    {
+        OnPointerDrag(pointer);
+        if (_readout != null)
+        {
+            var strip = new ForwardRunway(_preview.Start, _preview.End, _moving?.Color ?? Context.Color,
+                _moving?.Id ?? ForwardRunway.NewId(Context.Shapes));
+            if (_moving == null) Context.Shapes.Add(strip);
+            else Context.Shapes.Replace(_moving, strip);
+        }
+        OnDeactivate();
+    }
+
+    public override void DrawOverlay(IMapCanvas canvas)
+    {
+        if (_readout == null) return;
+        var color = _moving?.Color ?? Context.Color;
+        canvas.Arrow(_preview.Start, _preview.End, color);
+        canvas.Label(LabelAnchor.RunwayPreview(_preview.Start, _preview.End), _readout,
+            new ShapeColor(0xC8, 0xF5, 0xCD), textScale: 1.3f);
+    }
+
+    public override void OnPointerMove(MapPointer pointer) => _cursor = CapturesDrag ? null : pointer.Position;
 
     public override void OnPointerLeave() => _cursor = null;
 
-    public override void OnDeactivate() => _cursor = null;
+    public override void OnDeactivate()
+    {
+        _cursor = null;
+        _moving = null;
+        _placement = null;
+        _readout = null;
+        _move = _place = false;
+        InvalidateOverlay();
+    }
 
     public override void OnMissionStart() => _target.Target(null);
 

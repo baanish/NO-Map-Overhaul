@@ -5,17 +5,6 @@ using UnityEngine;
 
 namespace NoMapOverhaul.MapTools;
 
-/// <summary>
-/// Every map note, fixed or on a unit, with its dark rim, drawn from a few shared meshes rather than a TextMeshPro and
-/// a <see cref="TextRim"/> each: Unity culls every graphic under the map's mask on every frame, and sorts and batches
-/// each. Notes are typeset by <see cref="PlateText"/>, and each is drawn as its own text would be: the rim, the HUD
-/// font's glyphs copied around the face one unit each way, then the face, then the glyphs of each fallback font, last
-/// used first, as TextMeshPro orders its sub-meshes. <see cref="NoteRuns"/> sorts those pieces into one
-/// <see cref="GlyphBatch"/> per material wherever no overlap tells, so notes still cover each other as they were
-/// made. It sits after the plated text, so notes draw over every plate. The meshes are built again only when a note,
-/// the set of notes, the zoom, or the minimap's upright step changed, and each note keeps its pieces as last built,
-/// so a note moving with its unit doesn't build every other note again.
-/// </summary>
 internal sealed class NoteText
 {
     /// <summary><see cref="GlyphBatch"/>'s cap, past which a run's quads would be dropped.</summary>
@@ -44,9 +33,9 @@ internal sealed class NoteText
     public void Clear() => _notes.Clear();
 
     /// <summary>A note to draw, its glyphs' middle at <paramref name="center"/> in the upright frame's icon units.</summary>
-    public void Add(Note note, PlateText.Glyphs glyphs, Color32 face, Color32 rim, Vector2 center)
+    public void Add(Note note, PlateText.Glyphs glyphs, Color32 face, Vector2 center)
     {
-        note.Wanted = new NoteLook(glyphs, glyphs.Version, face, rim, center);
+        note.Wanted = new NoteLook(glyphs, glyphs.Version, face, center);
         _notes.Add(note);
     }
 
@@ -119,7 +108,7 @@ internal sealed class NoteText
         return true;
     }
 
-    /// <summary>The note's pieces in the map's frame, in draw order: the HUD font's glyphs rim first, then each fallback font's.</summary>
+    /// <summary>The note's pieces in the map's frame, in draw order: the HUD font's glyphs first, then each fallback font's.</summary>
     private static void Build(Note note, Quaternion toMap, float inverseScale)
     {
         var look = note.Wanted;
@@ -134,11 +123,6 @@ internal sealed class NoteText
         }
 
         var piece = new PieceBuilder(note);
-        foreach (var offset in TextRim.Offsets)
-        {
-            piece.AddQuads(glyphs, 0, at + (Vector3)offset, look.Rim, toMap, inverseScale, rim: true);
-        }
-
         piece.AddQuads(glyphs, 0, at, look.Face, toMap, inverseScale);
         piece.End();
         for (var index = highest; index > 0; index--)
@@ -216,7 +200,7 @@ internal sealed class NoteText
             Built.Same(Wanted) && BuiltToMap.Equals(toMap) && BuiltInverseScale == inverseScale;
     }
 
-    /// <summary>One note's glyphs in one material, its rim included, in the map's frame.</summary>
+    /// <summary>One note's glyphs in one material, in the map's frame.</summary>
     internal readonly struct Piece
     {
         public readonly Material Material;
@@ -241,21 +225,19 @@ internal sealed class NoteText
         public readonly PlateText.Glyphs Glyphs;
         public readonly int Version;
         public readonly Color32 Face;
-        public readonly Color32 Rim;
         public readonly Vector2 Center;
 
-        public NoteLook(PlateText.Glyphs glyphs, int version, Color32 face, Color32 rim, Vector2 center)
+        public NoteLook(PlateText.Glyphs glyphs, int version, Color32 face, Vector2 center)
         {
             Glyphs = glyphs;
             Version = version;
             Face = face;
-            Rim = rim;
             Center = center;
         }
 
         public bool Same(in NoteLook other) =>
             Glyphs != null && ReferenceEquals(Glyphs, other.Glyphs) && Version == other.Version && SameColor(Face, other.Face) &&
-            SameColor(Rim, other.Rim) && Center.Equals(other.Center);
+            Center.Equals(other.Center);
 
         private static bool SameColor(Color32 a, Color32 b) => a.r == b.r && a.g == b.g && a.b == b.b && a.a == b.a;
     }
@@ -278,9 +260,7 @@ internal sealed class NoteText
             _max = new Vector2(float.MinValue, float.MinValue);
         }
 
-        /// <param name="rim">A dark copy under the text, drawn with the font's own material, not the additive one.</param>
-        public void AddQuads(PlateText.Glyphs glyphs, int materialIndex, Vector3 at, Color32 color, Quaternion toMap, float inverseScale,
-            bool rim = false)
+        public void AddQuads(PlateText.Glyphs glyphs, int materialIndex, Vector3 at, Color32 color, Quaternion toMap, float inverseScale)
         {
             // TextMeshPro draws a sprite white at the text's opacity, unless told to tint every sprite.
             var sprite = new Color32(255, 255, 255, color.a);
@@ -292,7 +272,7 @@ internal sealed class NoteText
                     continue;
                 }
 
-                _material ??= rim ? TextRimMaterial.For(glyphs.Font, glyphs.Materials[quad]) : glyphs.Materials[quad];
+                _material ??= MapTextStyle.NoteFace(glyphs.Materials[quad]);
                 var quadColor = glyphs.Sprites[quad] ? sprite : color;
                 for (var corner = 0; corner < 4; corner++)
                 {

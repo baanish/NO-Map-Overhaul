@@ -61,10 +61,12 @@ internal sealed class ApproachLineGraphic
     private readonly FeatheredRectBatch _line;
     private readonly FeatheredRectBatch _guidance;
     private readonly FeatheredRectBatch _hover;
-    private readonly List<OutlinedText> _numbers = new();
-    private OutlinedText? _pilotGlide;
+    private readonly List<MapCaption> _numbers = new();
+    private MapCaption? _pilotGlide;
     private float _nextGlide;
+    private (string Text, float Size, Color Color, TextMeshProUGUI? Style) _glideStyle;
     private readonly FlatVector[] _corners = new FlatVector[ApproachPattern.CornerCount];
+    private readonly Vector3[] _iconCorners = new Vector3[4];
     private readonly float[] _cuts = new float[ApproachPattern.CornerCount];
     private readonly FlatVector[] _arc = new FlatVector[TurnPath.MaxPoints(360f)];
     private readonly FlatVector[] _route = new FlatVector[4];
@@ -93,7 +95,7 @@ internal sealed class ApproachLineGraphic
     /// <param name="colorOverride">A colour in place of the approach line's setting, as ATC mode gives each pattern its own.</param>
     public void Update(Airbase.Runway.RunwayUsage? approach, bool? patternLeft, bool carrier, bool orbit, int slot, bool vtol, FlatVector? aircraft, ModSettings settings,
         float factor,
-        float inverseScale, TextMeshProUGUI? hudStyle, Color? colorOverride = null)
+        float inverseScale, TextMeshProUGUI? hudStyle, Color? colorOverride = null, PilotCaptions? captions = null)
     {
         if (approach is not { } usage)
         {
@@ -131,6 +133,8 @@ internal sealed class ApproachLineGraphic
             : (Map(aircraft!.Value, factor), Map(route.Waypoint, factor), Map(route.Join, factor), new Vector2(route.Onward.X, route.Onward.Y), factor,
                 turnRadius, inverseScale, width, lineColor, rim, rimColor));
 
+        captions?.Paths.Add(_line);
+        captions?.Paths.Add(_guidance);
         var outward = (threshold - farEnd).normalized;
         var right = new Vector2(-outward.y, outward.x);
         var labelSize = DynamicMap.mapMaximized ? settings.RunwayLabelSize.Value : settings.MinimapRunwayLabelSize.Value;
@@ -140,7 +144,7 @@ internal sealed class ApproachLineGraphic
         {
             if (_numbers.Count < mark)
             {
-                var created = new OutlinedText("ApproachNumber", _layer, new Vector2(0.5f, 0.5f), TextAlignmentOptions.Center);
+                var created = new MapCaption("ApproachNumber", _layer, new Vector2(0.5f, 0.5f), TextAlignmentOptions.Center);
                 created.Rect.rotation = Quaternion.identity;
                 _numbers.Add(created);
             }
@@ -148,19 +152,19 @@ internal sealed class ApproachLineGraphic
             var label = _numbers[mark - 1];
             label.Visible = true;
             TransformWrites.SetLocalScale(label.Rect, Vector3.one * inverseScale);
-            label.Set(ApproachLineLayout.MarkNumber(mark, unit), labelSize, color, settings.OutlineColor.Value, hudStyle, settings.TextOutlineWidth.Value);
+            label.Set(ApproachLineLayout.MarkNumber(mark, unit), labelSize, color, hudStyle);
 
             // The upright text's box measured across the line, in the layer's frame, so its near edge clears the mark.
-            var size = label.PreferredSize;
+            var size = label.PlacementSize;
             var upright = Quaternion.Inverse(_layer.rotation);
             var across = Mathf.Abs(Vector2.Dot(upright * Vector3.right, right)) * size.x + Mathf.Abs(Vector2.Dot(upright * Vector3.up, right)) * size.y;
             var offset = width * 0.5f + (MarkReach + NumberGap + across * 0.5f) * inverseScale;
-            TransformWrites.SetLocalPosition(label.Rect,
-                threshold + outward * (ApproachLineLayout.MarkMeters(mark, unit) * factor) + right * offset);
+            label.Position(captions, PilotRole.Distance, threshold + outward * (ApproachLineLayout.MarkMeters(mark, unit) * factor),
+                right * (offset / inverseScale), inverseScale);
         }
 
         HideNumbersFrom(numbered);
-        if (aircraft is { } position && picture == PatternPicture.Circuit && DynamicMap.mapMaximized && settings.MapToolGlideScale.Value)
+        if (aircraft is { } position && picture == PatternPicture.Circuit && settings.MapToolGlideScale.Value)
         {
             if (Time.unscaledTime >= _nextGlide)
             {
@@ -168,9 +172,17 @@ internal sealed class ApproachLineGraphic
                 var pilot = SceneSingleton<CombatHUD>.i?.aircraft;
                 if (pilot != null && pilot.definition != null && ApproachRunways.GlideDeviation(pilot, usage, _corners) is { } deviation)
                 {
-                    _pilotGlide ??= new OutlinedText("PilotGlide", _layer, new Vector2(1f, 0f), TextAlignmentOptions.BottomRight);
-                    _pilotGlide.Set(GlidePath.PilotLabel(ApproachRunways.HeightAboveRunway(pilot, usage), deviation, unit), labelSize * 1.2f, color,
-                        settings.OutlineColor.Value, hudStyle, settings.TextOutlineWidth.Value);
+                    if (_pilotGlide == null)
+                    {
+                        _pilotGlide = new MapCaption("PilotGlide", _layer, new Vector2(0.5f, 0.5f), TextAlignmentOptions.Center);
+                        _pilotGlide.Rect.rotation = Quaternion.identity;
+                    }
+                    var text = GlidePath.Label(deviation, unit, signZero: true);
+                    if (_glideStyle != (text, labelSize, color, hudStyle))
+                    {
+                        _glideStyle = (text, labelSize, color, hudStyle);
+                        _pilotGlide.Set(text, labelSize * 1.2f, color, hudStyle);
+                    }
                     _pilotGlide.Visible = true;
                 }
                 else if (_pilotGlide != null) _pilotGlide.Visible = false;
@@ -179,7 +191,16 @@ internal sealed class ApproachLineGraphic
             if (_pilotGlide != null && _pilotGlide.Rect.gameObject.activeSelf)
             {
                 TransformWrites.SetLocalScale(_pilotGlide.Rect, Vector3.one * inverseScale);
-                TransformWrites.SetLocalPosition(_pilotGlide.Rect, Map(position, factor) + new Vector2(-16f, 16f) * inverseScale);
+                var center = Map(position, factor);
+                var halfWidth = 9f;
+                if (SceneSingleton<CombatHUD>.i?.aircraft is { } own && DynamicMap.TryGetMapIcon(own, out var icon) && icon.iconImage != null)
+                {
+                    icon.iconImage.rectTransform.GetWorldCorners(_iconCorners);
+                    center = _layer.InverseTransformPoint((_iconCorners[0] + _iconCorners[2]) * 0.5f);
+                    halfWidth = (Mathf.Abs(_iconCorners[2].x - _iconCorners[1].x) + Mathf.Abs(_iconCorners[1].x - _iconCorners[0].x))
+                                / (2f * _layer.lossyScale.x * inverseScale);
+                }
+                _pilotGlide.Position(captions, PilotRole.Deviation, center, Vector2.right * (halfWidth + 2f), inverseScale);
             }
         }
         else if (_pilotGlide != null) _pilotGlide.Visible = false;
@@ -188,6 +209,7 @@ internal sealed class ApproachLineGraphic
     /// <summary>Called as the heading-up minimap turns, like the runway numbers.</summary>
     public void KeepLabelsUpright()
     {
+        if (_pilotGlide != null) _pilotGlide.Rect.rotation = Quaternion.identity;
         foreach (var label in _numbers)
         {
             label.Rect.rotation = Quaternion.identity;

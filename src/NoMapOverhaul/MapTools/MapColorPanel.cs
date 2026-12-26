@@ -29,7 +29,7 @@ internal sealed class MapColorPanel
     private const float RowHeight = 28f;
     private const int WheelTextureSize = 256;
 
-    private static readonly Color Ground = Rgb(0x050E07, 0.96f);
+    private static readonly Color Ground = MapTextStyle.Ground;
     private static readonly Color HudGreen = Rgb(0x2BE127, 1f);
     private static readonly Color Hint = Rgb(0xC8F5CD, 1f);
     private static readonly Color Rim = Rgb(0x2BE127, 0.45f);
@@ -197,9 +197,7 @@ internal sealed class MapColorPanel
             _fontSource = hudStyle;
             foreach (var text in _texts)
             {
-                text.font = hudStyle.font;
-                text.fontSharedMaterial = hudStyle.fontSharedMaterial;
-                text.fontStyle = hudStyle.fontStyle;
+                MapTextStyle.Apply(text, hudStyle);
             }
         }
 
