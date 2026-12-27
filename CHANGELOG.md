@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Typing in another mod's text field no longer switches map tools or channels.
+
 ## 0.7.9 - 2026-12-26
 
 ### Added

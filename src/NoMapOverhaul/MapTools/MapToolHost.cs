@@ -13,6 +13,7 @@ using NoMapOverhaul.Runways;
 using BepInEx.Configuration;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using System.Collections.Generic;
 using System.Linq;
 using NoMapOverhaul.Sharing;
@@ -103,7 +104,15 @@ internal sealed class MapToolHost
     /// <summary>No panel, chat, game menu, dialogue or text field has the keyboard, so the mod's keys may act.</summary>
     private bool KeysFree => !MenuPanelOpen && !_input.Typing &&
         !CursorManager.GetFlag(CursorFlags.Chat | CursorFlags.GameMenu | CursorFlags.Dialogue | CursorFlags.SelectionMenu) &&
-        !NuclearOption.MissionEditorScripts.InputFieldChecker.InsideInputField;
+        !TextFieldFocused();
+
+    private static bool TextFieldFocused()
+    {
+        var selected = EventSystem.current?.currentSelectedGameObject;
+        return selected != null &&
+            ((selected.TryGetComponent<TMP_InputField>(out var tmp) && tmp.isFocused) ||
+             (selected.TryGetComponent<UnityEngine.UI.InputField>(out var field) && field.isFocused));
+    }
 
     public DrawingChannels Channels { get; } = new();
     public DrawingChannels ReceiveChannels { get; } = new();
