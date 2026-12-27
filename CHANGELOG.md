@@ -1,10 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.7.10 - 2026-12-27
 
 ### Fixed
 
 - Typing in another mod's text field no longer switches map tools or channels.
+
+### Added
+
+- The project README and both downloads now include the Nuclear Option legal notice.
 
 ## 0.7.9 - 2026-12-26
 
