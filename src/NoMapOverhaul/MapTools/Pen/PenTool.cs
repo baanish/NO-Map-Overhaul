@@ -157,7 +157,8 @@ public sealed class PenTool : MapTool
             var drawings = shapes.Shapes;
             for (var i = drawings.Count - 1; i >= 0; i--)
             {
-                if (drawings[i] is PenStroke pen && pen.Id == _lastStrokeId && pen.Channel == shapes.DrawingChannel)
+                if (drawings[i] is PenStroke pen && pen.Id == _lastStrokeId && pen.Channel == shapes.DrawingChannel &&
+                    pen.IsPrivate == shapes.DrawingPrivate)
                 {
                     return pen;
                 }

@@ -352,7 +352,7 @@ public static class DrawingProtocol
 
     private static void WriteShape(BinaryWriter writer, MapShape shape, ref int points)
     {
-        Require(CanonicalChannel(shape.Channel));
+        Require(!shape.IsPrivate && CanonicalChannel(shape.Channel));
         byte kind = shape switch
         {
             BearingRangeShape => 1, CircleShape => 2, PenStroke => 3, TextNote => 4, WaypointRoute => 5, TrackMark => 6, RunwayPick => 7,

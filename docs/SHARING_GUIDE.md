@@ -13,7 +13,7 @@ Everyone in the flight does this:
 3. Under **Broadcast**, enter the flight's channel name, such as `viper`, pick a colour and click **Add**. Click **Sharing: Off** so it reads **Sharing: On**, then click **Apply**.
 4. The band now reads `DRAW TO viper` and `SHARING ON`. Draw something, and it shows on your flight's maps once your games pair. To check, open **Channels** and read the status above **Apply**, such as `Sharing with 3 teammate(s).`
 
-![Channels with viper and command under Broadcast, tower under Receive only and a Remove button beside each name](images/sharing-channels.jpg)
+![Channels on your side with Receive, Broadcast and Leave buttons, private notes in slot 10 and viper under Broadcast](images/sharing-channels.jpg)
 
 Your settings are saved, so next time you only need to join the same side.
 
@@ -25,7 +25,7 @@ A drawing on a unit, such as a note on a contact or an arrow to a bandit, sends 
 
 ## Shared routes
 
-A route shares to the channel it's drawn on, like any drawing, and a route drawn to Local stays on your map. To share a route with only a few pilots, draw it on a channel only they use. Every teammate on that channel, broadcast or receive only, gets it on their maps, and if they have no route of their own they fly it as theirs: the line to the next waypoint, the 3D labels with distance, bearing and time to go, and **Skip** and **Restart** for their own progress.
+A route shares to the channel it's drawn on, like any drawing, and a route drawn to Local stays on your map. To share a route with only a few pilots, draw it on a channel only they use. Every teammate on that channel, Broadcast or Receive, gets it on their maps, and if they have no route of their own they fly it as theirs: the line to the next waypoint, the 3D labels with distance, bearing and time to go, and **Skip** and **Restart** for their own progress.
 
 - Your own route always comes first. A teammate who clicks a waypoint starts their own route and flies that instead. Erasing it brings the shared route back.
 - With several shared routes, you fly the one sent or changed most recently.
@@ -41,7 +41,7 @@ Teammates without the mod see nothing. Their game gets at most one connection at
 You have two lists of channel names:
 
 - **Broadcast** channels are your working channels. Your new drawings go to one of them, you see teammates' drawings on all of them, and you can erase a teammate's drawing on a channel you both broadcast.
-- **Receive only** channels are ones you want to watch. You see their drawings but can't draw on them or erase anything on them.
+- **Receive** channels are ones you want to watch. You see their drawings but can't draw on them or erase anything on them.
 
 A teammate's drawing reaches you when its channel is in their Broadcast list and in either of your lists. With an empty Broadcast list, new drawings stay on your own map.
 
@@ -49,7 +49,7 @@ With sharing on and both lists empty, the band reads `DRAW TO Local` and shows `
 
 ### Example: a squadron with a lead and two flights
 
-| Player | Broadcast | Receive only |
+| Player | Broadcast | Receive |
 | --- | --- | --- |
 | Lead | `command` and `viper` | |
 | Viper 2 and 3 | `viper` | `command` |
@@ -57,14 +57,24 @@ With sharing on and both lists empty, the band reads `DRAW TO Local` and shows `
 
 - Lead draws the package plan on `command`. Everyone sees it, and nobody else can erase it.
 - Lead also flies with Viper, so Lead and the Viper wingmen draw on `viper` together and can erase each other's drawings there.
-- Viper's and Cobra's flight drawings stay inside each flight. Cobra never sees `viper`, and Viper never sees `cobra`.
+- Each flight sees the other flight's channel name, but not its drawings unless they subscribe to that channel too.
 - If an AWACS player should also draw on `command`, they broadcast `command` too, and Lead and AWACS can then edit each other's `command` drawings.
+
+### Using a teammate's channel
+
+With sharing on, **Channels on your side** lists the Broadcast channels of paired teammates you haven't blocked. The count tells you how many have that channel in their Broadcast list, not how many are drawing. You don't need a channel in common to see the list.
+
+- **Receive** shows the channel's drawings without sending your own.
+- **Broadcast** sends and receives drawings. It moves the channel from Receive to Broadcast if needed.
+- **Leave** takes it out of both lists.
+
+These three buttons save straight away. **Cancel** won't undo them. Other edits on the page still wait for **Apply**. If a button says **Edited**, apply or cancel your edit to that channel first. If it says **Full**, make room in the list and apply the change. Teammates get a run of quick changes together. Drawings on channels you keep stay on your map for up to 15 seconds while you reconnect. You can't erase them until they refresh.
 
 ### Adding and removing channels
 
 **Channels** shows both lists and a count beside each heading. Each list takes up to 10 names, 32 characters each. Roll the wheel over the list to scroll.
 
-- The name field starts under **Broadcast**. To move it to **Receive only**, click **+ Add** beside that heading. The other list stays in view.
+- The name field starts under **Broadcast**. To move it to **Receive**, click **+ Add** beside that heading. The other list stays in view.
 - Type a name and click **Add**. For a Broadcast channel, pick a colour with the colour chip before you click **Add**.
 - To leave a channel, click **Remove** beside its name, then **Apply**.
 - Names use letters, digits, spaces, dots, underscores, and hyphens. Capitals turn lowercase as you type, so `Viper` and `viper` are the same channel.
@@ -73,14 +83,16 @@ With sharing on and both lists empty, the band reads `DRAW TO Local` and shows `
 
 ## Choosing where new drawings go
 
-**Draw to** on the menu's band names the channel your next drawing goes to. It starts on your first Broadcast channel, and reads **Local** while your Broadcast list is empty.
+**Draw to** on the menu's band names the channel your next drawing goes to. It starts on your first Broadcast channel, or **Local** if your Broadcast list is empty.
 
 To change it, use either of these:
 
 - With two or more Broadcast channels, the band shows your place in the list, such as `2/3`, and two arrows. Click an arrow, or roll the mouse wheel with the pointer on the band, to step to the next or previous channel. Stepping past either end goes round to the other.
 - With the full map open, press `Shift+1` to `Shift+9` for Broadcast channels 1 to 9, and `Shift+0` for channel 10. Either Shift key works.
 
-To rebind those keys, change **Draw to Channel 1** to **Draw to Channel 10** in the game's controls menu, under **Map Overhaul**. Clear one to turn its shortcut off. Receive only channels have no keys, since you can't draw on them.
+If you have fewer than ten Broadcast channels, `Shift+0` picks **Private** instead. Your name beside it is a label, not a channel other players can subscribe to. These drawings stay on this PC, even when sharing is on. Pick a colour while drawing privately to save it separately. To draw on a shared channel again, select one of your Broadcast channels. With ten Broadcast channels, slot 10 stays with the tenth one.
+
+To rebind those keys, change **Draw to Channel 1** to **Draw to Channel 10** in the game's controls menu, under **Map Overhaul**. Clear one to turn its shortcut off. Receive channels have no keys, since you can't draw on them.
 
 Each Broadcast channel keeps its own drawing colour. Pick a swatch, one of your colours, or a new colour from the picker while drawing to a channel, and that becomes the channel's colour: switching to the channel later switches you to it, and it's kept for your next game. When you update, your old channels appear in the same order. Each keeps its saved colour or starts with your current drawing colour. So a flight can agree that `mon1` draws blue and `monsoon` white, set each once, and `Shift+1` and `Shift+2` change both channel and colour. To use one colour for every channel, turn off **Colour per channel** in **F1 → Map Tools / Drawing**.
 
@@ -108,13 +120,13 @@ You can erase a teammate's drawing when you both broadcast its channel. Pick the
 
 Your game asks theirs to erase it, so the drawing stays on your map until their game sends the change. To replace it, draw the new version on the same channel.
 
-- Drawings on your Receive only channels never turn red and can't be erased. One of them also stops you erasing your own drawing directly beneath it.
+- Drawings on your Receive channels never turn red and can't be erased. A visible one also stops you erasing your own drawing directly beneath it. The Eraser and right click ignore drawings made fully transparent by **Other channels opacity**.
 - Undo (`Z`) and **Clear** act only on your own drawings.
 - An erase you make lands in the owner's undo history, so they can undo it and bring the drawing back.
 
 ## Blocking a player
 
-Once a teammate pairs with you, click **Players** in the tools menu to see everyone paired with you, six to a page. Under each name it says what they do on your channels, such as `broadcasts alpha, command` or `receive only: alpha`. Teammates broadcasting on the channel you draw to come first.
+Once a teammate pairs with you, click **Players** in the tools menu to see everyone paired with you, six to a page. Under each name it says what they do on your channels, such as `broadcasts alpha, command` or `receives alpha`. Teammates broadcasting on the channel you draw to come first.
 
 **Block** hides everything that player shares with you: drawings, tracks, routes, notes, Bearing/range arrows, circles, their runway pick, the runways they've set in use as a controller, and their emergency. It all goes at once, and **Unblock** brings it back at once. Their row stays at the bottom of the list, reading `blocked, hidden from you`.
 
@@ -186,6 +198,6 @@ If sharing misbehaves, a log from both players finds the cause:
 1. Both players turn on **F1 → Diagnostics → Log network**. It's off by default.
 2. Reproduce the problem.
 3. Before restarting the game, which overwrites it, each player copies `BepInEx/LogOutput.log` from the game folder.
-4. [Open an issue](https://github.com/baanish/NO-Map-Overhaul/issues) with both logs, each player's Broadcast and Receive only lists, and what you expected to see.
+4. [Open an issue](https://github.com/baanish/NO-Map-Overhaul/issues) with both logs, each player's Broadcast and Receive lists, and what you expected to see.
 
 The mod's network lines leave out Steam IDs, IP addresses, channel names, note text, and drawing positions. Other mods and the game may write personal details into the same file, so read it before posting. The [user guide](USER_GUIDE.md#logging-multiplayer-sharing) explains what the network lines record.

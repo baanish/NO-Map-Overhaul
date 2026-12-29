@@ -35,6 +35,8 @@ internal static class Program
         tests.AddRange(AtcTrackLimitTests.All);
         tests.AddRange(MapToolTests.All);
         tests.AddRange(ChannelTests.All);
+        tests.AddRange(ChannelDirectoryTests.All);
+        tests.AddRange(PrivateNotesTests.All);
         tests.AddRange(ChannelKeyModifiersTests.All);
         tests.AddRange(DrawingProtocolTests.All);
         tests.AddRange(DrawingPeerTests.All);

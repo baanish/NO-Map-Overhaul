@@ -41,7 +41,7 @@ internal static class PlayerRoster
     /// rest, each part by name, and blocked players last, so the list holds still as teammates come and go.
     /// </summary>
     /// <param name="broadcast">This side's Broadcast channels.</param>
-    /// <param name="receive">This side's Receive only channels.</param>
+    /// <param name="receive">This side's Receive channels.</param>
     /// <param name="nameOf">A teammate's name on the game's roster, or null when the roster doesn't have one.</param>
     public static List<RosterRow> Rows(string drawingChannel, IReadOnlyList<string> broadcast, IReadOnlyList<string> receive,
         IEnumerable<(ulong Id, bool Live, IReadOnlyList<string> Broadcast, IReadOnlyList<string> Receive)> peers,
@@ -111,7 +111,7 @@ internal static class PlayerRoster
             }
         }
 
-        return takes.Count > 0 ? "receive only: " + string.Join(", ", takes) : "on none of your channels";
+        return takes.Count > 0 ? "receives " + string.Join(", ", takes) : "on none of your channels";
     }
 
     private static bool Contains(IReadOnlyList<string> channels, string channel)

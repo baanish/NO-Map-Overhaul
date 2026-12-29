@@ -16,6 +16,9 @@ public sealed class DrawingChannels
     public IReadOnlyList<string> Names => _names;
 
     public string Selected { get; private set; } = string.Empty;
+    public bool PrivateSlotAvailable => _names.Count < MaxChannels;
+    public bool PrivateSelected { get; private set; }
+    public string Destination => PrivateSelected ? string.Empty : Selected;
 
     /// <summary>Rejects either invalid direction without changing either list or selection.</summary>
     public static bool TryConfigurePair(DrawingChannels broadcast, DrawingChannels receive,
@@ -31,7 +34,7 @@ public sealed class DrawingChannels
         var nextReceive = new DrawingChannels { _names = receive._names, Selected = receive.Selected };
         if (!nextReceive.TryConfigure(receiveConfiguration, out error))
         {
-            error = "Receive only: " + error;
+            error = "Receive: " + error;
             return false;
         }
 
@@ -122,6 +125,13 @@ public sealed class DrawingChannels
         return true;
     }
 
+    public bool TrySelectSlot(int index)
+    {
+        if (index != MaxChannels - 1 || !PrivateSlotAvailable) return TrySelect(index);
+        PrivateSelected = true;
+        return true;
+    }
+
     public bool TrySelect(int index)
     {
         if (index < 0 || index >= _names.Count)
@@ -129,6 +139,7 @@ public sealed class DrawingChannels
             return false;
         }
 
+        PrivateSelected = false;
         Selected = _names[index];
         return true;
     }
@@ -140,6 +151,7 @@ public sealed class DrawingChannels
     public bool TryStep(int steps)
     {
         var count = _names.Count;
+        if (PrivateSelected && steps != 0) return TrySelect(steps > 0 ? 0 : count - 1);
         if (count < 2)
         {
             return false;

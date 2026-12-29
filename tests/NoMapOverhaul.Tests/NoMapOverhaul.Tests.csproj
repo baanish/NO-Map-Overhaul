@@ -26,6 +26,8 @@
     <Compile Include="..\..\src\NoMapOverhaul\Diagnostics\DrawingNetworkLog.cs" Link="Diagnostics\DrawingNetworkLog.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\Sharing\DrawingProtocol.cs" Link="Sharing\DrawingProtocol.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\DrawingChannels.cs" Link="MapTools\DrawingChannels.cs" />
+    <Compile Include="..\..\src\NoMapOverhaul\MapTools\ChannelSubscriptions.cs" Link="MapTools\ChannelSubscriptions.cs" />
+    <Compile Include="..\..\src\NoMapOverhaul\Sharing\ChannelDirectory.cs" Link="Sharing\ChannelDirectory.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\ChannelRouting.cs" Link="MapTools\ChannelRouting.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\ChannelKeyModifiers.cs" Link="MapTools\ChannelKeyModifiers.cs" />
     <Compile Include="..\..\src\NoMapOverhaul\MapTools\ColorWheel.cs" Link="MapTools\ColorWheel.cs" />

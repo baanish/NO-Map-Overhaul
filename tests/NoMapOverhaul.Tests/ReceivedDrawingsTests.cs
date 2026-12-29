@@ -23,6 +23,8 @@ internal static class ReceivedDrawingsTests
         ("removed and cleared drawings never reuse stale references", RemovedReferences),
         ("received drawings resolve the original owner and wire ID for edit requests", OwnerLookup),
         ("received drawings remove only the specified owner", RemoveOwner),
+        ("channel changes keep matching drawings only until replacement or the original deadline", ChannelHold),
+        ("blocks, roster departures and full resets hide drawings during pairing", HeldClear),
         ("teammates' drawings stack in the order the teammates first sent them", PairingOrder),
         ("received drawings enforce thirty-two peers and reuse cleared capacity", PeerBudget),
         ("received drawings split a four-hundred-shape pool evenly between teammates", ShapeBudget),
@@ -45,6 +47,39 @@ internal static class ReceivedDrawingsTests
     };
 
     private static readonly ShapeColor Color = new(1, 2, 3);
+
+    private static void ChannelHold()
+    {
+        var store = new ReceivedDrawings();
+        var left = Note(2);
+        left.Channel = "left";
+        var keep = Note();
+        Expect(store.TryReplace(1, new[] { keep, left }) && store.TryReplace(2, Notes(1)), "two owners");
+        store.HoldMatching(Array.Empty<string>(), new[] { "a" }, 5);
+        Expect(store.Shapes.Count == 2 && store.Shapes[0] == keep && store.IsHeld(1), "only matching drawings stay");
+        store.HoldMatching(new[] { "a" }, Array.Empty<string>(), 12);
+        Expect(store.TryReplace(2, Notes(1)) && !store.IsHeld(2), "even an identical snapshot ends the hold");
+        store.ExpireHeld(19.99);
+        Expect(store.Shapes.Count == 2, "still visible before expiry");
+        store.ExpireHeld(20);
+        Expect(store.Shapes.Count == 1 && !store.IsHeld(1) && store.Shapes[0] != keep, "another edit cannot extend a hold");
+        store.HoldMatching(Array.Empty<string>(), Array.Empty<string>(), 21);
+        Expect(store.Shapes.Count == 0 && !store.IsHeld(2), "leaving the last channel drops its drawings");
+    }
+
+    private static void HeldClear()
+    {
+        var store = new ReceivedDrawings();
+        Expect(store.TryReplace(1, Notes(1)) && store.TryReplace(2, Notes(1)), "two owners");
+        store.HoldMatching(new[] { "a" }, Array.Empty<string>(), 1);
+        store.SetBlocked(new ulong[] { 1 });
+        Expect(store.Shapes.Count == 1, "block hides the held drawing");
+        store.ExpireHeld(2, new HashSet<ulong> { 1 });
+        Expect(store.Shapes.Count == 0 && !store.IsHeld(2), "a missing owner cannot outlive the roster");
+        store.Clear();
+        store.SetBlocked(Array.Empty<ulong>());
+        Expect(!store.IsHeld(1) && store.Shapes.Count == 0, "a full reset removes even blocked drawings");
+    }
 
     /// <summary>A teammate who leaves goes to the back on return; one who only changes drawings keeps its place.</summary>
     private static void PairingOrder()

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.InteropServices;
 using BepInEx.Logging;
 using Mirage;
@@ -22,6 +23,7 @@ internal sealed class SteamDrawingSharing : IDisposable
     private readonly Dictionary<ulong, DrawingPeerState> _peers = new();
     private readonly DrawingPeerQuarantine _quarantine = new();
     private readonly DrawingDiscovery _discovery = new();
+    private readonly ChannelDirectory _channels;
     private readonly List<ulong> _roster = new(MaxPeers);
     private readonly HashSet<ulong> _rosterSet = new();
     private readonly Dictionary<ulong, int> _idCounts = new();
@@ -40,8 +42,6 @@ internal sealed class SteamDrawingSharing : IDisposable
     private INetworkPlayer? _connection;
     private FactionHQ? _hq;
     private ulong _server;
-    private IReadOnlyList<string>? _broadcastConfiguration;
-    private IReadOnlyList<string>? _receiveConfiguration;
     private bool _active;
     private bool _faulted;
     private bool _wanted;
@@ -132,6 +132,7 @@ internal sealed class SteamDrawingSharing : IDisposable
     public SteamDrawingSharing(MapToolHost host, ReceivedDrawings received, ManualLogSource log, IDrawingTransport transport)
     {
         _host = host; _received = received; _log = log; _transport = transport;
+        _channels = new ChannelDirectory(Authorized, received, OwnerName);
         _slowCallLog = log;
         _networkLog = new DrawingNetworkLog(message => _log.LogInfo(message));
         _receiveBudget = new DrawingReceiveBudget(count =>
@@ -179,24 +180,25 @@ internal sealed class SteamDrawingSharing : IDisposable
             }
             var broadcast = _host.SharingBroadcast;
             var receive = _host.SharingReceive;
-            if (!_active || !_epoch.Equals(epoch) || _mission != MissionManager.CurrentMission ||
-                !ReferenceEquals(_connection, manager.Client.Player) || _hq != local.HQ || _server != server ||
-                !ReferenceEquals(_broadcastConfiguration, broadcast) || !ReferenceEquals(_receiveConfiguration, receive))
+            var changed = _host.Subscriptions.PairingDue(broadcast, receive, now);
+            var sameSession = _active && _epoch.Equals(epoch) && _mission == MissionManager.CurrentMission &&
+                ReferenceEquals(_connection, manager.Client.Player) && _hq == local.HQ && _server == server;
+            if (!sameSession || changed)
             {
-                var resetReason = _active && (!ReferenceEquals(_broadcastConfiguration, broadcast) ||
-                    !ReferenceEquals(_receiveConfiguration, receive)) ? "channel configuration changed" : "mission or connection changed";
-                Reset(resetReason);
+                Reset(sameSession ? "channel configuration changed" : "mission or connection changed", sameSession);
                 _epoch = epoch; _mission = MissionManager.CurrentMission; _connection = manager.Client.Player;
                 _hq = local.HQ; _server = server;
-                _broadcastConfiguration = broadcast; _receiveConfiguration = receive;
+                _host.Subscriptions.Advertise(broadcast, receive);
                 _discovery.Begin(epoch);
                 _active = true;
                 _transport.Listen(OnSessionRequest, OnSessionFailed);
                 if (_networkLog.Enabled) _networkLog.Write(now, $"session started: role={(manager.Server.Active ? "host" : "client")}; broadcast={broadcast.Count}; receiveOnly={receive.Count}.");
             }
             LogState("active Steam team session");
-            if (!_schedule.TryTick(now)) return;
-            RefreshRoster(local);
+            var tick = _schedule.TryTick(now);
+            if (tick) RefreshRoster(local);
+            _received.ExpireHeld(now, tick ? _rosterSet : null);
+            if (!tick) return;
             _inTick = true;
             var ready = 0;
             var unshared = 0;
@@ -392,7 +394,8 @@ internal sealed class SteamDrawingSharing : IDisposable
         foreach (var id in _roster)
             if (!_peers.ContainsKey(id))
             {
-                var peer = new DrawingPeerState(_epoch, _host.SharingReceive, _host.SharingBroadcast, ++_nextDiagnosticPeer);
+                var peer = new DrawingPeerState(_epoch, _host.Subscriptions.AdvertisedReceive, _host.Subscriptions.AdvertisedBroadcast,
+                    ++_nextDiagnosticPeer, _discovery.IsConfirmed(id));
                 _peers.Add(id, peer);
                 if (_networkLog.Enabled) _networkLog.Write(Time.unscaledTimeAsDouble, $"peer {peer.DiagnosticId}: joined eligible roster.");
             }
@@ -440,6 +443,8 @@ internal sealed class SteamDrawingSharing : IDisposable
             ? name.GetDisplayName(PlayerNameContext.Other).Replace("<<i></i>", "<") : null;
     }
 
+    public IReadOnlyList<ChannelRow> ChannelsOnSide() => _channels.Read(_peers);
+
     /// <summary>The paired teammates for the menu's PLAYERS roster (<see cref="PlayerRoster"/>); none while sharing is off.</summary>
     public List<RosterRow> Roster(string drawingChannel)
     {
@@ -449,7 +454,7 @@ internal sealed class SteamDrawingSharing : IDisposable
             foreach (var entry in _peers)
             {
                 var protocol = entry.Value.Protocol;
-                peers.Add((entry.Key, protocol.IsReady && _quarantine.Allows(entry.Key), protocol.RemoteBroadcastChannels,
+                peers.Add((entry.Key, (protocol.IsReady || _received.IsHeld(entry.Key)) && _quarantine.Allows(entry.Key), protocol.RemoteBroadcastChannels,
                     protocol.RemoteChannels));
             }
         }
@@ -599,7 +604,7 @@ internal sealed class SteamDrawingSharing : IDisposable
                     else if (_networkLog.Enabled) _networkLog.Write(Time.unscaledTimeAsDouble, $"peer {peer.DiagnosticId}: erase request rejected by block, session, replay, ownership or collaboration checks; seq={packet.Sequence}.");
                     continue;
                 }
-                if (packet.Kind == DrawingPacketKind.Hello && !AllowHelloSession(peer, packet.SenderSession))
+                if (packet.Kind == DrawingPacketKind.Hello && !peer.AllowHelloSession(packet.SenderSession, now))
                 {
                     if (_networkLog.Enabled) _networkLog.Write(Time.unscaledTimeAsDouble, $"peer {peer.DiagnosticId}: hello rejected at two-session/30s limit.");
                     continue;
@@ -623,8 +628,8 @@ internal sealed class SteamDrawingSharing : IDisposable
                 if (_networkLog.Enabled) _networkLog.Write(Time.unscaledTimeAsDouble, $"peer {peer.DiagnosticId}: rx {packet.Kind} accepted; seq={packet.Sequence}; bytes={size}.");
                 if (revision != peer.Protocol.Revision)
                 {
-                    if (_networkLog.Enabled) _networkLog.Write(Time.unscaledTimeAsDouble, $"peer {peer.DiagnosticId}: handshake revision={peer.Protocol.Revision}; ready={peer.Protocol.IsReady}; clearing received drawings.");
-                    _received.Remove(id);
+                    if (_networkLog.Enabled) _networkLog.Write(Time.unscaledTimeAsDouble, $"peer {peer.DiagnosticId}: handshake revision={peer.Protocol.Revision}; ready={peer.Protocol.IsReady}; held={_received.IsHeld(id)}.");
+                    if (!_received.IsHeld(id)) _received.Remove(id);
                     peer.ObserveHandshake();
                 }
                 if (!wasReady && peer.Protocol.IsReady && _networkLog.Enabled)
@@ -659,7 +664,7 @@ internal sealed class SteamDrawingSharing : IDisposable
                 if (peer.ReceivedSnapshots.Pending == null || !Authorized(id) || !peer.Protocol.IsReady) continue;
                 var snapshot = _snapshotBudget.TryTake(peer.ReceivedSnapshots, id, _received, now);
                 if (snapshot == null) continue;
-                if (!_received.TryReplace(id, snapshot.Shapes, out var capacityExceeded))
+                if (!_received.TryReplace(id, snapshot.Shapes, out var capacityExceeded, _host.RouteProgress))
                 {
                     if (capacityExceeded)
                     {
@@ -689,21 +694,6 @@ internal sealed class SteamDrawingSharing : IDisposable
         DrawingProtocol.TryReadHeader(message.Data, message.Size, out var version, out var kind) &&
         version == DrawingProtocol.Version ? kind : 0;
 
-    private static bool AllowHelloSession(DrawingPeerState peer, Guid session)
-    {
-        if (session == peer.LastHelloSession) return true;
-        var now = Time.unscaledTimeAsDouble;
-        if (peer.HelloSessionChanges == 0 || now - peer.HelloWindow >= 30)
-        {
-            peer.HelloWindow = now;
-            peer.HelloSessionChanges = 0;
-        }
-        if (peer.HelloSessionChanges >= 2) return false;
-        peer.HelloSessionChanges++;
-        peer.LastHelloSession = session;
-        return true;
-    }
-
     private void RejectPeer(ulong id, string reason)
     {
         if (_networkLog.Enabled && _peers.TryGetValue(id, out var peer)) _networkLog.Write(Time.unscaledTimeAsDouble, $"peer {peer.DiagnosticId}: quarantined; {reason}; closing drawing channel.");
@@ -716,7 +706,7 @@ internal sealed class SteamDrawingSharing : IDisposable
     {
         foreach (var shape in shapes)
             if (!ChannelRouting.CanSend(shape, peer.Protocol.RemoteBroadcastChannels,
-                    _host.SharingBroadcast, _host.SharingReceive) ||
+                    _host.Subscriptions.AdvertisedBroadcast, _host.Subscriptions.AdvertisedReceive) ||
                 !SharedShapeVisibility.CanShare(shape)) return false;
         return true;
     }
@@ -737,7 +727,8 @@ internal sealed class SteamDrawingSharing : IDisposable
     /// <summary>Requests removal from the original owner; the owner publishes the resulting snapshot.</summary>
     public bool CanRequestErase(MapShape shape) => _active && _wanted && !_faulted && _host.SharingEligible &&
         SharedShapeVisibility.CanShare(shape) && _received.TryFindOwner(shape, out var owner, out _) &&
-        _quarantine.Allows(owner) && _peers.TryGetValue(owner, out var peer) &&
+        !_received.IsHeld(owner) && _quarantine.Allows(owner) && _peers.TryGetValue(owner, out var peer) &&
+        (!_host.Subscriptions.Pending || _host.Subscriptions.AdvertisedBroadcast.Contains(shape.Channel)) &&
         peer.CanRequestDelete(Time.unscaledTimeAsDouble) && ChannelRouting.CanCollaborate(shape.Channel,
             _host.SharingBroadcast, peer.Protocol.RemoteBroadcastChannels);
 
@@ -807,8 +798,7 @@ internal sealed class SteamDrawingSharing : IDisposable
         {
             if (shape is RunwayPick or RunwayInUse && _host.PerfOnlyLists) continue;
             if (!SharedShapeVisibility.CanShare(shape)) { localOnly++; continue; }
-            if (ChannelRouting.CanSend(shape, _host.SharingBroadcast,
-                peer.Protocol.RemoteBroadcastChannels, peer.Protocol.RemoteChannels))
+            if (_host.Subscriptions.CanSend(shape, _host.SharingBroadcast, peer.Protocol.RemoteBroadcastChannels, peer.Protocol.RemoteChannels))
             {
                 shapes.Add(shape);
                 if (_networkLog.Enabled) geometryPoints += DrawingProtocol.GeometryPointCount(shape);
@@ -896,18 +886,22 @@ internal sealed class SteamDrawingSharing : IDisposable
         LogSlowCall("CloseChannelWithUser", start);
     }
 
-    private void Reset(string reason = "stopped")
+    private void Reset(string reason = "stopped", bool holdMatching = false)
     {
         // Update resets every frame while sharing can't run (single player, menus, sharing off): once is enough.
         if (!_active && _peers.Count == 0 && !_transport.Listening && _received.Shapes.Count == 0) return;
-        if (_networkLog.Enabled && (_active || _peers.Count > 0)) _networkLog.Write(Time.unscaledTimeAsDouble, $"reset: {reason}; closing {_peers.Count} drawing channels; clearing {_received.Shapes.Count} received shapes.");
+        if (_networkLog.Enabled && (_active || _peers.Count > 0)) _networkLog.Write(Time.unscaledTimeAsDouble, $"reset: {reason}; closing {_peers.Count} drawing channels; holdMatching={holdMatching}.");
         _active = false;
+        _channels.Clear();
+        _host.Subscriptions.Advertise(Array.Empty<string>(), Array.Empty<string>());
         _transport.StopListening();
         foreach (var id in _peers.Keys)
         {
             try { CloseChannel(id); } catch { /* Cleanup must not affect the game's connection. */ }
         }
-        _peers.Clear(); _roster.Clear(); _rosterSet.Clear(); _idCounts.Clear(); _received.Clear(); _quarantine.Clear(); _strangers.Clear();
+        if (holdMatching) _received.HoldMatching(_host.SharingBroadcast, _host.SharingReceive, Time.unscaledTimeAsDouble);
+        else _received.Clear();
+        _peers.Clear(); _roster.Clear(); _rosterSet.Clear(); _idCounts.Clear(); _quarantine.Clear(); _strangers.Clear();
         _mission = null; _connection = null; _hq = null;
         _receiveBudget.Clear();
         _snapshotBudget.Clear();

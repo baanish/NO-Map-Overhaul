@@ -12,6 +12,7 @@ internal static class ToolboxLayoutTests
         ("Text, Waypoint and all six Runway options wrap inside the toolbox", Options),
         ("the toolbox keeps the hit areas and outline inside a small map at maximum scale", SmallMap),
         ("twenty long channels keep every character and Remove button in the scrolling body", Channels),
+        ("side channels wrap clear of their buttons, count broadcasters and show the current membership", SideChannels),
         ("the player list pages through blocked and unblocked teammates", Players),
         ("the colour and sharing controls fit inside the toolbox", Controls),
     };
@@ -62,7 +63,7 @@ internal static class ToolboxLayoutTests
         names[1] = "flight  seven  north  approach";
         var first = ToolboxLayout.Group(names, 62f, false, true, true, Measure);
         var second = ToolboxLayout.Group(names, first.Bottom + 11f, true, false, false, Measure);
-        Expect(first.Heading == "BROADCAST  10" && second.Heading == "RECEIVE ONLY  10", "both groups named in words");
+        Expect(first.Heading == "BROADCAST  10" && second.Heading == "RECEIVE  10", "both groups named in words");
         Expect(first.Rows.Count == 10 && second.Rows.Count == 10, "full lists");
         Expect(first.Rows[0].Remove.Y > first.FieldY + 60f, "after the picker");
         Expect(first.Rows[^1].Remove.Bottom < second.Top, "between groups");
@@ -77,6 +78,28 @@ internal static class ToolboxLayoutTests
                 Expect(name.Split('\n').All(line => Measure(line, 13f) + 27f < remove.X), "name clear of Remove");
             }
         }
+    }
+
+    private static void SideChannels()
+    {
+        var channel = new string('w', 32);
+        var row = new ChannelRow(channel, new() { "Zulu", "Echo" });
+        var empty = Array.Empty<string>();
+        var full = Enumerable.Range(1, 10).Select(i => i.ToString()).ToArray();
+        var joined = new[] { channel };
+        var line = ToolboxLayout.Listing(row, 100f, full, empty, full, empty, Measure);
+        Expect(line.Name.Replace("\n", "") == channel && line.Detail == "2 teammates: Echo, Zulu", "complete name and paired broadcasters");
+        Expect(line.Name.Split('\n').All(s => Measure(s, 13f) <= line.Label.Width), "long channel fits");
+        Inside(new[] { line.Label, line.First.Box, line.Second.Box });
+        Expect(Measure("Receive", 13f) + 10f <= line.First.Box.Width && Measure("Broadcast", 13f) + 10f <= line.Second.Box.Width,
+            "both channel buttons fit with their text margins");
+        Expect(line.First.Action == ChannelAction.Receive && line.First.State == ChannelAvailability.Ready &&
+            line.Second.Action == ChannelAction.Broadcast && line.Second.State == ChannelAvailability.Full, "only broadcast full");
+        var next = ToolboxLayout.Listing(new ChannelRow(channel, new() { "Echo" }), line.Bottom, empty, joined, empty, joined, Measure);
+        Expect(next.Detail == "1 teammate: Echo" && next.Label.Y > line.Label.Bottom + 16f, "next row leaves room for names");
+        Expect(next.First.Action == ChannelAction.Leave && next.Second.State == ChannelAvailability.Ready, "leave or promote");
+        var changed = ToolboxLayout.Listing(row, next.Bottom, joined, empty, empty, empty, Measure);
+        Expect(changed.First.State == ChannelAvailability.Edited && changed.Second.State == ChannelAvailability.Edited, "draft removal protected");
     }
 
     private static void Players()

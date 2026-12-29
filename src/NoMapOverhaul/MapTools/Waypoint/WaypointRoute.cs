@@ -72,6 +72,14 @@ public sealed class WaypointRoute : MapShape
 
     public RouteWaypoint this[int index] => _waypoints[index];
 
+    internal bool MissingAnchor(MapPoint point)
+    {
+        if (!point.IsAnchored) return false;
+        foreach (var waypoint in _waypoints)
+            if (waypoint.Point.UnitId == point.UnitId) return false;
+        return true;
+    }
+
     /// <summary>A copy with one more waypoint at the end, in the same colour.</summary>
     public WaypointRoute With(RouteWaypoint waypoint)
     {

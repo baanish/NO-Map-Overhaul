@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using NoMapOverhaul.Sharing;
 using static NoMapOverhaul.MapTools.MenuPlan;
 
@@ -37,6 +38,25 @@ internal static class ToolboxLayout
             new PixelBox(Width - 9f - width, y, width, 27f));
     }
 
+    public static ChannelLine Listing(ChannelRow row, float top, IReadOnlyList<string> broadcast, IReadOnlyList<string> receive,
+        IReadOnlyList<string> draftBroadcast, IReadOnlyList<string> draftReceive, MeasureText measure)
+    {
+        const float receiveWidth = 68f;
+        const float broadcastWidth = 84f;
+        const float nameWidth = Inner - receiveWidth - broadcastWidth - 12f;
+        var lines = WrapName(row.Channel, NameSize, nameWidth, DrawingChannels.MaxNameLength, measure);
+        var height = Math.Max(24f, 16f * lines.Count);
+        var action = broadcast.Contains(row.Channel) || receive.Contains(row.Channel) ? ChannelAction.Leave : ChannelAction.Receive;
+        var detail = row.Count + (row.Count == 1 ? " teammate: " : " teammates: ") + row.Names;
+        var y = top + (height - 23f) / 2f;
+        return new ChannelLine(row, string.Join("\n", lines), detail, new PixelBox(9f, top, nameWidth, height),
+            (action, Check(action), new PixelBox(15f + nameWidth, y, receiveWidth, 23f)),
+            (ChannelAction.Broadcast, Check(ChannelAction.Broadcast), new PixelBox(Width - 9f - broadcastWidth, y, broadcastWidth, 23f)));
+
+        ChannelAvailability Check(ChannelAction change) =>
+            ChannelSubscriptions.Check(row.Channel, change, broadcast, receive, draftBroadcast, draftReceive);
+    }
+
     public static ChannelGroup Group(IReadOnlyList<string> names, float top, bool receiving, bool editing, bool palette, MeasureText measure)
     {
         var y = top + 32f;
@@ -51,7 +71,7 @@ internal static class ToolboxLayout
             y += height + 6f;
         }
 
-        var heading = (receiving ? "RECEIVE ONLY  " : "BROADCAST  ") + names.Count;
+        var heading = (receiving ? "RECEIVE  " : "BROADCAST  ") + names.Count;
         return new ChannelGroup(heading, top, fieldY, rows, y + 6f);
     }
 
@@ -67,6 +87,20 @@ internal static class ToolboxLayout
 
         return rows;
     }
+}
+
+internal readonly struct ChannelLine
+{
+    public readonly ChannelRow Row;
+    public readonly string Name;
+    public readonly string Detail;
+    public readonly PixelBox Label;
+    public readonly (ChannelAction Action, ChannelAvailability State, PixelBox Box) First, Second;
+    public float Bottom => Label.Bottom + 23f;
+
+    public ChannelLine(ChannelRow row, string name, string detail, PixelBox label,
+        (ChannelAction, ChannelAvailability, PixelBox) first, (ChannelAction, ChannelAvailability, PixelBox) second) =>
+        (Row, Name, Detail, Label, First, Second) = (row, name, detail, label, first, second);
 }
 
 internal sealed class ToolHeader

@@ -27,7 +27,7 @@ These work on the full map. The mouse works while the menu is open. The keys wor
 | `H` | Open or close the menu, like clicking **Tools**. |
 | `1` to `9` | Pick Bearing/range, Circle, Text, Pen, Waypoint, Eraser, Recolour, Track, or Runway, in the menu's order. With the menu closed, this opens it on that tool. |
 | `1` twice, quickly | Pick Bearing/range and measure from your aircraft: your next click sets the other end. |
-| `Shift+1` to `Shift+9`, `Shift+0` by default | Pick the next drawing's Broadcast channel, slots 1 through 10. Receive channels have no shortcut slots. |
+| `Shift+1` to `Shift+9`, `Shift+0` by default | Pick a Broadcast channel, slots 1 through 10. If there is no tenth channel, `Shift+0` picks private notes. Receive channels have no shortcuts. |
 | `Z` | Undo. |
 | `Y` | Redo. |
 | Drag on empty map | Pan the map, except with Pen and Circle, which draw by dragging. |
@@ -154,7 +154,7 @@ Each circle also shows in the 3D view as a thin ring, level with its centre: at 
 
 With the Eraser, an editable drawing under the cursor turns red, and a click deletes it. A right click erases a drawing with any tool picked. **Clear** deletes your drawings at once, as one step, so Undo brings them all back.
 
-On a shared channel, both players must broadcast its name to erase another member's drawing. Broadcast channels also receive, and Receive only adds read-only subscriptions. An erase request leaves the drawing visible until the owner's update arrives. Redraw on the same Broadcast channel to replace it. Receive-only drawings have no erase highlight and block deleting a local drawing directly beneath them. Undo affects only your drawings, and the owner can undo a shared erase. See [erasing a teammate's drawing](SHARING_GUIDE.md#erasing-a-teammates-drawing).
+On a shared channel, both players must broadcast its name to erase another member's drawing. Broadcast channels also receive, and Receive adds read-only subscriptions. An erase request leaves the drawing visible until the owner's update arrives. Redraw on the same Broadcast channel to replace it. Drawings on Receive channels have no erase highlight and block deleting a local drawing directly beneath them. Undo affects only your drawings, and the owner can undo a shared erase. See [erasing a teammate's drawing](SHARING_GUIDE.md#erasing-a-teammates-drawing).
 
 ## Recolour
 

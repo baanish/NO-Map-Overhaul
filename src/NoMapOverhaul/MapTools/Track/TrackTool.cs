@@ -124,7 +124,7 @@ public sealed class TrackTool : MapTool
         if (Find(unit.UnitId) is { } tracked)
         {
             Context.Shapes.Remove(tracked);
-            _source.Log($"Track dropped on unit {unit.UnitId}.");
+            if (!tracked.IsPrivate) _source.Log($"Track dropped on unit {unit.UnitId}.");
             SetStatus(IdleStatus, warning: false);
             return;
         }
@@ -143,7 +143,7 @@ public sealed class TrackTool : MapTool
             return;
         }
 
-        _source.Log($"Track placed on unit {unit.UnitId} ({reading.TypeName}) on channel '{mark.Channel}'.");
+        if (!mark.IsPrivate) _source.Log($"Track placed on unit {unit.UnitId} ({reading.TypeName}) on channel '{mark.Channel}'.");
         SetStatus(IdleStatus, warning: false);
     }
 
@@ -169,7 +169,7 @@ public sealed class TrackTool : MapTool
             if (!Follow(mark, labels, now))
             {
                 Context.Shapes.Forget(mark);
-                _source.Log($"Track on unit {mark.At.UnitId} lost: the aircraft is gone, off your side, or its fix is lost.");
+                if (!mark.IsPrivate) _source.Log($"Track on unit {mark.At.UnitId} lost: the aircraft is gone, off your side, or its fix is lost.");
             }
         }
     }

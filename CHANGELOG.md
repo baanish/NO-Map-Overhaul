@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.7.11 - 2026-12-29
+
+### Added
+
+- **Tools > Channels** has a **Channels on your side** list of the channels paired teammates broadcast. **Receive**, **Broadcast** and **Leave** save straight away, without **Apply**.
+- With fewer than ten Broadcast channels, `Shift+0` picks private notes. They stay on your PC with sharing on and keep their own colour.
+
+### Changed
+
+- Teammates' drawings on channels you keep stay on your map for up to 15 seconds while a channel change reconnects. You can't erase them until they refresh.
+- **Receive only** is now called **Receive**.
+
+### Fixed
+
+- When a unit with a shared waypoint on it is destroyed, teammates keep the right next waypoint.
+- A right click or the Eraser no longer deletes drawings that **Other channels opacity** makes fully transparent.
+
 ## 0.7.10 - 2026-12-27
 
 ### Fixed
