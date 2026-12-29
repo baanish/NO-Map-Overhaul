@@ -331,7 +331,7 @@ internal sealed class PerfTest
         var perf = mode == PerfTestSharing.LocalOnly ? null : new PerfSharing(mode);
         _mapTools.PerfSharing = perf;
         // With Sharing off, the player's drawings stay off the network: only the test's own go out.
-        _mapTools.HoldOutgoing(_settings.MapSharingEnabled.Value ? _savedShapes.Shapes : System.Array.Empty<MapShape>(), sendStore: perf?.Sends ?? false);
+        _mapTools.HoldOutgoing(_settings.MapSharingEnabled.Value ? _context.Shapes.Outgoing : System.Array.Empty<MapShape>(), sendStore: perf?.Sends ?? false);
         _anchors = null;
         _showing = null;
         _cycles.Clear();
@@ -441,6 +441,8 @@ internal sealed class PerfTest
             if (condition.Drawings != DrawingSet.None && _mode != PerfTestSharing.Receive)
             {
                 var channel = _context.Shapes.DrawingChannel;
+                var drawingPrivate = _context.Shapes.DrawingPrivate;
+                _context.Shapes.DrawingPrivate = false;
                 _context.Shapes.DrawingChannel = _mapTools.PerfSharing?.Sends == true ? PerfSharing.Channel : string.Empty;
                 try
                 {
@@ -449,7 +451,11 @@ internal sealed class PerfTest
                         _context.Shapes.Add(shape); // the store's caps turn away what doesn't fit
                     }
                 }
-                finally { _context.Shapes.DrawingChannel = channel; }
+                finally
+                {
+                    _context.Shapes.DrawingChannel = channel;
+                    _context.Shapes.DrawingPrivate = drawingPrivate;
+                }
 
                 _shown[(int)condition.Drawings] = _context.Shapes.Shapes.Count;
             }

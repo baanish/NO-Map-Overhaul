@@ -15,9 +15,11 @@ internal sealed class DrawingPeerState
     private bool _compatible;
     private bool _sessionFailureHandled;
 
-    public DrawingPeerState(SharedMissionEpoch epoch, IReadOnlyList<string> receive, IReadOnlyList<string> broadcast, int diagnosticId = 0)
+    public DrawingPeerState(SharedMissionEpoch epoch, IReadOnlyList<string> receive, IReadOnlyList<string> broadcast,
+        int diagnosticId = 0, bool confirmed = false)
     {
         _epoch = epoch;
+        _compatible = confirmed;
         DiagnosticId = diagnosticId;
         _receive = new List<string>(receive).ToArray();
         _broadcast = new List<string>(broadcast).ToArray();
@@ -87,6 +89,20 @@ internal sealed class DrawingPeerState
 
     public bool CanRequestDelete(double now) => Protocol.IsReady && CanTransmit(now) &&
         DeleteSequence != uint.MaxValue && now >= NextDelete;
+
+    public bool AllowHelloSession(Guid session, double now)
+    {
+        if (session == LastHelloSession) return true;
+        if (HelloSessionChanges == 0 || now - HelloWindow >= 30)
+        {
+            HelloWindow = now;
+            HelloSessionChanges = 0;
+        }
+        if (HelloSessionChanges >= 2) return false;
+        HelloSessionChanges++;
+        LastHelloSession = session;
+        return true;
+    }
 
     public bool TryHello(double now)
     {

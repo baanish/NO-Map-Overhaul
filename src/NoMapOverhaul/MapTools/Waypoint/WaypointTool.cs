@@ -60,6 +60,8 @@ public sealed class WaypointTool : MapTool
             }
 
             var own = IsOwn(route);
+            if (own && route.IsPrivate != Context.Shapes.DrawingPrivate)
+                return route.IsPrivate ? "Switch to private notes to extend your route." : "Leave private notes to extend your route.";
             var key = (route.Count, _progress.Next, own, route.Channel.Length == 0);
             if (key != _statusKey)
             {
@@ -116,7 +118,7 @@ public sealed class WaypointTool : MapTool
     {
         Refresh();
         var own = _progress.Route is { } flown && IsOwn(flown) ? flown : null;
-        if (own is { IsFull: true })
+        if (own != null && (own.IsFull || own.IsPrivate != Context.Shapes.DrawingPrivate))
         {
             return;
         }

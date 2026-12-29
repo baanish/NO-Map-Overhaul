@@ -172,6 +172,8 @@ internal sealed class MapToolMenu
     private string _count = string.Empty;
     private string _status = string.Empty;
     private string _drawTo = string.Empty;
+    private string? _notesOwner;
+    private string _notesLabel = "Private notes";
     private IReadOnlyList<string>? _broadcastNames;
     private IReadOnlyList<RosterRow>? _roster;
     private int _rosterPage;
@@ -278,7 +280,7 @@ internal sealed class MapToolMenu
         var warning = false;
         if (open)
         {
-            if (Channels!.Open) _dirty |= Channels.Render(sharingStatus, hudStyle);
+            if (Channels!.Open) _dirty |= Channels.Render(sharingStatus, hudStyle, PrivateLabel());
             if (_shownTool != activeTool || _page != Channels.Open)
             {
                 _scroll = 0f;
@@ -322,7 +324,7 @@ internal sealed class MapToolMenu
             _dirty |= Set(ref _pickedOption, tool.PickedOption) | Set(ref _count, tool.Counter);
         }
 
-        var drawTo = store.DrawingChannel.Length == 0 ? "Local" : store.DrawingChannel;
+        var drawTo = store.DrawingPrivate ? PrivateLabel() : store.DrawingChannel.Length == 0 ? "Local" : store.DrawingChannel;
         if (Set(ref _drawTo, drawTo) | Set(ref _broadcastNames, broadcast.Names))
         {
             var index = -1;
@@ -334,7 +336,8 @@ internal sealed class MapToolMenu
                 }
             }
 
-            _pos = index >= 0 && broadcast.Names.Count > 1 ? (index + 1) + "/" + broadcast.Names.Count : string.Empty;
+            _pos = store.DrawingPrivate && broadcast.PrivateSlotAvailable && broadcast.Names.Count > 0 ? "0"
+                : index >= 0 && broadcast.Names.Count > 1 ? (index + 1) + "/" + broadcast.Names.Count : string.Empty;
             _dirty = true;
         }
 
@@ -576,6 +579,7 @@ internal sealed class MapToolMenu
     {
         _scroll = Mathf.Clamp(offset, 0f, _overflow);
         _content.anchoredPosition = new Vector2(0f, _scroll);
+        if (_page) Channels!.ShowDirectory(_scroll, _visible);
         if (_overflow <= 0f) return;
         var fraction = _visible / (_overflow + _visible);
         Box(_thumb.rectTransform, ToolboxLayout.Width - 4f, _scroll * fraction, 2f, _visible * fraction);
@@ -604,7 +608,7 @@ internal sealed class MapToolMenu
 
         var share = (ShareState)_share;
         _shareText.text = share == ShareState.On ? "SHARING ON" : share == ShareState.Waiting ? "WAITING"
-            : share == ShareState.ReceiveOnly ? "RECEIVE ONLY" : "SHARING OFF";
+            : share == ShareState.ReceiveOnly ? "RECEIVE" : "SHARING OFF";
         _shareText.color = share == ShareState.On ? Green : share == ShareState.Off ? Dim : HintColor;
         var shareWidth = _measureText(_shareText.text, LabelSize);
         PlaceLine(_shareText, HL - 10f - shareWidth, 4f, shareWidth, LabelSize);
@@ -946,7 +950,7 @@ internal sealed class MapToolMenu
 
         var page = NewRect("Channels", _content);
         Box(page, 0f, 0f, 0f, 0f);
-        Channels = new MapChannelsPage(page);
+        Channels = new MapChannelsPage(page, _settings);
         ColorPanel = new MapColorPanel(_root);
         _root.SetParent(map.transform, false);
         _authorLabel = new MapText("AuthorLabel", _root, new Vector2(0f, 1f), TextAlignmentOptions.TopLeft);
@@ -954,6 +958,17 @@ internal sealed class MapToolMenu
         _authorAt = Vector2.zero;
         _authorLabel.Visible = false;
         _settle = 2;
+    }
+
+    private string PrivateLabel()
+    {
+        var name = GameManager.GetLocalPlayer<NuclearOption.Networking.Player>(out var local) && local != null &&
+            UnitRegistry.cachedPlayerNames.TryGetValue(local.CSteamID, out var cached)
+                ? cached.GetDisplayName(NuclearOption.Networking.PlayerNameContext.Other) : null;
+        if (_notesOwner == name) return _notesLabel;
+        _notesOwner = name;
+        var shown = ChannelDirectory.PlayerName(name?.Replace("<<i></i>", "<"), string.Empty);
+        return _notesLabel = shown.Length == 0 ? "Private notes" : "Private: " + shown;
     }
 
     private void BuildBand(RectTransform band)
@@ -976,6 +991,7 @@ internal sealed class MapToolMenu
         _next = NewStep(band, "Next", MenuCommand.StepChannel, 1);
         Box(_next.Rect, HL - 30f, 22f, 20f, 20f);
         _nameLines = NewLines(band, 2);
+        foreach (var line in _nameLines) line.richText = false;
     }
 
     private void BuildMain(RectTransform main, IReadOnlyList<MapTool> tools, IReadOnlyList<RailIcon> icons, IReadOnlyList<int> shown)

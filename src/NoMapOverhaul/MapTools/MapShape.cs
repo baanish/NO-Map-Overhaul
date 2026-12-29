@@ -37,8 +37,12 @@ public abstract class MapShape
 
     /// <summary>The channel chosen when added. Empty means local; replacements and undo keep the original channel.</summary>
     public string Channel { get; internal set; } = string.Empty;
+    public bool IsPrivate { get; internal set; }
 
     public ShapeColor Color { get; }
+
+    internal bool IsDimmed(string drawingChannel) =>
+        Channel != drawingChannel && this is not Track.TrackMark { OffNorm: true };
 
     /// <summary>Freehand points this shape holds, counted against the MaxPenPoints setting. Shapes built from a few anchors leave it 0.</summary>
     public virtual int PointCount => 0;

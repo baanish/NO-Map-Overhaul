@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using NoMapOverhaul.MapTools;
 using NoMapOverhaul.MapTools.BearingRange;
 using NoMapOverhaul.MapTools.Circle;
@@ -36,6 +37,33 @@ public sealed class ReceivedDrawings
     private readonly HashSet<int> _usedIds = new();
     private readonly List<MapShape> _shown = new();
     private readonly HashSet<ulong> _blocked = new();
+    private readonly Dictionary<ulong, double> _heldUntil = new();
+
+    internal bool IsHeld(ulong sender) => _heldUntil.ContainsKey(sender);
+
+    internal void HoldMatching(IReadOnlyList<string> broadcast, IReadOnlyList<string> receive, double now)
+    {
+        for (var i = _order.Count - 1; i >= 0; i--)
+        {
+            var sender = _order[i];
+            var drawings = _owners[sender];
+            foreach (var id in drawings.Keys.ToArray())
+                if (drawings[id] is EmergencyStatus or RunwayPick or RunwayInUse ||
+                    !ChannelRouting.CanReceive(drawings[id].Channel, broadcast, receive)) drawings.Remove(id);
+            if (drawings.Count == 0) Remove(sender);
+            else _heldUntil.TryAdd(sender, now + 15);
+        }
+        Rebuild();
+    }
+
+    internal void ExpireHeld(double now, HashSet<ulong>? roster = null)
+    {
+        for (var i = _order.Count - 1; i >= 0 && _heldUntil.Count > 0; i--)
+        {
+            var id = _order[i];
+            if (_heldUntil.TryGetValue(id, out var until) && (now >= until || roster?.Contains(id) == false)) Remove(id);
+        }
+    }
 
     public IReadOnlyList<MapShape> Shapes => _shapes;
     public int Version { get; private set; }
@@ -82,7 +110,7 @@ public sealed class ReceivedDrawings
         return cost;
     }
 
-    public bool TryReplace(ulong sender, MapShape[] wireShapes, out bool capacityExceeded)
+    public bool TryReplace(ulong sender, MapShape[] wireShapes, out bool capacityExceeded, RouteProgress? progress = null)
     {
         capacityExceeded = false;
         if (sender == 0 || wireShapes == null || wireShapes.Length > DrawingProtocol.MaxShapes) return false;
@@ -114,6 +142,7 @@ public sealed class ReceivedDrawings
                 ? old : shape);
         }
 
+        _heldUntil.Remove(sender);
         // Heartbeats retain instances and label placements until content or draw order changes.
         if (previous != null && SameOrder(previous, replacement)) return true;
 
@@ -125,7 +154,11 @@ public sealed class ReceivedDrawings
             MapShape? old = null;
             previous?.TryGetValue(entry.Key, out old);
             if (entry.Value is WaypointRoute route)
+            {
                 route.ReceivedIdentity = (old as WaypointRoute)?.ReceivedIdentity ?? new object();
+                if (old is WaypointRoute before && !ReferenceEquals(before, route))
+                    progress?.DropWaypoints(before, route.MissingAnchor);
+            }
             if (old != null)
             {
                 entry.Value.Id = old.Id;
@@ -219,6 +252,7 @@ public sealed class ReceivedDrawings
     public void Remove(ulong sender)
     {
         if (!_owners.Remove(sender)) return;
+        _heldUntil.Remove(sender);
         _order.Remove(sender);
         Rebuild();
     }
@@ -227,6 +261,7 @@ public sealed class ReceivedDrawings
     {
         if (_owners.Count == 0) return;
         _owners.Clear();
+        _heldUntil.Clear();
         _order.Clear();
         Rebuild();
     }
@@ -266,7 +301,7 @@ public static class SharedShapeVisibility
     /// Every drawing kind shares, unit-linked ones included: the codec sends a unit anchor as its mission ID alone, with
     /// zero position and elevation, and each recipient places it from its own tracks.
     /// </summary>
-    public static bool CanShare(MapShape shape) =>
+    public static bool CanShare(MapShape shape) => !shape.IsPrivate &&
         shape is BearingRangeShape or CircleShape or PenStroke or TextNote or WaypointRoute or TrackMark or RunwayPick or RunwayInUse or EmergencyStatus;
 
     /// <summary>Every anchor must pass the recipient's visibility check; sender fallback data cannot establish visibility.</summary>

@@ -212,7 +212,7 @@ internal static class ChannelTests
         var receiveNames = receive.Names;
         Expect(!DrawingChannels.TryConfigurePair(broadcast, receive, "replacement", "invalid/receive", out var error),
             "invalid receive settings must reject the pair");
-        ExpectText(error, "Receive only: Channels allow only ASCII letters, digits, spaces, dots, underscores and hyphens.");
+            ExpectText(error, "Receive: Channels allow only ASCII letters, digits, spaces, dots, underscores and hyphens.");
         Expect(ReferenceEquals(broadcast.Names, broadcastNames) && ReferenceEquals(receive.Names, receiveNames),
             "rejected pair retains both lists");
         ExpectText(broadcast.Selected, "two");

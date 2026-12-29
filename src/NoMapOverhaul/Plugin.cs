@@ -32,7 +32,7 @@ public sealed class Plugin : BaseUnityPlugin
 {
     public const string PluginGuid = "com.baanish.nuclearoption.mapoverhaul";
     public const string PluginName = "NO Map Overhaul";
-    public const string PluginVersion = "0.7.10";
+    public const string PluginVersion = "0.7.11";
 
     /// <summary>This plugin's GUID up to 0.4.0, as Baanish UI Improvements: its settings carry over, and a leftover install is switched off.</summary>
     private const string OldPluginGuid = "com.baanish.nuclearoption.uiimprovements";
@@ -115,6 +115,7 @@ public sealed class Plugin : BaseUnityPlugin
         _mapTools.CanRequestSharedErase = _sharing.CanRequestErase;
         _mapTools.OwnerName = _sharing.OwnerName;
         _mapTools.RosterOf = _sharing.Roster;
+        _mapTools.ChannelsOnSide = _sharing.ChannelsOnSide;
         _performance.Counts = PerformanceCounts;
         _performance.Context = PerformanceContext;
         _performance.Teammates = _sharing.TakeTeammates;
@@ -326,7 +327,7 @@ public sealed class Plugin : BaseUnityPlugin
         return string.Format(System.Globalization.CultureInfo.InvariantCulture,
             "Drawings {0} own, {1} received, {2} shown. Mod graphics {3} drawn, {4} TMP, {5} held. Sharing sent {6} ({7:0.0} KB), " +
             "received {8} ({9:0.0} KB), {10} snapshots applied, Steam calls {11:0.0} ms, worst {12:0.0} ms.",
-            _mapTools.Context.Shapes.Shapes.Count, _mapTools.Received.Shapes.Count, _mapTools.VisibleReceived.Count, graphics, texts, held,
+            _mapTools.Context.Shapes.Outgoing.Count, _mapTools.Received.Shapes.Count, _mapTools.VisibleReceived.Count, graphics, texts, held,
             traffic.SentMessages, traffic.SentBytes / 1024.0, traffic.ReceivedMessages, traffic.ReceivedBytes / 1024.0,
             traffic.SnapshotsApplied, traffic.SteamMs, traffic.SteamWorstMs);
     }
@@ -575,14 +576,14 @@ public sealed class Plugin : BaseUnityPlugin
 
         var id = aircraft.persistentID.Id;
         var orbit = _approaches.TargetedOnShip && _approaches.Orbit;
-        if (_mapTools.RunwayPick is { } kept && kept.Color == _mapTools.Context.Color &&
+        if (_mapTools.RunwayPick is { } kept && kept.Color == _mapTools.Context.SharedColor &&
             kept.Matches(id, name, runway.index, targeted.Reverse, _approaches.Slot, _approaches.PatternLeft, orbit, _approaches.Vtol))
         {
             return;
         }
 
         _mapTools.SetRunwayPick(new RunwayPick(new MapPoint(at, id), name, runway.index, targeted.Reverse, _approaches.Slot,
-            _approaches.PatternLeft, orbit, _approaches.Vtol, _mapTools.Context.Color)
+            _approaches.PatternLeft, orbit, _approaches.Vtol, _mapTools.Context.SharedColor)
         {
             Id = RunwayPick.ShapeId, Channel = MapToolHost.AtcChannelName,
         });
@@ -613,7 +614,7 @@ public sealed class Plugin : BaseUnityPlugin
 
         var id = aircraft == null || emergency == Emergency.None ? 0 : aircraft.persistentID.Id;
         _mapTools.SetEmergency(EmergencyStatus.Update(_mapTools.OwnEmergency, _approaches.ToolsShown, id,
-            emergency, _mapTools.Context.Color, out var change));
+            emergency, _mapTools.Context.SharedColor, out var change));
         if (change != null)
         {
             Logger.LogInfo(change);
@@ -800,7 +801,7 @@ public sealed class Plugin : BaseUnityPlugin
             {
                 var slot = _inUseShared.Count;
                 var previous = slot < sent.Count ? sent[slot] : null;
-                var choice = RunwayInUse.ForSharing(previous, slot, channel, name, index, reverse, _mapTools.Context.Color);
+                var choice = RunwayInUse.ForSharing(previous, slot, channel, name, index, reverse, _mapTools.Context.SharedColor);
                 changed |= choice != previous;
                 _inUseShared.Add(choice);
             }

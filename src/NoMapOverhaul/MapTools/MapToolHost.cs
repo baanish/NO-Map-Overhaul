@@ -116,6 +116,7 @@ internal sealed class MapToolHost
 
     public DrawingChannels Channels { get; } = new();
     public DrawingChannels ReceiveChannels { get; } = new();
+    public ChannelSubscriptions Subscriptions { get; } = new();
     public bool ChannelsValid { get; private set; }
     public string ChannelError { get; private set; } = string.Empty;
     /// <summary>Holds with no channels too, so a pilot sharing on none still sends ATC their runway pick.</summary>
@@ -125,7 +126,7 @@ internal sealed class MapToolHost
 
     /// <summary>
     /// The perf test's own sharing while it runs one of its sharing modes, in memory only, so no setting is written. With
-    /// Sharing on, its channel joins the Broadcast list when it sends, or the Receive only list when it only receives. With
+    /// Sharing on, its channel joins the Broadcast list when it sends, or the Receive list when it only receives. With
     /// Sharing off, sharing runs for the test alone: on the test's channel and nothing else, so the player's channels and
     /// drawings stay off the network as Sharing says. Null otherwise.
     /// </summary>
@@ -139,7 +140,7 @@ internal sealed class MapToolHost
 
     public IReadOnlyList<string> SharingBroadcast => PerfOnlyLists ? (PerfSharing!.Sends ? PerfChannelOnly : NoChannels) : Channels.Names;
 
-    /// <summary>The Receive only channels sharing advertises, chosen as <see cref="SharingBroadcast"/> is.</summary>
+    /// <summary>The Receive channels sharing advertises, chosen as <see cref="SharingBroadcast"/> is.</summary>
     public IReadOnlyList<string> SharingReceive => PerfOnlyLists ? (PerfSharing!.Sends ? NoChannels : PerfChannelOnly) : ReceiveChannels.Names;
 
     /// <summary>
@@ -149,7 +150,7 @@ internal sealed class MapToolHost
     private IReadOnlyList<MapShape>? _heldShapes;
     private bool _sendsStore;
     private List<MapShape>? _outgoing;
-    private (object? Held, int Store, object? Pick, object? InUse, object? Emergency) _outgoingKey = (null, -1, null, null, null);
+    private (object? Held, object? Store, object? Pick, object? InUse, object? Emergency) _outgoingKey;
     private RunwayPick? _pick;
     private EmergencyStatus? _emergency;
     private readonly List<RunwayPick> _receivedPicks = new();
@@ -206,7 +207,7 @@ internal sealed class MapToolHost
         get
         {
             RefreshOutgoing();
-            return _outgoing ?? _store.Shapes;
+            return _outgoing ?? _store.Outgoing;
         }
     }
 
@@ -222,9 +223,9 @@ internal sealed class MapToolHost
 
     private void RefreshOutgoing()
     {
-        var key = (_heldShapes as object, _heldShapes == null || _sendsStore ? _store.Version : -1, _pick as object, _inUse as object,
-            _emergency as object);
-        if (ReferenceEquals(key.Item1, _outgoingKey.Held) && key.Item2 == _outgoingKey.Store && ReferenceEquals(key.Item3, _outgoingKey.Pick) &&
+        var store = _heldShapes == null || _sendsStore ? _store.Outgoing : null;
+        var key = (_heldShapes as object, store as object, _pick as object, _inUse as object, _emergency as object);
+        if (ReferenceEquals(key.Item1, _outgoingKey.Held) && ReferenceEquals(key.Item2, _outgoingKey.Store) && ReferenceEquals(key.Item3, _outgoingKey.Pick) &&
             ReferenceEquals(key.Item4, _outgoingKey.InUse) && ReferenceEquals(key.Item5, _outgoingKey.Emergency))
         {
             return;
@@ -239,7 +240,7 @@ internal sealed class MapToolHost
         }
 
         // The emergency, the pick and the runways in use first, so a snapshot cut at the wire limits still carries them.
-        _outgoing = new List<MapShape>(2 + _inUse.Count + (_heldShapes?.Count ?? 0) + (_heldShapes == null || _sendsStore ? _store.Shapes.Count : 0));
+        _outgoing = new List<MapShape>(2 + _inUse.Count + (_heldShapes?.Count ?? 0) + (store?.Count ?? 0));
         if (_emergency != null)
         {
             _outgoing.Add(_emergency);
@@ -252,20 +253,10 @@ internal sealed class MapToolHost
 
         _outgoing.AddRange(_inUse);
 
-        if (_heldShapes == null)
-        {
-            _outgoing.AddRange(_store.Shapes);
-            return;
-        }
-
         // The test's drawings first: a snapshot past the wire limits keeps its first drawings, and a teammate testing too
         // must get the whole test set. One who isn't testing gets only the player's own, the test's channel filtered out.
-        if (_sendsStore)
-        {
-            _outgoing.AddRange(_store.Shapes);
-        }
-
-        _outgoing.AddRange(_heldShapes);
+        if (store != null) _outgoing.AddRange(store);
+        if (_heldShapes != null) _outgoing.AddRange(_heldShapes);
     }
 
     /// <summary>
@@ -292,6 +283,8 @@ internal sealed class MapToolHost
 
     /// <summary>The paired teammates for the PLAYERS roster, given the drawing channel; see <see cref="PlayerRoster"/>.</summary>
     public System.Func<string, List<RosterRow>>? RosterOf { private get; set; }
+
+    public System.Func<IReadOnlyList<ChannelRow>>? ChannelsOnSide { private get; set; }
 
     public MapToolHost(ModSettings settings, ApproachRunways runways)
     {
@@ -456,7 +449,7 @@ internal sealed class MapToolHost
         {
             Select(-1);
             _menu.Hide();
-            if (_settings.MapChannelKeysInFlight.Value && ChannelsValid && Channels.Names.Count > 0 && KeysFree)
+            if (_settings.MapChannelKeysInFlight.Value && ChannelsValid && KeysFree)
             {
                 TakeChannelShortcut();
             }
@@ -641,9 +634,26 @@ internal sealed class MapToolHost
         if (ChannelsValid && perfJoins == null)
         {
             _settings.MapToolChannelColors.Value = ChannelColors.Migrate(Channels.Names,
-                _settings.MapToolChannelColors.Value, _context.Color);
+                _settings.MapToolChannelColors.Value, _context.SharedColor);
         }
-        SetDrawingChannel(ChannelsValid ? Channels.Selected : string.Empty);
+        SetDrawingChannel(ChannelsValid ? Channels.Destination : string.Empty);
+    }
+
+    public IReadOnlyList<ChannelRow> AvailableChannels =>
+        _settings.MapSharingEnabled.Value && ChannelsValid && PerfSharing == null && ChannelsOnSide != null
+            ? ChannelsOnSide() : System.Array.Empty<ChannelRow>();
+
+    public bool ChangeSubscription(ChannelRow row, ChannelAction action, List<string> draftBroadcast, List<string> draftReceive)
+    {
+        if (!AvailableChannels.Contains(row) || !Subscriptions.TryChange(row.Channel, action, Channels, ReceiveChannels,
+                draftBroadcast, draftReceive, UnityEngine.Time.unscaledTimeAsDouble)) return false;
+        _settings.MapBroadcastChannels.Value = string.Join(",", Channels.Names);
+        _settings.MapReceiveChannels.Value = string.Join(",", ReceiveChannels.Names);
+        RefreshChannels();
+        _outgoingVersion++;
+        _receivedKey = (-1, -1f, false, false, -1);
+        _nextRoster = 0;
+        return true;
     }
 
     private void ApplySharingMenu()
@@ -668,7 +678,7 @@ internal sealed class MapToolHost
                 _settings.MapReceiveChannels.Value = string.Join(",", ReceiveChannels.Names);
                 _settings.MapSharingEnabled.Value = panel.DraftEnabled;
                 RefreshChannels();
-                if (_settings.MapToolColorFollowsChannel.Value &&
+                if (!_store.DrawingPrivate && _settings.MapToolColorFollowsChannel.Value &&
                     ChannelColors.TryFind(panel.DraftColors, Channels.Selected, out var color))
                 {
                     SetDrawingColor(color);
@@ -764,7 +774,7 @@ internal sealed class MapToolHost
     /// <summary>A picked colour: the drawing colour, and the colour of the channel drawn to while Colour per channel is on.</summary>
     private void PickDrawingColor(ShapeColor color)
     {
-        if (_settings.MapToolColorFollowsChannel.Value)
+        if (!_store.DrawingPrivate && _settings.MapToolColorFollowsChannel.Value)
         {
             _settings.MapToolChannelColors.Value =
                 ChannelColors.With(_settings.MapToolChannelColors.Value, _store.DrawingChannel, color);
@@ -775,7 +785,8 @@ internal sealed class MapToolHost
 
     private void SetDrawingColor(ShapeColor color)
     {
-        _settings.MapToolColor.Value = color.ToColor32();
+        if (_store.DrawingPrivate) _settings.MapPrivateNotesColor.Value = color.ToColor32();
+        else _settings.MapToolColor.Value = color.ToColor32();
         if (_active >= 0)
         {
             _tools[_active].InvalidateOverlay(); // a preview draws in the picked colour
@@ -791,7 +802,7 @@ internal sealed class MapToolHost
 
     private void SetDrawingChannel(string channel)
     {
-        if (_store.DrawingChannel == channel)
+        if (_store.DrawingChannel == channel && _store.DrawingPrivate == Channels.PrivateSelected)
         {
             return;
         }
@@ -801,6 +812,7 @@ internal sealed class MapToolHost
             Drop(_tools[_active]);
         }
 
+        _store.DrawingPrivate = Channels.PrivateSelected;
         _store.DrawingChannel = channel;
         if (_settings.MapToolColorFollowsChannel.Value &&
             ChannelColors.TryFind(_settings.MapToolChannelColors.Value, channel, out var color))
@@ -809,7 +821,8 @@ internal sealed class MapToolHost
         }
     }
 
-    private string DrawToIndicator() => MenuPlan.DrawTo(_settings.MapToolShowDrawTo.Value, _settings.MapSharingEnabled.Value, _store.DrawingChannel);
+    private string DrawToIndicator() => MenuPlan.DrawTo(_settings.MapToolShowDrawTo.Value,
+        _store.DrawingPrivate || _settings.MapSharingEnabled.Value, _store.DrawingPrivate ? "Private notes" : _store.DrawingChannel);
 
     private bool TakeChannelShortcut()
     {
@@ -820,9 +833,9 @@ internal sealed class MapToolHost
                 continue;
             }
 
-            if (ChannelsValid && Channels.TrySelect(index))
+            if (ChannelsValid && Channels.TrySelectSlot(index))
             {
-                SetDrawingChannel(Channels.Selected);
+                SetDrawingChannel(Channels.Destination);
                 _bandFlashUntil = UnityEngine.Time.unscaledTime + BandFlashSeconds;
             }
 
@@ -972,6 +985,7 @@ internal sealed class MapToolHost
         var testing = _settings.PerfTestShowsDrawings;
         for (var i = 0; i < received.Count; i++) // foreach over the interface would allocate an enumerator every frame
         {
+            if (Subscriptions.Pending && !ChannelRouting.CanReceive(received[i], SharingBroadcast, SharingReceive)) continue;
             if (testing && !(PerfShowsReceived && received[i].Channel == PerfSharing.Channel))
             {
                 continue;
@@ -1118,8 +1132,7 @@ internal sealed class MapToolHost
                 break;
             case MenuCommand.EditChannels:
                 _menu.ColorPanel?.Close();
-                _menu.Channels?.OpenDraft(Channels, ReceiveChannels, _settings.MapSharingEnabled.Value,
-                    _settings.MapToolChannelColors.Value, _context.Color);
+                _menu.Channels?.OpenDraft(this, _context.SharedColor);
                 break;
             case MenuCommand.StepPlayers when _roster != null:
                 _rosterPage = Mathf.Clamp(_rosterPage + command.Index, 0, PlayerRoster.Pages(_roster.Count) - 1);

@@ -18,6 +18,8 @@ public sealed class ShapeStore
     private readonly List<MapShape[]> _history = new() { Array.Empty<MapShape>() };
     private int _current;
     private int _nextId = 1;
+    private int _outgoingVersion = -1;
+    private MapShape[] _outgoing = Array.Empty<MapShape>();
 
     /// <summary>The most shapes <see cref="Add"/> accepts. Undo can still bring back more.</summary>
     public int MaxShapes { get; set; } = int.MaxValue;
@@ -27,9 +29,24 @@ public sealed class ShapeStore
 
     /// <summary>The selected channel for new drawings. Existing drawings keep their assigned channel.</summary>
     public string DrawingChannel { get; set; } = string.Empty;
+    public bool DrawingPrivate { get; set; }
 
     /// <summary>The current shapes. Index it with a for loop in per-frame code: foreach over the interface allocates.</summary>
     public IReadOnlyList<MapShape> Shapes => _history[_current];
+
+    public IReadOnlyList<MapShape> Outgoing
+    {
+        get
+        {
+            if (_outgoingVersion == Version) return _outgoing;
+            var shapes = _history[_current];
+            if (Array.Exists(shapes, shape => shape.IsPrivate))
+                shapes = Array.FindAll(shapes, shape => !shape.IsPrivate);
+            if (!SameShapes(_outgoing, shapes)) _outgoing = shapes;
+            _outgoingVersion = Version;
+            return _outgoing;
+        }
+    }
 
     /// <summary>Changes on every edit, undo, redo, and reset, so a renderer can tell when to redraw.</summary>
     public int Version { get; private set; }
@@ -89,7 +106,8 @@ public sealed class ShapeStore
             if (_nextId >= ForwardRunway.FirstId) return false;
             shape.Id = _nextId++;
         }
-        shape.Channel = DrawingChannel;
+        shape.IsPrivate |= DrawingPrivate;
+        shape.Channel = shape.IsPrivate ? string.Empty : DrawingChannel;
         var next = new MapShape[shapes.Length + 1];
         shapes.CopyTo(next, 0);
         next[shapes.Length] = shape;
@@ -147,6 +165,7 @@ public sealed class ShapeStore
                         {
                             replacement.Id = shape.Id;
                             replacement.Channel = shape.Channel;
+                            replacement.IsPrivate = shape.IsPrivate;
                         }
                     }
 
@@ -197,7 +216,7 @@ public sealed class ShapeStore
     {
         var shapes = _history[_current];
         var index = Array.IndexOf(shapes, shape);
-        if (index < 0 || Array.IndexOf(shapes, replacement) >= 0 ||
+        if (index < 0 || Array.IndexOf(shapes, replacement) >= 0 || (replacement.IsPrivate && !shape.IsPrivate) ||
             (replacement.PointCount > shape.PointCount && PointCount - shape.PointCount + replacement.PointCount > MaxPoints))
         {
             return false;
@@ -205,6 +224,7 @@ public sealed class ShapeStore
 
         replacement.Id = shape.Id;
         replacement.Channel = shape.Channel;
+        replacement.IsPrivate = shape.IsPrivate;
         var next = (MapShape[])shapes.Clone();
         next[index] = replacement;
         Commit(next);

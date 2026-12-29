@@ -296,9 +296,11 @@ Widths and sizes use the same units as the game's own map icons, so they look th
 
 The **+** beside the menu's swatches adds up to six colours of your own. Right click one to remove it (see [the menu](MAP_TOOLS.md#the-menu)). The file keeps them under the key `CustomColors` in `[Map Tools / Drawing]` as comma-separated `#RRGGBB`, such as `#FF8000,#8040FF`. F1 doesn't show this key. The mod ignores entries that aren't `#RRGGBB`.
 
-Sharing's channels aren't in F1. On the full map, open **Tools → Channels**. Enter a name and pick a colour under **Broadcast**, or click **+ Add** beside **Receive only** to enter a name there. Click **Add**. To leave a channel, click **Remove** beside its name. Turn sharing on or off, and press **Apply**. The [sharing guide](SHARING_GUIDE.md) covers setting it up with your flight, picking a channel with the channel keys, erasing a teammate's drawing, and troubleshooting. [Sharing](SHARING.md) is the technical reference.
+Sharing's channels aren't in F1. On the full map, open **Tools → Channels**. Enter a name and pick a colour under **Broadcast**, or click **+ Add** beside **Receive** to enter a name there. Click **Add**. To leave a channel, click **Remove** beside its name. Turn sharing on or off, and press **Apply**. The [sharing guide](SHARING_GUIDE.md) covers setting it up with your flight, picking a channel with the channel keys, erasing a teammate's drawing, and troubleshooting. [Sharing](SHARING.md) is the technical reference.
 
-With sharing on and both lists empty, `DRAW TO Local` means new drawings stay on your map. Your emergencies still go to every paired teammate, and your runway picks to teammates in ATC mode. To stop both, turn **Sharing** off and stop any multiplayer perf test.
+**Channels on your side** shows what paired teammates broadcast. **Receive**, **Broadcast** and **Leave** save immediately, without applying edits to the lists below. [Using a teammate's channel](SHARING_GUIDE.md#using-a-teammates-channel) explains each button.
+
+When you have fewer than ten Broadcast channels, `Shift+0` selects private notes. The colour you pick there is saved separately in `PrivateNotesColor` under `[Map Tools / Drawing]`. Both private notes and `DRAW TO Local` keep new drawings on your map. With sharing on, your emergencies still go to every paired teammate, and your runway picks to teammates in ATC mode. To stop both, turn **Sharing** off and stop any multiplayer perf test.
 
 Once a teammate pairs with you, click **Players** below **Channels** to see who's paired and [block a player](SHARING_GUIDE.md#blocking-a-player).
 
@@ -314,7 +316,7 @@ The log records mission eligibility, channel-change resets, anonymous peer label
 
 Each client picks its own peer labels, so labels don't match between players. Use the build identifier and protocol version to check that both clients run the same DLL. The log omits Steam IDs, IPs, session nonces, channel names, note text, and drawing coordinates. It keeps at most 128 event lines per five seconds, plus a count of the events it dropped. Turning logging off stops those lines and doesn't change sharing.
 
-Reproduce the issue, then save both players' `BepInEx/LogOutput.log` files before restarting the game, which overwrites them. Include each player's Broadcast and Receive only setup in the bug report. Other mods and the game may write personal information to the same file. The omissions above apply only to this mod's `Network` lines.
+Reproduce the issue, then save both players' `BepInEx/LogOutput.log` files before restarting the game, which overwrites them. Include each player's Broadcast and Receive setup in the bug report. Other mods and the game may write personal information to the same file. The omissions above apply only to this mod's `Network` lines.
 
 ## Measuring the mod's cost
 

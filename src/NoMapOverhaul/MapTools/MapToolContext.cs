@@ -83,13 +83,14 @@ internal sealed class MapToolContext : IMapToolContext, ICircleNames
     /// The colour setting with any alpha but zero. An invisible drawing would still draw its label plates, the eraser
     /// skips it, and the wire format refuses it, so a zero alpha draws opaque instead.
     /// </summary>
-    public ShapeColor Color
+    public ShapeColor Color => Shapes.DrawingPrivate ? DrawingColor(_settings.MapPrivateNotesColor.Value) : SharedColor;
+
+    public ShapeColor SharedColor => DrawingColor(_settings.MapToolColor.Value);
+
+    private static ShapeColor DrawingColor(Color value)
     {
-        get
-        {
-            var color = _settings.MapToolColor.Value.ToShapeColor();
-            return color.A == 0 ? new ShapeColor(color.R, color.G, color.B) : color;
-        }
+        var color = value.ToShapeColor();
+        return color.A == 0 ? new ShapeColor(color.R, color.G, color.B) : color;
     }
 
     public DistanceUnit Units =>

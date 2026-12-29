@@ -46,7 +46,7 @@ internal static class PlayerRosterTests
             (3, true, List("charlie"), List("charlie")),
             (5, true, List("alpha"), List()));
         ExpectText(rows.Single(row => row.Id == 1).Detail, "broadcasts alpha, guard");
-        ExpectText(rows.Single(row => row.Id == 2).Detail, "receive only: bravo");
+        ExpectText(rows.Single(row => row.Id == 2).Detail, "receives bravo");
         ExpectText(rows.Single(row => row.Id == 3).Detail, "on none of your channels");
         ExpectText(rows.Single(row => row.Id == 5).Detail, PlayerRoster.BlockedDetail);
     }

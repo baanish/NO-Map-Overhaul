@@ -62,6 +62,7 @@ internal static class TrackToolTests
         ("a track whose fix holds without a live sighting shows at the last known position", StaleFixStillShows),
         ("a track whose fix holds without a live sighting names the grid square of its last known position", StaleFixMeasuresFromShown),
         ("placing, dropping, losing, and receiving a track each log a line", TrackEventsLogged),
+        ("private tracks leave no placement, removal or loss log", PrivateTracks),
         ("a data block sits upper right of its ring on a leader from the ring", BlockUpperRightOnLeader),
         ("a blocked data block tries the other corners, then further out", BlockTriesCornersThenFurther),
     };
@@ -650,6 +651,19 @@ internal static class TrackToolTests
         tool.OnFrame(new RecordingLabels());
         var text = Marks(context)[0].Text;
         Expect(text.EndsWith("\nZ3", StringComparison.Ordinal), $"expected the square where the map shows the aircraft, got {text}");
+    }
+
+    private static void PrivateTracks()
+    {
+        var (tool, source, context) = Setup();
+        context.Shapes.DrawingPrivate = true;
+        tool.OnClick(OnUnit(Viper));
+        Expect(context.Shapes.Shapes.Single().IsPrivate, "a private track was placed");
+        tool.OnClick(OnUnit(Viper));
+        tool.OnClick(OnUnit(Tanker));
+        source.Aircraft.Clear();
+        tool.OnFrame(null);
+        Expect(context.Shapes.Shapes.Count == 0 && source.Lines.Count == 0, "private tracks left no log");
     }
 
     private static void TrackEventsLogged()
