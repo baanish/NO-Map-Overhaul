@@ -8,7 +8,7 @@ Automated checks come first, then in-game checks. A screenshot from one flight s
 dotnet run --project tests/NoMapOverhaul.Tests -c Release
 ```
 
-715 tests pass. They cover:
+734 tests pass. They cover:
 
 - full map opacity from a clearer cockpit through the original view to a solid background;
 - enhanced map background: the light's direction on opposite slopes, flat ground, wrapping in both directions at north, and missing, damaged or outdated height caches;
