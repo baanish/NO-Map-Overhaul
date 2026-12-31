@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.8.0 beta 2
+
+Includes everything in 0.7.9, 0.7.10 and 0.7.11, listed below.
+
+### Added
+
+- **Estimate landing order** works out which runway end each friendly aircraft is landing on in ATC mode, and who gets there first, from how it flies. AI aircraft and players without the mod are included. A tracked aircraft's data block shows `EST #2` for an estimate, or `#1` for a pilot who picked that end. It's off by default, under **Map Tools / Tracks**, and never shared.
+- **Arrivals panel** lists the aircraft landing at one runway end beside the full map in ATC mode. You add, reorder and remove them, and only you see the list. With **Estimate landing order** on, it shows each aircraft's time to touchdown. It's off by default, under **Map Tools / Tracks**.
+- The landing queue works on marked runways.
 
 ### Changed
 
